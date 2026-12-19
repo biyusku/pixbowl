@@ -5,6 +5,7 @@ import { NUTRIENT_GROUPS } from "../db/nutrition-schema.ts";
 import { getMeta } from "../services/meta.ts";
 import { registerEntryTools } from "./entry-tools.ts";
 import { registerFoodTools } from "./food-tools.ts";
+import { registerProfileTools } from "./profile-tools.ts";
 import { registerSummaryTools } from "./summary-tools.ts";
 import { registerTargetTools } from "./target-tools.ts";
 import { addTool } from "./tool.ts";
@@ -38,4 +39,5 @@ export function registerTools(server: McpServer, db: Db) {
   registerEntryTools(server, db);
   registerSummaryTools(server, db);
   registerTargetTools(server, db);
+  registerProfileTools(server, db);
 }

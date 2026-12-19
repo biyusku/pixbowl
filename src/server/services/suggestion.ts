@@ -30,9 +30,10 @@ export type TargetSuggestion = {
   basis: { age: number; basal_energy: number; maintenance_energy: number } | null;
 };
 
+export const suggestTargets = (db: Reader, now = new Date()) => suggestFor(getProfile(db), now);
+
 /** Profilden kalori ve makro önerisi: Mifflin-St Jeor, hareket katsayısı ve amaç. */
-export function suggestTargets(db: Reader, now = new Date()): TargetSuggestion {
-  const profile = getProfile(db);
+export function suggestFor(profile: Profile, now = new Date()): TargetSuggestion {
   const missing_fields = REQUIRED.filter((field) => profile[field] === null);
   if (missing_fields.length > 0) return { missing_fields, suggestion: null, basis: null };
   const { birth_year, sex, height_cm, weight_kg, activity_level, goal } = profile as Body;
