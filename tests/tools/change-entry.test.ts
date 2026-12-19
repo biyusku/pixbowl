@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createEntries } from "../../src/server/services/entries.ts";
+import { createEntries, listEntries } from "../../src/server/services/entries.ts";
 import { createFood, updateFood } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
@@ -68,5 +68,31 @@ describe("update_entry", () => {
     });
     expect((await call("update_entry", { ...newId(), id: 1 })).text).toContain("id dışında en az bir alan");
     expect((await call("update_entry", { ...newId(), id: 1, food_id: 2 })).text).toContain("food_id bilinmeyen alan");
+  });
+});
+
+describe("delete_entry", () => {
+  test("kayıt özetten ve varsayılan listeden düşer, geçmişte claude görünür", async () => {
+    const { call, db } = await start();
+    const { data } = await call("delete_entry", { ...newId(), id: 1 });
+    expect(data.entry).toEqual({
+      id: 1,
+      day: "2026-12-19",
+      meal: "snack",
+      name: "Kabak çekirdeği",
+      food_id: 1,
+      grams: 80,
+      energy: 459.2,
+    });
+    expect([data.day_summaries[0].entry_count, energy(data.day_summaries[0])]).toEqual([1, 180]);
+    expect(listEntries(db).entries.map((entry) => entry.id)).toEqual([2]);
+    expect(listChanges(db).changes[0]).toMatchObject({ action: "delete", actor: "claude" });
+  });
+
+  test("olmayan ve zaten silinmiş kayıt araç hatasıdır", async () => {
+    const { call } = await start();
+    expect(await call("delete_entry", { ...newId(), id: 99 })).toMatchObject({ isError: true, data: { code: "not_found" } });
+    await call("delete_entry", { ...newId(), id: 1 });
+    expect(await call("delete_entry", { ...newId(), id: 1 })).toMatchObject({ isError: true, data: { code: "conflict" } });
   });
 });

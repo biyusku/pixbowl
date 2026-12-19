@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { Db } from "../db/client.ts";
-import { createEntries, createEntriesInput, updateEntry, updateEntryInput } from "../services/entries.ts";
+import { createEntries, createEntriesInput, deleteEntry, entryIdInput, updateEntry, updateEntryInput } from "../services/entries.ts";
 import { listNutrients } from "../services/nutrients.ts";
 import { entryFields, entryLine, toEntryFields, toEntryLine, toWriteResult, writeResult } from "./shape.ts";
 import { addTool } from "./tool.ts";
@@ -51,6 +51,21 @@ Yanıt: kaydın son hali (nutrients içinde olmayan besin bilinmiyor) ve günün
     run: (input, context) => {
       const result = updateEntry(db, context, input);
       return { entry: { ...toEntryFields(result.entry), nutrients: result.entry.nutrients }, ...toWriteResult(result) };
+    },
+  });
+
+  addTool(server, "delete_entry", {
+    scope: "nutrition:write",
+    destructive: true,
+    title: "Kaydı sil",
+    description:
+      "Kaydı siler: özetlerden ve varsayılan listeden düşer. Kalıcı değildir, restore_entry aynı id ile geri getirir. " +
+      "Yanıt: silinen kayıt ve günün log_entries'teki gibi kısa özeti.",
+    input: entryIdInput.shape,
+    output: z.object({ entry: entryLine, ...writeResult }),
+    run: (input, context) => {
+      const result = deleteEntry(db, context, input);
+      return { entry: toEntryLine(result.entry), ...toWriteResult(result) };
     },
   });
 }
