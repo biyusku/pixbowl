@@ -1,0 +1,51 @@
+/** invalid_input: girdi düzeltilmeli. not_found: kayıt yok. conflict: kaydın şu anki haliyle çelişiyor. */
+export type ErrorCode = "invalid_input" | "not_found" | "conflict";
+
+export type Problem = {
+  /** Toplu çağrıda kaydın sırası, 1'den başlar. Tek kayıtlık işlemde null. */
+  position: number | null;
+  /** Girdideki alan, iç içeyse noktayla: "nutrients.iron" */
+  field: string;
+  /** Gelen değer; alan hiç yoksa null. */
+  received: unknown;
+  /** Ne beklendiği, alan adının ardından okunacak biçimde: "pozitif sayı olmalı" */
+  expected: string;
+  /** Hepsi bir cümlede: "2. kayıt: grams pozitif sayı olmalı, gelen: -5" */
+  message: string;
+};
+
+export function problem(input: {
+  position?: number | null;
+  field: string;
+  received: unknown;
+  expected: string;
+}): Problem {
+  const { position = null, field, received, expected } = input;
+  const prefix = position === null ? "" : `${position}. kayıt: `;
+  return {
+    position,
+    field,
+    received: received ?? null,
+    expected,
+    message: `${prefix}${field} ${expected}, gelen: ${describe(received)}`,
+  };
+}
+
+function describe(value: unknown): string {
+  if (value === undefined) return "yok";
+  const text = JSON.stringify(value) ?? String(value);
+  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+}
+
+/** Servislerin bilerek verdiği tek hata tipi. MCP ve HTTP katmanları `code` ve `problems`'i taşır. */
+export class ServiceError extends Error {
+  readonly code: ErrorCode;
+  readonly problems: Problem[];
+
+  constructor(code: ErrorCode, problems: Problem[]) {
+    super(problems.map((item) => item.message).join("\n"));
+    this.name = "ServiceError";
+    this.code = code;
+    this.problems = problems;
+  }
+}

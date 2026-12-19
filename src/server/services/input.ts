@@ -1,0 +1,54 @@
+import * as z from "zod";
+import { type Problem, problem, ServiceError } from "./errors.ts";
+
+/**
+ * Bilinmeyen alanı sessizce atmak yerine reddeder: yanlış yazılmış bir alan adı veri kaybıdır.
+ * Servis şemalarındaki hata metinleri alan adının ardından okunacak biçimde yazılır.
+ */
+export function strictObject<Shape extends z.ZodRawShape>(shape: Shape) {
+  return z.strictObject(shape, {
+    error: (issue) =>
+      issue.code === "unrecognized_keys"
+        ? `bilinmeyen alan; geçerli alanlar: ${Object.keys(shape).join(", ")}`
+        : "nesne olmalı",
+  });
+}
+
+export const positiveNumber = z.number("pozitif sayı olmalı").positive("pozitif sayı olmalı");
+export const isoDate = z.iso.date("YYYY-AA-GG biçiminde gerçek bir tarih olmalı");
+export const requiredText = (max: number) => {
+  const message = `1 ile ${max} karakter arasında metin olmalı`;
+  return z.string(message).trim().min(1, message).max(max, message);
+};
+export const oneOf = <const Values extends readonly [string, ...string[]]>(values: Values) =>
+  z.enum(values, `şunlardan biri olmalı: ${values.join(", ")}`);
+
+/**
+ * @param listField Toplu çağrıda kayıtların durduğu alan. Bu alandaki hatalar kaydın sırasını taşır.
+ */
+export function parseInput<Schema extends z.ZodType>(
+  schema: Schema,
+  input: unknown,
+  listField?: string,
+): z.output<Schema> {
+  const result = schema.safeParse(input);
+  if (result.success) return result.data;
+
+  const toProblem = (path: PropertyKey[], expected: string): Problem => {
+    const inList = path[0] === listField && typeof path[1] === "number" && path.length > 2;
+    return problem({
+      position: inList ? (path[1] as number) + 1 : null,
+      field: (inList ? path.slice(2) : path).join(".") || "girdi",
+      received: path.reduce<unknown>((value, key) => (value as Record<PropertyKey, unknown> | null)?.[key], input),
+      expected,
+    });
+  };
+  throw new ServiceError(
+    "invalid_input",
+    result.error.issues.flatMap((issue) =>
+      issue.code === "unrecognized_keys"
+        ? issue.keys.map((key) => toProblem([...issue.path, key], issue.message))
+        : [toProblem(issue.path, issue.message)],
+    ),
+  );
+}
