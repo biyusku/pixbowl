@@ -31,6 +31,13 @@ test("yazım ve ek farkına rağmen doğru yiyeceği bulur, eşleşme yoksa boş
   });
 });
 
+test("eki atılan kök başka bir sözcüğün parçasıyla eşleşmez", async () => {
+  const { call, db } = await startTools();
+  const food = { source: "label" as const, nutrients_per_100g: { energy: 60 } };
+  for (const name of ["Ton balığı", "Tonik"]) createFood(db, manual, { ...food, name });
+  expect(names(await call("search_foods", { query: "tonu" }))).toEqual(["Ton balığı"]);
+});
+
 test("varsayılan yanıt makroları, include_nutrients bilinen bütün besinleri taşır", async () => {
   const { call } = await start();
   const short = await call("search_foods", { query: "ekmek" });

@@ -76,6 +76,20 @@ describe("get_summary", () => {
     expect(data.no_data).not.toContain("energy");
   });
 
+  test("hedefi olan besinin toplamı sıfırsa yüzdesi de yazılır, atılmaz", async () => {
+    const { call, db } = await startTools();
+    createEntries(db, manual, { entries: [freeEntry({ nutrients: { energy: 100, iron: 0 } })] });
+    expect(lineOf((await call("get_summary")).data, "iron")).toEqual({
+      key: "iron",
+      unit: "mg",
+      total: 0,
+      entries_with_data: 1,
+      target: { amount: 8, type: "min" },
+      target_percent: 0,
+      status: "low",
+    });
+  });
+
   test("kayıtsız gün: bütün besinler no_data'da", async () => {
     const { call } = await startTools();
     const { data } = await call("get_summary", { date: "2026-12-01" });
