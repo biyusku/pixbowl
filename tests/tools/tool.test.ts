@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import * as z from "zod";
 import { addTool } from "../../src/server/mcp/tool.ts";
 import { notFound } from "../../src/server/services/errors.ts";
@@ -99,6 +99,27 @@ test("araç içinde servisten gelen hata kendi koduyla döner", async () => {
     text: "id var olan bir kayıt olmalı, gelen: 7",
     data: { code: "not_found", problems: [{ field: "id", received: 7 }] },
   });
+});
+
+test.each([
+  ["istisna", () => {
+    throw new Error("insert into entries values ('gizli kebap') /home/app/data.db", {
+      cause: Object.assign(new TypeError("gizli kebap: /home/app/data.db"), { code: "SQLITE_FULL" }),
+    });
+  }],
+  ["şemaya uymayan çıktı", () => ({ ok: "gizli kebap" }) as unknown as { ok: boolean }],
+] as const)("beklenmeyen %s istemciye ve günlüğe ayrıntı sızdırmaz", async (_name, run) => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { call } = await start(run);
+  const result = await call("try", { entries: [] });
+  expect(result).toMatchObject({ isError: true, data: { code: "internal_error" } });
+  expect(result.text).toContain("beklenmeyen bir hata");
+  expect(JSON.stringify(result)).not.toMatch(/gizli|insert|\/home|SQLITE|tool\.ts/);
+  const logged = log.mock.calls.flat().join("\n");
+  log.mockRestore();
+  expect(logged).toContain('"event":"tool_error","tool":"try"');
+  expect(logged).toContain("tool.ts");
+  expect(logged).not.toMatch(/gizli|insert/);
 });
 
 test("çok sayıda ya da çok uzun sorun yanıtı şişirmez", async () => {

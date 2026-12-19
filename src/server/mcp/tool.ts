@@ -47,6 +47,26 @@ function serviceErrorResult({ code, problems }: ServiceError): CallToolResult {
 }
 
 /**
+ * Beklenmeyen istisna. İletisi SQL, dosya yolu ya da girilen veriyi taşıyabilir: istemciye hiç gitmez,
+ * günlüğe de yalnızca türü ve kodun neresinde olduğu yazılır.
+ */
+function unexpectedErrorResult(tool: string, error: unknown): CallToolResult {
+  let cause = error;
+  while (cause instanceof Error && cause.cause !== undefined) cause = cause.cause;
+  const { name, code, stack }: Error & { code?: unknown } = cause instanceof Error ? cause : new Error();
+  const at = stack?.split("\n").filter((line) => /^\s+at /.test(line)).slice(0, 8).map((line) => line.trim());
+  console.error(JSON.stringify({ event: "tool_error", tool, error: name, code, at }));
+  const message =
+    "Sunucuda beklenmeyen bir hata oluştu. İstek aynı haliyle yeniden denenebilir; " +
+    "yazma aracında aynı client_request_id kullanılırsa iki kez yazılmaz.";
+  return {
+    isError: true,
+    content: [{ type: "text", text: message }],
+    structuredContent: { code: "internal_error", message },
+  };
+}
+
+/**
  * Bütün araçlar buradan eklenir; kapsam denetiminin yapıldığı tek yer burasıdır.
  * Kapsam eksikse SDK aracı hiç çalıştırmadan 403 `insufficient_scope` döner.
  */
@@ -68,11 +88,12 @@ export function addTool<Shape extends z.ZodRawShape, Output extends z.ZodObject>
     },
     (args: unknown): CallToolResult => {
       try {
-        const result = tool.run(parseInput(input, args ?? {}) as Args<Shape>);
+        // Çıktı da burada denetlenir: uymazsa SDK'nın ayrıntılı iletisi yerine genel ileti dönsün.
+        const result = tool.output.parse(tool.run(parseInput(input, args ?? {}) as Args<Shape>));
         return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
       } catch (error) {
         if (error instanceof ServiceError) return serviceErrorResult(error);
-        throw error;
+        return unexpectedErrorResult(name, error);
       }
     },
   );
