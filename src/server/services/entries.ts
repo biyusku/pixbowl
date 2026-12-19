@@ -19,6 +19,7 @@ export type Entry = typeof entries.$inferSelect & { nutrients: Record<string, nu
 
 const eatenAt =
   "saat dilimli ISO 8601 zamanı (2026-12-19T13:30:00+03:00) ya da yalnızca gün (2026-12-19) olmalı";
+const gramsMeaning = "Yenen gram; with_shell ise kabuğuyla tartılan gram";
 const entryFields = {
   eaten_at: z.union(
     [...zonedTime, z.iso.date()],
@@ -29,7 +30,7 @@ const entryFields = {
   ),
   meal: oneOf(MEALS),
   food_id: rowId.nullish().describe("Kütüphanedeki yiyecek. Verilirse grams zorunludur, name ve nutrients verilmez"),
-  grams: positiveNumber.nullish(),
+  grams: positiveNumber.nullish().describe(gramsMeaning),
   grams_basis: oneOf(GRAMS_BASES)
     .nullish()
     .describe("Neyin tartıldığı; verilmezse eaten. with_shell ise sunucu yenebilir oranla çarpar"),
@@ -75,8 +76,8 @@ export const updateEntryInput = strictObject({
   eaten_at: entryFields.eaten_at.optional(),
   meal: entryFields.meal.optional(),
   name: requiredText(200).optional(),
-  grams: positiveNumber.optional(),
-  grams_basis: oneOf(GRAMS_BASES).optional(),
+  grams: positiveNumber.optional().describe(gramsMeaning),
+  grams_basis: oneOf(GRAMS_BASES).optional().describe("Neyin tartıldığı"),
   nutrients: nutrientValues
     .optional()
     .describe("Yalnızca verilen besinler değişir, null o değeri bilinmiyor yapar. grams ile gelirse yeni gramın değerleridir"),

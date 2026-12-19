@@ -35,8 +35,8 @@ export const updateProfileInput = strictObject({
   weight_kg: numberBetween(25, 400).nullable(),
   activity_level: oneOf(ACTIVITY_LEVELS).nullable(),
   goal: oneOf(GOALS).nullable(),
-  time_zone: z.string(timeZone).refine(isTimeZone, timeZone),
-  day_start: z.string(dayStart).regex(/^([01]\d|2[0-3]):[0-5]\d$/, dayStart),
+  time_zone: z.string(timeZone).refine(isTimeZone, timeZone).describe("IANA adı, örnek: Europe/Istanbul"),
+  day_start: z.string(dayStart).regex(/^([01]\d|2[0-3]):[0-5]\d$/, dayStart).describe("Günün başladığı yerel saat, SS:DD"),
 })
   .partial()
   .refine(notEmpty, "en az bir alan içermeli");

@@ -1,0 +1,89 @@
+import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
+
+/**
+ * Her araca, boş veritabanında bu sırayla yapılan geçerli çağrılar (`client_request_id` hariç). Birlikte
+ * araçların bütün alanlarını kullanırlar; yeni alan eklenince buraya da eklenmesini catalog testi ister.
+ */
+export const EXAMPLES: [tool: string, args: object][] = [
+  ["get_meta", {}],
+  ["upsert_food", { ...PUMPKIN_SEEDS, brand: "Köy" }],
+  ["upsert_food", { id: 1, brand: null, verified: true, nutrients_per_100g: { sodium: null } }],
+  ["search_foods", { query: "çekirdek", limit: 10, offset: 0, include_nutrients: true }],
+  [
+    "log_entries",
+    {
+      entries: [
+        libraryEntry({ eaten_at: "2026-12-19T13:30:00+03:00", grams_basis: "with_shell" }),
+        freeEntry({ quantity_text: "1 kase", note: "evde", grams: 300, nutrients: { energy: 180, iron: null } }),
+        freeEntry({ name: "Ayran", meal: "supplement", source: "database", confidence: "low" }),
+      ],
+    },
+  ],
+  [
+    "update_entry",
+    {
+      id: 2,
+      eaten_at: "2026-12-18T23:15:00+03:00",
+      meal: "dinner",
+      name: "Ezogelin çorbası",
+      grams: 250,
+      grams_basis: "eaten",
+      nutrients: { energy: 160, protein: null },
+      quantity_text: null,
+      source: "photo_estimate",
+      confidence: "low",
+      note: "lokantada",
+    },
+  ],
+  ["delete_entry", { id: 1 }],
+  ["restore_entry", { id: 1 }],
+  [
+    "list_entries",
+    {
+      date_from: "2026-12-01",
+      date_to: "2026-12-31",
+      meal: "snack",
+      query: "cekirdek",
+      include_deleted: true,
+      include_nutrients: true,
+      limit: 200,
+      offset: 0,
+    },
+  ],
+  ["get_summary", { period: "week", date: "2026-12-19", nutrient_keys: ["energy", "protein"] }],
+  ["get_targets", { date: "2026-12-19" }],
+  [
+    "set_targets",
+    {
+      targets: [
+        { nutrient_key: "energy", amount: 2200, type: "min", valid_from: "2026-12-19" },
+        { nutrient_key: "caffeine", amount: null, type: "max", valid_from: "2026-12-19" },
+      ],
+    },
+  ],
+  [
+    "update_profile",
+    {
+      birth_year: 1996,
+      sex: "female",
+      height_cm: 165,
+      weight_kg: 60,
+      activity_level: "very_active",
+      goal: "maintain",
+      time_zone: "Europe/Istanbul",
+      day_start: "05:00",
+    },
+  ],
+  ["get_profile", {}],
+];
+
+export const WRITE_TOOLS = [
+  "log_entries",
+  "update_entry",
+  "delete_entry",
+  "restore_entry",
+  "set_targets",
+  "upsert_food",
+  "update_profile",
+];
+export const READ_TOOLS = ["get_meta", "list_entries", "get_summary", "get_targets", "search_foods", "get_profile"];

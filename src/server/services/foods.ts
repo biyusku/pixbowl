@@ -4,7 +4,7 @@ import type { Db, Reader } from "../db/client.ts";
 import { foodNutrients, foods, SOURCES } from "../db/nutrition-schema.ts";
 import { dayOf } from "./day.ts";
 import { notFound, ServiceError, type Warning } from "./errors.ts";
-import { notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
+import { notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject } from "./input.ts";
 import { knownValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
 import { nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
@@ -19,15 +19,18 @@ const aliasCount = "en fazla 30 metinden oluşan liste olmalı";
 const foodFields = {
   name: requiredText(200),
   brand: requiredText(200).nullable(),
-  aliases: z.array(requiredText(200), aliasCount).max(30, aliasCount),
+  aliases: z
+    .array(requiredText(200), aliasCount)
+    .max(30, aliasCount)
+    .describe("Aramada adla birlikte bakılan başka adlar"),
   edible_ratio: z
     .number(ratio)
     .positive(ratio)
     .max(1, ratio)
     .nullable()
     .describe("Kabuklu tartılınca yenen pay, örnek 0.70. Bilinmiyorsa null"),
-  default_portion_g: positiveNumber.nullable(),
-  source: oneOf(SOURCES),
+  default_portion_g: positiveNumber.nullable().describe("Olağan bir porsiyonun gramı"),
+  source: oneOf(SOURCES).describe(sourceMeaning),
   verified: z.boolean("true ya da false olmalı").describe("Değerler kullanıcı tarafından doğrulandı mı"),
   nutrients_per_100g: nutrientValues.describe("100 gram yenebilir kısım başına değerler"),
 };

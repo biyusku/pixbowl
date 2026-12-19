@@ -38,7 +38,7 @@ export function getTargets(db: Reader, input: z.input<typeof getTargetsInput> = 
 }
 
 const targetInput = strictObject({
-  nutrient_key: z.string("besin anahtarı olmalı"),
+  nutrient_key: z.string("besin anahtarı olmalı").describe('Besinin get_meta\'daki anahtarı, örnek: "protein"'),
   amount: positiveNumber.nullable().describe("Günlük miktar, besinin kendi biriminde. null hedefi kaldırır"),
   type: oneOf(TARGET_TYPES).describe("min: ulaşılacak hedef, max: aşılmayacak üst sınır"),
   valid_from: isoDate.describe("Hedefin geçerli olduğu ilk gün"),
