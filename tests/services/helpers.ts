@@ -12,3 +12,15 @@ export function errorOf(run: () => unknown): ServiceError {
 }
 
 export const problemsOf = (run: () => unknown) => errorOf(run).problems;
+
+/** Kavrulmuş kabak çekirdeği, kabuklu. Besin değerleri örnektir. */
+export const PUMPKIN_SEEDS = {
+  name: "Kabak çekirdeği",
+  brand: null,
+  aliases: ["kabuklu kavrulmuş çekirdek"],
+  edible_ratio: 0.7,
+  default_portion_g: 30,
+  source: "general_estimate" as const,
+  verified: false,
+  nutrients_per_100g: { energy: 574, protein: 30, fat: 49, magnesium: 550, sodium: 18 },
+};

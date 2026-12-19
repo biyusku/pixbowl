@@ -3,7 +3,7 @@
  * (snake_case); arada ad çeviren bir katman yoktur.
  */
 import { sql } from "drizzle-orm";
-import { check, index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const NUTRIENT_GROUPS = ["macro", "vitamin", "mineral", "brain", "other"] as const;
 
@@ -88,5 +88,46 @@ export const targets = sqliteTable(
   (table) => [
     uniqueIndex("targets_nutrient_date_idx").on(table.nutrient_key, table.valid_from),
     check("targets_amount_positive", sql`${table.amount} > 0`),
+  ],
+);
+
+/** Değerin nereden geldiği. */
+export const SOURCES = ["weighed", "label", "photo_estimate", "general_estimate"] as const;
+
+/** Kişisel yiyecek kütüphanesi. */
+export const foods = sqliteTable(
+  "foods",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    name: text().notNull(),
+    brand: text(),
+    aliases: text({ mode: "json" }).$type<string[]>().notNull(),
+    /** Kabuğu ya da kemiği ayrılınca kalan pay. Boşsa bilinmiyor demektir, 1 demek değildir. */
+    edible_ratio: real(),
+    default_portion_g: real(),
+    source: text({ enum: SOURCES }).notNull(),
+    verified: integer({ mode: "boolean" }).notNull(),
+  },
+  (table) => [check("foods_edible_ratio_range", sql`${table.edible_ratio} > 0 and ${table.edible_ratio} <= 1`)],
+);
+
+/**
+ * 100 g başına değerler. Değeri bilinmeyen besinin satırı yoktur; sıfır ise gerçekten sıfırdır.
+ * Ayrı tablo olduğu için bilinmeyen besin anahtarını ve negatif değeri veritabanı da reddeder.
+ */
+export const foodNutrients = sqliteTable(
+  "food_nutrients",
+  {
+    food_id: integer()
+      .notNull()
+      .references(() => foods.id),
+    nutrient_key: text()
+      .notNull()
+      .references(() => nutrients.key),
+    amount: real().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.food_id, table.nutrient_key] }),
+    check("food_nutrients_not_negative", sql`${table.amount} >= 0`),
   ],
 );

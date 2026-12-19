@@ -1,0 +1,98 @@
+import { inArray } from "drizzle-orm";
+import * as z from "zod";
+import type { Db, Reader } from "../db/client.ts";
+import { foodNutrients, foods, SOURCES } from "../db/nutrition-schema.ts";
+import { ServiceError, type Warning } from "./errors.ts";
+import { oneOf, parseInput, positiveNumber, requiredText, strictObject } from "./input.ts";
+import { knownValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
+import { nutrientKeyChecker } from "./nutrients.ts";
+import { normalizeText } from "./text.ts";
+import { type WriteContext, write } from "./write.ts";
+
+export type Food = typeof foods.$inferSelect & { nutrients_per_100g: Record<string, number> };
+
+const ratio = "0'dan büyük, en fazla 1 olan sayı olmalı";
+const aliasCount = "en fazla 30 metinden oluşan liste olmalı";
+const foodFields = {
+  name: requiredText(200),
+  brand: requiredText(200).nullable(),
+  aliases: z.array(requiredText(200), aliasCount).max(30, aliasCount),
+  edible_ratio: z
+    .number(ratio)
+    .positive(ratio)
+    .max(1, ratio)
+    .nullable()
+    .describe("Kabuklu tartılınca yenen pay, örnek 0.70. Bilinmiyorsa null"),
+  default_portion_g: positiveNumber.nullable(),
+  source: oneOf(SOURCES),
+  verified: z.boolean("true ya da false olmalı").describe("Değerler kullanıcı tarafından doğrulandı mı"),
+  nutrients_per_100g: nutrientValues.describe("100 gram yenebilir kısım başına değerler"),
+};
+
+export const createFoodInput = strictObject({
+  ...foodFields,
+  brand: foodFields.brand.default(null),
+  aliases: foodFields.aliases.default([]),
+  edible_ratio: foodFields.edible_ratio.default(null),
+  default_portion_g: foodFields.default_portion_g.default(null),
+  verified: foodFields.verified.default(false),
+});
+
+/** Yiyecekleri besin değerleriyle okur. Sıra, verilen kimliklerin sırasıdır; olmayan kimlik atlanır. */
+export function readFoods(db: Reader, ids: number[]): Food[] {
+  const byId = new Map<number, Food>();
+  for (const row of db.select().from(foods).where(inArray(foods.id, ids)).all()) {
+    byId.set(row.id, { ...row, nutrients_per_100g: {} });
+  }
+  for (const { food_id, nutrient_key, amount } of db
+    .select()
+    .from(foodNutrients)
+    .where(inArray(foodNutrients.food_id, ids))
+    .all()) {
+    const food = byId.get(food_id);
+    if (food) food.nutrients_per_100g[nutrient_key] = amount;
+  }
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
+/** Aynı ad ve markayla ikinci satır çoğu zaman yanlışlıkladır; ama bazen bilerektir, o yüzden uyarı. */
+function duplicateWarnings(db: Reader, food: Food): Warning[] {
+  const identity = (item: { name: string; brand: string | null }) =>
+    `${normalizeText(item.name)}|${normalizeText(item.brand ?? "")}`;
+  return db
+    .select({ id: foods.id, name: foods.name, brand: foods.brand })
+    .from(foods)
+    .all()
+    .filter((other) => other.id !== food.id && identity(other) === identity(food))
+    .map((other) => ({
+      code: "duplicate_food",
+      position: null,
+      field: "name",
+      received: food.name,
+      message: `Kütüphanede aynı ad ve markayla başka bir yiyecek var: id ${other.id}`,
+    }));
+}
+
+export type FoodResult = { food: Food; warnings: Warning[] };
+
+function readFood(db: Reader, id: number): Food {
+  const [food] = readFoods(db, [id]);
+  if (!food) throw new Error(`Yiyecek okunamadı: ${id}`);
+  return food;
+}
+
+export function createFood(db: Db, context: WriteContext, input: z.input<typeof createFoodInput>): FoodResult {
+  const { nutrients_per_100g, ...fields } = parseInput(createFoodInput, input);
+  return write(db, context, "create_food", input, ({ tx, record }) => {
+    const problems = unknownKeyProblems(nutrientKeyChecker(tx), nutrients_per_100g, { field: "nutrients_per_100g" });
+    if (problems.length > 0) throw new ServiceError("invalid_input", problems);
+
+    const { id } = tx.insert(foods).values(fields).returning({ id: foods.id }).get();
+    for (const [nutrient_key, amount] of knownValues(nutrients_per_100g)) {
+      tx.insert(foodNutrients).values({ food_id: id, nutrient_key, amount }).run();
+    }
+    const food = readFood(tx, id);
+    record({ entity: "food", entity_id: String(id), action: "create", before: null, after: food });
+    return { food, warnings: duplicateWarnings(tx, food) };
+  });
+}

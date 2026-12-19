@@ -23,6 +23,8 @@ export const requiredText = (max: number) => {
 export const oneOf = <const Values extends readonly [string, ...string[]]>(values: Values) =>
   z.enum(values, `şunlardan biri olmalı: ${values.join(", ")}`);
 
+export const rowId = z.int("pozitif tam sayı olmalı").positive("pozitif tam sayı olmalı");
+
 /** Boş gönderilen bir güncelleme, çoğunlukla yanlış yere yazılmış bir alandır. */
 export const notEmpty = (value: object) => Object.values(value).some((item) => item !== undefined);
 

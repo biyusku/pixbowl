@@ -49,3 +49,15 @@ export class ServiceError extends Error {
     this.problems = problems;
   }
 }
+
+export type WarningCode = "duplicate_food";
+
+/** Yazılan ama göz atılması gereken değer. Hatadan farkı: işlem yapılmıştır. */
+export type Warning = {
+  code: WarningCode;
+  /** Toplu çağrıda kaydın sırası, 1'den başlar. Tek kayıtlık işlemde null. */
+  position: number | null;
+  field: string;
+  received: unknown;
+  message: string;
+};
