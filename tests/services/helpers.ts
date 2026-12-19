@@ -46,3 +46,22 @@ export const libraryEntry = (over: object = {}) => ({
   confidence: "high" as const,
   ...over,
 });
+
+/** Toplamı 1095 kcal, 32 g protein, 2460 mg sodyum eden, bazı besinleri boş bırakılmış üç örnek kayıt. */
+export const THREE_ENTRIES = [
+  freeEntry({
+    name: "Soslu makarna",
+    nutrients: { energy: 620, protein: 13.5, sodium: 2400, iron: null },
+    source: "label",
+    confidence: "high",
+  }),
+  freeEntry({ name: "Elma suyu ve ayran", meal: "snack", nutrients: { energy: 155, protein: 1.7, sodium: 60 } }),
+  freeEntry({
+    name: "Kabak çekirdeği",
+    meal: "snack",
+    grams: 56,
+    nutrients: { energy: 320, protein: 16.8, magnesium: 308 },
+    source: "photo_estimate",
+    confidence: "low",
+  }),
+];
