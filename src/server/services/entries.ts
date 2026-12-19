@@ -308,3 +308,32 @@ export function updateEntry(db: Db, context: WriteContext, input: z.input<typeof
     return { entry: roundEntry(after), warnings, day_summaries: summarizeDays(tx, [before.day, after.day]) };
   });
 }
+
+export const entryIdInput = strictObject({ id: rowId });
+
+/** Yumuşak siler: kayıt özetlerden ve varsayılan listeden düşer, veritabanında kalır. */
+export function deleteEntry(db: Db, context: WriteContext, input: z.input<typeof entryIdInput>): EntryResult {
+  const { id } = parseInput(entryIdInput, input);
+  return write(db, context, "delete_entry", input, ({ tx, now, record }) => {
+    const before = activeEntry(tx, id);
+    const after = { ...before, deleted_at: now.toISOString() };
+    tx.update(entries).set({ deleted_at: after.deleted_at }).where(eq(entries.id, id)).run();
+    record({ entity: "entry", entity_id: String(id), action: "delete", before, after });
+    return { entry: roundEntry(after), warnings: [], day_summaries: summarizeDays(tx, [after.day]) };
+  });
+}
+
+export function restoreEntry(db: Db, context: WriteContext, input: z.input<typeof entryIdInput>): EntryResult {
+  const { id } = parseInput(entryIdInput, input);
+  return write(db, context, "restore_entry", input, ({ tx, record }) => {
+    const [before] = readEntries(tx, [id]);
+    if (!before) throw notFound("kayıt", "id", id);
+    if (before.deleted_at === null) {
+      throw new ServiceError("conflict", [problem({ field: "id", received: id, expected: "silinmiş bir kayıt olmalı" })]);
+    }
+    const after = { ...before, deleted_at: null };
+    tx.update(entries).set({ deleted_at: null }).where(eq(entries.id, id)).run();
+    record({ entity: "entry", entity_id: String(id), action: "restore", before, after });
+    return { entry: roundEntry(after), warnings: [], day_summaries: summarizeDays(tx, [after.day]) };
+  });
+}
