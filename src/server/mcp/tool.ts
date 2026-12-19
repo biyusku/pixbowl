@@ -4,6 +4,7 @@ import type { NutritionScope } from "../scopes.ts";
 import { ServiceError } from "../services/errors.ts";
 import { parseInput, strictObject } from "../services/input.ts";
 import { clientRequestId, type WriteContext } from "../services/write.ts";
+import { unexpectedError } from "../unexpected-error.ts";
 import { announced } from "./announce.ts";
 
 type Args<Shape extends z.ZodRawShape> = z.output<z.ZodObject<Shape, z.core.$strict>>;
@@ -61,24 +62,12 @@ function serviceErrorResult({ code, problems }: ServiceError): CallToolResult {
   };
 }
 
-/**
- * Beklenmeyen istisna. İletisi SQL, dosya yolu ya da girilen veriyi taşıyabilir: istemciye hiç gitmez,
- * günlüğe de yalnızca türü ve kodun neresinde olduğu yazılır.
- */
 function unexpectedErrorResult(tool: string, error: unknown): CallToolResult {
-  let cause = error;
-  while (cause instanceof Error && cause.cause !== undefined) cause = cause.cause;
-  const { name, code, stack }: Error & { code?: unknown } = cause instanceof Error ? cause : new Error();
-  const at = stack?.split("\n").filter((line) => /^\s+at /.test(line)).slice(0, 8).map((line) => line.trim());
-  console.error(JSON.stringify({ event: "tool_error", tool, error: name, code, at }));
-  const message =
-    "Sunucuda beklenmeyen bir hata oluştu. İstek aynı haliyle yeniden denenebilir; " +
+  const { code, message } = unexpectedError("tool_error", { tool }, error);
+  const text =
+    `${message} İstek aynı haliyle yeniden denenebilir; ` +
     "yazma aracında aynı client_request_id kullanılırsa iki kez yazılmaz.";
-  return {
-    isError: true,
-    content: [{ type: "text", text: message }],
-    structuredContent: { code: "internal_error", message },
-  };
+  return { isError: true, content: [{ type: "text", text }], structuredContent: { code, message: text } };
 }
 
 /**

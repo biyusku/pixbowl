@@ -10,6 +10,7 @@ import { readConsentRequest } from "../auth/consent.ts";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import { createMcpEndpoint, type RegisterTools } from "../mcp/handler.ts";
+import { unexpectedError } from "../unexpected-error.ts";
 
 export type AppDeps = {
   config: Config;
@@ -88,8 +89,7 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
 
   app.onError((error, c) => {
     if (error instanceof APIError) return c.json({ error: error.message }, error.statusCode as 400);
-    console.error(error);
-    return c.json({ error: "internal_error" }, 500);
+    return c.json(unexpectedError("http_error", { method: c.req.method, path: c.req.path }, error), 500);
   });
 
   return app;
