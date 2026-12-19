@@ -35,4 +35,12 @@ describe("loadConfig", () => {
       expect.objectContaining({ message: expect.not.stringContaining("gizli-deger") }),
     );
   });
+
+  test("Railway'de veritabanı volume dışında kalacaksa açılmaz", () => {
+    const railway = { ...valid, RAILWAY_ENVIRONMENT_NAME: "production" };
+    expect(() => loadConfig(railway)).toThrow("volume bağlı değil");
+    expect(() => loadConfig({ ...railway, RAILWAY_VOLUME_MOUNT_PATH: "/veri" })).toThrow("/veri/app.db");
+    expect(() => loadConfig({ ...railway, RAILWAY_VOLUME_MOUNT_PATH: "/dat" })).toThrow("/dat/app.db");
+    expect(loadConfig({ ...railway, RAILWAY_VOLUME_MOUNT_PATH: "/data" }).databasePath).toBe("/data/app.db");
+  });
 });

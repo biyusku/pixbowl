@@ -73,6 +73,9 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
         resource: config.mcpUrl,
         scopes: [...OAUTH_SCOPES],
         grantTypes: ["authorization_code", "refresh_token"],
+        // private_key_jwt de duyurulursa Claude ikinci bir istemci belgesiyle imzalı bildirim yoluna
+        // geçebiliyor. Yalnızca uçtan uca denenmiş yol duyurulur.
+        advertisedMetadata: { token_endpoint_auth_methods_supported: ["none"] },
         // Eklentinin varsayılanı 30 sn: bu sürede eski yenileme belirteci de geçerli sayılır.
         // İstemciler gizli anahtarsız olduğu için çalınan bir belirteci durduran başka bir şey yok.
         refreshTokenReuseInterval: 0,

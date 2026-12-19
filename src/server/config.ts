@@ -1,3 +1,4 @@
+import { relative, resolve } from "node:path";
 import * as z from "zod";
 
 const LOOPBACK_HOSTS = new Set(["localhost"]);
@@ -52,6 +53,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     throw new Error(`Ortam değişkenleri hatalı:\n${lines.join("\n")}`);
   }
   const { APP_URL, DATABASE_PATH, BETTER_AUTH_SECRET, SETUP_TOKEN, PORT } = parsed.data;
+  assertPersistentPath(DATABASE_PATH, env);
   return {
     appUrl: APP_URL,
     mcpUrl: `${APP_URL}/mcp`,
@@ -61,4 +63,17 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     setupToken: SETUP_TOKEN,
     port: PORT,
   };
+}
+
+/**
+ * Railway'de volume dışına yazılan dosya bir sonraki yayında silinir. Her şey çalışıyor gibi
+ * görünürken veri kaybetmektense açılışta dur. Değişkenleri Railway kendisi tanımlar.
+ */
+function assertPersistentPath(databasePath: string, env: Record<string, string | undefined>) {
+  if (!env.RAILWAY_ENVIRONMENT_NAME) return;
+  const mount = env.RAILWAY_VOLUME_MOUNT_PATH;
+  if (!mount) throw new Error("Railway'de çalışıyor ama servise volume bağlı değil; veriler kalıcı olmazdı.");
+  if (relative(resolve(mount), resolve(databasePath)).startsWith("..")) {
+    throw new Error(`DATABASE_PATH volume'un içinde olmalı, örnek: ${mount}/app.db`);
+  }
 }

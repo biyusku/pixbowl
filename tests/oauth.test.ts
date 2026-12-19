@@ -63,7 +63,7 @@ describe("keşif", () => {
     });
     expect(metadata.code_challenge_methods_supported).toEqual(["S256"]);
     expect(metadata.scopes_supported).toEqual(["nutrition:read", "nutrition:write", "offline_access"]);
-    expect(metadata.token_endpoint_auth_methods_supported).toContain("none");
+    expect(metadata.token_endpoint_auth_methods_supported).toEqual(["none"]);
     // DCR kapalı: herkese açık kayıt ucu yok.
     expect(metadata).not.toHaveProperty("registration_endpoint");
   });
