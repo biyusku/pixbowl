@@ -36,6 +36,13 @@
       "when": 1797663208657,
       "tag": "0004_client_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797663249940,
+      "tag": "0005_targets",
+      "breakpoints": true
     }
   ]
 }

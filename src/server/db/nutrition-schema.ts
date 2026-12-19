@@ -3,7 +3,7 @@
  * (snake_case); arada ad çeviren bir katman yoktur.
  */
 import { sql } from "drizzle-orm";
-import { check, index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { check, index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const NUTRIENT_GROUPS = ["macro", "vitamin", "mineral", "brain", "other"] as const;
 
@@ -69,3 +69,24 @@ export const clientRequests = sqliteTable("client_requests", {
   response: text({ mode: "json" }).$type<unknown>().notNull(),
   created_at: text().notNull(),
 });
+
+export const TARGET_TYPES = ["min", "max"] as const;
+
+/** Günlük hedefler, geçmişiyle: bir gün için geçerli olan, başlangıcı o günden büyük olmayan en yeni satırdır. */
+export const targets = sqliteTable(
+  "targets",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    nutrient_key: text()
+      .notNull()
+      .references(() => nutrients.key),
+    /** Boşsa besin bu tarihten itibaren hedefsizdir. */
+    amount: real(),
+    type: text({ enum: TARGET_TYPES }).notNull(),
+    valid_from: text().notNull(),
+  },
+  (table) => [
+    uniqueIndex("targets_nutrient_date_idx").on(table.nutrient_key, table.valid_from),
+    check("targets_amount_positive", sql`${table.amount} > 0`),
+  ],
+);
