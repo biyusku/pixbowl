@@ -59,3 +59,13 @@ export const auditLog = sqliteTable(
   },
   (table) => [index("audit_log_entity_idx").on(table.entity, table.entity_id)],
 );
+
+/** Tekrar güvenliği: bağlantı kopup aynı istek yeniden gelirse ikinci kez yazılmaz, ilk yanıt döner. */
+export const clientRequests = sqliteTable("client_requests", {
+  client_request_id: text().primaryKey(),
+  operation: text().notNull(),
+  /** Girdinin özeti; aynı kimliğin farklı içerikle kullanıldığını anlamak için. */
+  input_hash: text().notNull(),
+  response: text({ mode: "json" }).$type<unknown>().notNull(),
+  created_at: text().notNull(),
+});

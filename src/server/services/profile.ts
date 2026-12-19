@@ -51,7 +51,7 @@ export function getProfile(db: Reader): Profile {
 /** Saat dilimi ve gün sınırı değişince eski kayıtların günü değişmez, yalnızca sonrakiler etkilenir. */
 export function updateProfile(db: Db, context: WriteContext, input: z.input<typeof updateProfileInput>): Profile {
   const patch = parseInput(updateProfileInput, input);
-  return write(db, context, ({ tx, record }) => {
+  return write(db, context, "update_profile", input, ({ tx, record }) => {
     const before = getProfile(tx);
     tx.update(profile).set(patch).where(eq(profile.id, PROFILE_ID)).run();
     const after = getProfile(tx);
