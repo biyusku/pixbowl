@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { openDatabase } from "../../src/server/db/client.ts";
 import { createEntries } from "../../src/server/services/entries.ts";
+import { createFood } from "../../src/server/services/foods.ts";
 import { periodRange } from "../../src/server/services/period.ts";
 import { getSummary, type Summary } from "../../src/server/services/summary.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
-import { freeEntry, THREE_ENTRIES } from "./helpers.ts";
+import { freeEntry, libraryEntry, PUMPKIN_SEEDS, THREE_ENTRIES } from "./helpers.ts";
 
 const claude = { actor: "claude" as const };
 const of = (summary: Summary, key: string) => summary.nutrients.find((item) => item.key === key);
@@ -115,8 +116,13 @@ describe("hedefle karşılaştırma", () => {
   });
 
   test("toplamdaki ikili sayı artığı tutan hedefi tutmamış göstermez", () => {
-    // 133.1 + 133.2 + 133.7 ikili sayılarla 400'ün kıl payı altında ya da üstünde çıkabilir.
-    const db = logged(...[0.1, 0.7, 0.2, 399].map((magnesium) => ["2026-12-19", { magnesium }] as [string, { magnesium: number }]));
+    // 100 gramda 300 mg, 56 g kabuklu × 0,70 = 117,6 mg; ama ikili sayıyla 117.59999999999998 çıkar.
+    expect((300 * (56 * 0.7)) / 100 + 282.4).toBeLessThan(400);
+    const { db } = openDatabase(":memory:");
+    createFood(db, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { magnesium: 300 } });
+    createEntries(db, claude, {
+      entries: [libraryEntry({ grams: 56, grams_basis: "with_shell" }), freeEntry({ nutrients: { magnesium: 282.4 } })],
+    });
     expect(of(getSummary(db, { date: "2026-12-19" }), "magnesium")).toMatchObject({ total: 400, status: "met" });
   });
 
