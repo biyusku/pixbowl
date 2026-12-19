@@ -36,13 +36,32 @@ test("yanlış kurulum anahtarı reddedilir, doğrusuyla passkey kaydolur", asyn
 
   await page.getByLabel("Kurulum anahtarı").fill(site.setupToken);
   await click("Passkey oluştur");
-  await heading("Oturumun açık");
-  await shot("ana-sayfa");
+  await heading("Bugün");
+});
+
+test("kabuk: sayfalar arasında gezilir, hesap sayfası bağlayıcı adresini gösterir", async () => {
+  const tab = (name: string) => page.getByRole("navigation").getByRole("link", { name });
+  expect(await tab("Bugün").getAttribute("aria-current")).toBe("page");
+  await tab("Hesap").click();
+  await heading("Hesap");
+  expect(new URL(page.url()).pathname).toBe("/hesap");
+  expect(await tab("Hesap").getAttribute("aria-current")).toBe("page");
+  expect(await page.locator("main").innerText()).toContain(`${appUrl}/mcp`);
+  await page.goBack();
+  await heading("Bugün");
+  await page.goto(`${appUrl}/hesap`);
+  await heading("Hesap");
+  await shot("hesap");
 });
 
 test("sunucu SETUP_TOKEN olmadan yeniden başlayınca kayıt kapanır, passkey çalışmaya devam eder", async () => {
   await click("Çıkış yap");
   await heading("Giriş yap");
+  for (const path of ["/", "/hesap"]) {
+    await page.goto(`${appUrl}${path}`);
+    await heading("Giriş yap");
+    expect(new URL(page.url()).pathname).toBe("/giris");
+  }
   expect(await site.stopServer()).toBe(0);
   await site.startServer();
 
@@ -51,7 +70,7 @@ test("sunucu SETUP_TOKEN olmadan yeniden başlayınca kayıt kapanır, passkey �
   await page.goto(`${appUrl}/giris`);
   await shot("giris");
   await click("Passkey ile giriş yap");
-  await heading("Oturumun açık");
+  await heading("Bugün");
 });
 
 test.each([

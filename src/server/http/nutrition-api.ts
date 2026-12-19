@@ -36,6 +36,13 @@ function writeContext(c: Context): WriteContext {
   return { actor: "manual", ...parseInput(strictObject({ client_request_id: clientRequestId }), { client_request_id }) };
 }
 
+/** Kaydın zamanı tarayıcının saatinden değil sunucununkinden çıksın diye sunucunun şu anı da gider. */
+function readMeta(db: Db) {
+  const now = new Date();
+  return { ...getMeta(db, now), now: now.toISOString() };
+}
+export type MetaResponse = ReturnType<typeof readMeta>;
+
 const READS = new Set(["GET", "HEAD"]);
 
 /**
@@ -60,11 +67,7 @@ export function createNutritionApi({ auth, config, db }: { auth: Auth; config: C
     await next();
   });
 
-  api.get("/meta", (c) => {
-    const now = new Date();
-    // Kaydın zamanı tarayıcının saatinden değil sunucununkinden çıksın diye o an da gider.
-    return c.json({ ...getMeta(db, now), now: now.toISOString() });
-  });
+  api.get("/meta", (c) => c.json(readMeta(db)));
 
   api.get("/summary", (c) => c.json(getSummary(db, c.req.query())));
 

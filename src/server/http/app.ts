@@ -12,6 +12,7 @@ import type { Db } from "../db/client.ts";
 import { createMcpEndpoint, type RegisterTools } from "../mcp/handler.ts";
 import { unexpectedError } from "../unexpected-error.ts";
 import { createNutritionApi } from "./nutrition-api.ts";
+import { PAGES } from "./pages.ts";
 
 export type AppDeps = {
   config: Config;
@@ -22,8 +23,6 @@ export type AppDeps = {
   /** Yalnızca testler değiştirir; verilmezse gerçek araçlar eklenir. */
   registerTools?: RegisterTools;
 };
-
-const PAGES = ["/", "/kurulum", "/giris", "/onay", "/hata"];
 
 export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps) {
   const app = new Hono();
