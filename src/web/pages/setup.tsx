@@ -1,6 +1,6 @@
 import { type SubmitEvent, useEffect, useState } from "react";
 import { createSetupClient } from "../auth-client.ts";
-import { Button, ErrorText, linkClass, Page } from "../ui.tsx";
+import { Button, ErrorText, inputClass, linkClass, Page } from "../ui.tsx";
 
 export function Setup() {
   const [open, setOpen] = useState<boolean>();
@@ -57,9 +57,9 @@ export function Setup() {
             type="password"
             required
             autoComplete="off"
-            className="min-h-12 rounded-xl border border-stone-300 bg-white px-4 text-base font-normal outline-offset-2 focus-visible:outline-2 focus-visible:outline-emerald-600 dark:border-stone-700 dark:bg-stone-900"
+            className={inputClass}
           />
-          <span className="text-sm font-normal text-stone-600 dark:text-stone-400">
+          <span className="text-sm font-normal text-muted">
             Sunucudaki <code>SETUP_TOKEN</code> değişkeninin değeri.
           </span>
         </label>

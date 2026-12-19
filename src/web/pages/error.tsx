@@ -7,7 +7,7 @@ export function ErrorPage() {
     <Page title="Bir şeyler ters gitti">
       <p>İşlem tamamlanamadı. Uygulamadan yeniden bağlanmayı dene.</p>
       {code && /^[a-z_]{1,64}$/i.test(code) && (
-        <p className="text-sm text-stone-600 dark:text-stone-400">
+        <p className="text-sm text-muted">
           Hata kodu: <code>{code}</code>
         </p>
       )}

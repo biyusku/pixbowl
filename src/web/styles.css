@@ -1,5 +1,91 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+/* Renk adları görevi söyler; koyu tema aynı adlara başka değer verir. Tailwind'in kendi renkleri kapalıdır. */
+@theme inline {
+  --color-*: initial;
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-leaf: var(--leaf);
+  --color-leaf-press: var(--leaf-press);
+  --color-on-leaf: var(--on-leaf);
+  --color-link: var(--link);
+  --color-track: var(--track);
+  --color-rest: var(--rest);
+  --color-low: var(--low);
+  --color-low-track: var(--low-track);
+  --color-low-fill: var(--low-fill);
+  --color-met: var(--met);
+  --color-met-track: var(--met-track);
+  --color-over: var(--over);
+  --color-over-track: var(--over-track);
+  --color-over-fill: var(--over-fill);
+  --color-over-ink: var(--over-ink);
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+}
+
+/*
+ * Durum renkleri (low, met, over) renk körlüğü benzetiminde de ayrılır; iki tema için ayrı ayrı seçildi
+ * ve denetlendi. Yine de durum hiçbir yerde yalnızca renkle söylenmez.
+ */
+:root {
+  color-scheme: light dark;
+  --paper: #f2f5f0;
+  --card: #ffffff;
+  --line: #d5ddd3;
+  --ink: #16201a;
+  --muted: #56635a;
+  --leaf: #0b6b54;
+  --leaf-press: #095442;
+  --on-leaf: #ffffff;
+  --link: #0b6b54;
+  --track: #dfe6dd;
+  --rest: #7c8c81;
+  --low: #c08400;
+  --low-track: #faf0d8;
+  --low-fill: #f0d9a3;
+  --met: #0f8b6d;
+  --met-track: #cfe8df;
+  --over: #9c0f4e;
+  --over-track: #f7e3eb;
+  --over-fill: #ebc3d3;
+  --over-ink: #9c0f4e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #18201b;
+    --card: #222c25;
+    --line: #37443b;
+    --ink: #eef3ee;
+    --muted: #a3b1a7;
+    --leaf: #5cc9ad;
+    --leaf-press: #7ad6be;
+    --on-leaf: #08221a;
+    --link: #6fd3b9;
+    --track: #37443b;
+    --rest: #84958a;
+    --low: #c48e1f;
+    --low-track: #342c18;
+    --low-fill: #5a4415;
+    --met: #3db397;
+    --met-track: #24483e;
+    --over: #c93a75;
+    --over-track: #40202e;
+    --over-fill: #6e2445;
+    --over-ink: #f2a3c1;
+  }
+}
 
 body {
-  @apply bg-stone-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100;
+  @apply bg-paper text-ink antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0s !important;
+  }
 }

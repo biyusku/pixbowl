@@ -9,7 +9,8 @@ const server = "http://localhost:3001";
 export default defineConfig({
   root: "src/web",
   plugins: [react(), tailwindcss()],
-  build: { outDir: "../../dist/web", emptyOutDir: true },
+  // Küçük dosyalar data: adresi olarak gömülürse içerik güvenliği politikası yazı tipini engeller.
+  build: { outDir: "../../dist/web", emptyOutDir: true, assetsInlineLimit: 0 },
   server: {
     port: 3000,
     strictPort: true,

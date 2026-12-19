@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ConsentRequest } from "../../server/auth/consent.ts";
 import { authClient } from "../auth-client.ts";
-import { Button, ErrorText, linkClass, Page } from "../ui.tsx";
+import { Button, cardClass, ErrorText, linkClass, Page } from "../ui.tsx";
 
 const SCOPE_LABELS: Record<string, string> = {
   "nutrition:read": "Beslenme kayıtlarını okuma",
@@ -55,28 +55,28 @@ export function Consent() {
 
   return (
     <Page title="Erişim izni isteniyor">
-      <dl className="divide-y divide-stone-200 rounded-2xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
+      <dl className={`divide-y divide-line ${cardClass}`}>
         <div className="p-4">
-          <dt className="text-sm text-stone-600 dark:text-stone-400">İsteyen uygulama</dt>
+          <dt className="text-sm text-muted">İsteyen uygulama</dt>
           <dd className="text-lg font-semibold break-all">{request.clientHost ?? "Bilinmiyor"}</dd>
           {request.clientName && (
-            <dd className="text-sm text-stone-600 dark:text-stone-400">
+            <dd className="text-sm text-muted">
               Kendini “{request.clientName}” olarak tanıtıyor
             </dd>
           )}
         </div>
         <div className="p-4">
-          <dt className="text-sm text-stone-600 dark:text-stone-400">İzin verirsen erişim şu adrese gönderilir</dt>
+          <dt className="text-sm text-muted">İzin verirsen erişim şu adrese gönderilir</dt>
           <dd className="text-lg font-semibold break-all">{request.redirectHost}</dd>
         </div>
         <div className="p-4">
-          <dt className="text-sm text-stone-600 dark:text-stone-400">İstenen izinler</dt>
+          <dt className="text-sm text-muted">İstenen izinler</dt>
           <dd>
             <ul className="mt-2 flex flex-col gap-3">
               {request.scopes.map((scope) => (
                 <li key={scope}>
                   <span className="block font-medium">{SCOPE_LABELS[scope] ?? "Tanınmayan izin"}</span>
-                  <code className="text-sm text-stone-600 dark:text-stone-400">{scope}</code>
+                  <code className="text-sm text-muted">{scope}</code>
                 </li>
               ))}
             </ul>
