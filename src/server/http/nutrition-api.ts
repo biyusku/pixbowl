@@ -4,6 +4,7 @@ import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import { createEntries, deleteEntry, listEntries, restoreEntry, updateEntry } from "../services/entries.ts";
 import { type ErrorCode, problem, ServiceError } from "../services/errors.ts";
+import { searchFoods } from "../services/foods.ts";
 import { parseInput, strictObject } from "../services/input.ts";
 import { getMeta } from "../services/meta.ts";
 import { getSummary } from "../services/summary.ts";
@@ -77,6 +78,7 @@ export function createNutritionApi({ auth, config, db }: { auth: Auth; config: C
   api.post("/entries/:id/restore", (c) =>
     c.json(restoreEntry(db, writeContext(c), { id: toNumber(c.req.param("id")) })),
   );
+  api.get("/foods", (c) => c.json(searchFoods(db, fromQuery(c))));
 
   api.all("*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));
   api.onError((error, c: Context) => {
