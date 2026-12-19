@@ -8,13 +8,13 @@ import { secureHeaders } from "hono/secure-headers";
 import type { Auth } from "../auth/auth.ts";
 import { readConsentRequest } from "../auth/consent.ts";
 import type { Config } from "../config.ts";
-import type { Sqlite } from "../db/client.ts";
+import type { Db } from "../db/client.ts";
 import { createMcpEndpoint, type RegisterTools } from "../mcp/handler.ts";
 
 export type AppDeps = {
   config: Config;
   auth: Auth;
-  sqlite: Sqlite;
+  db: Db;
   /** Derlenmiş sitenin klasörü. Verilmezse yalnızca API ve MCP sunulur. */
   webRoot?: string;
   /** Yalnızca testler değiştirir; verilmezse gerçek araçlar eklenir. */
@@ -23,7 +23,7 @@ export type AppDeps = {
 
 const PAGES = ["/", "/kurulum", "/giris", "/onay", "/hata"];
 
-export function createApp({ config, auth, sqlite, webRoot, registerTools }: AppDeps) {
+export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps) {
   const app = new Hono();
 
   app.use(async (c, next) => {
@@ -52,11 +52,11 @@ export function createApp({ config, auth, sqlite, webRoot, registerTools }: AppD
   app.use(bodyLimit({ maxSize: 1024 * 1024 }));
 
   app.get("/health", (c) => {
-    sqlite.prepare("select 1").get();
+    db.$client.prepare("select 1").get();
     return c.json({ status: "ok" });
   });
 
-  const mcp = createMcpEndpoint(auth, config, registerTools);
+  const mcp = createMcpEndpoint(auth, config, db, registerTools);
   app.all("/mcp", (c) => mcp(c.req.raw));
 
   app.all("/.well-known/*", (c) => auth.handler(c.req.raw));

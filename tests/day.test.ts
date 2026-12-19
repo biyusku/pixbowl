@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { dayOf } from "../src/server/services/day.ts";
 
-const istanbul = { timeZone: "Europe/Istanbul", dayStart: "04:00" };
+const istanbul = { time_zone: "Europe/Istanbul", day_start: "04:00" };
 // İstanbul yıl boyunca UTC+3.
 const at = (local: string) => new Date(`${local}+03:00`);
 
@@ -24,23 +24,23 @@ describe("dayOf", () => {
 
   test("gün sınırı değişince sonuç da değişir", () => {
     const instant = at("2026-12-19T03:30:00");
-    expect(dayOf(instant, { ...istanbul, dayStart: "03:00" })).toBe("2026-12-19");
-    expect(dayOf(instant, { ...istanbul, dayStart: "03:31" })).toBe("2026-12-18");
-    expect(dayOf(at("2026-12-19T00:00:00"), { ...istanbul, dayStart: "00:00" })).toBe("2026-12-19");
+    expect(dayOf(instant, { ...istanbul, day_start: "03:00" })).toBe("2026-12-19");
+    expect(dayOf(instant, { ...istanbul, day_start: "03:31" })).toBe("2026-12-18");
+    expect(dayOf(at("2026-12-19T00:00:00"), { ...istanbul, day_start: "00:00" })).toBe("2026-12-19");
   });
 
   test("saat dilimi değişince sonuç da değişir", () => {
-    expect(dayOf(at("2026-12-19T04:30:00"), { ...istanbul, timeZone: "America/New_York" })).toBe("2026-12-18");
+    expect(dayOf(at("2026-12-19T04:30:00"), { ...istanbul, time_zone: "America/New_York" })).toBe("2026-12-18");
   });
 
   test("yaz saatine geçilen gecede duvar saatine bakar", () => {
     // Berlin 2026-03-29'da 02:00'den 03:00'e atlar; 04:30 yereli 02:30 UTC'dir.
-    const berlin = { timeZone: "Europe/Berlin", dayStart: "04:00" };
+    const berlin = { time_zone: "Europe/Berlin", day_start: "04:00" };
     expect(dayOf(new Date("2026-03-29T02:30:00Z"), berlin)).toBe("2026-03-29");
     expect(dayOf(new Date("2026-03-29T01:30:00Z"), berlin)).toBe("2026-03-28");
   });
 
-  test.each(["4:00", "24:00", "04:60", ""])("geçersiz gün sınırını reddeder: %j", (dayStart) => {
-    expect(() => dayOf(new Date(), { ...istanbul, dayStart })).toThrow("Gün sınırı");
+  test.each(["4:00", "24:00", "04:60", ""])("geçersiz gün sınırını reddeder: %j", (day_start) => {
+    expect(() => dayOf(new Date(), { ...istanbul, day_start })).toThrow("Gün sınırı");
   });
 });

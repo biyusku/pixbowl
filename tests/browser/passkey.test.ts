@@ -150,7 +150,7 @@ test.each([
   const client = new Client({ name, version: "1.0.0" });
   await client.connect(new StreamableHTTPClientTransport(mcpUrl, { authProvider }));
   const { structuredContent } = await client.callTool({ name: "get_meta", arguments: {} });
-  expect(structuredContent).toMatchObject({ timeZone: "Europe/Istanbul", dayStart: "04:00" });
+  expect(structuredContent).toMatchObject({ time_zone: "Europe/Istanbul", day_start: "04:00" });
   await client.close();
 });
 

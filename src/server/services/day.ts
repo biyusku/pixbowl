@@ -1,8 +1,8 @@
 export type DaySettings = {
   /** IANA saat dilimi, örnek: Europe/Istanbul */
-  timeZone: string;
+  time_zone: string;
   /** Günün başladığı yerel saat, "SS:DD". Bundan önceki saatler önceki güne aittir. */
-  dayStart: string;
+  day_start: string;
 };
 
 /**
@@ -12,13 +12,13 @@ export type DaySettings = {
  * Sınır yerel duvar saatiyle karşılaştırılır. "Şu andan 4 saat çıkar" yöntemi, yaz saatine
  * geçilen gecelerde yanlış günü verirdi.
  */
-export function dayOf(instant: Date, { timeZone, dayStart }: DaySettings): string {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(dayStart);
-  if (!match) throw new Error(`Gün sınırı "SS:DD" biçiminde olmalı, gelen: ${dayStart}`);
+export function dayOf(instant: Date, { time_zone, day_start }: DaySettings): string {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(day_start);
+  if (!match) throw new Error(`Gün sınırı "SS:DD" biçiminde olmalı, gelen: ${day_start}`);
   const boundary = Number(match[1]) * 60 + Number(match[2]);
 
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
+    timeZone: time_zone,
     calendar: "gregory",
     numberingSystem: "latn",
     hourCycle: "h23",

@@ -75,7 +75,7 @@ describe("akış", () => {
     expect(tokens.scope.split(" ").sort()).toEqual(["nutrition:read", "nutrition:write", "offline_access"]);
     const response = await callTool(app, tokens.access_token, "get_meta");
     expect(response.status).toBe(200);
-    expect(await response.text()).toContain('"timeZone":"Europe/Istanbul"');
+    expect(await response.text()).toContain('"time_zone":"Europe/Istanbul"');
   });
 
   test("yenileme belirteci döndürülür, eskisi reddedilir ve bütün aile iptal olur", async () => {

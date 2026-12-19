@@ -37,10 +37,14 @@ describe("resmî MCP istemcisi", () => {
     expect(tools.map((tool) => tool.name)).toEqual(["get_meta"]);
     expect(tools[0]?.annotations?.readOnlyHint).toBe(true);
     expect((await client.callTool({ name: "get_meta", arguments: {} })).structuredContent).toEqual({
-      timeZone: "Europe/Istanbul",
-      dayStart: "04:00",
+      time_zone: "Europe/Istanbul",
+      day_start: "04:00",
       today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-      schemaVersion: 1,
+      nutrients: expect.arrayContaining([
+        { key: "energy", name: "Kalori", unit: "kcal", group: "macro" },
+        { key: "sodium", name: "Sodyum", unit: "mg", group: "mineral" },
+      ]),
+      schema_version: 2,
     });
     await client.close();
   });
@@ -52,8 +56,8 @@ describe("kapsam denetimi", () => {
   beforeAll(async () => {
     // Parça 1'de yazma aracı yok; gerçek araçların eklendiği yoldan bir deneme aracı eklenir.
     app = await startApp({
-      registerTools: (server) => {
-        registerTools(server);
+      registerTools: (server, db) => {
+        registerTools(server, db);
         addTool(server, "test_write", {
           scope: "nutrition:write",
           title: "Deneme",

@@ -1,22 +1,33 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
+import type { Db } from "../db/client.ts";
+import { NUTRIENT_GROUPS } from "../db/nutrition-schema.ts";
 import { getMeta } from "../services/meta.ts";
 import { addTool } from "./tool.ts";
 
-export function registerTools(server: McpServer) {
+export function registerTools(server: McpServer, db: Db) {
   addTool(server, "get_meta", {
     scope: "nutrition:read",
     title: "Sistem bilgisi",
     description:
-      "Saat dilimini, günün başladığı saati, sunucuya göre bugünün tarihini ve şema sürümünü verir. " +
+      "Saat dilimini, günün başladığı saati, sunucuya göre bugünün tarihini ve takip edilen besinleri " +
+      "birimleriyle verir. Besin miktarları her yerde buradaki anahtar ve birimle yazılır. " +
       "Tarih içeren bir işlemden önce çağır: gece yarısı ile gün sınırı arasındaki saatler önceki güne aittir.",
     input: z.object({}),
     output: z.object({
-      timeZone: z.string().describe("IANA saat dilimi"),
-      dayStart: z.string().describe("Günün başladığı yerel saat, SS:DD"),
+      time_zone: z.string().describe("IANA saat dilimi"),
+      day_start: z.string().describe("Günün başladığı yerel saat, SS:DD"),
       today: z.string().describe("Gün sınırına göre bugünün tarihi, YYYY-AA-GG"),
-      schemaVersion: z.number().int().describe("Araçların döndürdüğü veri biçiminin sürümü"),
+      nutrients: z.array(
+        z.object({
+          key: z.string().describe("Besinin anahtarı"),
+          name: z.string().describe("Türkçe adı"),
+          unit: z.string().describe("Besinin tek birimi"),
+          group: z.enum(NUTRIENT_GROUPS),
+        }),
+      ),
+      schema_version: z.number().int().describe("Araçların döndürdüğü veri biçiminin sürümü"),
     }),
-    run: () => getMeta(new Date()),
+    run: () => getMeta(db, new Date()),
   });
 }

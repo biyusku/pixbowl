@@ -1,5 +1,5 @@
 import type { Db } from "./client.ts";
-import { nutrients } from "./nutrition-schema.ts";
+import { nutrients, profile } from "./nutrition-schema.ts";
 
 type SeedNutrient = Pick<typeof nutrients.$inferInsert, "key" | "name" | "unit" | "group">;
 
@@ -36,6 +36,10 @@ export function seedDatabase(db: Db) {
   db.transaction((tx) => {
     tx.insert(nutrients)
       .values(SEED_NUTRIENTS.map((nutrient, index) => ({ ...nutrient, sort_order: (index + 1) * 10 })))
+      .onConflictDoNothing()
+      .run();
+    tx.insert(profile)
+      .values({ id: 1, time_zone: "Europe/Istanbul", day_start: "04:00" })
       .onConflictDoNothing()
       .run();
   });

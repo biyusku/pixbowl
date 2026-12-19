@@ -7,10 +7,11 @@ import {
 } from "@modelcontextprotocol/server";
 import type { Auth } from "../auth/auth.ts";
 import type { Config } from "../config.ts";
+import type { Db } from "../db/client.ts";
 import { NUTRITION_SCOPES } from "../scopes.ts";
 import { registerTools } from "./tools.ts";
 
-export type RegisterTools = (server: McpServer) => void;
+export type RegisterTools = (server: McpServer, db: Db) => void;
 
 /** Hangi istemcinin hangi protokolle ne çağırdığını yazar. Araç girdileri kişisel veridir, yazılmaz. */
 async function logCall(request: Request, clientId: string) {
@@ -33,13 +34,14 @@ async function logCall(request: Request, clientId: string) {
 export function createMcpEndpoint(
   auth: Auth,
   config: Config,
+  db: Db,
   register: RegisterTools = registerTools,
 ): (request: Request) => Promise<Response> {
   // `legacy` verilmedi: varsayılan değer 2025 protokolünü kullanan istemcileri de (yine oturumsuz)
   // kabul eder. Better Auth örneğindeki `legacy: "reject"` claude.ai'yi dışarıda bırakabilir.
   const handler = createMcpHandler(() => {
     const server = new McpServer({ name: "beslenme", version: "0.1.0" });
-    register(server);
+    register(server, db);
     return server;
   });
 

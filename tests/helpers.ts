@@ -58,7 +58,7 @@ export async function startApp({ setupToken, registerTools }: Options = {}) {
     },
   });
   await auth.$context;
-  const app = createApp({ config, auth, sqlite, registerTools });
+  const app = createApp({ config, auth, db, registerTools });
   const fetchApp = async (url: string | URL, init?: RequestInit) =>
     app.fetch(new Request(new URL(url, APP_URL), init));
 

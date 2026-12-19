@@ -12,7 +12,7 @@ const auth = createAuth({ config, db });
 await auth.$context;
 
 const webRoot = fileURLToPath(new URL("../../dist/web", import.meta.url));
-const app = createApp({ config, auth, sqlite, webRoot });
+const app = createApp({ config, auth, db, webRoot });
 
 const server = serve({ fetch: app.fetch, port: config.port }, ({ port }) => {
   console.log(JSON.stringify({ event: "start", port, appUrl: config.appUrl, setupOpen: config.setupToken !== undefined }));
