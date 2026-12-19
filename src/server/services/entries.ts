@@ -1,15 +1,16 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import * as z from "zod";
 import type { Db, Reader } from "../db/client.ts";
 import { CONFIDENCES, entries, entryNutrients, GRAMS_BASES, MEALS, SOURCES } from "../db/nutrition-schema.ts";
 import { type DaySettings, dayOf } from "./day.ts";
 import { notFound, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
-import { notEmpty, oneOf, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
+import { isoDate, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
 import { knownValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
 import { nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
 import { roundAmount } from "./round.ts";
+import { matchesWords, normalizeText } from "./text.ts";
 import { getSummary, type Summary } from "./summary.ts";
 import { type WriteContext, write } from "./write.ts";
 
@@ -336,4 +337,48 @@ export function restoreEntry(db: Db, context: WriteContext, input: z.input<typeo
     record({ entity: "entry", entity_id: String(id), action: "restore", before, after });
     return { entry: roundEntry(after), warnings: [], day_summaries: summarizeDays(tx, [after.day]) };
   });
+}
+
+export const listEntriesInput = strictObject({
+  date_from: isoDate.optional().describe("İlk gün, dahil"),
+  date_to: isoDate.optional().describe("Son gün, dahil"),
+  meal: oneOf(MEALS).optional(),
+  query: z.string("metin olmalı").optional().describe("Ad, miktar metni ya da notta aranır"),
+  include_deleted: z.boolean("true ya da false olmalı").default(false),
+  limit: pageLimit,
+  offset: pageOffset,
+}).refine(({ date_from, date_to }) => !date_from || !date_to || date_from <= date_to, {
+  path: ["date_to"],
+  message: "date_from ile aynı ya da sonraki bir gün olmalı",
+});
+
+/** Kayıtlar, en yeni gün başta; gün içinde yenme sırasıyla, saati bilinmeyenler sonda. */
+export function listEntries(
+  db: Reader,
+  input: z.input<typeof listEntriesInput> = {},
+): { entries: Entry[]; total: number } {
+  const { date_from, date_to, meal, query, include_deleted, limit, offset } = parseInput(listEntriesInput, input);
+  const wanted = query === undefined ? undefined : normalizeText(query);
+  if (wanted === "") return { entries: [], total: 0 };
+
+  const ids = db
+    .select({ id: entries.id, name: entries.name, quantity_text: entries.quantity_text, note: entries.note })
+    .from(entries)
+    .where(
+      and(
+        date_from === undefined ? undefined : gte(entries.day, date_from),
+        date_to === undefined ? undefined : lte(entries.day, date_to),
+        meal && eq(entries.meal, meal),
+        include_deleted ? undefined : isNull(entries.deleted_at),
+      ),
+    )
+    // unixepoch saat dilimi farkını hesaba katar; metin olarak sıralamak katmazdı.
+    .orderBy(desc(entries.day), sql`unixepoch(${entries.eaten_at}) asc nulls last`, asc(entries.id))
+    .all()
+    .filter(
+      ({ name, quantity_text, note }) =>
+        wanted === undefined || matchesWords(wanted, normalizeText([name, quantity_text, note].join(" "))),
+    )
+    .map(({ id }) => id);
+  return { entries: readEntries(db, ids.slice(offset, offset + limit)).map(roundEntry), total: ids.length };
 }
