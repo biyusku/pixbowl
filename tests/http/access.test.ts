@@ -60,6 +60,7 @@ test("oturum açık olsa da başka kökenden gelen yazma reddedilir", async () =
     { origin: "https://kotu.example", "sec-fetch-site": "same-origin" },
     { origin: "https://alt.beslenme.test" },
     { origin: "http://beslenme.test" },
+    { origin: `${APP_URL}.kotu.example` },
     { origin: "null" },
     {},
   ]) {
@@ -68,4 +69,10 @@ test("oturum açık olsa da başka kökenden gelen yazma reddedilir", async () =
     expect(await response.json()).toEqual({ code: "forbidden_origin", message: "İstek bu siteden gelmeli." });
   }
   expect((await call("POST", "/api/olmayan")).status).toBe(404);
+});
+
+test.each(ENDPOINTS.filter(([method]) => method !== "GET"))("%s %s başka kökeni reddeder", async (method, path) => {
+  const { call } = await startSite();
+  const { status, data } = await call(method, path, { body: {}, key: "koken-denemesi", headers: { origin: "https://kotu.example" } });
+  expect([status, data.code]).toEqual([403, "forbidden_origin"]);
 });

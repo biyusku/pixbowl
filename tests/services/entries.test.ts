@@ -312,6 +312,8 @@ describe("uyarılar", () => {
 
   test("gramı bilinen kayıt, o gramın taşıyabileceğinden çok kalori içeremez", () => {
     expect(log({ grams: 50, nutrients: { energy: 450 } }, { nutrients: { energy: 2000 } })).toEqual([]);
+    // Gramı yazılmamış kayıtta yoğunluk da bilinmez; yalnızca kalorinin yüksekliği söylenir.
+    expect(log({ nutrients: { energy: 9500 } })).toMatchObject([{ code: "high_energy" }]);
     expect(log({ grams: 50, nutrients: { energy: 451 } })).toEqual([
       {
         code: "unusual_amount",
