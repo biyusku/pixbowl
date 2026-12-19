@@ -1,0 +1,25 @@
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import type { RegisterTools } from "../../src/server/mcp/handler.ts";
+import { MCP_URL, obtainTokens, startApp, type TestApp } from "../helpers.ts";
+
+type ToolResult = { isError: boolean; text: string; data: any };
+
+/** Gerçek uygulamaya, OAuth akışından alınmış belirteçle bağlanan resmî MCP istemcisi. */
+export async function connect(app: TestApp, scope?: string) {
+  const { access_token } = await obtainTokens(app, { scope });
+  const client = new Client({ name: "test", version: "1.0.0" }, { versionNegotiation: { mode: "auto" } });
+  const headers = { authorization: `Bearer ${access_token}` };
+  await client.connect(new StreamableHTTPClientTransport(new URL(MCP_URL), { fetch: app.fetch, requestInit: { headers } }));
+  const call = async (name: string, args: object = {}): Promise<ToolResult> => {
+    const result = await client.callTool({ name, arguments: args as Record<string, unknown> });
+    const [block] = result.content as { type: string; text: string }[];
+    return { isError: result.isError === true, text: block?.text ?? "", data: result.structuredContent };
+  };
+  return { client, call };
+}
+
+/** Uygulama ve bağlı istemci; `registerTools` verilirse gerçek araçların yerine onlar eklenir. */
+export async function startTools(registerTools?: RegisterTools) {
+  const app = await startApp({ registerTools });
+  return { app, db: app.db, ...(await connect(app)) };
+}

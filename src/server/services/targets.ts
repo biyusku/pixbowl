@@ -60,7 +60,7 @@ export function setTargets(
   context: WriteContext,
   input: z.input<typeof setTargetsInput>,
 ): { changed: TargetChange[]; current: TargetList } {
-  const changes = parseInput(setTargetsInput, input, "targets").targets;
+  const changes = parseInput(setTargetsInput, input).targets;
   return write(db, context, "set_targets", input, ({ tx, now, record }) => {
     const checkKey = nutrientKeyChecker(tx);
     const seen = new Set<string>();

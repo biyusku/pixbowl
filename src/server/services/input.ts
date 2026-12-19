@@ -26,6 +26,11 @@ const LAST_DAY = "2099-12-31";
 export const isoDate = z.iso
   .date("YYYY-AA-GG biçiminde gerçek bir tarih olmalı")
   .refine((day) => day >= FIRST_DAY && day <= LAST_DAY, `${FIRST_DAY} ile ${LAST_DAY} arasında bir tarih olmalı`);
+/** Saat dilimi farkı yazılmış zaman. İkincisi saniyesi yazılmamış halidir; duyurulan şemada ikisi tek biçimdir. */
+export const zonedTime = [
+  z.iso.datetime({ offset: true }),
+  z.iso.datetime({ offset: true, precision: -1 }).meta({ format: "date-time" }),
+] as const;
 export const requiredText = (max: number) => {
   const message = `1 ile ${max} karakter arasında metin olmalı`;
   return z.string(message).trim().min(1, message).max(max, message);
@@ -50,19 +55,13 @@ export const pageLimit = z
 
 export const pageOffset = z.int("sıfır ya da pozitif tam sayı olmalı").min(0, "sıfır ya da pozitif tam sayı olmalı").default(0);
 
-/**
- * @param listField Toplu çağrıda kayıtların durduğu alan. Bu alandaki hatalar kaydın sırasını taşır.
- */
-export function parseInput<Schema extends z.ZodType>(
-  schema: Schema,
-  input: unknown,
-  listField?: string,
-): z.output<Schema> {
+/** Girdiyi doğrular. Toplu çağrıda (`entries.1.grams`) hata, alanı kaydın sırasıyla birlikte taşır. */
+export function parseInput<Schema extends z.ZodType>(schema: Schema, input: unknown): z.output<Schema> {
   const result = schema.safeParse(input);
   if (result.success) return result.data;
 
   const toProblem = (path: PropertyKey[], expected: string): Problem => {
-    const inList = path[0] === listField && typeof path[1] === "number" && path.length > 2;
+    const inList = typeof path[1] === "number" && path.length > 2;
     return problem({
       position: inList ? (path[1] as number) + 1 : null,
       field: (inList ? path.slice(2) : path).join(".") || "girdi",

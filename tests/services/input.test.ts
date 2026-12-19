@@ -12,7 +12,7 @@ const item = strictObject({
   tags: z.array(z.string("metin olmalı")).optional(),
 });
 const batch = strictObject({ entries: z.array(item, "liste olmalı") });
-const problems = (input: unknown) => problemsOf(() => parseInput(batch, input, "entries"));
+const problems = (input: unknown) => problemsOf(() => parseInput(batch, input));
 
 test("hata kaydın sırasını, alanını, gelen değeri ve bekleneni taşır", () => {
   expect(problems({ entries: [{ grams: 10 }, { grams: -5 }] })).toEqual([

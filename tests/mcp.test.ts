@@ -62,7 +62,7 @@ describe("kapsam denetimi", () => {
           scope: "nutrition:write",
           title: "Deneme",
           description: "Yalnızca testte vardır",
-          input: z.object({}),
+          input: {},
           output: z.object({ ok: z.boolean() }),
           run: () => {
             writes += 1;

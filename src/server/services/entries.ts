@@ -5,7 +5,7 @@ import { CONFIDENCES, entries, entryNutrients, GRAMS_BASES, MEALS, SOURCES } fro
 import { type DaySettings, dayOf } from "./day.ts";
 import { notFound, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
-import { FIRST_DAY, isoDate, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
+import { FIRST_DAY, isoDate, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, strictObject, zonedTime } from "./input.ts";
 import { knownValues, nutrientValues, scaledValueProblems, unknownKeyProblems } from "./nutrient-values.ts";
 import { nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
@@ -21,8 +21,7 @@ const eatenAt =
   "saat dilimli ISO 8601 zamanı (2026-12-19T13:30:00+03:00) ya da yalnızca gün (2026-12-19) olmalı";
 const entryFields = {
   eaten_at: z.union(
-    // precision -1: saniyesi yazılmamış zaman.
-    [z.iso.datetime({ offset: true }), z.iso.datetime({ offset: true, precision: -1 }), z.iso.date()],
+    [...zonedTime, z.iso.date()],
     eatenAt,
   ),
   meal: oneOf(MEALS),
@@ -198,7 +197,7 @@ export function createEntries(
   context: WriteContext,
   input: z.input<typeof createEntriesInput>,
 ): { entries: Entry[]; warnings: Warning[]; day_summaries: Summary[] } {
-  const list = parseInput(createEntriesInput, input, "entries").entries;
+  const list = parseInput(createEntriesInput, input).entries;
   return write(db, context, "create_entries", input, ({ tx, now, actor, record }) => {
     const settings = getProfile(tx);
     const today = dayOf(now, settings);

@@ -1,40 +1,79 @@
-import { type McpServer, requireScopes } from "@modelcontextprotocol/server";
+import { type CallToolResult, type McpServer, requireScopes } from "@modelcontextprotocol/server";
 import type * as z from "zod";
 import type { NutritionScope } from "../scopes.ts";
+import { type Problem, ServiceError } from "../services/errors.ts";
+import { parseInput, strictObject } from "../services/input.ts";
+import { announced } from "./announce.ts";
 
-type Tool<Input extends z.ZodObject, Output extends z.ZodObject> = {
+type Args<Shape extends z.ZodRawShape> = z.output<z.ZodObject<Shape, z.core.$strict>>;
+
+type Tool<Shape extends z.ZodRawShape, Output extends z.ZodObject> = {
   /** Aracın istediği kapsam. Zorunludur: kapsamını bildirmeyen araç derlenmez. */
   scope: NutritionScope;
   title: string;
   description: string;
-  input: Input;
+  /** Alanlar servis şemasından gelir (`createEntriesInput.shape`), burada yeniden yazılmaz. */
+  input: Shape;
   output: Output;
-  run: (args: z.output<Input>) => z.input<Output> | Promise<z.input<Output>>;
+  run: (args: Args<Shape>) => z.input<Output>;
 };
+
+/** Bir hata yanıtında en çok bu kadar sorun yazılır; hepsi aynı yanlışın tekrarıysa yanıt şişmesin. */
+const MAX_PROBLEMS = 20;
+
+const clip = (text: string, length: number) => (text.length > length ? `${text.slice(0, length)}…` : text);
+
+/** Gelen değer ve alan adı istemciden gelir, boyları sınırsızdır. */
+function shorten({ received, ...problem }: Problem): Problem {
+  const text = JSON.stringify(received) ?? "null";
+  return {
+    ...problem,
+    field: clip(problem.field, 200),
+    received: text.length > 200 ? clip(text, 200) : received,
+    message: clip(problem.message, 1000),
+  };
+}
+
+/** Claude'un okuyup düzeltebileceği araç hatası. Protokol hatası modele ulaşmayabilir, bu ulaşır. */
+function serviceErrorResult({ code, problems }: ServiceError): CallToolResult {
+  const shown = problems.slice(0, MAX_PROBLEMS).map(shorten);
+  const rest = problems.length - shown.length;
+  const lines = [...shown.map((problem) => problem.message), ...(rest > 0 ? [`ve ${rest} sorun daha`] : [])];
+  return {
+    isError: true,
+    content: [{ type: "text", text: lines.join("\n") }],
+    structuredContent: { code, problems: shown, omitted_problems: rest },
+  };
+}
 
 /**
  * Bütün araçlar buradan eklenir; kapsam denetiminin yapıldığı tek yer burasıdır.
  * Kapsam eksikse SDK aracı hiç çalıştırmadan 403 `insufficient_scope` döner.
  */
-export function addTool<Input extends z.ZodObject, Output extends z.ZodObject>(
+export function addTool<Shape extends z.ZodRawShape, Output extends z.ZodObject>(
   server: McpServer,
   name: string,
-  tool: Tool<Input, Output>,
+  tool: Tool<Shape, Output>,
 ) {
+  const input = strictObject(tool.input);
   server.registerTool(
     name,
     {
       title: tool.title,
       description: tool.description,
-      inputSchema: tool.input as z.ZodObject,
+      inputSchema: announced(input),
       outputSchema: tool.output,
       annotations: { readOnlyHint: tool.scope === "nutrition:read", openWorldHint: false },
       scopeChallenge: requireScopes(tool.scope),
     },
-    async (args) => {
-      // SDK girdiyi `tool.input` ile doğrulayıp verir; genel tip bunu kendi başına çıkaramıyor.
-      const result = await tool.run(args as z.output<Input>);
-      return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
+    (args: unknown): CallToolResult => {
+      try {
+        const result = tool.run(parseInput(input, args ?? {}) as Args<Shape>);
+        return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
+      } catch (error) {
+        if (error instanceof ServiceError) return serviceErrorResult(error);
+        throw error;
+      }
     },
   );
 }
