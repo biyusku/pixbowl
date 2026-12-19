@@ -183,3 +183,38 @@ describe("kütüphaneden kayıt", () => {
     expect(countEntries(db)).toBe(0);
   });
 });
+
+describe("kabuklu tartım", () => {
+  const log = (food: object, entry: object) => {
+    const { db } = openDatabase(":memory:");
+    createFood(db, claude, { ...PUMPKIN_SEEDS, ...food });
+    return createEntries(db, claude, { entries: [libraryEntry(entry)] }).entries[0];
+  };
+
+  test("80 g kabuklu, 0,70 oranla 56 g üzerinden hesaplanır; iki gram da saklanır", () => {
+    expect(log({}, { grams: 80, grams_basis: "with_shell" })).toMatchObject({
+      grams: 80,
+      grams_basis: "with_shell",
+      edible_grams: 56,
+      edible_ratio: 0.7,
+      // 100 gramda 574 kcal ve 30 g protein; 56 gramda 321,44 ve 16,8.
+      nutrients: { energy: 321.44, protein: 16.8, magnesium: 308 },
+    });
+  });
+
+  test("80 g iç, oran olsa da 80 g üzerinden hesaplanır", () => {
+    expect(log({}, { grams: 80, grams_basis: "eaten" })).toMatchObject({ edible_grams: 80, nutrients: { protein: 24 } });
+  });
+
+  test("oranı bilinmeyen yiyecekte tahmin yürütülmez", () => {
+    expect(problemsOf(() => log({ edible_ratio: null }, { grams_basis: "with_shell" }))).toMatchObject([
+      { position: 1, field: "grams_basis", expected: expect.stringContaining("edible_ratio") },
+    ]);
+  });
+
+  test("serbest kayıtta kabuklu tartım olmaz", () => {
+    const { db } = openDatabase(":memory:");
+    const entry = freeEntry({ grams: 80, grams_basis: "with_shell" });
+    expect(problemsOf(() => createEntries(db, claude, { entries: [entry] }))[0]?.field).toBe("grams_basis");
+  });
+});

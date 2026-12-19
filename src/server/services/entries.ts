@@ -1,7 +1,7 @@
 import { inArray } from "drizzle-orm";
 import * as z from "zod";
 import type { Db, Reader } from "../db/client.ts";
-import { CONFIDENCES, entries, entryNutrients, MEALS, SOURCES } from "../db/nutrition-schema.ts";
+import { CONFIDENCES, entries, entryNutrients, GRAMS_BASES, MEALS, SOURCES } from "../db/nutrition-schema.ts";
 import { type DaySettings, dayOf } from "./day.ts";
 import { type Problem, problem, ServiceError } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
@@ -25,6 +25,9 @@ const entryFields = {
   meal: oneOf(MEALS),
   food_id: rowId.nullish().describe("Kütüphanedeki yiyecek. Verilirse grams zorunludur, name ve nutrients verilmez"),
   grams: positiveNumber.nullish(),
+  grams_basis: oneOf(GRAMS_BASES)
+    .nullish()
+    .describe("Neyin tartıldığı; verilmezse eaten. with_shell ise sunucu yenebilir oranla çarpar"),
   name: requiredText(200).nullish().describe("Yalnızca serbest kayıtta: nutrients ile birlikte"),
   nutrients: nutrientValues
     .nullish()
@@ -49,6 +52,9 @@ const newEntry = strictObject(entryFields).superRefine((entry, ctx) => {
     if (entry.name == null) reject("name", "nutrients ile birlikte verilmeli");
     if (entry.nutrients == null || knownValues(entry.nutrients).length === 0) {
       reject("nutrients", "en az bir besinin miktarını içermeli");
+    }
+    if (entry.grams_basis === "with_shell") {
+      reject("grams_basis", "serbest kayıtta eaten olmalı, yenebilir oran yalnızca kütüphanede var");
     }
   }
 });
@@ -92,20 +98,24 @@ function roundEntry(entry: Entry): Entry {
   };
 }
 
+type Basis = (typeof GRAMS_BASES)[number];
 type Measured = Pick<
   typeof entries.$inferInsert,
   "name" | "grams" | "grams_basis" | "edible_grams" | "edible_ratio"
 > & { nutrients: [key: string, amount: number][] };
 
+const noEdibleRatio = "eaten olmalı: yiyeceğin yenebilir oranı (edible_ratio) kütüphanede tanımlı değil";
+
 /** Yiyeceğin o andaki değerlerinden kaydın kendi kopyasını çıkarır. */
-function measureFood(food: Food, grams: number): Measured {
+function measureFood(food: Food, grams: number, basis: Basis): Measured {
+  const edible_grams = basis === "with_shell" ? grams * (food.edible_ratio ?? Number.NaN) : grams;
   return {
     name: food.name,
     grams,
-    grams_basis: "eaten",
-    edible_grams: grams,
+    grams_basis: basis,
+    edible_grams,
     edible_ratio: food.edible_ratio,
-    nutrients: Object.entries(food.nutrients_per_100g).map(([key, per100g]) => [key, (per100g * grams) / 100]),
+    nutrients: Object.entries(food.nutrients_per_100g).map(([key, per100g]) => [key, (per100g * edible_grams) / 100]),
   };
 }
 
@@ -137,9 +147,15 @@ export function createEntries(
       problems.push(...unknownKeyProblems(checkKey, entry.nutrients ?? {}, { position, field: "nutrients" }));
       if (entry.food_id == null) return { entry, measured: measureFree(entry) };
       const food = library.get(entry.food_id);
-      if (food) return { entry, measured: measureFood(food, entry.grams ?? 0) };
-      const expected = "kütüphanede var olan bir yiyecek olmalı";
-      problems.push(problem({ position, field: "food_id", received: entry.food_id, expected }));
+      const basis = entry.grams_basis ?? "eaten";
+      if (!food) {
+        const expected = "kütüphanede var olan bir yiyecek olmalı";
+        problems.push(problem({ position, field: "food_id", received: entry.food_id, expected }));
+      } else if (basis === "with_shell" && food.edible_ratio === null) {
+        problems.push(problem({ position, field: "grams_basis", received: basis, expected: noEdibleRatio }));
+      } else {
+        return { entry, measured: measureFood(food, entry.grams ?? 0, basis) };
+      }
       return { entry, measured: measureFree(entry) };
     });
     if (problems.length > 0) throw new ServiceError("invalid_input", problems);
