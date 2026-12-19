@@ -61,7 +61,7 @@ test("Claude'un yazdığı üç kayıt sayfa öne gelince görünür; sayılar �
 });
 
 test("durum yazıyla ve işaretle okunur: aşılan, tutan, eksik; hedefsiz besinin çubuğu yoktur", async () => {
-  claude.addEntries({ ...THREE_ENTRIES[0], name: "Takviye", nutrients: { magnesium: 92, zinc: 5.49, calcium: 500 } } as never);
+  claude.addEntries({ ...THREE_ENTRIES[0], name: "Takviye", nutrients: { magnesium: 92, zinc: 5.49, calcium: 500, fiber: 10 } } as never);
   await open("/");
   const sodium = await nutrient("Sodyum").innerText();
   expect(sodium).toContain("aşıldı");
@@ -75,6 +75,11 @@ test("durum yazıyla ve işaretle okunur: aşılan, tutan, eksik; hedefsiz besin
   }
   expect(await bars("Kalori")).toBe(0);
   expect(await nutrient("Kalori").innerText()).not.toContain("%");
+
+  // Üstteki makrolar da yalnızca çubuğun rengine bırakılmaz.
+  const headline = page.getByRole("region", { name: "Kalori ve makrolar" }).first();
+  expect(await headline.innerText()).toMatch(/Lif\s+en az\s+10 g\s+eksik/);
+  expect(await headline.locator("svg").count()).toBe(1);
 
   expect(await page.getByRole("region", { name: "Aşılan" }).innerText()).toContain("Sodyum");
   expect(await page.getByRole("region", { name: "Eksik" }).innerText()).toMatch(/Çinko/);

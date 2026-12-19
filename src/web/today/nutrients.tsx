@@ -77,6 +77,7 @@ export function Headline({ summary }: { summary: Summary }) {
   const lead = leadOf(summary.nutrients);
   if (!lead) return null;
   const macros = summary.nutrients.filter((nutrient) => nutrient.group === lead.group && nutrient !== lead);
+  const anyPartial = macros.some((nutrient) => isPartial(nutrient, summary));
   return (
     <section aria-label={GROUPS.macro} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
@@ -101,22 +102,28 @@ export function Headline({ summary }: { summary: Summary }) {
         </p>
         <Bar nutrient={lead} />
       </div>
-      <dl className="flex gap-3">
+      <dl className="flex flex-wrap gap-3">
         {macros.map((nutrient) => (
-          <div key={nutrient.key} className="flex min-w-0 flex-1 flex-col gap-1">
-            <dt className="truncate text-sm text-muted [font-stretch:80%]">{nutrient.name}</dt>
+          <div key={nutrient.key} className="flex flex-1 flex-col gap-1 whitespace-nowrap">
+            <dt className="text-sm text-muted [font-stretch:80%]">{nutrient.name}</dt>
             <dd className="flex flex-col gap-1.5 leading-tight">
-              <span className="text-lg font-bold [font-stretch:88%]">
+              {/* "en az" kendi satırında: dar sütunda birimi alt satıra düşürmez, sayılar da aynı hizada kalır. */}
+              <span className="flex flex-col text-lg font-bold [font-stretch:88%]">
+                {anyPartial && (
+                  <span className="min-h-5 text-sm font-normal text-muted">{isPartial(nutrient, summary) && "en az "}</span>
+                )}
                 {nutrient.total === null ? (
                   <span className="text-base font-normal text-muted">veri yok</span>
                 ) : (
-                  <>
-                    {isPartial(nutrient, summary) && <span className="text-sm font-normal text-muted">en az </span>}
-                    {formatAmount(nutrient.total, nutrient.unit)}
-                  </>
+                  <span>{formatAmount(nutrient.total, nutrient.unit)}</span>
                 )}
               </span>
               <Bar nutrient={nutrient} />
+              {nutrient.status && (
+                <span className="text-sm">
+                  <StatusText status={nutrient.status} />
+                </span>
+              )}
             </dd>
           </div>
         ))}

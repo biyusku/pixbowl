@@ -43,9 +43,12 @@ export function NutrientFields({ nutrients, values, onChange, errorAt }: Props) 
   return (
     <>
       {fields(nutrients.filter(isOpen))}
-      <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)} className="rounded-xl border border-line">
-        <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link">
+      <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)} className="group rounded-xl border border-line">
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between px-4 font-semibold -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link">
           Öteki besinler
+          <svg viewBox="0 0 12 12" aria-hidden className="size-3.5 fill-none stroke-current stroke-2 group-open:rotate-180">
+            <path d="m2 4 4 4 4-4" />
+          </svg>
         </summary>
         <div className="flex flex-col gap-5 px-4 pb-4">
           {(Object.keys(GROUPS) as Nutrient["group"][]).map((group) => {
