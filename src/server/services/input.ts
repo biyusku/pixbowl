@@ -38,6 +38,8 @@ export const pageLimit = z
   .max(200, "1 ile 200 arasında tam sayı olmalı")
   .default(50);
 
+export const pageOffset = z.int("sıfır ya da pozitif tam sayı olmalı").min(0, "sıfır ya da pozitif tam sayı olmalı").default(0);
+
 /**
  * @param listField Toplu çağrıda kayıtların durduğu alan. Bu alandaki hatalar kaydın sırasını taşır.
  */

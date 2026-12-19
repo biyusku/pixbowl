@@ -3,10 +3,10 @@ import * as z from "zod";
 import type { Db, Reader } from "../db/client.ts";
 import { foodNutrients, foods, SOURCES } from "../db/nutrition-schema.ts";
 import { notFound, ServiceError, type Warning } from "./errors.ts";
-import { notEmpty, oneOf, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
+import { notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
 import { knownValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
 import { nutrientKeyChecker } from "./nutrients.ts";
-import { normalizeText } from "./text.ts";
+import { matchesWords, normalizeText } from "./text.ts";
 import { type WriteContext, write } from "./write.ts";
 
 export type Food = typeof foods.$inferSelect & { nutrients_per_100g: Record<string, number> };
@@ -125,4 +125,40 @@ export function updateFood(db: Db, context: WriteContext, input: z.input<typeof 
     const renamed = food.name !== before.name || food.brand !== before.brand;
     return { food, warnings: renamed ? duplicateWarnings(tx, food) : [] };
   });
+}
+
+export const searchFoodsInput = strictObject({
+  query: z.string("metin olmalı").optional().describe("Ad, eş ad ya da marka; parçası da yeter. Verilmezse hepsi"),
+  limit: pageLimit,
+  offset: pageOffset,
+});
+
+/**
+ * Yazım farkını hoş görür ama tahmin yürütmez: aranan bütün sözcükler adda, eş adlarda ya da markada
+ * geçmiyorsa sonuç yoktur. Kişisel kütüphane birkaç yüz satır olduğu için eşleşme bellekte yapılır.
+ */
+export function searchFoods(
+  db: Reader,
+  input: z.input<typeof searchFoodsInput> = {},
+): { foods: Food[]; total: number } {
+  const { query, limit, offset } = parseInput(searchFoodsInput, input);
+  const wanted = query === undefined ? undefined : normalizeText(query);
+  if (wanted === "") return { foods: [], total: 0 };
+
+  const matches = db
+    .select({ id: foods.id, name: foods.name, brand: foods.brand, aliases: foods.aliases })
+    .from(foods)
+    .all()
+    .map(({ id, name, brand, aliases }) => {
+      const names = [name, ...aliases].map(normalizeText);
+      return { id, name, names, text: [...names, normalizeText(brand ?? "")].join(" ") };
+    })
+    .filter(({ text }) => wanted === undefined || matchesWords(wanted, text))
+    // Tam eşleşen ad önce gelir, kalanlar alfabetik.
+    .sort((a, b) => {
+      const exact = wanted === undefined ? 0 : Number(b.names.includes(wanted)) - Number(a.names.includes(wanted));
+      return exact || a.name.localeCompare(b.name, "tr") || a.id - b.id;
+    });
+  const page = matches.slice(offset, offset + limit).map(({ id }) => id);
+  return { foods: readFoods(db, page), total: matches.length };
 }

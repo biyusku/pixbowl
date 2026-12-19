@@ -13,3 +13,17 @@ export function normalizeText(text: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
+
+/** Türkçede ünlüyle başlayan ek alınca son ünsüz yumuşar: çekirdek → çekirdeği, yoğurt → yoğurdu. */
+const SOFTENED: Record<string, string> = { k: "g", p: "b", t: "d" };
+
+/**
+ * Aranan her sözcük metnin içinde geçiyor mu? Sözcüğün parçası da yeter.
+ * İkisi de `normalizeText`'ten geçmiş olmalı.
+ */
+export function matchesWords(query: string, text: string): boolean {
+  return query.split(" ").every((word) => {
+    const softened = SOFTENED[word.slice(-1)];
+    return text.includes(word) || (softened !== undefined && word.length > 2 && text.includes(word.slice(0, -1) + softened));
+  });
+}

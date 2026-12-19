@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { openDatabase } from "../../src/server/db/client.ts";
-import { createFood, readFoods, updateFood } from "../../src/server/services/foods.ts";
+import { createFood, readFoods, searchFoods, updateFood } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { errorOf, PUMPKIN_SEEDS, problemsOf } from "./helpers.ts";
 
@@ -103,5 +103,60 @@ describe("yiyecek güncelleme", () => {
     createFood(db, claude, { ...PUMPKIN_SEEDS, name: "Ayçekirdeği" });
     expect(updateFood(db, claude, { id: 2, name: "kabak cekirdegi" }).warnings).toHaveLength(1);
     expect(updateFood(db, claude, { id: 2, verified: true }).warnings).toEqual([]);
+  });
+});
+
+describe("yiyecek arama", () => {
+  const library = () => {
+    const { db } = openDatabase(":memory:");
+    const add = (name: string, over: object = {}) =>
+      createFood(db, claude, { name, source: "label", nutrients_per_100g: { energy: 1 }, ...over });
+    add("Kabak çekirdeği");
+    add("Çilekli IŞIL İçecek", { brand: "Doğanay" });
+    add("Süzme yoğurt", { aliases: ["torba yoğurdu"] });
+    add("Yoğurt");
+    return (query?: string) => searchFoods(db, { query }).foods.map((food) => food.name);
+  };
+  const search = library();
+
+  test.each([
+    ["kabak çekirdeği", "Kabak çekirdeği"],
+    ["kabak cekirdegi", "Kabak çekirdeği"],
+    ["çekirdek", "Kabak çekirdeği"],
+    ["CEKIRDEK", "Kabak çekirdeği"],
+    ["ÇEKİRDEĞİ kabak", "Kabak çekirdeği"],
+    ["kirde", "Kabak çekirdeği"],
+    ["ışıl", "Çilekli IŞIL İçecek"],
+    ["isil", "Çilekli IŞIL İçecek"],
+    ["IŞIL", "Çilekli IŞIL İçecek"],
+    ["içecek", "Çilekli IŞIL İçecek"],
+    ["İÇECEK", "Çilekli IŞIL İçecek"],
+    ["icecek doğanay", "Çilekli IŞIL İçecek"],
+    ["torba", "Süzme yoğurt"],
+  ])("%s", (query, name) => {
+    expect(search(query)).toEqual([name]);
+  });
+
+  test("ayrışık yazılmış Türkçe harfler de eşleşir", () => {
+    expect(search("çekirdeği".normalize("NFD"))).toEqual(["Kabak çekirdeği"]);
+  });
+
+  test.each(["fındık", "kabak tatlısı", "", "  ", "!?"])("eşleşme yoksa boş liste: %j", (query) => {
+    expect(search(query)).toEqual([]);
+  });
+
+  test("tam eşleşen ad önce gelir, metin verilmezse hepsi listelenir", () => {
+    expect(search("yoğurt")).toEqual(["Yoğurt", "Süzme yoğurt"]);
+    expect(search()).toHaveLength(4);
+  });
+
+  test("sayfalanır", () => {
+    const { db } = openDatabase(":memory:");
+    for (const name of ["Elma", "Armut", "Çilek"]) {
+      createFood(db, claude, { name, source: "label", nutrients_per_100g: { energy: 50 } });
+    }
+    const page = searchFoods(db, { limit: 2, offset: 1 });
+    expect(page.total).toBe(3);
+    expect(page.foods.map((food) => food.name)).toEqual(["Çilek", "Elma"]);
   });
 });
