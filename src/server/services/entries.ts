@@ -1,11 +1,11 @@
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import * as z from "zod";
 import type { Db, Reader } from "../db/client.ts";
 import { CONFIDENCES, entries, entryNutrients, GRAMS_BASES, MEALS, SOURCES } from "../db/nutrition-schema.ts";
 import { type DaySettings, dayOf } from "./day.ts";
-import { type Problem, problem, ServiceError, type Warning } from "./errors.ts";
+import { notFound, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
-import { oneOf, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
+import { notEmpty, oneOf, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
 import { knownValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
 import { nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
@@ -65,6 +65,22 @@ const entryCount = "1 ile 100 arasında kayıt içeren liste olmalı";
 export const createEntriesInput = strictObject({
   entries: z.array(newEntry, entryCount).min(1, entryCount).max(100, entryCount),
 });
+
+export const updateEntryInput = strictObject({
+  id: rowId,
+  eaten_at: entryFields.eaten_at.optional(),
+  meal: entryFields.meal.optional(),
+  name: requiredText(200).optional(),
+  grams: positiveNumber.optional(),
+  grams_basis: oneOf(GRAMS_BASES).optional(),
+  nutrients: nutrientValues
+    .optional()
+    .describe("Yalnızca verilen besinler değişir, null o değeri bilinmiyor yapar. grams ile gelirse yeni gramın değerleridir"),
+  quantity_text: entryFields.quantity_text,
+  source: entryFields.source.optional(),
+  confidence: entryFields.confidence.optional(),
+  note: entryFields.note,
+}).refine(({ id: _id, ...patch }) => notEmpty(patch), "id dışında en az bir alan içermeli");
 
 /** Saat verilmediyse kayıt doğrudan o güne aittir; gün sınırı yalnızca saati bilinen kayda uygulanır. */
 function placeInTime(eaten_at: string, settings: DaySettings): { day: string; eaten_at: string | null } {
@@ -219,5 +235,76 @@ export function createEntries(
         created.map((entry) => entry.day),
       ),
     };
+  });
+}
+
+export type EntryResult = { entry: Entry; warnings: Warning[]; day_summaries: Summary[] };
+
+function activeEntry(db: Reader, id: number): Entry {
+  const [entry] = readEntries(db, [id]);
+  if (!entry) throw notFound("kayıt", "id", id);
+  if (entry.deleted_at !== null) {
+    throw new ServiceError("conflict", [
+      problem({ field: "id", received: id, expected: "silinmemiş bir kayıt olmalı; önce geri getirilmeli" }),
+    ]);
+  }
+  return entry;
+}
+
+/**
+ * Yalnızca verilen alanlar değişir. Kütüphane kaydında gram ya da tartım biçimi değişince besinler,
+ * yiyeceğin şimdiki değerlerinden değil kaydın kendi kopyasından, yenen gramın oranıyla hesaplanır.
+ */
+export function updateEntry(db: Db, context: WriteContext, input: z.input<typeof updateEntryInput>): EntryResult {
+  const { id, eaten_at, grams, grams_basis, nutrients = {}, ...fields } = parseInput(updateEntryInput, input);
+  return write(db, context, "update_entry", input, ({ tx, now, record }) => {
+    const before = activeEntry(tx, id);
+    const settings = getProfile(tx);
+    const problems = unknownKeyProblems(nutrientKeyChecker(tx), nutrients, { field: "nutrients" });
+    const fromLibrary = before.food_id !== null;
+    if (grams_basis === "with_shell" && before.edible_ratio === null) {
+      const expected = fromLibrary ? noEdibleRatio : "serbest kayıtta eaten olmalı, yenebilir oran yalnızca kütüphanede var";
+      problems.push(problem({ field: "grams_basis", received: grams_basis, expected }));
+    }
+    if (problems.length > 0) throw new ServiceError("invalid_input", problems);
+
+    const changes: Partial<typeof entries.$inferInsert> = { ...fields };
+    const sameInstant =
+      before.eaten_at !== null && eaten_at?.includes("T") && Date.parse(eaten_at) === Date.parse(before.eaten_at);
+    // Aynı an yeniden gönderilirse gün, o zamanki ayarla belirlenmiş haliyle kalır.
+    if (eaten_at !== undefined && !sameInstant) Object.assign(changes, placeInTime(eaten_at, settings));
+
+    let values = { ...before.nutrients };
+    const measured = grams ?? before.grams;
+    if (measured !== null && (grams !== undefined || grams_basis !== undefined)) {
+      const basis = grams_basis ?? before.grams_basis ?? "eaten";
+      const edible_grams = basis === "with_shell" ? measured * (before.edible_ratio ?? Number.NaN) : measured;
+      Object.assign(changes, { grams: measured, grams_basis: basis, edible_grams });
+      if (fromLibrary && before.edible_grams !== null) {
+        const scale = edible_grams / before.edible_grams;
+        values = Object.fromEntries(Object.entries(values).map(([key, amount]) => [key, amount * scale]));
+      }
+    }
+    for (const [key, amount] of Object.entries(nutrients)) {
+      if (amount === null) delete values[key];
+      else values[key] = amount;
+    }
+
+    if (notEmpty(changes)) tx.update(entries).set(changes).where(eq(entries.id, id)).run();
+    tx.delete(entryNutrients).where(eq(entryNutrients.entry_id, id)).run();
+    for (const [nutrient_key, amount] of Object.entries(values)) {
+      tx.insert(entryNutrients).values({ entry_id: id, nutrient_key, amount }).run();
+    }
+    const after = activeEntry(tx, id);
+    record({ entity: "entry", entity_id: String(id), action: "update", before, after });
+
+    const today = dayOf(now, settings);
+    const known = new Set(entryWarnings(before, today, null).map((warning) => warning.message));
+    const warnings = entryWarnings(after, today, null).filter((warning) => !known.has(warning.message));
+    if (!fromLibrary && after.grams !== before.grams && Object.keys(nutrients).length === 0) {
+      const message = "gram değişti, besinler değişmedi: serbest kaydın değerleri gramdan hesaplanmaz";
+      warnings.push({ code: "nutrients_unchanged", position: null, field: "grams", received: after.grams, message });
+    }
+    return { entry: roundEntry(after), warnings, day_summaries: summarizeDays(tx, [before.day, after.day]) };
   });
 }
