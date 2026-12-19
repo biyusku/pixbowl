@@ -64,3 +64,9 @@ https://claude.ai/customize/connectors sayfasını aç ve özel bağlayıcı (cu
 ### Günlükler
 
 Her istek tek satır JSON'dur. `"event":"mcp"` satırları hangi istemcinin hangi protokol sürümüyle hangi aracı çağırdığını gösterir. Araç girdileri, sorgu bölümleri ve belirteçler yazılmaz.
+
+### Yayından sonra bakılacaklar
+
+- **Günlükte "Rate limiting could not determine a client IP" uyarısı varsa** Railway'den `x-real-ip` başlığı gelmiyor demektir. Hız sınırı o zaman herkes için tek ortak kovaya düşer: bir yabancının denemeleri seni de kilitleyebilir.
+- **claude.ai bağlanamıyorsa** önce `"event":"http"` satırlarında 404 alan `/.well-known` isteklerine bak. Yetkilendirme sunucusu metadata'sı yalnızca `/.well-known/oauth-authorization-server/api/auth` adresindedir, kökteki `/.well-known/oauth-authorization-server` 404 döner.
+- **Aynı durumda `"event":"oauth_client_rejected"` satırı varsa** istemci belgesi `claude.ai` dışında bir alan adından gelmiştir. Alan adı satırda yazar; izin verilen adres `src/server/auth/client-origin.ts` içindedir.
