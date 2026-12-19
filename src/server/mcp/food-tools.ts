@@ -1,9 +1,17 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { Db } from "../db/client.ts";
-import { type Food, searchFoods, searchFoodsInput } from "../services/foods.ts";
+import {
+  createFood,
+  type createFoodInput,
+  type Food,
+  searchFoods,
+  searchFoodsInput,
+  updateFood,
+  updateFoodInput,
+} from "../services/foods.ts";
 import { listNutrients } from "../services/nutrients.ts";
-import { fitPage, macroValues, pageInfo, toMacros, withoutNulls } from "./shape.ts";
+import { fitPage, macroValues, pageInfo, toMacros, toWarnings, withoutNulls, writeResult } from "./shape.ts";
 import { addTool } from "./tool.ts";
 
 const foodFields = z.object({
@@ -66,6 +74,35 @@ next_offset null değilse devamı vardır, offset olarak verilir.`,
         { offset: input.offset, total },
       );
       return { foods: rows, ...page };
+    },
+  });
+
+  addTool(server, "upsert_food", {
+    scope: "nutrition:write",
+    destructive: true,
+    title: "Yiyecek ekle ya da düzelt",
+    description: `Kişisel kütüphaneye yiyecek ekler ya da var olanı düzeltir. Sık yenen, etiketi ya da değerleri bilinen yiyecekler içindir; bir kez yenen için serbest kayıt yeter.
+
+- id yoksa yeni yiyecek eklenir: name, source ve nutrients_per_100g gerekir. Önce search_foods ile bakılır.
+- id varsa o yiyecek güncellenir ve yalnızca verilen alanlar değişir. Besinlerde de yalnızca verilenler değişir, null "bilinmiyor" yapar. aliases bütün olarak yenisiyle değişir. Eski kayıtlar etkilenmez.
+
+nutrients_per_100g 100 GRAM yenebilir kısmın değerleridir, porsiyonun değil: 30 gramlık porsiyonu 150 kcal olan yiyecekte energy 500 yazılır. Birimler get_meta'dadır. Bilinmeyen besin hiç yazılmaz; 0 "bu yiyecekte yok" demektir.
+edible_ratio kabuklu, çekirdekli ya da kemikli tartılan yiyecekte yenen paydır; bilinmiyorsa verilmez.
+
+Yanıt: yiyeceğin son hali. warnings hata değildir, yazma yapılmıştır. duplicate_food aynı ad ve markayla başka bir yiyeceğin kimliğini söyler; kullanıcıya iletilir.`,
+    input: { ...updateFoodInput.shape, id: updateFoodInput.shape.id.optional().describe("Güncellenecek yiyecek. Verilmezse yeni eklenir") },
+    output: z.object({
+      food: foodFields.extend({ nutrients_per_100g: z.record(z.string(), z.number()) }),
+      warnings: writeResult.warnings,
+      omitted_warnings: writeResult.omitted_warnings,
+    }),
+    run: ({ id, ...fields }, context) => {
+      // Yeni yiyecekte zorunlu alanları createFood denetler; eksikse hangisi olduğunu o söyler.
+      const { food, warnings } =
+        id === undefined
+          ? createFood(db, context, fields as z.input<typeof createFoodInput>)
+          : updateFood(db, context, { id, ...fields });
+      return { food: { ...toFoodFields(food), nutrients_per_100g: food.nutrients_per_100g }, ...toWarnings(warnings) };
     },
   });
 }
