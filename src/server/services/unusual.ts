@@ -14,6 +14,8 @@ const TARGET_MULTIPLE = 10;
 const HEAVIEST_G = 1000;
 
 const GRAMS_PER_UNIT: Record<string, number> = { g: 1, mg: 1e-3, mcg: 1e-6 };
+/** En yoğun enerji kaynağı yağdır, gramı 9 kcal. Hiçbir yiyecek bundan fazlasını taşıyamaz. */
+const MAX_KCAL_PER_G = 9;
 
 /**
  * Birimi karıştırılmış gibi duran miktarlar için tek bir uyarı; yoksa boş liste. Eşikler besine göre
@@ -33,14 +35,15 @@ export function unusualAmounts(
     const amount = roundAmount(values[key] ?? 0);
     const weight = amount * (GRAMS_PER_UNIT[unit.split(" ")[0] ?? ""] ?? 0);
     const target = targets.get(key)?.amount;
-    const reason =
-      weight > heaviest
-        ? grams === null
-          ? `${HEAVIEST_G} gramdan ağır`
-          : `${heaviest} g yiyecekten ağır`
-        : target !== undefined && amount > target * TARGET_MULTIPLE
-          ? `günlük hedef ${target} ${unit}`
-          : null;
+    const maxKcal = roundAmount(heaviest * MAX_KCAL_PER_G);
+    let reason: string | null = null;
+    if (unit === "kcal" && grams !== null && amount > maxKcal) {
+      reason = `${heaviest} g yiyecekte en çok ${maxKcal} kcal olabilir`;
+    } else if (weight > heaviest) {
+      reason = grams === null ? `${HEAVIEST_G} gramdan ağır` : `${heaviest} g yiyecekten ağır`;
+    } else if (target !== undefined && amount > target * TARGET_MULTIPLE) {
+      reason = `günlük hedef ${target} ${unit}`;
+    }
     if (reason === null) continue;
     received[key] = amount;
     details.push(`${key} ${amount} ${unit} (${reason})`);

@@ -79,6 +79,21 @@ describe("yiyecek ekleme", () => {
   });
 });
 
+test("100 gramında 900 kcal'den fazlası olan yiyecek yazılır ama uyarı döner", () => {
+  const { db } = openDatabase(":memory:");
+  const add = (energy: number) =>
+    createFood(db, claude, { name: `Yağ ${energy}`, source: "label", nutrients_per_100g: { energy } }).warnings;
+  expect(add(900)).toEqual([]);
+  expect(add(5000)).toMatchObject([
+    {
+      code: "unusual_amount",
+      field: "nutrients_per_100g",
+      received: { energy: 5000 },
+      message: expect.stringContaining("energy 5000 kcal (100 g yiyecekte en çok 900 kcal olabilir)"),
+    },
+  ]);
+});
+
 test("100 gramda olağan dışı miktar yazılır ama uyarı döner, düzeltme dışındaki güncellemede yinelenmez", () => {
   const { db } = openDatabase(":memory:");
   const { warnings } = createFood(db, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { magnesium: 550_000, fat: 101 } });

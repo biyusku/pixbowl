@@ -301,6 +301,21 @@ describe("uyarılar", () => {
     ]);
   });
 
+  test("gramı bilinen kayıt, o gramın taşıyabileceğinden çok kalori içeremez", () => {
+    expect(log({ grams: 50, nutrients: { energy: 450 } }, { nutrients: { energy: 2000 } })).toEqual([]);
+    expect(log({ grams: 50, nutrients: { energy: 451 } })).toEqual([
+      {
+        code: "unusual_amount",
+        position: 1,
+        field: "nutrients",
+        received: { energy: 451 },
+        message:
+          "1. kayıt: olağan dışı miktar, birimi denetlenmeli: " +
+          "energy 451 kcal (50 g yiyecekte en çok 450 kcal olabilir)",
+      },
+    ]);
+  });
+
   test("eşik veriden gelir: sonradan eklenen besinde ve o günün hedefiyle çalışır", () => {
     const { db, sqlite } = openDatabase(":memory:");
     sqlite.exec(`insert into nutrients (key, name, unit, "group") values ('iodine', 'İyot', 'mcg', 'mineral')`);
