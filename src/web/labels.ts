@@ -1,0 +1,28 @@
+import type { Entry, Nutrient, NutrientSummary } from "./api.ts";
+
+/** Sabit seçeneklerin ekrandaki adları ve sırası. Sunucuda yeni bir seçenek eklenirse burası derlenmez. */
+export const MEALS: Record<Entry["meal"], string> = {
+  breakfast: "Kahvaltı",
+  lunch: "Öğle",
+  dinner: "Akşam",
+  snack: "Ara öğün",
+  supplement: "Takviye",
+};
+
+export const GROUPS: Record<Nutrient["group"], string> = {
+  macro: "Kalori ve makrolar",
+  vitamin: "Vitamin",
+  mineral: "Mineral",
+  brain: "Beyin",
+  other: "Diğer",
+};
+
+/** Öne çıkan besin, ilk gruptaki ilk besindir (kalori). Adı koda yazılmaz, sırası veridir. */
+export const leadOf = <T extends Pick<Nutrient, "group">>(nutrients: T[]) => nutrients.find(({ group }) => group === "macro");
+
+export const STATUSES: Record<NonNullable<NutrientSummary["status"]>, string | null> = {
+  low: "eksik",
+  neutral: null,
+  met: "tamam",
+  over: "aşıldı",
+};

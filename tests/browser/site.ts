@@ -78,7 +78,17 @@ export async function openSite(options: BrowserContextOptions = {}) {
     },
   });
 
+  /** Sunucuyu kurulum açıkken başlatıp passkey kaydeder; Bugün sayfası oturumla açılır. */
+  async function start(server: { clock?: string } = {}) {
+    await startServer({ ...server, SETUP_TOKEN: setupToken });
+    await page.goto(`${appUrl}/kurulum`);
+    await page.getByLabel("Kurulum anahtarı").fill(setupToken);
+    await page.getByRole("button", { name: "Passkey oluştur" }).click();
+    await page.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
+  }
+
   return {
+    start,
     appUrl,
     databasePath,
     setupToken,

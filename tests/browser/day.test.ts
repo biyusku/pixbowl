@@ -1,0 +1,167 @@
+import { join } from "node:path";
+import type { Page } from "playwright";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { getSummary } from "../../src/server/services/summary.ts";
+import { setTargets } from "../../src/server/services/targets.ts";
+import { THREE_ENTRIES } from "../services/helpers.ts";
+import { asClaude } from "./sample.ts";
+import { openSite, type Site } from "./site.ts";
+
+let site: Site;
+let page: Page;
+let claude: ReturnType<typeof asClaude>;
+
+const text = () => page.locator("main").innerText();
+/** "Bütün besinler" bölümündeki satır. */
+const nutrient = (name: string) =>
+  page.getByRole("region", { name: "Bütün besinler" }).getByRole("listitem", { name, exact: true });
+const bars = (name: string) => nutrient(name).locator("[style*=width]").count();
+const open = async (path: string) => {
+  await page.goto(`${site.appUrl}${path}`);
+  await page.locator("main h1").waitFor();
+};
+
+beforeAll(async () => {
+  site = await openSite();
+  page = site.page;
+  await site.start({ clock: "2026-12-19T12:00:00Z" });
+  claude = asClaude(site.databasePath);
+});
+
+afterAll(async () => {
+  claude?.close();
+  await site?.close();
+});
+
+async function shot(name: string) {
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `${name}.png`), fullPage: true });
+}
+
+test("kaydı olmayan gün bunu söyler, sıfır göstermez", async () => {
+  await page.getByText("Bu günde kayıt yok.").waitFor();
+  expect(await text()).toContain("19 Aralık Cumartesi");
+  expect(await text()).not.toMatch(/\b0\b/);
+});
+
+test("Claude'un yazdığı üç kayıt sayfa öne gelince görünür; sayılar özetle aynıdır", async () => {
+  claude.addEntries(...THREE_ENTRIES);
+  await page.evaluate("dispatchEvent(new Event('focus'))");
+  await page.getByRole("region", { name: "Kayıtlar" }).waitFor();
+  await shot("gun");
+
+  const headline = await page.getByRole("region", { name: "Kalori ve makrolar" }).first().innerText();
+  expect(headline).toContain("1.095");
+  expect(headline).toMatch(/Protein\s+32 g/);
+  expect(await nutrient("Sodyum").innerText()).toContain("2.460 mg");
+
+  const format = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 10 });
+  for (const { name, unit, total } of getSummary(claude.db, { date: "2026-12-19" }).nutrients) {
+    expect(await nutrient(name).innerText()).toContain(total === null ? "veri yok" : `${format.format(total)} ${unit}`);
+  }
+});
+
+test("durum yazıyla ve işaretle okunur: aşılan, tutan, eksik; hedefsiz besinin çubuğu yoktur", async () => {
+  claude.addEntries({ ...THREE_ENTRIES[0], name: "Takviye", nutrients: { magnesium: 92, zinc: 5.49, calcium: 500 } } as never);
+  await open("/");
+  const sodium = await nutrient("Sodyum").innerText();
+  expect(sodium).toContain("aşıldı");
+  expect(sodium).toContain("sınır 2.300 mg");
+  expect(await nutrient("Magnezyum").innerText()).toMatch(/400 mg[\s\S]*%100, hedef 400 mg[\s\S]*tamam/);
+  expect(await nutrient("Çinko").innerText()).toMatch(/%49,9[\s\S]*eksik/);
+  expect(await nutrient("Kalsiyum").innerText()).not.toMatch(/eksik|tamam|aşıldı/);
+  for (const name of ["Sodyum", "Magnezyum", "Çinko"]) {
+    expect(await bars(name)).toBe(1);
+    expect(await nutrient(name).locator("svg").count()).toBe(1);
+  }
+  expect(await bars("Kalori")).toBe(0);
+  expect(await nutrient("Kalori").innerText()).not.toContain("%");
+
+  expect(await page.getByRole("region", { name: "Aşılan" }).innerText()).toContain("Sodyum");
+  expect(await page.getByRole("region", { name: "Eksik" }).innerText()).toMatch(/Çinko/);
+});
+
+test("boş ile sıfır ayrıdır; verisi eksik besin bunu belli eder", async () => {
+  const iron = nutrient("Demir");
+  expect(await iron.innerText()).toContain("veri yok");
+  expect(await bars("Demir")).toBe(0);
+  expect(await text()).toMatch(/Veri yok: [^\n]*Demir/);
+
+  const magnesium = await nutrient("Magnezyum").innerText();
+  expect(magnesium).toContain("en az 400 mg");
+  expect(magnesium).toContain("4 kayıttan 2 tanesinde verisi var");
+
+  claude.addEntries({ ...THREE_ENTRIES[0], name: "Su", nutrients: { iron: 0 } } as never);
+  await open("/");
+  expect(await iron.innerText()).toMatch(/en az 0 mg[\s\S]*%0/);
+  expect(await iron.innerText()).not.toContain("veri yok");
+});
+
+test("düşük güvenli kayıt işaretlidir, başlık kalorinin ne kadarının tahmin olduğunu söyler", async () => {
+  const entry = (name: string) => page.getByRole("region", { name: "Kayıtlar" }).getByRole("listitem", { name, exact: true });
+  expect(await entry("Kabak çekirdeği").innerText()).toMatch(/56 g[\s\S]*320 kcal[\s\S]*tahmin/);
+  expect(await entry("Soslu makarna").innerText()).not.toContain("tahmin");
+  expect(await entry("Takviye").innerText()).toContain("veri yok");
+  expect(await page.locator("main header").innerText()).toContain("5 kayıt, kalorinin %29,2 kadarı tahmin");
+});
+
+test("kayıtlar öğünlere göredir, saat profilin saat dilimindedir", async () => {
+  claude.addEntries({ ...THREE_ENTRIES[0], name: "Menemen", meal: "breakfast", eaten_at: "2026-12-19T06:15:00Z" } as never);
+  await open("/");
+  const section = (name: string) => page.getByRole("region", { name: "Kayıtlar" }).getByRole("region", { name });
+  expect(await section("Kahvaltı").innerText()).toMatch(/Menemen\s+09:15/);
+  expect(await section("Öğle").innerText()).toContain("Soslu makarna");
+  expect(await section("Ara öğün").innerText()).toContain("Kabak çekirdeği");
+  expect(await section("Akşam").count()).toBe(0);
+});
+
+test("önceki ve sonraki güne geçilir, bugüne dönülür", async () => {
+  claude.addEntries({ ...THREE_ENTRIES[0], name: "Dünkü çorba", eaten_at: "2026-12-18" } as never);
+  const heading = (name: string) => page.getByRole("heading", { name, level: 1, exact: true }).waitFor();
+  await page.getByRole("link", { name: "Önceki gün" }).click();
+  await heading("18 Aralık Cuma");
+  expect(await text()).toContain("Dünkü çorba");
+  expect(new URL(page.url()).search).toBe("?gun=2026-12-18");
+  await page.reload();
+  await heading("18 Aralık Cuma");
+  await page.getByRole("link", { name: "Sonraki gün" }).click();
+  await heading("Bugün");
+  expect(new URL(page.url()).search).toBe("");
+  await page.getByRole("link", { name: "Sonraki gün" }).click();
+  await heading("20 Aralık Pazar");
+  await page.getByRole("link", { name: "Bugüne dön" }).click();
+  await heading("Bugün");
+  await page.goBack();
+  await heading("20 Aralık Pazar");
+});
+
+test("geçersiz gün ve ulaşılamayan sunucu ne olduğunu söyler, sayfa boş kalmaz", async () => {
+  await open("/?gun=2026-02-30");
+  expect(await text()).toMatch(/Gün açılamadı[\s\S]*2026-02-30/);
+  await page.getByRole("link", { name: "Bugüne dön" }).click();
+  await page.getByRole("region", { name: "Kayıtlar" }).waitFor();
+
+  await page.route("**/api/summary*", (route) => route.abort());
+  await page.evaluate("dispatchEvent(new Event('focus'))");
+  await page.getByText("Tazelenemedi").waitFor();
+  expect(await text()).toContain("Soslu makarna");
+  await page.reload();
+  await page.getByText("Sunucuya ulaşılamadı.").waitFor();
+  await page.unroute("**/api/summary*");
+  await page.getByRole("button", { name: "Yeniden dene" }).click();
+  await page.getByRole("region", { name: "Kayıtlar" }).waitFor();
+});
+
+test("hedefi hiç olmayan kullanıcı toplamları görür, durum ve çubuk görmez", async () => {
+  const keys = getSummary(claude.db).nutrients.map(({ key }) => key);
+  setTargets(claude.db, { actor: "claude" }, {
+    targets: keys.map((nutrient_key) => ({ nutrient_key, amount: null, type: "min" as const, valid_from: "2026-12-18" })),
+  });
+  await open("/?gun=2026-12-18");
+  expect(await nutrient("Sodyum").innerText()).toContain("2.400 mg");
+  expect(await text()).not.toMatch(/eksik|tamam|aşıldı|hedef|sınır|%/i);
+  expect(await page.locator("main [style*=width]").count()).toBe(0);
+});
+
+test("gün sayfasında betik ya da içerik güvenliği hatası çıkmadı", () => {
+  expect(site.pageErrors).toEqual([]);
+});

@@ -1,8 +1,14 @@
 import type { MetaResponse } from "../server/http/nutrition-api.ts";
+import type { listEntries } from "../server/services/entries.ts";
 import type { ErrorCode, Problem } from "../server/services/errors.ts";
+import type { getSummary } from "../server/services/summary.ts";
 
 /** Yanıt tipleri servislerden gelir, burada yeniden yazılmaz: servisteki bir alan değişirse site derlenmez. */
 export type Meta = MetaResponse;
+export type Summary = ReturnType<typeof getSummary>;
+export type NutrientSummary = Summary["nutrients"][number];
+export type Nutrient = Meta["nutrients"][number];
+export type Entry = ReturnType<typeof listEntries>["entries"][number];
 
 /** Başarısız istek. `problems` doluysa iletiler servisindir ve olduğu gibi gösterilir. */
 export class ApiError extends Error {
@@ -44,3 +50,7 @@ async function request<Result>(method: string, path: string, { query, body, key 
 }
 
 export const getMeta = () => request<Meta>("GET", "/meta");
+export const getDaySummary = (date: string) => request<Summary>("GET", "/summary", { query: { period: "day", date } });
+/** Bir yanıta sığan en çok kayıt 200'dür; günün kayıt sayısı özettedir. */
+export const listDay = (date: string) =>
+  request<ReturnType<typeof listEntries>>("GET", "/entries", { query: { date_from: date, date_to: date, limit: "200" } });

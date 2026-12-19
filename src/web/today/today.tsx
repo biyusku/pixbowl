@@ -1,0 +1,139 @@
+import type { ReactNode } from "react";
+import { addDays, formatDay, formatPercent } from "../format.ts";
+import { leadOf } from "../labels.ts";
+import { Link, useAddress } from "../router.tsx";
+import { Shell } from "../shell.tsx";
+import { Button, cardClass, linkClass, titleClass } from "../ui.tsx";
+import { EntryList } from "./entries.tsx";
+import { AllNutrients, Attention, Headline } from "./nutrients.tsx";
+import { type Day, useDay } from "./use-day.ts";
+
+/** Adreste `gun` varsa o gün, yoksa bugün. Gün değişince sayfanın durumu baştan kurulur. */
+export function Today() {
+  const wanted = useAddress().searchParams.get("gun");
+  return <DayPage key={wanted} wanted={wanted} />;
+}
+
+function DayPage({ wanted }: { wanted: string | null }) {
+  const { day, error, reload } = useDay(wanted);
+  const retry = (
+    <Button secondary className="" onClick={reload}>
+      Yeniden dene
+    </Button>
+  );
+
+  if (!day) {
+    return (
+      <Shell>
+        {error ? (
+          <div role="alert" className="flex flex-col items-start gap-4 pt-2">
+            <h1 className={titleClass}>Gün açılamadı</h1>
+            <p>{error.message}</p>
+            <div className="flex items-center gap-4">
+              {retry}
+              {wanted !== null && (
+                <Link href="/" className={linkClass}>
+                  Bugüne dön
+                </Link>
+              )}
+            </div>
+          </div>
+        ) : (
+          <Loading />
+        )}
+      </Shell>
+    );
+  }
+
+  const { summary, entries, meta } = day;
+  const lead = leadOf(summary.nutrients);
+  return (
+    <Shell>
+      <div className="flex flex-col gap-6">
+        <DayHeader day={day} />
+        {error && (
+          <div role="alert" className={`${cardClass} flex items-center justify-between gap-3 p-3`}>
+            <p>Tazelenemedi, görünen veri eski olabilir. {error.message}</p>
+            {retry}
+          </div>
+        )}
+        {summary.entry_count === 0 ? (
+          <p className="py-10 text-lg text-muted">Bu günde kayıt yok. Kayıt eklenince toplamlar ve eksikler burada görünür.</p>
+        ) : (
+          <>
+            <Headline summary={summary} />
+            <Attention summary={summary} />
+            {lead && <EntryList entries={entries} lead={lead} timeZone={meta.time_zone} />}
+            {entries.length < summary.entry_count && (
+              <p className="text-sm text-muted">
+                {summary.entry_count} kaydın ilk {entries.length} tanesi gösteriliyor; toplamlar hepsini kapsar.
+              </p>
+            )}
+            <AllNutrients summary={summary} />
+          </>
+        )}
+      </div>
+    </Shell>
+  );
+}
+
+function DayHeader({ day: { date, meta, summary } }: { day: Day }) {
+  const isToday = date === meta.today;
+  const { percent } = summary.low_confidence_energy;
+  const status = [
+    summary.entry_count > 0 && `${summary.entry_count} kayıt`,
+    percent !== null && percent > 0 && `kalorinin ${formatPercent(percent)} kadarı tahmin`,
+  ].filter(Boolean);
+  return (
+    <header>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h1 className={titleClass}>{isToday ? "Bugün" : formatDay(date, meta.today)}</h1>
+          {isToday ? (
+            <p className="text-muted">{formatDay(date, meta.today)}</p>
+          ) : (
+            <Link href="/" className={linkClass}>
+              Bugüne dön
+            </Link>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <DayLink date={addDays(date, -1)} today={meta.today} label="Önceki gün">
+            <path d="m10 3-5 5 5 5" />
+          </DayLink>
+          <DayLink date={addDays(date, 1)} today={meta.today} label="Sonraki gün">
+            <path d="m6 3 5 5-5 5" />
+          </DayLink>
+        </div>
+      </div>
+      {status.length > 0 && <p className="mt-1">{status.join(", ")}</p>}
+    </header>
+  );
+}
+
+function DayLink({ date, today, label, children }: { date: string; today: string; label: string; children: ReactNode }) {
+  return (
+    <Link
+      href={date === today ? "/" : `/?gun=${date}`}
+      aria-label={label}
+      className="grid size-12 place-items-center rounded-xl border border-line bg-card outline-offset-2 hover:bg-track focus-visible:outline-2 focus-visible:outline-link"
+    >
+      <svg viewBox="0 0 16 16" aria-hidden className="size-5 fill-none stroke-current stroke-2">
+        {children}
+      </svg>
+    </Link>
+  );
+}
+
+function Loading() {
+  return (
+    <div aria-busy="true" className="flex flex-col gap-6 pt-2">
+      <p className="sr-only" role="status">
+        Yükleniyor
+      </p>
+      {["h-9 w-40", "h-16 w-56", "h-28", "h-40"].map((size) => (
+        <div key={size} className={`rounded-xl bg-track ${size}`} />
+      ))}
+    </div>
+  );
+}
