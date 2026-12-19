@@ -1,0 +1,95 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { APIError } from "better-auth/api";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { secureHeaders } from "hono/secure-headers";
+import type { Auth } from "../auth/auth.ts";
+import { readConsentRequest } from "../auth/consent.ts";
+import type { Config } from "../config.ts";
+import type { Sqlite } from "../db/client.ts";
+import { createMcpEndpoint, type RegisterTools } from "../mcp/handler.ts";
+
+export type AppDeps = {
+  config: Config;
+  auth: Auth;
+  sqlite: Sqlite;
+  /** Derlenmiş sitenin klasörü. Verilmezse yalnızca API ve MCP sunulur. */
+  webRoot?: string;
+  /** Yalnızca testler değiştirir; verilmezse gerçek araçlar eklenir. */
+  registerTools?: RegisterTools;
+};
+
+const PAGES = ["/", "/kurulum", "/giris", "/onay", "/hata"];
+
+export function createApp({ config, auth, sqlite, webRoot, registerTools }: AppDeps) {
+  const app = new Hono();
+
+  app.use(async (c, next) => {
+    const start = performance.now();
+    await next();
+    if (c.req.path === "/health") return;
+    // Sorgu bölümü yazılmaz: OAuth adreslerinde yetki kodu ve state taşır.
+    const ms = Math.round(performance.now() - start);
+    console.log(JSON.stringify({ event: "http", method: c.req.method, path: c.req.path, status: c.res.status, ms }));
+  });
+  app.use(
+    secureHeaders({
+      // Onay sayfası başka bir sitenin çerçevesine gömülüp kullanıcıya tıklatılamasın.
+      xFrameOptions: "DENY",
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+      // Geri dönüş adresindeki imzalı sorgu başka siteye sızmasın.
+      referrerPolicy: "no-referrer",
+    }),
+  );
+  app.use(bodyLimit({ maxSize: 1024 * 1024 }));
+
+  app.get("/health", (c) => {
+    sqlite.prepare("select 1").get();
+    return c.json({ status: "ok" });
+  });
+
+  const mcp = createMcpEndpoint(auth, config, registerTools);
+  app.all("/mcp", (c) => mcp(c.req.raw));
+
+  app.all("/.well-known/*", (c) => auth.handler(c.req.raw));
+  app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
+
+  app.get("/api/setup", (c) => c.json({ open: config.setupToken !== undefined }));
+  app.get("/api/consent", async (c) => {
+    const request = await readConsentRequest(auth, new URL(c.req.url).searchParams, c.req.raw.headers);
+    return request ? c.json(request) : c.json({ error: "invalid_request" }, 400);
+  });
+  app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
+
+  if (webRoot) {
+    // Derlenen dosyaların adında içerik özeti var; içerik değişince ad da değişir.
+    app.use(
+      "/assets/*",
+      serveStatic({
+        root: webRoot,
+        onFound: (_path, c) => c.header("Cache-Control", "public, max-age=31536000, immutable"),
+      }),
+    );
+    for (const page of PAGES) {
+      app.get(page, async (c) => {
+        c.header("Cache-Control", "no-cache");
+        return c.html(await readFile(join(webRoot, "index.html"), "utf8"));
+      });
+    }
+  }
+
+  app.onError((error, c) => {
+    if (error instanceof APIError) return c.json({ error: error.message }, error.statusCode as 400);
+    console.error(error);
+    return c.json({ error: "internal_error" }, 500);
+  });
+
+  return app;
+}

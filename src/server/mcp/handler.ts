@@ -1,0 +1,67 @@
+import { requireMcpAuth } from "@better-auth/mcp";
+import {
+  type AuthInfo,
+  createMcpHandler,
+  McpServer,
+  originValidationResponse,
+} from "@modelcontextprotocol/server";
+import type { Auth } from "../auth/auth.ts";
+import type { Config } from "../config.ts";
+import { NUTRITION_SCOPES } from "../scopes.ts";
+import { registerTools } from "./tools.ts";
+
+export type RegisterTools = (server: McpServer) => void;
+
+/** Hangi istemcinin hangi protokolle ne çağırdığını yazar. Araç girdileri kişisel veridir, yazılmaz. */
+async function logCall(request: Request, clientId: string) {
+  const body = (await request
+    .clone()
+    .json()
+    .catch(() => null)) as { method?: string; params?: { name?: string; protocolVersion?: string } } | null;
+  console.log(
+    JSON.stringify({
+      event: "mcp",
+      method: body?.method ?? request.method,
+      tool: body?.method === "tools/call" ? body.params?.name : undefined,
+      protocol: request.headers.get("mcp-protocol-version") ?? body?.params?.protocolVersion,
+      client: clientId,
+      agent: request.headers.get("user-agent"),
+    }),
+  );
+}
+
+export function createMcpEndpoint(
+  auth: Auth,
+  config: Config,
+  register: RegisterTools = registerTools,
+): (request: Request) => Promise<Response> {
+  // `legacy` verilmedi: varsayılan değer 2025 protokolünü kullanan istemcileri de (yine oturumsuz)
+  // kabul eder. Better Auth örneğindeki `legacy: "reject"` claude.ai'yi dışarıda bırakabilir.
+  const handler = createMcpHandler(() => {
+    const server = new McpServer({ name: "beslenme", version: "0.1.0" });
+    register(server);
+    return server;
+  });
+
+  const protectedHandler = requireMcpAuth(
+    auth,
+    async (request, claims) => {
+      const clientId = String(claims.azp ?? claims.client_id ?? "");
+      const authInfo: AuthInfo = {
+        token: request.headers.get("authorization")?.replace(/^\S+\s+/, "") ?? "",
+        clientId,
+        scopes: typeof claims.scope === "string" ? claims.scope.split(" ") : [],
+        expiresAt: claims.exp,
+        resource: new URL(config.mcpUrl),
+      };
+      await logCall(request, clientId);
+      return handler.fetch(request, { authInfo });
+    },
+    { resource: config.mcpUrl, challengeScopes: [...NUTRITION_SCOPES] },
+  );
+
+  // MCP belirtimi tarayıcıdan gelen isteklerde Origin denetimini zorunlu tutar.
+  // Origin göndermeyen istemciler (sunucular, komut satırı araçları) etkilenmez.
+  const allowedOrigins = [config.rpId, "claude.ai", "claude.com"];
+  return async (request) => originValidationResponse(request, allowedOrigins) ?? protectedHandler(request);
+}

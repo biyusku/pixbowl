@@ -1,0 +1,4 @@
+# pnpm kurulum betiklerini varsayılan olarak çalıştırmaz; yerel modül derleyenlere tek tek izin veriyoruz.
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true

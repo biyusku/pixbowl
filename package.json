@@ -1,0 +1,54 @@
+{
+  "name": "follow",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12 <23"
+  },
+  "packageManager": "pnpm@12.8.1",
+  "scripts": {
+    "dev": "pnpm run \"/^dev:.*/\"",
+    "dev:server": "PORT=3001 tsx watch --env-file=.env src/server/main.ts",
+    "dev:web": "vite",
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "start": "node --enable-source-maps dist/server/main.js",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/web/tsconfig.json",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "db:generate": "auth generate --adapter drizzle --dialect sqlite --config scripts/auth-cli.ts --output src/server/db/auth-schema.ts -y && drizzle-kit generate --name"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "^1.7.30",
+    "@better-auth/drizzle-adapter": "1.7.30",
+    "@better-auth/mcp": "^1.7.30",
+    "@better-auth/oauth-provider": "1.7.30",
+    "@better-auth/passkey": "^1.7.30",
+    "@hono/node-server": "^2.1.13",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "better-auth": "^1.7.30",
+    "better-sqlite3": "^13.2.0",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "auth": "1.7.30",
+    "drizzle-kit": "^0.31.11",
+    "playwright": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

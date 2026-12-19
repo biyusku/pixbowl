@@ -1,0 +1,109 @@
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
+import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { mcp } from "@better-auth/mcp";
+import { passkey } from "@better-auth/passkey";
+import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { jwt } from "better-auth/plugins";
+import type { Config } from "../config.ts";
+import * as schema from "../db/auth-schema.ts";
+import type { Db } from "../db/client.ts";
+import { OAUTH_SCOPES } from "../scopes.ts";
+import { isSetupAllowed } from "./setup-token.ts";
+
+/**
+ * Tek kullanıcının kimliği sabittir. Böylece "en fazla bir kullanıcı" kuralını uygulama kodu değil,
+ * veritabanının birincil anahtarı sağlar.
+ */
+export const OWNER_ID = "owner";
+const OWNER_NAME = "Sahip";
+
+const REGISTRATION_PATHS = new Set(["/passkey/generate-register-options", "/passkey/verify-registration"]);
+
+export type AuthDeps = {
+  config: Config;
+  db: Db;
+  /** Yalnızca testler değiştirir: Claude'un istemci belgesi ağa çıkmadan verilebilsin diye. */
+  fetchClientMetadata?: typeof fetchClientMetadataResource;
+};
+
+export function createAuth({ config, db, fetchClientMetadata = fetchClientMetadataResource }: AuthDeps) {
+  const assertSetupAllowed = (headers: Headers | undefined) => {
+    if (!isSetupAllowed(config.setupToken, headers)) {
+      throw new APIError("FORBIDDEN", { message: "Passkey kaydı kapalı ya da kurulum anahtarı yanlış" });
+    }
+  };
+
+  return betterAuth({
+    appName: "Beslenme Takibi",
+    baseURL: config.appUrl,
+    secret: config.secret,
+    database: drizzleAdapter(db, { provider: "sqlite", schema }),
+    // Oturum JWT'leri erişim belirteçleriyle aynı anahtarla imzalanır; bu uç açık kalırsa
+    // oturum JWT'si erişim belirteci yerine kullanılmaya çalışılabilir.
+    disabledPaths: ["/token"],
+    onAPIError: { errorURL: "/hata" },
+    advanced: {
+      // Çerezin güvenliği NODE_ENV'e değil gerçek adrese bağlı olsun.
+      useSecureCookies: config.appUrl.startsWith("https:"),
+      // Railway istemci adresini bu başlıkta verir. X-Forwarded-For'u istemci kendisi de yollayabilir.
+      ipAddress: { ipAddressHeaders: ["x-real-ip"] },
+    },
+    hooks: {
+      // `resolveUser` yalnızca oturum yokken çağrılır. Kural oturum açıkken de geçerli olsun diye
+      // denetim burada, iki kayıt ucunun da önünde yapılır.
+      before: createAuthMiddleware(async (ctx) => {
+        if (REGISTRATION_PATHS.has(ctx.path)) assertSetupAllowed(ctx.headers);
+      }),
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          // Kullanıcı yalnızca aşağıdaki passkey kaydında oluşur, başka hiçbir yoldan oluşamaz.
+          before: async () => false,
+        },
+      },
+    },
+    plugins: [
+      jwt({ disableSettingJwtHeader: true }),
+      mcp({
+        loginPage: "/giris",
+        consentPage: "/onay",
+        resource: config.mcpUrl,
+        scopes: [...OAUTH_SCOPES],
+        grantTypes: ["authorization_code", "refresh_token"],
+        // Eklentinin varsayılanı 30 sn: bu sürede eski yenileme belirteci de geçerli sayılır.
+        // İstemciler gizli anahtarsız olduğu için çalınan bir belirteci durduran başka bir şey yok.
+        refreshTokenReuseInterval: 0,
+        // İstemciler yalnızca CIMD ile tanınır; istemci ve kaynak yönetimi uçları kullanılmıyor.
+        clientPrivileges: async () => false,
+        resourcePrivileges: async () => false,
+      }),
+      cimd({ fetchClientMetadataResource: fetchClientMetadata, metadataProfile: "mcp-2026-07-28" }),
+      passkey({
+        rpID: config.rpId,
+        rpName: "Beslenme Takibi",
+        origin: config.appUrl,
+        authenticatorSelection: { residentKey: "required", userVerification: "required" },
+        registration: {
+          requireSession: false,
+          resolveUser: async ({ ctx }) => {
+            assertSetupAllowed(ctx.headers);
+            return { id: OWNER_ID, name: OWNER_NAME };
+          },
+          // Kullanıcı, passkey doğrulandıktan sonra yazılır: yarım kalan kurulum iz bırakmaz.
+          afterVerification: async () => {
+            db.insert(schema.user)
+              .values({ id: OWNER_ID, name: OWNER_NAME, email: "owner@localhost" })
+              .onConflictDoNothing()
+              .run();
+            return { userId: OWNER_ID };
+          },
+        },
+      }),
+    ],
+  });
+}
+
+export type Auth = ReturnType<typeof createAuth>;
