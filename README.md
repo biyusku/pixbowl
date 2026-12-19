@@ -25,6 +25,7 @@ Site http://localhost:3000 adresinde açılır. İlk passkey için http://localh
 | `pnpm dev` | Sunucu (3001) ve Vite (3000). Tarayıcıda yalnızca 3000 kullanılır |
 | `pnpm test` | Hızlı testler; ağ ve tarayıcı gerekmez |
 | `pnpm test:browser` | Derler, gerçek Chrome'da sanal passkey ile dener. Ağ ve kurulu Chrome gerekir |
+| `pnpm shots` | Derler, örnek veriyle doldurulmuş sayfanın telefon görüntülerini [docs/ekran](docs/ekran) altına yazar. Kurulu Chrome gerekir |
 | `pnpm typecheck` | Sunucu ve site tip denetimi |
 | `pnpm build`, `pnpm start` | Yayındaki hali. `start` ortam değişkenlerini kabuktan alır, `.env` okumaz |
 | `pnpm db:generate <ad>` | Better Auth şemasını yeniden üretir ve `drizzle/` altına göç yazar |

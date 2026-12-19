@@ -16,13 +16,13 @@ async function freePort(): Promise<number> {
 
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 } satisfies BrowserContextOptions;
 
-/** Derlenmiş sunucu, kendi veritabanı ve sanal passkey'i olan gerçek bir tarayıcı. */
-export async function openSite(options: BrowserContextOptions = {}) {
+/** Derlenmiş sunucu, kendi veritabanı ve sanal passkey'i olan gerçek bir tarayıcı. `port` verilmezse boş olan bulunur. */
+export async function openSite(options: BrowserContextOptions = {}, port?: number) {
   const setupToken = randomBytes(32).toString("hex");
   const secret = randomBytes(32).toString("base64");
   const dataDir = mkdtempSync(join(tmpdir(), "beslenme-"));
   const databasePath = join(dataDir, "app.db");
-  const appUrl = `http://localhost:${await freePort()}`;
+  const appUrl = `http://localhost:${port ?? (await freePort())}`;
   const pageErrors: string[] = [];
   let server: ChildProcess | undefined;
 
