@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { setTargets } from "../src/server/services/targets.ts";
 import { asClaude } from "../tests/browser/sample.ts";
 import { openSite } from "../tests/browser/site.ts";
+import { addSampleDay } from "./sample-data.ts";
 
 const FOLDER = fileURLToPath(new URL("../docs/ekran", import.meta.url));
 const PHONE = { width: 390, height: 844 };
@@ -43,38 +44,10 @@ try {
   await site.start({ clock: "2026-12-19T17:30:00Z" });
   const claude = asClaude(site.databasePath);
 
-  claude.addFoods(
-    {
-      name: "Kabak çekirdeği",
-      edible_ratio: 0.7,
-      default_portion_g: 80,
-      source: "database",
-      nutrients_per_100g: { energy: 574, protein: 30, fat: 49, carbs: 15, fiber: 6.5, magnesium: 550, iron: 8, zinc: 7.6, potassium: 788, sodium: 18 },
-    },
-    { name: "Yoğurt", brand: "Sütaş", default_portion_g: 200, source: "label", nutrients_per_100g: { energy: 60, protein: 3.5, fat: 3, carbs: 4.7, calcium: 120 } },
-    { name: "Tam buğday ekmeği", default_portion_g: 50, source: "label", nutrients_per_100g: { energy: 247, protein: 13, fat: 3.4, carbs: 41, fiber: 7, sodium: 450 } },
-    { name: "Muz", default_portion_g: 120, source: "database", nutrients_per_100g: { energy: 89, protein: 1.1, carbs: 22.8, fiber: 2.6, potassium: 358, vitamin_c: 8.7, vitamin_b6: 0.37 } },
-  );
+  addSampleDay(claude, "2026-12-19");
+
   const add = (entry: object) =>
     claude.addEntries({ source: "database", confidence: "medium", ...entry } as Parameters<typeof claude.addEntries>[0]);
-
-  // Dolu gün: 19 Aralık.
-  add({
-    eaten_at: "2026-12-19T08:40:00+03:00", meal: "breakfast", name: "Menemen, 2 yumurta", quantity_text: "1 tabak",
-    nutrients: { energy: 310, protein: 16, fat: 23, carbs: 9, fiber: 2.5, vitamin_c: 60, vitamin_a: 420, vitamin_d: 2.2, vitamin_b12: 1.1, folate: 95, calcium: 90, iron: 2.6, potassium: 560, sodium: 640, choline: 300, vitamin_b6: 0.4 },
-  });
-  add({ eaten_at: "2026-12-19T08:40:00+03:00", meal: "breakfast", food_id: 3, grams: 100, source: "label", confidence: "high" });
-  add({
-    eaten_at: "2026-12-19T13:15:00+03:00", meal: "lunch", name: "Soslu makarna", quantity_text: "1 paket", source: "label", confidence: "high",
-    nutrients: { energy: 620, protein: 13.5, fat: 26, carbs: 82, sodium: 1450 },
-  });
-  add({ eaten_at: "2026-12-19T16:00:00+03:00", meal: "snack", food_id: 1, grams: 80, grams_basis: "with_shell", source: "weighed", confidence: "high" });
-  add({ eaten_at: "2026-12-19T16:20:00+03:00", meal: "snack", name: "Filtre kahve, 2 fincan", nutrients: { energy: 4, caffeine: 190, water: 480 } });
-  add({
-    eaten_at: "2026-12-19T19:30:00+03:00", meal: "dinner", name: "Izgara somon ve salata", source: "photo_estimate", confidence: "low",
-    nutrients: { energy: 480, protein: 38, fat: 31, carbs: 8, omega3_epa_dha: 1900, vitamin_d: 13.4, vitamin_b12: 4.8, potassium: 900 },
-  });
-  add({ eaten_at: "2026-12-19", meal: "supplement", name: "Magnezyum sitrat", quantity_text: "1 tablet", source: "label", confidence: "high", nutrients: { magnesium: 100 } });
 
   await open("/");
   await page.getByRole("region", { name: "Kayıtlar" }).waitFor();

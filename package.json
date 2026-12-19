@@ -16,6 +16,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p src/web/tsconfig.json",
     "test": "vitest run",
     "test:browser": "pnpm build && vitest run --config vitest.browser.config.ts",
+    "sample": "tsx --env-file=.env scripts/sample.ts",
     "shots": "pnpm build && tsx scripts/shots.ts",
     "db:generate": "auth generate --adapter drizzle --dialect sqlite --config scripts/auth-cli.ts --output src/server/db/auth-schema.ts -y && drizzle-kit generate --name"
   },

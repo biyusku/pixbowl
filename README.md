@@ -20,11 +20,20 @@ pnpm dev
 
 Site http://localhost:3000 adresinde açılır. İlk passkey için http://localhost:3000/kurulum sayfasına git ve `SETUP_TOKEN` değerini gir. `127.0.0.1` kullanma: passkey `localhost` adına bağlıdır.
 
+Sayfayı dolu görmek için, veritabanı boşken bugüne örnek kayıtlar yaz ve sayfayı yenile:
+
+```bash
+pnpm sample
+```
+
+Örnek kayıtlar gerçeklerle karışmasın: gerçek kullanıma geçerken sunucuyu durdurup `data/` klasörünü sil ve passkey'i yeniden ekle.
+
 | Komut | Ne yapar |
 |---|---|
 | `pnpm dev` | Sunucu (3001) ve Vite (3000). Tarayıcıda yalnızca 3000 kullanılır |
 | `pnpm test` | Hızlı testler; ağ ve tarayıcı gerekmez |
 | `pnpm test:browser` | Derler, gerçek Chrome'da sanal passkey ile dener. Ağ ve kurulu Chrome gerekir |
+| `pnpm sample` | Boş veritabanına örnek yiyecekler ve dolu bir gün yazar; dolu veritabanına dokunmaz |
 | `pnpm shots` | Derler, örnek veriyle doldurulmuş sayfanın telefon görüntülerini [docs/ekran](docs/ekran) altına yazar. Kurulu Chrome gerekir |
 | `pnpm typecheck` | Sunucu ve site tip denetimi |
 | `pnpm build`, `pnpm start` | Yayındaki hali. `start` ortam değişkenlerini kabuktan alır, `.env` okumaz |
