@@ -1,19 +1,27 @@
 import { and, between, count, countDistinct, eq, isNull, max, sum } from "drizzle-orm";
-import type * as z from "zod";
+import * as z from "zod";
 import type { Reader } from "../db/client.ts";
 import { entries, entryNutrients } from "../db/nutrition-schema.ts";
 import { dayOf } from "./day.ts";
+import { type Problem, ServiceError } from "./errors.ts";
 import { isoDate, oneOf, parseInput, strictObject } from "./input.ts";
-import { listNutrients, type Nutrient } from "./nutrients.ts";
+import { listNutrients, type Nutrient, nutrientKeyChecker } from "./nutrients.ts";
 import { PERIODS, type Period, periodRange } from "./period.ts";
 import { getProfile } from "./profile.ts";
 import { roundAmount, roundPercent } from "./round.ts";
 import { type Status, statusOf } from "./status.ts";
 import { type Target, targetsOn } from "./targets.ts";
 
+const keyList = "1 ile 100 arasında besin anahtarı içeren liste olmalı";
 export const getSummaryInput = strictObject({
-  period: oneOf(PERIODS).default("day"),
+  period: oneOf(PERIODS).default("day").describe("day: gün, week: pazartesi başlayan hafta, month: takvim ayı"),
   date: isoDate.optional().describe("Dönemin içindeki herhangi bir gün. Verilmezse bugün"),
+  nutrient_keys: z
+    .array(z.string("besin anahtarı olmalı"), keyList)
+    .min(1, keyList)
+    .max(100, keyList)
+    .optional()
+    .describe('Yalnızca bu besinler, örnek: ["energy", "protein"]. Verilmezse hepsi'),
 });
 
 export type NutrientSummary = Nutrient & {
@@ -52,7 +60,14 @@ export type Summary = {
 };
 
 export function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = {}, now = new Date()): Summary {
-  const { period, date = dayOf(now, getProfile(db)) } = parseInput(getSummaryInput, input);
+  const { period, date = dayOf(now, getProfile(db)), nutrient_keys } = parseInput(getSummaryInput, input);
+  const checkKey = nutrientKeyChecker(db);
+  const problems = (nutrient_keys ?? []).flatMap((key, index): Problem[] => {
+    const unknown = checkKey(key, { field: `nutrient_keys.${index}`, received: key });
+    return unknown ? [unknown] : [];
+  });
+  if (problems.length > 0) throw new ServiceError("invalid_input", problems);
+  const nutrients = listNutrients(db).filter(({ key }) => nutrient_keys === undefined || nutrient_keys.includes(key));
   const { date_from, date_to } = periodRange(period, date);
   const inPeriod = and(between(entries.day, date_from, date_to), isNull(entries.deleted_at));
 
@@ -97,7 +112,7 @@ export function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = 
       amount: energy === null ? null : roundAmount(uncertain),
       percent: energy ? roundPercent((uncertain / energy) * 100) : null,
     },
-    nutrients: listNutrients(db).map((nutrient) => {
+    nutrients: nutrients.map((nutrient) => {
       const data = totals.get(nutrient.key);
       const daily_average = data ? roundAmount(data.total / logged_days) : null;
       const target = targets.get(nutrient.key) ?? null;

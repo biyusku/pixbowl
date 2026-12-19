@@ -5,7 +5,7 @@ import { createFood } from "../../src/server/services/foods.ts";
 import { periodRange } from "../../src/server/services/period.ts";
 import { getSummary, type Summary } from "../../src/server/services/summary.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
-import { freeEntry, libraryEntry, PUMPKIN_SEEDS, THREE_ENTRIES } from "./helpers.ts";
+import { freeEntry, libraryEntry, problemsOf, PUMPKIN_SEEDS, THREE_ENTRIES } from "./helpers.ts";
 
 const claude = { actor: "claude" as const };
 const of = (summary: Summary, key: string) => summary.nutrients.find((item) => item.key === key);
@@ -70,6 +70,17 @@ describe("özet", () => {
     expect(of(week, "energy")).toMatchObject({ total: 4500, daily_average: 1500 });
     expect(of(week, "protein")).toMatchObject({ total: 30, daily_average: 10, entries_with_data: 1 });
     expect(getSummary(db, { period: "month", date: "2026-12-01" })).toMatchObject({ logged_days: 5, entry_count: 6 });
+  });
+
+  test("istenen besinlerle sınırlanır, sayılar değişmez; bilinmeyen anahtar hata verir", () => {
+    const db = logged(["2026-12-19", { energy: 500, iron: 4, protein: 10 }]);
+    const all = getSummary(db, { date: "2026-12-19" });
+    const some = getSummary(db, { date: "2026-12-19", nutrient_keys: ["iron", "energy"] });
+    expect(some).toEqual({ ...all, nutrients: all.nutrients.filter((item) => ["energy", "iron"].includes(item.key)) });
+    expect(some.nutrients).toHaveLength(2);
+    expect(problemsOf(() => getSummary(db, { nutrient_keys: ["energy", "kalori"] }))).toMatchObject([
+      { position: null, field: "nutrient_keys.1", received: "kalori", expected: expect.stringContaining("geçerli anahtarlar") },
+    ]);
   });
 
   test("kayıtsız dönem boş döner", () => {
