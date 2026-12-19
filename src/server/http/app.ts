@@ -40,6 +40,7 @@ export function createApp({ config, auth, sqlite, webRoot, registerTools }: AppD
       xFrameOptions: "DENY",
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
+        imgSrc: ["'self'", "data:"],
         objectSrc: ["'none'"],
         baseUri: ["'none'"],
         frameAncestors: ["'none'"],

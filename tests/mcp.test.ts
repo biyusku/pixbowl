@@ -1,62 +1,10 @@
-import {
-  Client,
-  type OAuthClientInformationMixed,
-  type OAuthClientProvider,
-  type OAuthDiscoveryState,
-  type OAuthTokens,
-  StreamableHTTPClientTransport,
-  UnauthorizedError,
-} from "@modelcontextprotocol/client";
+import { Client, StreamableHTTPClientTransport, UnauthorizedError } from "@modelcontextprotocol/client";
 import { beforeAll, describe, expect, test } from "vitest";
 import * as z from "zod";
 import { addTool } from "../src/server/mcp/tool.ts";
 import { registerTools } from "../src/server/mcp/tools.ts";
+import { ClaudeLikeProvider } from "./claude-client.ts";
 import { approve, callMcp, callTool, CLAUDE_CLIENT, MCP_URL, obtainTokens, startApp, type TestApp } from "./helpers.ts";
-
-/** claude.ai gibi davranan istemci: kendini CIMD ile tanıtır, keşfin tamamını resmî SDK'ya bırakır. */
-class ClaudeLikeProvider implements OAuthClientProvider {
-  readonly clientMetadataUrl = CLAUDE_CLIENT.client_id;
-  readonly redirectUrl = CLAUDE_CLIENT.redirect_uris[0] ?? "";
-  readonly clientMetadata = {
-    client_name: "Claude",
-    redirect_uris: CLAUDE_CLIENT.redirect_uris,
-    // SDK, offline_access kapsamını yalnızca istemci yenileme desteklediğini bildirirse ekler.
-    grant_types: ["authorization_code", "refresh_token"],
-  };
-  authorizationUrl?: URL;
-  #client?: OAuthClientInformationMixed;
-  #tokens?: OAuthTokens;
-  #verifier = "";
-  #discovery?: OAuthDiscoveryState;
-
-  clientInformation() {
-    return this.#client;
-  }
-  saveClientInformation(client: OAuthClientInformationMixed) {
-    this.#client = client;
-  }
-  tokens() {
-    return this.#tokens;
-  }
-  saveTokens(tokens: OAuthTokens) {
-    this.#tokens = tokens;
-  }
-  saveDiscoveryState(state: OAuthDiscoveryState) {
-    this.#discovery = state;
-  }
-  discoveryState() {
-    return this.#discovery;
-  }
-  redirectToAuthorization(url: URL) {
-    this.authorizationUrl = url;
-  }
-  saveCodeVerifier(verifier: string) {
-    this.#verifier = verifier;
-  }
-  codeVerifier() {
-    return this.#verifier;
-  }
-}
 
 describe("resmî MCP istemcisi", () => {
   // claude.ai'nin hangisini kullanacağı belli değil; iki protokol nesli de çalışmalı.
@@ -65,7 +13,7 @@ describe("resmî MCP istemcisi", () => {
     ["2026-07-28", "auto"],
   ] as const)("keşif, onay ve get_meta: %s", async (_name, mode) => {
     const app = await startApp();
-    const authProvider = new ClaudeLikeProvider();
+    const authProvider = new ClaudeLikeProvider(CLAUDE_CLIENT.client_id, CLAUDE_CLIENT.redirect_uris[0] ?? "");
     const newTransport = () => new StreamableHTTPClientTransport(new URL(MCP_URL), { authProvider, fetch: app.fetch });
     const newClient = () => new Client({ name: "test", version: "1.0.0" }, { versionNegotiation: { mode } });
 

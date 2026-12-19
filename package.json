@@ -15,7 +15,7 @@
     "start": "node --enable-source-maps dist/server/main.js",
     "typecheck": "tsc -p tsconfig.json && tsc -p src/web/tsconfig.json",
     "test": "vitest run",
-    "test:browser": "playwright test",
+    "test:browser": "pnpm build && vitest run --config vitest.browser.config.ts",
     "db:generate": "auth generate --adapter drizzle --dialect sqlite --config scripts/auth-cli.ts --output src/server/db/auth-schema.ts -y && drizzle-kit generate --name"
   },
   "dependencies": {
