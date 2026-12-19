@@ -2,14 +2,16 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
+import { type BetterSQLite3Database, drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import * as schema from "./auth-schema.ts";
+import { seedDatabase } from "./seed.ts";
 
 // src/server/db ve dist/server/db köke aynı uzaklıkta olduğu için ikisinde de doğru çıkar.
 const MIGRATIONS_FOLDER = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
-export function openDatabase(path: string) {
+export function openDatabase(path: string): { db: Db; sqlite: Sqlite } {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const sqlite = new Database(path);
   sqlite.pragma("journal_mode = WAL");
@@ -26,9 +28,12 @@ export function openDatabase(path: string) {
     throw new Error(`Göçten sonra ${broken.length} satırda kopuk yabancı anahtar var`);
   }
   sqlite.pragma("foreign_keys = ON");
+  seedDatabase(db);
 
   return { db, sqlite };
 }
 
-export type Db = ReturnType<typeof openDatabase>["db"];
-export type Sqlite = ReturnType<typeof openDatabase>["sqlite"];
+export type Sqlite = Database.Database;
+export type Db = BetterSQLite3Database<typeof schema> & { $client: Sqlite };
+/** Okuma fonksiyonları hem doğrudan veritabanını hem de süren bir işlemi kabul eder. */
+export type Reader = BaseSQLiteDatabase<"sync", Database.RunResult, typeof schema>;
