@@ -1,0 +1,102 @@
+import type { Page } from "playwright";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { listEntries } from "../../src/server/services/entries.ts";
+import { asClaude } from "./sample.ts";
+import { openSite, type Site } from "./site.ts";
+
+let site: Site;
+let page: Page;
+let claude: ReturnType<typeof asClaude>;
+
+const dialog = () => page.getByRole("dialog");
+const field = (label: string) => dialog().getByLabel(label, { exact: true });
+const save = () => dialog().getByRole("button", { name: "Kaydet" }).click();
+const entry = (name: string) => page.getByRole("region", { name: "Kayıtlar" }).getByRole("listitem", { name, exact: true });
+const nutrient = (name: string) =>
+  page.getByRole("region", { name: "Bütün besinler" }).getByRole("listitem", { name, exact: true });
+const saved = () => listEntries(claude.db).entries;
+
+beforeAll(async () => {
+  site = await openSite();
+  page = site.page;
+  await site.start({ clock: "2026-12-19T12:00:00Z" });
+  claude = asClaude(site.databasePath);
+});
+
+afterAll(async () => {
+  claude?.close();
+  await site?.close();
+});
+
+async function openFree(query = "") {
+  await page.getByRole("button", { name: "Ekle", exact: true }).click();
+  await page.keyboard.type(query);
+  await page.getByRole("button", { name: "Kütüphanede yok, kendim yazacağım" }).click();
+}
+
+test("yalnızca doldurulan besin yazılır; boş bırakılan veri yok görünür, sıfır değil", async () => {
+  await openFree("Mercimek çorbası");
+  expect(await field("Ad").inputValue()).toBe("Mercimek çorbası");
+  await page.keyboard.type("180,5");
+  await field("Protein").fill("9");
+  await field("Yağ").fill("0");
+  expect(await field("Demir").isVisible()).toBe(false);
+  await dialog().getByText("Öteki besinler").click();
+  await field("Demir").fill("3.2");
+  await field("Miktar").fill("1 kâse");
+  await save();
+
+  await entry("Mercimek çorbası").waitFor();
+  expect(await entry("Mercimek çorbası").innerText()).toMatch(/1 kâse[\s\S]*180,5 kcal[\s\S]*tahmin/);
+  expect(saved()).toMatchObject([{ source: "general_estimate", confidence: "low", created_by: "manual" }]);
+  expect(saved()[0]?.nutrients).toEqual({ energy: 180.5, protein: 9, fat: 0, iron: 3.2 });
+  expect(await nutrient("Yağ").innerText()).toContain("0 g");
+  expect(await nutrient("Karbonhidrat").innerText()).toContain("veri yok");
+  expect(await nutrient("Demir").innerText()).toContain("3,2 mg");
+});
+
+test("etiketten girilen değer tahmin sayılmaz", async () => {
+  await openFree();
+  await page.keyboard.type("Ayran");
+  await field("Kalori").fill("70");
+  await dialog().getByText("Etiketten").click();
+  await save();
+  await entry("Ayran").waitFor();
+  expect(await entry("Ayran").innerText()).not.toContain("tahmin");
+  expect(saved().at(-1)).toMatchObject({ source: "label", confidence: "high", quantity_text: null });
+});
+
+test("reddedilen serbest kayıtta her hata kendi kutusunda, yazılanlar yerindedir", async () => {
+  await openFree();
+  await save();
+  await dialog().getByText("name 1 ile 200 karakter").waitFor();
+  expect(await field("Ad").getAttribute("aria-invalid")).toBe("true");
+
+  await field("Ad").fill("Börek");
+  await save();
+  // Besinlerin hepsi boşsa hatanın tek bir kutusu yoktur, formun başında görünür.
+  await dialog().getByRole("alert").getByText("en az bir besinin miktarını içermeli").waitFor();
+
+  await field("Kalori").fill("üç yüz");
+  await dialog().getByText("Öteki besinler").click();
+  await field("Sodyum").fill("-5");
+  await dialog().getByText("Öteki besinler").click();
+  await save();
+  await dialog().getByText('gelen: "üç yüz"').waitFor();
+  expect(await field("Sodyum").isVisible()).toBe(true);
+  expect(await field("Sodyum").getAttribute("aria-invalid")).toBe("true");
+  expect(await field("Protein").getAttribute("aria-invalid")).toBe("false");
+  expect(await field("Ad").inputValue()).toBe("Börek");
+  expect(await field("Kalori").inputValue()).toBe("üç yüz");
+  expect(saved()).toHaveLength(2);
+
+  await field("Kalori").fill("300");
+  await field("Sodyum").fill("");
+  await save();
+  await entry("Börek").waitFor();
+  expect(saved().at(-1)?.nutrients).toEqual({ energy: 300 });
+});
+
+test("serbest kayıtta betik ya da içerik güvenliği hatası çıkmadı", () => {
+  expect(site.pageErrors).toEqual([]);
+});

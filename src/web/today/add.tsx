@@ -5,6 +5,7 @@ import { formatAmount, formatPercent } from "../format.ts";
 import { leadOf, MEALS } from "../labels.ts";
 import { Button, cardClass, ErrorText, linkClass } from "../ui.tsx";
 import { useSubmit } from "../use-submit.ts";
+import { NutrientFields, nutrientFields } from "./nutrient-fields.tsx";
 import { confidenceOf, likelyMeal, timeFor } from "./defaults.ts";
 import type { Written } from "./use-day.ts";
 
@@ -18,19 +19,22 @@ type Props = {
 
 export function AddDialog(props: Props) {
   const [query, setQuery] = useState("");
-  const [food, setFood] = useState<Food>();
+  const [chosen, setChosen] = useState<Food | "free">();
+  const back = () => setChosen(undefined);
   return (
-    <Dialog title={food ? food.name : "Kayıt ekle"} onClose={props.onClose}>
-      {food ? (
-        <FoodForm {...props} food={food} onBack={() => setFood(undefined)} />
+    <Dialog title={chosen === "free" ? "Serbest kayıt" : (chosen?.name ?? "Kayıt ekle")} onClose={props.onClose}>
+      {chosen === "free" ? (
+        <FreeForm {...props} name={query.trim()} onBack={back} />
+      ) : chosen ? (
+        <FoodForm {...props} food={chosen} onBack={back} />
       ) : (
-        <Library meta={props.meta} query={query} onQuery={setQuery} onPick={setFood} />
+        <Library meta={props.meta} query={query} onQuery={setQuery} onPick={setChosen} />
       )}
     </Dialog>
   );
 }
 
-type LibraryProps = { meta: Meta; query: string; onQuery: (query: string) => void; onPick: (food: Food) => void };
+type LibraryProps = { meta: Meta; query: string; onQuery: (query: string) => void; onPick: (food: Food | "free") => void };
 
 function Library({ meta, query, onQuery, onPick }: LibraryProps) {
   const [result, setResult] = useState<{ foods: Food[]; total: number }>();
@@ -101,6 +105,9 @@ function Library({ meta, query, onQuery, onPick }: LibraryProps) {
       {result?.total === 0 && (
         <p className="text-muted">{query.trim() === "" ? "Kütüphanede henüz yiyecek yok." : "Kütüphanede bulunamadı."}</p>
       )}
+      <Button secondary onClick={() => onPick("free")}>
+        Kütüphanede yok, kendim yazacağım
+      </Button>
     </>
   );
 }
@@ -150,6 +157,76 @@ function FoodForm({ food, date, meta, onAdded, onBack }: Props & { food: Food; o
       </Button>
       <button type="button" onClick={onBack} className={`min-h-12 self-center ${linkClass}`}>
         Başka yiyecek seç
+      </button>
+    </form>
+  );
+}
+
+/** Değerlerin nereden geldiği sorulur, çünkü yalnızca kullanıcı bilir. Kaynak ve güven bundan çıkar. */
+const ORIGINS = {
+  guess: { label: "Tahmin", source: "general_estimate", confidence: "low" },
+  label: { label: "Etiketten", source: "label", confidence: "high" },
+} as const;
+
+function FreeForm({ name: initialName, date, meta, onAdded, onBack }: Props & { name: string; onBack: () => void }) {
+  const [name, setName] = useState(initialName);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [quantity, setQuantity] = useState("");
+  const [meal, setMeal] = useState<Entry["meal"]>(() => likelyMeal(meta));
+  const [origin, setOrigin] = useState<keyof typeof ORIGINS>("guess");
+  const { submit, busy, error } = useSubmit(async (entry: NewEntry, key) => onAdded(await addEntry(entry, key)));
+  const { at, general } = problemsOf(error, ["name", "quantity_text", "meal", ...nutrientFields(meta.nutrients)]);
+  const form = useRef<HTMLFormElement>(null);
+
+  // Aranan ad buraya taşındıysa sıradaki kutu ilk değerdir.
+  useEffect(() => form.current?.querySelectorAll("input")[initialName === "" ? 0 : 1]?.focus(), [initialName]);
+
+  function save(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const { source, confidence } = ORIGINS[origin];
+    // Boş kutu gönderilmez: "bilinmiyor" ile "sıfır" ayrı şeylerdir.
+    const nutrients = Object.fromEntries(
+      Object.entries(values).flatMap(([key, text]) => {
+        const amount = parseAmount(text);
+        return amount === undefined ? [] : [[key, amount]];
+      }),
+    );
+    const entry = {
+      name: name.trim(),
+      nutrients,
+      ...(quantity.trim() !== "" && { quantity_text: quantity.trim() }),
+      meal,
+      source,
+      confidence,
+    };
+    void submit(entry, (content) => ({ ...content, eaten_at: timeFor(date, meta) }));
+  }
+
+  return (
+    <form ref={form} onSubmit={save} noValidate className="flex flex-col gap-5">
+      <GeneralProblems problems={general} />
+      <Field label="Ad" value={name} onChange={setName} error={at("name")} />
+      <NutrientFields nutrients={meta.nutrients} values={values} onChange={setValues} errorAt={at} />
+      <p className="-mt-2 text-sm text-muted">Yenen miktarın toplam değerleri. Bilmediğini boş bırak.</p>
+      <Choice
+        label="Değerler nereden?"
+        options={{ guess: ORIGINS.guess.label, label: ORIGINS.label.label }}
+        value={origin}
+        onChange={setOrigin}
+      />
+      <Choice label="Öğün" options={MEALS} value={meal} onChange={setMeal} error={at("meal")} />
+      <Field
+        label="Miktar"
+        hint="İsteğe bağlı, örnek: 1 porsiyon"
+        value={quantity}
+        onChange={setQuantity}
+        error={at("quantity_text")}
+      />
+      <Button type="submit" disabled={busy}>
+        {busy ? "Kaydediliyor…" : "Kaydet"}
+      </Button>
+      <button type="button" onClick={onBack} className={`min-h-12 self-center ${linkClass}`}>
+        Kütüphaneye dön
       </button>
     </form>
   );
