@@ -55,7 +55,7 @@ Yapı tanımı kökteki `Dockerfile`'dır, Railway onu kendisi bulur. Geri kalan
 
 ### Claude'a bağlama
 
-claude.ai'de Settings > Connectors > Add custom connector. Adres: `https://<adres>/mcp`. İstemci kimliği ve gizli anahtar alanları boş kalır. Açılan sayfada passkey ile giriş yap, adresin `claude.ai` olduğunu görüp izin ver.
+https://claude.ai/customize/connectors sayfasını aç ve özel bağlayıcı (custom connector) ekle. Adres: `https://<adres>/mcp`. İstemci kimliği ve gizli anahtar alanları boş kalır. Açılan sayfada passkey ile giriş yap, adresin `claude.ai` olduğunu görüp izin ver.
 
 ### Passkey kaybolursa
 
