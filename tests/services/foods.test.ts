@@ -184,17 +184,39 @@ describe("yiyecek arama", () => {
     ["ekmeğe", ["Ekmek"]],
     ["mercimek çorbasını", ["Mercimek çorba"]],
     ["peyniri", ["Peynir"]],
+    ["yoğurttan", ["Yoğurt (tam yağlı)"]],
+    ["yoğurdundan", ["Yoğurt (tam yağlı)"]],
+    ["ekmekten", ["Ekmek"]],
+    ["ekmeğinden", ["Ekmek"]],
+    ["peynirden", ["Peynir"]],
+    ["mercimek çorbasından", ["Mercimek çorba"]],
     // Kökü kütüphanede olsa da ek olmayan bir fark eşleşmez.
     ["ekmekk", []],
     ["yoğurdum1", []],
     ["köy ekmeği", []],
     ["peynirli", []],
+    ["köy ekmeğinden", []],
+    ["ekmekden1", []],
   ])("yalnızca aranan sözcük ek almışsa da bulur: %s", (query, names) => {
     const { db } = openDatabase(":memory:");
     for (const name of ["Yoğurt (tam yağlı)", "Ekmek", "Mercimek çorba", "Peynir"]) {
       createFood(db, claude, { name, source: "label", nutrients_per_100g: { energy: 1 } });
     }
     expect(searchFoods(db, { query }).foods.map((food) => food.name)).toEqual(names);
+  });
+
+  test.each(["kabak çekirdeğini", "kabak çekirdeğine", "kabak çekirdeğinin", "kabak çekirdeğinden"])(
+    "kütüphanedeki ad iyelik ekliyken üstüne gelen eki de tanır: %s",
+    (query) => {
+      expect(search(query)).toEqual(["Kabak çekirdeği"]);
+    },
+  );
+
+  test("marka ve uzun ekli ad birlikte aranır", () => {
+    const { db } = openDatabase(":memory:");
+    createFood(db, claude, { name: "Yoğurt", brand: "Sütaş", source: "label", nutrients_per_100g: { energy: 60 } });
+    expect(searchFoods(db, { query: "sütaş yoğurdundan" }).total).toBe(1);
+    expect(searchFoods(db, { query: "pınar yoğurdundan" }).total).toBe(0);
   });
 
   test("ayrışık yazılmış Türkçe harfler de eşleşir", () => {

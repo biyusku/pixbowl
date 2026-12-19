@@ -18,8 +18,17 @@ export function normalizeText(text: string): string {
 const SOFTENED: Record<string, string> = { k: "g", p: "b", t: "d" };
 const HARDENED: Record<string, string> = { g: "k", b: "p", d: "t" };
 
-/** Bir yiyeceği söylerken adına gelen ekler, `normalizeText`'ten geçmiş haliyle: yoğurdu, ekmeğini, çorbası, pirince. */
-const SUFFIXES = ["i", "u", "e", "a", "in", "un", "ini", "unu", "si", "su", "sini", "sunu", "yi", "yu", "ye", "ya"];
+/** Bir yiyeceği söylerken adına gelen ekler, `normalizeText`'ten geçmiş haliyle. */
+const SUFFIXES = [
+  // yoğurdu, ekmeğini, çorbası, pirince
+  ...["i", "u", "e", "a", "in", "un", "ini", "unu", "si", "su", "sini", "sunu", "yi", "yu", "ye", "ya"],
+  // ekmekten, yoğurttan, peynirden, çorbadan
+  ...["den", "dan", "ten", "tan"],
+  // yoğurdundan, ekmeğinden, çorbasından
+  ...["inden", "indan", "unden", "undan", "sinden", "sindan", "sunden", "sundan"],
+  // Kütüphanedeki ad zaten iyelik ekliyse: çekirdeği → çekirdeğini, çekirdeğine, çekirdeğinden
+  ...["ni", "nu", "ne", "na", "nin", "nun", "nden", "ndan"],
+];
 
 /** Sözcüğün ek almadan önceki olası halleri: yoğurdu → yoğurd, yoğurt. Çok kısa kök rastgele eşleşir, alınmaz. */
 function stems(word: string): string[] {
