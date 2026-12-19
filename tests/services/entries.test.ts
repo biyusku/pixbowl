@@ -256,6 +256,15 @@ describe("kabuklu tartım", () => {
   });
 });
 
+test.each(["menemen", "", "x".repeat(500), {}, 5, null, []])("liste yerine gelen değer tek sorun döndürür: %j", (entries) => {
+  const { db } = openDatabase(":memory:");
+  const problems = problemsOf(() => createEntries(db, claude, { entries } as never));
+  expect(problems).toMatchObject([
+    { position: null, field: "entries", received: entries, expected: "1 ile 100 arasında kayıt içeren liste olmalı" },
+  ]);
+  expect(problems).toHaveLength(1);
+});
+
 describe("uyarılar", () => {
   const now = new Date("2026-12-19T12:00:00Z");
   const log = (...list: object[]) => {

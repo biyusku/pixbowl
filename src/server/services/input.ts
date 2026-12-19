@@ -74,12 +74,12 @@ export function parseInput<Schema extends z.ZodType>(schema: Schema, input: unkn
       expected,
     });
   };
-  throw new ServiceError(
-    "invalid_input",
-    result.error.issues.flatMap((issue) =>
-      issue.code === "unrecognized_keys"
-        ? issue.keys.map((key) => toProblem([...issue.path, key], issue.message))
-        : [toProblem(issue.path, issue.message)],
-    ),
+  const problems = result.error.issues.flatMap((issue) =>
+    issue.code === "unrecognized_keys"
+      ? issue.keys.map((key) => toProblem([...issue.path, key], issue.message))
+      : [toProblem(issue.path, issue.message)],
   );
+  // Zod, liste yerine metin gelince hem türü hem uzunluğu bildirir; ikisi de aynı cümledir.
+  const unique = new Map(problems.map((item) => [item.message, item]));
+  throw new ServiceError("invalid_input", [...unique.values()]);
 }
