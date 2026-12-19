@@ -1,0 +1,144 @@
+import type { Page } from "playwright";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { listEntries } from "../../src/server/services/entries.ts";
+import { listChanges } from "../../src/server/services/history.ts";
+import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
+import { asClaude } from "./sample.ts";
+import { openSite, type Site } from "./site.ts";
+
+let site: Site;
+let page: Page;
+let claude: ReturnType<typeof asClaude>;
+
+const dialog = () => page.getByRole("dialog");
+const field = (label: string) => dialog().getByLabel(label, { exact: true });
+const save = async () => {
+  await dialog().getByRole("button", { name: "Kaydet" }).click();
+  await dialog().waitFor({ state: "detached" });
+};
+const entry = (name: string) => page.getByRole("region", { name: "Kayıtlar" }).getByRole("listitem", { name, exact: true });
+const open = async (name: string) => {
+  await entry(name).getByRole("button").click();
+  await dialog().waitFor();
+};
+const headline = () => page.getByRole("region", { name: "Kalori ve makrolar" }).first().innerText();
+const saved = (id: number) => listEntries(claude.db, { include_deleted: true }).entries.find((item) => item.id === id);
+let seeds: number;
+let soup: number;
+
+beforeAll(async () => {
+  site = await openSite();
+  page = site.page;
+  await site.start({ clock: "2026-12-19T12:00:00Z" });
+  claude = asClaude(site.databasePath);
+  claude.addFoods(PUMPKIN_SEEDS);
+});
+
+afterAll(async () => {
+  claude?.close();
+  await site?.close();
+});
+
+/** Okuma istekleri; yazmadan sonra sayfanın yeniden okumadığını görmek için sayılır. */
+let reads: string[] = [];
+
+beforeEach(async () => {
+  claude.db.$client.exec("delete from entry_nutrients; delete from entries");
+  [seeds = 0, soup = 0] = claude
+    .addEntries(
+      libraryEntry({ grams: 100, eaten_at: "2026-12-19T10:00:00+03:00" }),
+      freeEntry({ nutrients: { energy: 180, protein: 9, iron: 2 }, note: "Evde" }),
+    )
+    .map(({ id }) => id);
+  await page.goto(site.appUrl);
+  await entry("Kabak çekirdeği").waitFor();
+  reads = [];
+  page.removeAllListeners("request");
+  page.on("request", (request) => {
+    if (request.method() === "GET" && request.url().includes("/api/")) reads.push(request.url());
+  });
+});
+
+test("gram ve öğün düzeltilir; sayfa yanıttaki özetle, yeniden okumadan güncellenir", async () => {
+  expect(await headline()).toContain("754");
+  await open("Kabak çekirdeği");
+  expect(await field("Gram").inputValue()).toBe("100");
+  await field("Gram").fill("50");
+  await dialog().getByText("Kahvaltı").click();
+  await save();
+  expect(await page.getByRole("region", { name: "Kahvaltı" }).innerText()).toMatch(/10:00, 50 g[\s\S]*287 kcal/);
+  expect(await headline()).toContain("467");
+  expect(reads).toEqual([]);
+  expect(saved(seeds)).toMatchObject({ grams: 50, meal: "breakfast", confidence: "high", created_by: "claude" });
+  expect(listChanges(claude.db).changes[0]).toMatchObject({ actor: "manual", action: "update" });
+});
+
+test("tartım biçimi değişince kayıt yenen grama göre yeniden hesaplanır", async () => {
+  await open("Kabak çekirdeği");
+  await field("Kabuğuyla tarttım").check();
+  await save();
+  expect(await entry("Kabak çekirdeği").innerText()).toMatch(/100 g kabuğuyla, yenen 70 g[\s\S]*401,8 kcal/);
+});
+
+test("serbest kayıtta yalnızca değişen değer gider; silinen değer sıfır değil veri yok olur", async () => {
+  await open("Mercimek çorbası");
+  expect(await field("Demir").isVisible()).toBe(true);
+  expect(await dialog().innerText()).toContain("Evde");
+  await field("Ad").fill("Ezogelin");
+  await field("Kalori").fill("200,5");
+  await field("Protein").fill("");
+  const sent = page.waitForRequest((request) => request.method() === "PATCH");
+  await save();
+  expect((await sent).postDataJSON()).toEqual({ name: "Ezogelin", nutrients: { energy: 200.5, protein: null } });
+  expect(await entry("Ezogelin").innerText()).toContain("200,5 kcal");
+  expect(saved(soup)?.nutrients).toEqual({ energy: 200.5, iron: 2 });
+});
+
+test("başka güne taşınan kayıt listeden ve toplamdan düşer, nerede olduğu söylenir", async () => {
+  await open("Kabak çekirdeği");
+  await field("Gün").fill("2026-12-18");
+  await dialog().getByText("Gün değişince kaydın saati silinir").waitFor();
+  await save();
+  expect(await entry("Kabak çekirdeği").count()).toBe(0);
+  expect(await headline()).toContain("180");
+  await page.getByRole("status").getByRole("link", { name: "18 Aralık Cuma" }).click();
+  await page.getByRole("heading", { name: "18 Aralık Cuma", level: 1 }).waitFor();
+  await entry("Kabak çekirdeği").waitFor();
+  expect(saved(seeds)).toMatchObject({ day: "2026-12-18", eaten_at: null });
+});
+
+test("tahmin işareti konur ve kalkar, kaynağın izin verdiğinden fazla güven yazılmaz", async () => {
+  await open("Mercimek çorbası");
+  await field("Değerler tahmin").check();
+  await save();
+  expect(await entry("Mercimek çorbası").innerText()).toContain("tahmin");
+  await open("Mercimek çorbası");
+  await field("Değerler tahmin").uncheck();
+  await save();
+  expect(saved(soup)?.confidence).toBe("medium");
+});
+
+test("reddedilen düzeltme açık kalır; değişiklik yoksa istek gitmez", async () => {
+  await open("Kabak çekirdeği");
+  await field("Gram").fill("");
+  await dialog().getByRole("button", { name: "Kaydet" }).click();
+  await dialog().getByText("grams pozitif sayı olmalı").waitFor();
+  expect(await field("Gram").getAttribute("aria-invalid")).toBe("true");
+  await field("Gram").fill("100");
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.method()));
+  await save();
+  expect(requests).toEqual([]);
+
+  // Kayıt bu sırada Claude tarafından silindiyse form ne olduğunu söyler.
+  await open("Kabak çekirdeği");
+  claude.db.$client.prepare("update entries set deleted_at = '2026-12-19T12:00:00.000Z' where id = ?").run(seeds);
+  await field("Gram").fill("60");
+  await dialog().getByRole("button", { name: "Kaydet" }).click();
+  await dialog().getByRole("alert").getByText("önce geri getirilmeli").waitFor();
+  expect(await field("Gram").inputValue()).toBe("60");
+});
+
+test("düzeltmede betik ya da içerik güvenliği hatası çıkmadı", () => {
+  expect(site.pageErrors).toEqual([]);
+});

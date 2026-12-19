@@ -1,5 +1,5 @@
 import type { MetaResponse } from "../server/http/nutrition-api.ts";
-import type { createEntries, listEntries } from "../server/services/entries.ts";
+import type { createEntries, listEntries, updateEntry } from "../server/services/entries.ts";
 import type { ErrorCode, Problem } from "../server/services/errors.ts";
 import type { searchFoods } from "../server/services/foods.ts";
 import type { getSummary } from "../server/services/summary.ts";
@@ -11,6 +11,7 @@ export type NutrientSummary = Summary["nutrients"][number];
 export type Nutrient = Meta["nutrients"][number];
 export type Food = ReturnType<typeof searchFoods>["foods"][number];
 export type NewEntry = Parameters<typeof createEntries>[2]["entries"][number];
+export type EntryPatch = Omit<Parameters<typeof updateEntry>[2], "id">;
 export type Warning = ReturnType<typeof createEntries>["warnings"][number];
 export type Entry = ReturnType<typeof listEntries>["entries"][number];
 
@@ -72,3 +73,5 @@ export const searchLibrary = (query: string) =>
 /** `key` aynı gönderimin yinelenmesini ayırt eder; `useSubmit` üretir. */
 export const addEntry = (entry: NewEntry, key: string) =>
   request<ReturnType<typeof createEntries>>("POST", "/entries", { body: { entries: [entry] }, key });
+export const changeEntry = (id: number, patch: EntryPatch, key: string) =>
+  request<ReturnType<typeof updateEntry>>("PATCH", `/entries/${id}`, { body: patch, key });

@@ -1,11 +1,12 @@
 import { type ReactNode, useState } from "react";
-import type { Warning } from "../api.ts";
+import type { Entry, Warning } from "../api.ts";
 import { addDays, formatDay, formatPercent } from "../format.ts";
 import { leadOf } from "../labels.ts";
 import { Link, useAddress } from "../router.tsx";
 import { Shell } from "../shell.tsx";
 import { Button, cardClass, linkClass, titleClass } from "../ui.tsx";
 import { AddDialog } from "./add.tsx";
+import { EditDialog } from "./edit.tsx";
 import { EntryList } from "./entries.tsx";
 import { AllNutrients, Attention, Headline } from "./nutrients.tsx";
 import { Notice, type NoticeContent } from "./notice.tsx";
@@ -20,6 +21,7 @@ export function Today() {
 function DayPage({ wanted }: { wanted: string | null }) {
   const { day, error, reload, apply } = useDay(wanted);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Entry>();
   const [notice, setNotice] = useState<NoticeContent>();
   const retry = (
     <Button secondary className="" onClick={reload}>
@@ -82,6 +84,17 @@ function DayPage({ wanted }: { wanted: string | null }) {
           }}
         />
       )}
+      {editing && (
+        <EditDialog
+          entry={editing}
+          meta={meta}
+          onClose={() => setEditing(undefined)}
+          onChanged={({ entry, warnings, day_summaries }) => {
+            setEditing(undefined);
+            show({ entries: [entry], day_summaries }, `Düzeltildi: ${entry.name}`, warnings);
+          }}
+        />
+      )}
       <div className="flex flex-col gap-6">
         <DayHeader day={day} />
         {error && (
@@ -96,7 +109,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
           <>
             <Headline summary={summary} />
             <Attention summary={summary} />
-            {lead && <EntryList entries={entries} lead={lead} timeZone={meta.time_zone} />}
+            {lead && <EntryList entries={entries} lead={lead} timeZone={meta.time_zone} onOpen={setEditing} />}
             {entries.length < summary.entry_count && (
               <p className="text-sm text-muted">
                 {summary.entry_count} kaydın ilk {entries.length} tanesi gösteriliyor; toplamlar hepsini kapsar.

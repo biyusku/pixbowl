@@ -17,10 +17,11 @@ type Props = {
   /** Kayıtta gösterilecek besin. */
   lead: Nutrient;
   timeZone: string;
+  onOpen: (entry: Entry) => void;
 };
 
 /** Günün kayıtları, öğünlere göre. Öğün içindeki sıra sunucunundur: yenme saati, saati bilinmeyen sonda. */
-export function EntryList({ entries, lead, timeZone }: Props) {
+export function EntryList({ entries, lead, timeZone, onOpen }: Props) {
   return (
     <section aria-labelledby="kayitlar" className="flex flex-col gap-3">
       <h2 id="kayitlar" className="text-xl font-extrabold tracking-tight">
@@ -36,8 +37,14 @@ export function EntryList({ entries, lead, timeZone }: Props) {
             </h3>
             <ul className="divide-y divide-line">
               {list.map((entry) => (
-                <li key={entry.id} aria-label={entry.name} className="flex items-baseline justify-between gap-3 px-4 py-3">
-                  <EntryText entry={entry} lead={lead} timeZone={timeZone} />
+                <li key={entry.id} aria-label={entry.name}>
+                  <button
+                    type="button"
+                    onClick={() => onOpen(entry)}
+                    className="flex w-full items-baseline justify-between gap-3 px-4 py-3 text-left -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link"
+                  >
+                    <EntryText entry={entry} lead={lead} timeZone={timeZone} />
+                  </button>
                 </li>
               ))}
             </ul>
