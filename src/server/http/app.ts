@@ -49,7 +49,7 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
       referrerPolicy: "no-referrer",
     }),
   );
-  app.use(bodyLimit({ maxSize: 1024 * 1024 }));
+  app.use(bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: "payload_too_large" }, 413) }));
 
   app.get("/health", (c) => {
     db.$client.prepare("select 1").get();

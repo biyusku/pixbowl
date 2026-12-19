@@ -132,6 +132,11 @@ describe("kapsam denetimi", () => {
     expect((await callTool(app, access_token, "get_meta")).status).toBe(403);
   });
 
+  test("1 MB üstü istek 413 alır", async () => {
+    const response = await callMcp(app, "bozuk", { method: "tools/list", params: { x: "x".repeat(1024 * 1024) } });
+    expect([response.status, await response.json()]).toEqual([413, { error: "payload_too_large" }]);
+  });
+
   test("bozuk belirteç 401 alır", async () => {
     expect((await callMcp(app, "bozuk", { method: "tools/list" })).status).toBe(401);
   });
