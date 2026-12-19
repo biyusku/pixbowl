@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { openDatabase } from "../../src/server/db/client.ts";
-import { createFood, readFoods } from "../../src/server/services/foods.ts";
+import { createFood, readFoods, updateFood } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
-import { PUMPKIN_SEEDS, problemsOf } from "./helpers.ts";
+import { errorOf, PUMPKIN_SEEDS, problemsOf } from "./helpers.ts";
 
 const claude = { actor: "claude" as const };
 
@@ -65,5 +65,43 @@ describe("yiyecek ekleme", () => {
     const same = createFood(db, claude, { ...PUMPKIN_SEEDS, name: "KABAK ÇEKİRDEĞİ" });
     expect(same.warnings).toMatchObject([{ code: "duplicate_food", message: expect.stringContaining("id 1") }]);
     expect(createFood(db, claude, { ...PUMPKIN_SEEDS, brand: "Başka" }).warnings).toEqual([]);
+  });
+});
+
+describe("yiyecek güncelleme", () => {
+  test("yalnızca verilen alanlar ve besinler değişir", () => {
+    const { db } = openDatabase(":memory:");
+    const { food: before } = createFood(db, claude, PUMPKIN_SEEDS);
+    const { food } = updateFood(db, { actor: "manual" }, {
+      id: before.id,
+      verified: true,
+      nutrients_per_100g: { energy: 559, iron: 8.8, sodium: null },
+    });
+    expect(food).toEqual({
+      ...before,
+      verified: true,
+      nutrients_per_100g: { energy: 559, protein: 30, fat: 49, magnesium: 550, iron: 8.8 },
+    });
+    expect(listChanges(db).changes[0]).toMatchObject({ action: "update", actor: "manual", before, after: food });
+  });
+
+  test("olmayan yiyecek, boş güncelleme ve bilinmeyen besin hata verir", () => {
+    const { db } = openDatabase(":memory:");
+    expect(errorOf(() => updateFood(db, claude, { id: 99, verified: true }))).toMatchObject({
+      code: "not_found",
+      message: "id var olan bir yiyecek olmalı, gelen: 99",
+    });
+    createFood(db, claude, PUMPKIN_SEEDS);
+    expect(problemsOf(() => updateFood(db, claude, { id: 1 }))[0]?.expected).toBe("id dışında en az bir alan içermeli");
+    expect(problemsOf(() => updateFood(db, claude, { id: 1, nutrients_per_100g: { x: 1 } }))).toHaveLength(1);
+    expect(readFoods(db, [1])[0]).toEqual({ id: 1, ...PUMPKIN_SEEDS });
+  });
+
+  test("ad başka bir yiyecekle aynı olunca uyarı döner", () => {
+    const { db } = openDatabase(":memory:");
+    createFood(db, claude, PUMPKIN_SEEDS);
+    createFood(db, claude, { ...PUMPKIN_SEEDS, name: "Ayçekirdeği" });
+    expect(updateFood(db, claude, { id: 2, name: "kabak cekirdegi" }).warnings).toHaveLength(1);
+    expect(updateFood(db, claude, { id: 2, verified: true }).warnings).toEqual([]);
   });
 });

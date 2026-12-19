@@ -61,3 +61,6 @@ export type Warning = {
   received: unknown;
   message: string;
 };
+
+export const notFound = (what: string, field: string, received: unknown) =>
+  new ServiceError("not_found", [problem({ field, received, expected: `var olan bir ${what} olmalı` })]);

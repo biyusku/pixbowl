@@ -1,9 +1,9 @@
-import { inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import * as z from "zod";
 import type { Db, Reader } from "../db/client.ts";
 import { foodNutrients, foods, SOURCES } from "../db/nutrition-schema.ts";
-import { ServiceError, type Warning } from "./errors.ts";
-import { oneOf, parseInput, positiveNumber, requiredText, strictObject } from "./input.ts";
+import { notFound, ServiceError, type Warning } from "./errors.ts";
+import { notEmpty, oneOf, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
 import { knownValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
 import { nutrientKeyChecker } from "./nutrients.ts";
 import { normalizeText } from "./text.ts";
@@ -37,6 +37,11 @@ export const createFoodInput = strictObject({
   default_portion_g: foodFields.default_portion_g.default(null),
   verified: foodFields.verified.default(false),
 });
+
+export const updateFoodInput = strictObject({ id: rowId, ...strictObject(foodFields).partial().shape }).refine(
+  ({ id: _id, ...patch }) => notEmpty(patch),
+  "id dışında en az bir alan içermeli",
+);
 
 /** Yiyecekleri besin değerleriyle okur. Sıra, verilen kimliklerin sırasıdır; olmayan kimlik atlanır. */
 export function readFoods(db: Reader, ids: number[]): Food[] {
@@ -94,5 +99,30 @@ export function createFood(db: Db, context: WriteContext, input: z.input<typeof 
     const food = readFood(tx, id);
     record({ entity: "food", entity_id: String(id), action: "create", before: null, after: food });
     return { food, warnings: duplicateWarnings(tx, food) };
+  });
+}
+
+/**
+ * Yalnızca verilen alanlar değişir. Besinlerde de yalnızca verilen anahtarlar değişir; null o değeri
+ * "bilinmiyor" yapar. Eş adlar listesi bütün olarak yenisiyle değişir. Eski kayıtlar etkilenmez.
+ */
+export function updateFood(db: Db, context: WriteContext, input: z.input<typeof updateFoodInput>): FoodResult {
+  const { id, nutrients_per_100g = {}, ...fields } = parseInput(updateFoodInput, input);
+  return write(db, context, "update_food", input, ({ tx, record }) => {
+    const [before] = readFoods(tx, [id]);
+    if (!before) throw notFound("yiyecek", "id", id);
+    const problems = unknownKeyProblems(nutrientKeyChecker(tx), nutrients_per_100g, { field: "nutrients_per_100g" });
+    if (problems.length > 0) throw new ServiceError("invalid_input", problems);
+
+    if (notEmpty(fields)) tx.update(foods).set(fields).where(eq(foods.id, id)).run();
+    for (const [nutrient_key, amount] of Object.entries(nutrients_per_100g)) {
+      const row = and(eq(foodNutrients.food_id, id), eq(foodNutrients.nutrient_key, nutrient_key));
+      tx.delete(foodNutrients).where(row).run();
+      if (amount !== null) tx.insert(foodNutrients).values({ food_id: id, nutrient_key, amount }).run();
+    }
+    const food = readFood(tx, id);
+    record({ entity: "food", entity_id: String(id), action: "update", before, after: food });
+    const renamed = food.name !== before.name || food.brand !== before.brand;
+    return { food, warnings: renamed ? duplicateWarnings(tx, food) : [] };
   });
 }
