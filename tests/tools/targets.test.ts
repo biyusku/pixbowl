@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
+import { listChanges } from "../../src/server/services/history.ts";
 import { getTargets, setTargets } from "../../src/server/services/targets.ts";
-import { startTools } from "./helpers.ts";
+import { newId, startTools } from "./helpers.ts";
 
 const targetOf = (data: any, key: string) => data.targets.find((item: any) => item.key === key);
 
@@ -21,4 +22,43 @@ test("get_targets o gün geçerli hedefleri ve hedefsiz besinleri verir", async 
   expect(yesterday.data.targets.map((item: any) => [item.key, item.amount])).toEqual(
     getTargets(db, { date: "2026-12-18" }).targets.flatMap(({ key, target }) => (target ? [[key, target.amount]] : [])),
   );
+});
+
+const energy = { nutrient_key: "energy", amount: 2400, type: "min", valid_from: "2026-12-19" };
+const iron = { nutrient_key: "iron", amount: 10, type: "min", valid_from: "2026-12-19" };
+
+test("set_targets birden çok hedefi başlangıç tarihiyle değiştirir, eski gün eski hedefi gösterir", async () => {
+  const { call, db } = await startTools();
+  const { isError, data } = await call("set_targets", { ...newId(), targets: [energy, iron] });
+  expect(isError).toBe(false);
+  expect(data.changed).toEqual([energy, iron]);
+  expect([targetOf(data, "energy").amount, targetOf(data, "iron").amount]).toEqual([2400, 10]);
+
+  expect(targetOf((await call("get_targets", { date: "2026-12-18" })).data, "iron").amount).toBe(8);
+  expect(targetOf((await call("get_targets")).data, "iron").amount).toBe(10);
+  expect(listChanges(db).changes.map((change) => [change.entity, change.actor])).toEqual([
+    ["target", "claude"],
+    ["target", "claude"],
+  ]);
+});
+
+test("amount: null hedefi kaldırır; ileri tarihli hedef bugünün listesinde görünmez", async () => {
+  const { call } = await startTools();
+  const removed = await call("set_targets", { ...newId(), targets: [{ ...iron, amount: null }] });
+  expect(removed.data.without_target).toContain("iron");
+  const later = await call("set_targets", { ...newId(), targets: [{ ...energy, valid_from: "2027-01-01" }] });
+  expect(later.data.without_target).toContain("energy");
+  expect(targetOf((await call("get_targets", { date: "2027-01-01" })).data, "energy").amount).toBe(2400);
+});
+
+test("biri geçersizse hiçbiri yazılmaz; aynı istek ikinci kez yazmaz", async () => {
+  const { call, db } = await startTools();
+  const wrong = await call("set_targets", { ...newId(), targets: [energy, { ...iron, amount: -1 }, { ...iron, nutrient_key: "demir" }] });
+  expect(wrong.isError).toBe(true);
+  expect(targetOf((await call("get_targets")).data, "energy")).toBeUndefined();
+
+  const request = { ...newId(), targets: [energy] };
+  const first = await call("set_targets", request);
+  expect((await call("set_targets", request)).data).toEqual(first.data);
+  expect(listChanges(db).changes).toHaveLength(1);
 });

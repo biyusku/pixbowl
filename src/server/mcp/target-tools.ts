@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { Db } from "../db/client.ts";
 import { TARGET_TYPES } from "../db/nutrition-schema.ts";
-import { getTargets, getTargetsInput, type TargetList } from "../services/targets.ts";
+import { getTargets, getTargetsInput, setTargets, setTargetsInput, type TargetList } from "../services/targets.ts";
 import { addTool } from "./tool.ts";
 
 const targetList = {
@@ -38,5 +38,34 @@ export function registerTargetTools(server: McpServer, db: Db) {
     input: getTargetsInput.shape,
     output: z.object(targetList),
     run: (input) => toTargetList(getTargets(db, input)),
+  });
+
+  addTool(server, "set_targets", {
+    scope: "nutrition:write",
+    destructive: true,
+    title: "Hedefleri değiştir",
+    description: `Bir ya da birden çok günlük hedefi bir tarihten itibaren değiştirir; biri geçersizse hiçbiri yazılmaz. Verilmeyen besinlerin hedefi aynı kalır.
+
+- amount günlük miktardır, besinin get_meta'daki biriminde. amount: null hedefi kaldırır (type yine verilir).
+- valid_from hedefin başladığı gündür, çoğu zaman bugün. Önceki günler eski hedefiyle kalır; geçmiş bir tarih verilirse o günden sonraki özetler de değişir. Aynı besin ve aynı tarih yeniden verilirse o hedef düzeltilir.
+- Profilden hesaplanan kalori ve makro önerisi get_profile'dadır; kullanıcı onaylarsa buradan yazılır.
+
+Yanıt: changed yazılanlar, targets bugün geçerli olan hedefler. İleri tarihli hedef targets'ta henüz görünmez.`,
+    input: setTargetsInput.shape,
+    output: z.object({
+      changed: z.array(
+        z.object({
+          nutrient_key: z.string(),
+          amount: z.number().nullable(),
+          type: z.enum(TARGET_TYPES),
+          valid_from: z.string(),
+        }),
+      ),
+      ...targetList,
+    }),
+    run: (input, context) => {
+      const { changed, current } = setTargets(db, context, input);
+      return { changed, ...toTargetList(current) };
+    },
   });
 }
