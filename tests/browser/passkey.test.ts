@@ -1,58 +1,14 @@
-import { type ChildProcess, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, StreamableHTTPClientTransport, UnauthorizedError } from "@modelcontextprotocol/client";
-import { type Browser, chromium, type Page } from "playwright";
+import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { ClaudeLikeProvider } from "../claude-client.ts";
 import { CLAUDE_CLIENT, CLAUDE_CODE_CLIENT } from "../helpers.ts";
+import { openSite, type Site } from "./site.ts";
 
-const SETUP_TOKEN = randomBytes(32).toString("hex");
-const secret = randomBytes(32).toString("base64");
-const dataDir = mkdtempSync(join(tmpdir(), "beslenme-"));
-let appUrl: string;
-let server: ChildProcess | undefined;
-let browser: Browser;
+let site: Site;
 let page: Page;
-const pageErrors: string[] = [];
-
-async function freePort(): Promise<number> {
-  const probe = createServer().listen(0);
-  await new Promise((resolve) => probe.once("listening", resolve));
-  const address = probe.address();
-  probe.close();
-  return typeof address === "object" && address ? address.port : 0;
-}
-
-async function startServer(env: Record<string, string>) {
-  const child = spawn("node", ["dist/server/main.js"], {
-    env: {
-      PATH: process.env.PATH,
-      NODE_ENV: "production",
-      APP_URL: appUrl,
-      PORT: new URL(appUrl).port,
-      DATABASE_PATH: join(dataDir, "app.db"),
-      BETTER_AUTH_SECRET: secret,
-      ...env,
-    },
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  await new Promise<void>((resolve, reject) => {
-    child.once("exit", (code) => reject(new Error(`Sunucu açılmadı, çıkış kodu ${code}`)));
-    child.stdout.on("data", (chunk: Buffer) => chunk.includes('"event":"start"') && resolve());
-  });
-  server = child;
-}
-
-async function stopServer() {
-  if (!server) return undefined;
-  const exited = new Promise((resolve) => server?.once("exit", resolve));
-  server.kill("SIGTERM");
-  return exited;
-}
+let appUrl: string;
 
 const heading = (name: string) => page.getByRole("heading", { name }).waitFor();
 const click = (name: string) => page.getByRole("button", { name }).click();
@@ -63,33 +19,12 @@ async function shot(name: string) {
 }
 
 beforeAll(async () => {
-  appUrl = `http://localhost:${await freePort()}`;
-  await startServer({ SETUP_TOKEN });
-  browser = await chromium.launch({ channel: process.env.E2E_CHANNEL ?? "chrome" });
-  page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-  page.on("pageerror", (error) => pageErrors.push(String(error)));
-  page.on("console", (message) => {
-    if (message.type() === "error" && !message.text().includes("Failed to load resource")) pageErrors.push(message.text());
-  });
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
+  site = await openSite();
+  ({ page, appUrl } = site);
+  await site.startServer({ SETUP_TOKEN: site.setupToken });
 });
 
-afterAll(async () => {
-  await browser?.close();
-  await stopServer();
-  rmSync(dataDir, { recursive: true, force: true });
-});
+afterAll(() => site?.close());
 
 test("yanlış kurulum anahtarı reddedilir, doğrusuyla passkey kaydolur", async () => {
   await page.goto(`${appUrl}/kurulum`);
@@ -99,7 +34,7 @@ test("yanlış kurulum anahtarı reddedilir, doğrusuyla passkey kaydolur", asyn
   await click("Passkey oluştur");
   await page.getByText("Kurulum anahtarı kabul edilmedi.").waitFor();
 
-  await page.getByLabel("Kurulum anahtarı").fill(SETUP_TOKEN);
+  await page.getByLabel("Kurulum anahtarı").fill(site.setupToken);
   await click("Passkey oluştur");
   await heading("Oturumun açık");
   await shot("ana-sayfa");
@@ -108,8 +43,8 @@ test("yanlış kurulum anahtarı reddedilir, doğrusuyla passkey kaydolur", asyn
 test("sunucu SETUP_TOKEN olmadan yeniden başlayınca kayıt kapanır, passkey çalışmaya devam eder", async () => {
   await click("Çıkış yap");
   await heading("Giriş yap");
-  expect(await stopServer()).toBe(0);
-  await startServer({});
+  expect(await site.stopServer()).toBe(0);
+  await site.startServer();
 
   await page.goto(`${appUrl}/kurulum`);
   await heading("Kurulum kapalı");
@@ -167,5 +102,5 @@ test("reddedilince uygulamaya access_denied döner", async () => {
 });
 
 test("sayfalarda betik ya da içerik güvenliği hatası çıkmadı", () => {
-  expect(pageErrors).toEqual([]);
+  expect(site.pageErrors).toEqual([]);
 });

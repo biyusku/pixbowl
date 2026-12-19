@@ -1,0 +1,97 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { type Browser, type BrowserContextOptions, chromium, type Page } from "playwright";
+
+async function freePort(): Promise<number> {
+  const probe = createServer().listen(0);
+  await new Promise((resolve) => probe.once("listening", resolve));
+  const address = probe.address();
+  probe.close();
+  return typeof address === "object" && address ? address.port : 0;
+}
+
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 } satisfies BrowserContextOptions;
+
+/** Derlenmiş sunucu, kendi veritabanı ve sanal passkey'i olan gerçek bir tarayıcı. */
+export async function openSite(options: BrowserContextOptions = {}) {
+  const setupToken = randomBytes(32).toString("hex");
+  const secret = randomBytes(32).toString("base64");
+  const dataDir = mkdtempSync(join(tmpdir(), "beslenme-"));
+  const databasePath = join(dataDir, "app.db");
+  const appUrl = `http://localhost:${await freePort()}`;
+  const pageErrors: string[] = [];
+  let server: ChildProcess | undefined;
+
+  /** `clock` verilirse sunucunun saati o andan başlar. */
+  async function startServer({ clock, ...env }: { clock?: string; SETUP_TOKEN?: string } = {}) {
+    const preload = clock ? ["--import", new URL("./clock.mjs", import.meta.url).href] : [];
+    const child = spawn("node", [...preload, "dist/server/main.js"], {
+      env: {
+        PATH: process.env.PATH,
+        NODE_ENV: "production",
+        APP_URL: appUrl,
+        PORT: new URL(appUrl).port,
+        DATABASE_PATH: databasePath,
+        BETTER_AUTH_SECRET: secret,
+        ...(clock && { CLOCK_START: clock }),
+        ...env,
+      },
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    await new Promise<void>((resolve, reject) => {
+      child.once("exit", (code) => reject(new Error(`Sunucu açılmadı, çıkış kodu ${code}`)));
+      child.stdout.on("data", (chunk: Buffer) => chunk.includes('"event":"start"') && resolve());
+    });
+    server = child;
+  }
+
+  async function stopServer() {
+    const stopped = server;
+    if (!stopped) return undefined;
+    server = undefined;
+    const exited = new Promise((resolve) => stopped.once("exit", resolve));
+    stopped.kill("SIGTERM");
+    return exited;
+  }
+
+  const browser: Browser = await chromium.launch({ channel: process.env.E2E_CHANNEL ?? "chrome" });
+  const context = await browser.newContext({ ...PHONE, ...options });
+  const page: Page = await context.newPage();
+  page.on("pageerror", (error) => pageErrors.push(String(error)));
+  page.on("console", (message) => {
+    if (message.type() === "error" && !message.text().includes("Failed to load resource")) pageErrors.push(message.text());
+  });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+
+  return {
+    appUrl,
+    databasePath,
+    setupToken,
+    page,
+    pageErrors,
+    startServer,
+    stopServer,
+    async close() {
+      await browser.close();
+      await stopServer();
+      rmSync(dataDir, { recursive: true, force: true });
+    },
+  };
+}
+
+export type Site = Awaited<ReturnType<typeof openSite>>;
