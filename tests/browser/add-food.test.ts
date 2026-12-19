@@ -1,0 +1,217 @@
+import type { Page } from "playwright";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { listEntries } from "../../src/server/services/entries.ts";
+import { listChanges } from "../../src/server/services/history.ts";
+import { PUMPKIN_SEEDS } from "../services/helpers.ts";
+import { asClaude } from "./sample.ts";
+import { openSite, type Site } from "./site.ts";
+
+let site: Site;
+let page: Page;
+let claude: ReturnType<typeof asClaude>;
+let taps = 0;
+
+const tap = async (role: "button" | "radio" | "checkbox", name: string | RegExp) => {
+  // Seçeneğin kendisi gizlidir, kullanıcı yazısına dokunur.
+  if (role === "radio") await page.getByRole("dialog").getByText(String(name), { exact: true }).click();
+  else await page.getByRole(role, { name }).click();
+  taps++;
+};
+const dialog = () => page.getByRole("dialog");
+const entry = (name: string) => page.getByRole("region", { name: "Kayıtlar" }).getByRole("listitem", { name, exact: true });
+const saved = () => listEntries(claude.db).entries;
+const openAdd = () => page.getByRole("button", { name: "Ekle", exact: true }).click();
+
+beforeAll(async () => {
+  site = await openSite();
+  page = site.page;
+  await site.start({ clock: "2026-12-19T12:00:00Z" });
+  claude = asClaude(site.databasePath);
+  claude.addFoods(
+    PUMPKIN_SEEDS,
+    { name: "Yoğurt", brand: "Sütaş", source: "label", nutrients_per_100g: { energy: 60 } },
+    { name: "Zeytinyağı", source: "label", default_portion_g: 10, nutrients_per_100g: { energy: 884 } },
+  );
+});
+
+afterAll(async () => {
+  claude?.close();
+  await site?.close();
+});
+
+beforeEach(async () => {
+  claude.db.$client.exec("delete from entry_nutrients; delete from entries; delete from audit_log where entity = 'entry'");
+  await page.goto(site.appUrl);
+  await page.getByText("Bu günde kayıt yok.").waitFor();
+});
+
+test("kütüphaneden ekleme, açıldıktan sonra en çok üç dokunuştur", async () => {
+  await openAdd();
+  taps = 0;
+  await page.keyboard.type("yogurdu");
+  expect(await page.getByLabel("Yiyecek ara").inputValue()).toBe("yogurdu");
+  await tap("button", /Yoğurt/);
+  await page.keyboard.type("150");
+  await tap("radio", "Akşam");
+  await tap("button", "Kaydet");
+  await entry("Yoğurt").waitFor();
+  expect(taps).toBeLessThanOrEqual(3);
+
+  expect(await dialog().count()).toBe(0);
+  expect(await entry("Yoğurt").innerText()).toMatch(/15:0\d, 150 g[\s\S]*90 kcal/);
+  expect(await page.locator("main").innerText()).toContain("1 kayıt");
+  expect(saved()).toMatchObject([
+    { grams: 150, meal: "dinner", day: "2026-12-19", source: "label", confidence: "high", created_by: "manual" },
+  ]);
+  expect(listChanges(claude.db, { entity: "entry" }).changes).toMatchObject([{ actor: "manual", action: "create" }]);
+});
+
+test("olağan porsiyon hazır gelir, öğün saate göre seçilidir: iki dokunuş yeter", async () => {
+  await openAdd();
+  taps = 0;
+  await tap("button", /Zeytinyağı/);
+  expect(await page.getByLabel("Gram", { exact: true }).inputValue()).toBe("10");
+  await tap("button", "Kaydet");
+  await entry("Zeytinyağı").waitFor();
+  expect(taps).toBe(2);
+  expect(saved()).toMatchObject([{ grams: 10, meal: "lunch" }]);
+});
+
+test("kabuğuyla tartılan yiyecek yenen gram üzerinden hesaplanır ve sayfa ikisini de gösterir", async () => {
+  await openAdd();
+  await tap("button", /Kabak çekirdeği/);
+  await page.keyboard.type("80");
+  await tap("checkbox", /Kabuğuyla tarttım/);
+  await tap("button", "Kaydet");
+  await entry("Kabak çekirdeği").waitFor();
+  expect(await entry("Kabak çekirdeği").innerText()).toMatch(/80 g kabuğuyla, yenen 56 g[\s\S]*321,44 kcal[\s\S]*tahmin/);
+  expect(saved()).toMatchObject([{ edible_grams: 56, confidence: "low" }]);
+});
+
+test("kabuğu olmayan yiyecekte kabuk sorulmaz; tahmin edilen gram düşük güvenle yazılır", async () => {
+  await openAdd();
+  await tap("button", /Yoğurt/);
+  expect(await page.getByText("Kabuğuyla tarttım").count()).toBe(0);
+  await page.keyboard.type("200");
+  await tap("checkbox", "Gramı tahmin ettim");
+  await tap("button", "Kaydet");
+  await entry("Yoğurt").waitFor();
+  expect(await entry("Yoğurt").innerText()).toContain("tahmin");
+  expect(saved()).toMatchObject([{ confidence: "low" }]);
+});
+
+test("12,5 ve 12.5 aynı sayıdır", async () => {
+  for (const text of ["12,5", "12.5"]) {
+    await openAdd();
+    await tap("button", /Yoğurt/);
+    await page.keyboard.type(text);
+    await page.keyboard.press("Enter");
+    await dialog().waitFor({ state: "detached" });
+  }
+  expect(saved().map(({ grams }) => grams)).toEqual([12.5, 12.5]);
+  expect(await entry("Yoğurt").first().innerText()).toContain("12,5 g");
+});
+
+test("sunucunun reddettiği form açık kalır; hata kutusunda, içerik yerinde", async () => {
+  await openAdd();
+  await tap("button", /Yoğurt/);
+  const grams = page.getByLabel("Gram", { exact: true });
+  for (const [text, received] of [
+    ["", "yok"],
+    ["0", "0"],
+    ["1.250", '"1.250"'],
+    ["bir avuç", '"bir avuç"'],
+  ] as const) {
+    await grams.fill(text);
+    await tap("button", "Kaydet");
+    await dialog().getByText(`gelen: ${received}`).waitFor();
+    expect(await grams.getAttribute("aria-invalid")).toBe("true");
+    expect(await page.locator(`[id="${await grams.getAttribute("aria-describedby")}"]`).innerText()).toContain("grams");
+    expect(await grams.inputValue()).toBe(text);
+  }
+  expect(saved()).toEqual([]);
+  await grams.fill("100");
+  await tap("button", "Kaydet");
+  await entry("Yoğurt").waitFor();
+  expect(saved()).toHaveLength(1);
+});
+
+test("uyarı veren kayıt yazılır, uyarı kapatılana kadar görünür", async () => {
+  await openAdd();
+  await tap("button", /Zeytinyağı/);
+  await page.keyboard.type("400");
+  await tap("button", "Kaydet");
+  await entry("Zeytinyağı").waitFor();
+  expect(await page.getByRole("status").innerText()).toContain("tek kayıtta 3000 kcal üstü, gelen: 3536");
+  await page.getByRole("status").getByRole("button", { name: "Kapat" }).click();
+  expect(await page.getByRole("status").count()).toBe(0);
+  expect(saved()).toHaveLength(1);
+});
+
+test("çift dokunma ve yanıtı kaybolan istekten sonra yeniden deneme tek kayıt açar", async () => {
+  await openAdd();
+  await tap("button", /Yoğurt/);
+  await page.keyboard.type("100");
+  await page.getByRole("button", { name: "Kaydet" }).dblclick();
+  await entry("Yoğurt").waitFor();
+  expect(saved()).toHaveLength(1);
+
+  // İstek sunucuya ulaşır ve yazılır ama yanıtı telefona dönmez.
+  const sent: string[] = [];
+  let lost = 0;
+  await page.route("**/api/entries", async (route) => {
+    sent.push(`${route.request().headers()["idempotency-key"]} ${route.request().postData()}`);
+    if (lost++ > 0) return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  await openAdd();
+  await tap("button", /Zeytinyağı/);
+  await tap("button", "Kaydet");
+  await dialog().getByText("Sunucuya ulaşılamadı.").waitFor();
+  expect(await page.getByLabel("Gram", { exact: true }).inputValue()).toBe("10");
+  expect(saved()).toHaveLength(2);
+  await tap("button", "Kaydet");
+  await entry("Zeytinyağı").waitFor();
+  await page.unroute("**/api/entries");
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toBe(sent[1]);
+  expect(saved()).toHaveLength(2);
+
+  // Aynı yiyecek bilerek ikinci kez eklenirse ayrı kayıttır.
+  await openAdd();
+  await tap("button", /Zeytinyağı/);
+  await tap("button", "Kaydet");
+  await expect.poll(() => saved().length).toBe(3);
+});
+
+test("geçmiş bir günde eklenen kayıt o güne, saatsiz yazılır", async () => {
+  await page.getByRole("link", { name: "Önceki gün" }).click();
+  await page.getByRole("heading", { name: "18 Aralık Cuma", level: 1 }).waitFor();
+  await openAdd();
+  await tap("button", /Zeytinyağı/);
+  await tap("button", "Kaydet");
+  await entry("Zeytinyağı").waitFor();
+  expect(await entry("Zeytinyağı").innerText()).not.toMatch(/\d\d:\d\d/);
+  expect(saved()).toMatchObject([{ day: "2026-12-18", eaten_at: null }]);
+});
+
+test("arama bulamayınca söyler; oturum düşmüşse form kaybolmaz", async () => {
+  await openAdd();
+  await page.keyboard.type("lahmacun");
+  await page.getByText("Kütüphanede bulunamadı.").waitFor();
+  await page.getByLabel("Yiyecek ara").fill("zeytin");
+  await tap("button", /Zeytinyağı/);
+  const cookies = await page.context().cookies();
+  await page.context().clearCookies();
+  await tap("button", "Kaydet");
+  await dialog().getByText("Oturumun kapanmış.").waitFor();
+  expect(await page.getByLabel("Gram", { exact: true }).inputValue()).toBe("10");
+  await page.context().addCookies(cookies);
+  await tap("button", "Kaydet");
+  await entry("Zeytinyağı").waitFor();
+});
+
+test("ekleme sırasında betik ya da içerik güvenliği hatası çıkmadı", () => {
+  expect(site.pageErrors).toEqual([]);
+});

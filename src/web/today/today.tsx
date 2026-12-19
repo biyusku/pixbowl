@@ -1,12 +1,15 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import type { Warning } from "../api.ts";
 import { addDays, formatDay, formatPercent } from "../format.ts";
 import { leadOf } from "../labels.ts";
 import { Link, useAddress } from "../router.tsx";
 import { Shell } from "../shell.tsx";
 import { Button, cardClass, linkClass, titleClass } from "../ui.tsx";
+import { AddDialog } from "./add.tsx";
 import { EntryList } from "./entries.tsx";
 import { AllNutrients, Attention, Headline } from "./nutrients.tsx";
-import { type Day, useDay } from "./use-day.ts";
+import { Notice, type NoticeContent } from "./notice.tsx";
+import { type Day, useDay, type Written } from "./use-day.ts";
 
 /** Adreste `gun` varsa o gün, yoksa bugün. Gün değişince sayfanın durumu baştan kurulur. */
 export function Today() {
@@ -15,7 +18,9 @@ export function Today() {
 }
 
 function DayPage({ wanted }: { wanted: string | null }) {
-  const { day, error, reload } = useDay(wanted);
+  const { day, error, reload, apply } = useDay(wanted);
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState<NoticeContent>();
   const retry = (
     <Button secondary className="" onClick={reload}>
       Yeniden dene
@@ -45,10 +50,38 @@ function DayPage({ wanted }: { wanted: string | null }) {
     );
   }
 
-  const { summary, entries, meta } = day;
+  const { date, summary, entries, meta } = day;
   const lead = leadOf(summary.nutrients);
+
+  /** Sonucu sayfaya işler ve ne olduğunu söyler. Kayıt başka güne yazıldıysa listede görünmez, nerede olduğu yazılır. */
+  function show(written: Written, text: string, warnings: Warning[] = []) {
+    apply(written);
+    const elsewhere = written.entries.find((entry) => entry.deleted_at === null && entry.day !== date);
+    setNotice({ text, warnings, movedTo: elsewhere?.day });
+    // Bugün sayfası açıkken gün değişmiş olabilir.
+    if (elsewhere && wanted === null) void reload();
+  }
+
   return (
-    <Shell>
+    <Shell
+      action={
+        <Button className="px-6" onClick={() => setAdding(true)}>
+          Ekle
+        </Button>
+      }
+      notice={notice && <Notice {...notice} today={meta.today} onClose={() => setNotice(undefined)} />}
+    >
+      {adding && (
+        <AddDialog
+          date={date}
+          meta={meta}
+          onClose={() => setAdding(false)}
+          onAdded={(written) => {
+            setAdding(false);
+            show(written, `Eklendi: ${written.entries.map(({ name }) => name).join(", ")}`, written.warnings);
+          }}
+        />
+      )}
       <div className="flex flex-col gap-6">
         <DayHeader day={day} />
         {error && (

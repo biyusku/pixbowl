@@ -1,0 +1,184 @@
+import { type ComponentProps, type ReactNode, useId, useLayoutEffect, useRef } from "react";
+import type { ApiError } from "./api.ts";
+import { ErrorText, inputClass, linkClass } from "./ui.tsx";
+
+/** Telefonda tam ekran, geniş ekranda ortada açılan pencere. Escape ve odak tuzağı tarayıcınındır. */
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  // İçindeki formun odağı koyan etkisinden önce açılmalı, yoksa tarayıcı odağı ilk düğmeye verir.
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      onClose={(event) => event.target === dialog.current && !dialog.current.open && onClose()}
+      className="m-0 h-dvh max-h-none w-full max-w-none bg-paper text-ink backdrop:bg-ink/40 sm:m-auto sm:h-auto sm:max-h-[90dvh] sm:max-w-lg sm:rounded-2xl"
+    >
+      <div className="flex min-h-full flex-col gap-5 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-start justify-between gap-4">
+          <h2 id={titleId} className="pt-2 text-2xl font-extrabold tracking-tight text-balance">
+            {title}
+          </h2>
+          <button type="button" onClick={onClose} className={`min-h-12 px-2 ${linkClass}`}>
+            Kapat
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+/**
+ * "12,5" ve "12.5" aynı sayıdır. Boş kutu `undefined` olur, sıfır değil. Sayıya çevrilemeyen metin
+ * olduğu gibi gider ve hatasını servis söyler. "1.250" de çevrilmez: Türkçede bin iki yüz elli, klavyede
+ * bir virgül yirmi beş olabilir; yanlış tahmin edip sessizce yazmaktansa servis geri çevirsin.
+ */
+export function parseAmount(text: string): number | undefined {
+  const value = text.trim();
+  if (value === "") return undefined;
+  const isAmbiguous = /^[1-9]\d{0,2}(\.\d{3})+$/.test(value);
+  if (isAmbiguous || !/^-?\d+([.,]\d+)?$/.test(value)) return value as unknown as number;
+  return Number(value.replace(",", "."));
+}
+
+/** Kutuya yazılacak sayı: ondalık virgüllü, basamak ayırıcısız; `parseAmount` aynı sayıyı geri okur. */
+export const amountText = (value: number | null | undefined) => (value == null ? "" : String(value).replace(".", ","));
+
+/** Hatanın kutulara dağılımı. `fields`'ta olmayan alanın iletisi formun başında görünür, kaybolmaz. */
+export function problemsOf(error: ApiError | undefined, fields: string[]) {
+  const problems = error?.problems ?? [];
+  const at = (field: string) => problems.find((problem) => problem.field === field)?.message;
+  const others = problems.filter(({ field }) => !fields.includes(field)).map(({ message }) => message);
+  return { at, general: error && problems.length === 0 ? [failureText(error)] : others };
+}
+
+function failureText({ status, message }: ApiError): ReactNode {
+  if (status === 0) return `${message} Yazdıkların duruyor; aynı haliyle yeniden gönderirsen iki kez kaydedilmez.`;
+  if (status !== 401) return message;
+  return (
+    <>
+      Oturumun kapanmış. Yazdıkların duruyor:{" "}
+      <a href="/giris" target="_blank" rel="noreferrer" className="underline">
+        yeni sekmede giriş yap
+      </a>
+      , sonra buradan yeniden gönder.
+    </>
+  );
+}
+
+export function GeneralProblems({ problems }: { problems: ReactNode[] }) {
+  if (problems.length === 0) return null;
+  return (
+    <ErrorText>
+      {problems.map((problem, index) => (
+        <span key={index} className="block">
+          {problem}
+        </span>
+      ))}
+    </ErrorText>
+  );
+}
+
+type FieldProps = Omit<ComponentProps<"input">, "value" | "onChange"> & {
+  label: string;
+  unit?: string;
+  hint?: string;
+  error?: string;
+  value: string;
+  onChange: (value: string) => void;
+};
+
+/** Etiketi, birimi ve hatasıyla tek kutu. Sunucunun hatası geldiğinde kutuyla ilişkisi ekran okuyucuya da söylenir. */
+export function Field({ label, unit, hint, error, onChange, ...props }: FieldProps) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="font-semibold">
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          autoComplete="off"
+          {...props}
+          id={id}
+          onChange={(event) => onChange(event.target.value)}
+          aria-invalid={error !== undefined}
+          aria-describedby={error || hint ? `${id}-not` : undefined}
+          className={`${inputClass} ${unit ? "pr-20" : ""} aria-invalid:border-2 aria-invalid:border-over`}
+        />
+        {unit && <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-muted">{unit}</span>}
+      </div>
+      {(error || hint) && (
+        <p id={`${id}-not`} className={`text-sm ${error ? "font-semibold text-over-ink" : "text-muted"}`}>
+          {error ?? hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export const AmountField = (props: FieldProps) => <Field inputMode="decimal" {...props} />;
+
+type ChoiceProps<Value extends string> = {
+  label: string;
+  options: Record<Value, string>;
+  value: Value;
+  error?: string;
+  onChange: (value: Value) => void;
+};
+
+/** Tek dokunuşla seçilen kısa seçenekler. */
+export function Choice<Value extends string>({ label, options, value, error, onChange }: ChoiceProps<Value>) {
+  const name = useId();
+  return (
+    <fieldset>
+      <legend className="mb-1.5 font-semibold">{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {(Object.entries(options) as [Value, string][]).map(([option, text]) => (
+          <label
+            key={option}
+            className="flex min-h-11 cursor-pointer items-center rounded-xl border border-line bg-card px-3.5 outline-offset-2 has-checked:border-ink has-checked:bg-ink has-checked:font-semibold has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:outline-link"
+          >
+            <input
+              type="radio"
+              name={name}
+              checked={option === value}
+              onChange={() => onChange(option)}
+              className="sr-only"
+            />
+            {text}
+          </label>
+        ))}
+      </div>
+      {error && <p className="mt-1.5 text-sm font-semibold text-over-ink">{error}</p>}
+    </fieldset>
+  );
+}
+
+type CheckProps = { label: string; hint?: string; error?: string; checked: boolean; onChange: (checked: boolean) => void };
+
+export function Check({ label, hint, error, checked, onChange }: CheckProps) {
+  return (
+    <div>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+          className="size-5 shrink-0 accent-leaf outline-offset-2 focus-visible:outline-2 focus-visible:outline-link"
+        />
+        <span>
+          {label}
+          {hint && <span className="block text-sm text-muted">{hint}</span>}
+        </span>
+      </label>
+      {error && <p className="text-sm font-semibold text-over-ink">{error}</p>}
+    </div>
+  );
+}

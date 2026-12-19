@@ -191,44 +191,44 @@ export function AllNutrients({ summary }: { summary: Summary }) {
         const nutrients = summary.nutrients.filter((nutrient) => nutrient.group === group);
         if (nutrients.length === 0) return null;
         return (
-        <section key={group} aria-labelledby={`grup-${group}`} className={cardClass}>
-          <h3 id={`grup-${group}`} className="px-4 pt-3 font-bold">
-            {GROUPS[group]}
-          </h3>
-          <ul className="divide-y divide-line">
-            {nutrients.map((nutrient) => (
-              <li key={nutrient.key} aria-label={nutrient.name} className="flex flex-col gap-1.5 px-4 py-2.5">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span>
-                    {nutrient.name}
-                    {/* Verisi olmayan besin tek satırda kalır, dolu olanların önüne geçmez. */}
-                    {nutrient.total === null && nutrient.target && (
-                      <span className="ml-2 text-sm text-muted">{targetText(nutrient)}</span>
-                    )}
-                  </span>
-                  <span className="text-right font-semibold">
-                    <Total nutrient={nutrient} summary={summary} />
-                  </span>
-                </div>
-                <Bar nutrient={nutrient} />
-                {nutrient.total !== null && (nutrient.target || isPartial(nutrient, summary)) && (
-                  <div className="flex flex-wrap justify-between gap-x-3 text-sm text-muted">
+          <section key={group} aria-labelledby={`grup-${group}`} className={cardClass}>
+            <h3 id={`grup-${group}`} className="px-4 pt-3 font-bold">
+              {GROUPS[group]}
+            </h3>
+            <ul className="divide-y divide-line">
+              {nutrients.map((nutrient) => (
+                <li key={nutrient.key} aria-label={nutrient.name} className="flex flex-col gap-1.5 px-4 py-2.5">
+                  <div className="flex items-baseline justify-between gap-3">
                     <span>
-                      {nutrient.target_percent !== null && `${formatPercent(nutrient.target_percent)}, `}
-                      {targetText(nutrient)}
-                      {isPartial(nutrient, summary) && (
-                        <span className="block">
-                          {summary.entry_count} kayıttan {nutrient.entries_with_data} tanesinde verisi var
-                        </span>
+                      {nutrient.name}
+                      {/* Verisi olmayan besin tek satırda kalır, dolu olanların önüne geçmez. */}
+                      {nutrient.total === null && nutrient.target && (
+                        <span className="ml-2 text-sm text-muted">{targetText(nutrient)}</span>
                       )}
                     </span>
-                    {nutrient.status && <StatusText status={nutrient.status} />}
+                    <span className="text-right font-semibold">
+                      <Total nutrient={nutrient} summary={summary} />
+                    </span>
                   </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
+                  <Bar nutrient={nutrient} />
+                  {nutrient.total !== null && (nutrient.target || isPartial(nutrient, summary)) && (
+                    <div className="flex flex-wrap justify-between gap-x-3 text-sm text-muted">
+                      <span>
+                        {nutrient.target_percent !== null && `${formatPercent(nutrient.target_percent)}, `}
+                        {targetText(nutrient)}
+                        {isPartial(nutrient, summary) && (
+                          <span className="block">
+                            {summary.entry_count} kayıttan {nutrient.entries_with_data} tanesinde verisi var
+                          </span>
+                        )}
+                      </span>
+                      {nutrient.status && <StatusText status={nutrient.status} />}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
         );
       })}
     </section>

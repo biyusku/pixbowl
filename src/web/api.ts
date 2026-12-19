@@ -1,6 +1,7 @@
 import type { MetaResponse } from "../server/http/nutrition-api.ts";
-import type { listEntries } from "../server/services/entries.ts";
+import type { createEntries, listEntries } from "../server/services/entries.ts";
 import type { ErrorCode, Problem } from "../server/services/errors.ts";
+import type { searchFoods } from "../server/services/foods.ts";
 import type { getSummary } from "../server/services/summary.ts";
 
 /** Yanıt tipleri servislerden gelir, burada yeniden yazılmaz: servisteki bir alan değişirse site derlenmez. */
@@ -8,6 +9,9 @@ export type Meta = MetaResponse;
 export type Summary = ReturnType<typeof getSummary>;
 export type NutrientSummary = Summary["nutrients"][number];
 export type Nutrient = Meta["nutrients"][number];
+export type Food = ReturnType<typeof searchFoods>["foods"][number];
+export type NewEntry = Parameters<typeof createEntries>[2]["entries"][number];
+export type Warning = ReturnType<typeof createEntries>["warnings"][number];
 export type Entry = ReturnType<typeof listEntries>["entries"][number];
 
 /** Başarısız istek. `problems` doluysa iletiler servisindir ve olduğu gibi gösterilir. */
@@ -49,8 +53,22 @@ async function request<Result>(method: string, path: string, { query, body, key 
   throw new ApiError(response.status, error?.message ?? `Sunucu yanıt veremedi (${response.status}).`);
 }
 
-export const getMeta = () => request<Meta>("GET", "/meta");
+/** Sunucunun saati ile tarayıcınınki arasındaki fark. Kayıt sunucunun saatiyle yazılır, telefonunki yanlış olabilir. */
+let clockOffset = 0;
+export const serverNow = () => new Date(Date.now() + clockOffset);
+
+export async function getMeta(): Promise<Meta> {
+  const meta = await request<Meta>("GET", "/meta");
+  clockOffset = Date.parse(meta.now) - Date.now();
+  return meta;
+}
 export const getDaySummary = (date: string) => request<Summary>("GET", "/summary", { query: { period: "day", date } });
 /** Bir yanıta sığan en çok kayıt 200'dür; günün kayıt sayısı özettedir. */
 export const listDay = (date: string) =>
   request<ReturnType<typeof listEntries>>("GET", "/entries", { query: { date_from: date, date_to: date, limit: "200" } });
+export const searchLibrary = (query: string) =>
+  request<ReturnType<typeof searchFoods>>("GET", "/foods", query.trim() === "" ? {} : { query: { query } });
+
+/** `key` aynı gönderimin yinelenmesini ayırt eder; `useSubmit` üretir. */
+export const addEntry = (entry: NewEntry, key: string) =>
+  request<ReturnType<typeof createEntries>>("POST", "/entries", { body: { entries: [entry] }, key });
