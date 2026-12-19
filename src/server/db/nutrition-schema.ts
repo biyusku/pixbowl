@@ -131,3 +131,62 @@ export const foodNutrients = sqliteTable(
     check("food_nutrients_not_negative", sql`${table.amount} >= 0`),
   ],
 );
+
+export const MEALS = ["breakfast", "lunch", "dinner", "snack", "supplement"] as const;
+export const GRAMS_BASES = ["eaten", "with_shell"] as const;
+export const CONFIDENCES = ["low", "medium", "high"] as const;
+
+/** Yenenlerin kaydı. */
+export const entries = sqliteTable(
+  "entries",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    /** Kaydın ait olduğu gün. Yazılırken belirlenir; profil ayarı sonradan değişse de değişmez. */
+    day: text().notNull(),
+    /** Yenme zamanı, saat dilimi farkıyla. Yalnızca gün biliniyorsa boş. */
+    eaten_at: text(),
+    meal: text({ enum: MEALS }).notNull(),
+    name: text().notNull(),
+    food_id: integer().references(() => foods.id),
+    /** Tartılan gram. */
+    grams: real(),
+    /** Neyin tartıldığı. */
+    grams_basis: text({ enum: GRAMS_BASES }),
+    /** Yenen gram: kütüphane kaydında besinler bunun üzerinden hesaplanır. */
+    edible_grams: real(),
+    /** Yiyeceğin kayıt anındaki yenebilir oranı. Kütüphane sonradan değişse de bu kalır. */
+    edible_ratio: real(),
+    quantity_text: text(),
+    source: text({ enum: SOURCES }).notNull(),
+    confidence: text({ enum: CONFIDENCES }).notNull(),
+    note: text(),
+    created_by: text({ enum: ACTORS }).notNull(),
+    /** Yumuşak silme zamanı. Dolu olan kayıt özetlere girmez. */
+    deleted_at: text(),
+  },
+  (table) => [
+    index("entries_day_idx").on(table.day),
+    check("entries_grams_positive", sql`${table.grams} > 0 and ${table.edible_grams} > 0`),
+  ],
+);
+
+/**
+ * Kaydın kendi besin değerleri; kütüphaneden gelse bile kayıt anındaki kopyadır.
+ * Değeri bilinmeyen besinin satırı yoktur, böylece "kaç kayıtta veri var" satır sayısıdır.
+ */
+export const entryNutrients = sqliteTable(
+  "entry_nutrients",
+  {
+    entry_id: integer()
+      .notNull()
+      .references(() => entries.id),
+    nutrient_key: text()
+      .notNull()
+      .references(() => nutrients.key),
+    amount: real().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.entry_id, table.nutrient_key] }),
+    check("entry_nutrients_not_negative", sql`${table.amount} >= 0`),
+  ],
+);

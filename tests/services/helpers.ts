@@ -24,3 +24,14 @@ export const PUMPKIN_SEEDS = {
   verified: false,
   nutrients_per_100g: { energy: 574, protein: 30, fat: 49, magnesium: 550, sodium: 18 },
 };
+
+/** Geçerli bir serbest kayıt. */
+export const freeEntry = (over: object = {}) => ({
+  eaten_at: "2026-12-19",
+  meal: "lunch" as const,
+  name: "Mercimek çorbası",
+  nutrients: { energy: 180, protein: 9 } as Record<string, number | null>,
+  source: "general_estimate" as const,
+  confidence: "medium" as const,
+  ...over,
+});
