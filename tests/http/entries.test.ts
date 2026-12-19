@@ -171,3 +171,30 @@ describe("PATCH /api/entries/:id", () => {
     expect(listEntries(db).entries).toMatchObject([{ id: 1, meal: "lunch" }]);
   });
 });
+
+test("silme ve geri getirme: özet iki yönde de güncellenir, yinelenen istek aynı yanıtı alır", async () => {
+  const { db, call } = await startSite();
+  createEntries(db, claude, { entries: [freeEntry(), freeEntry()] });
+  const energy = (data: any) => data.day_summaries[0].nutrients[0].total;
+
+  const removed = await call("DELETE", "/api/entries/1", { key: "sil" });
+  expect(removed).toMatchObject({ status: 200, data: { entry: { id: 1, deleted_at: "2026-12-19T12:00:00.000Z" } } });
+  expect(energy(removed.data)).toBe(180);
+  expect((await call("DELETE", "/api/entries/1", { key: "sil" })).data).toEqual(removed.data);
+  expect(await call("DELETE", "/api/entries/1", { key: "sil-2" })).toMatchObject({
+    status: 409,
+    data: { problems: [{ message: expect.stringContaining("zaten silinmiş") }] },
+  });
+  expect(listEntries(db).total).toBe(1);
+
+  const restored = await call("POST", "/api/entries/1/restore", { key: "geri" });
+  expect(restored).toMatchObject({ status: 200, data: { entry: { id: 1, deleted_at: null } } });
+  expect(energy(restored.data)).toBe(360);
+  expect((await call("POST", "/api/entries/1/restore", { key: "geri-2" })).status).toBe(409);
+  expect((await call("DELETE", "/api/entries/99", { key: "yok" })).status).toBe(404);
+  expect((await call("DELETE", "/api/entries/1")).status).toBe(400);
+  expect(listChanges(db).changes.map(({ action, actor }) => `${actor} ${action}`).slice(0, 2)).toEqual([
+    "manual restore",
+    "manual delete",
+  ]);
+});
