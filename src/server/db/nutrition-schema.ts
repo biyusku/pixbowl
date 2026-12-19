@@ -91,8 +91,8 @@ export const targets = sqliteTable(
   ],
 );
 
-/** Değerin nereden geldiği. */
-export const SOURCES = ["weighed", "label", "photo_estimate", "general_estimate"] as const;
+/** Değerin nereden geldiği. `database`: USDA ya da TürKomp gibi bir besin veritabanı. */
+export const SOURCES = ["weighed", "label", "database", "photo_estimate", "general_estimate"] as const;
 
 /** Kişisel yiyecek kütüphanesi. */
 export const foods = sqliteTable(

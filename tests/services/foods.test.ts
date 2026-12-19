@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { openDatabase } from "../../src/server/db/client.ts";
+import { createEntries } from "../../src/server/services/entries.ts";
 import { createFood, readFoods, searchFoods, updateFood } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
-import { errorOf, PUMPKIN_SEEDS, problemsOf } from "./helpers.ts";
+import { errorOf, libraryEntry, PUMPKIN_SEEDS, problemsOf } from "./helpers.ts";
 
 const claude = { actor: "claude" as const };
 
@@ -49,6 +50,16 @@ describe("yiyecek ekleme", () => {
     const { db } = openDatabase(":memory:");
     expect(problemsOf(() => createFood(db, claude, { ...PUMPKIN_SEEDS, ...over }))[0]?.message).toBe(message);
     expect(readFoods(db, [1])).toEqual([]);
+  });
+
+  test("besin veritabanından alınan değer kendi kaynağıyla saklanır, kayıtta da kullanılır", () => {
+    const { db } = openDatabase(":memory:");
+    expect(createFood(db, claude, { ...PUMPKIN_SEEDS, source: "database" }).food.source).toBe("database");
+    const { entries } = createEntries(db, claude, { entries: [libraryEntry({ source: "database" })] });
+    expect(entries[0]?.source).toBe("database");
+    expect(problemsOf(() => createFood(db, claude, { ...PUMPKIN_SEEDS, source: "usda" as "database" }))).toMatchObject([
+      { field: "source", expected: expect.stringContaining("label, database, photo_estimate") },
+    ]);
   });
 
   test("bilinmeyen besinde geçerli anahtarlar söylenir", () => {
