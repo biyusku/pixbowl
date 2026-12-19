@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { updateProfile } from "../../src/server/services/profile.ts";
-import { startTools } from "./helpers.ts";
+import { getProfile, updateProfile } from "../../src/server/services/profile.ts";
+import { newId, startTools } from "./helpers.ts";
 
 const BODY = {
   birth_year: 1996,
@@ -46,4 +46,31 @@ test("get_profile dolu profilde elle hesaplanan öneriyi taşır", async () => {
   const { call, db } = await startTools();
   updateProfile(db, { actor: "manual" }, BODY);
   expect((await call("get_profile")).data).toMatchObject({ profile: BODY, ...SUGGESTED });
+});
+
+test("update_profile yalnızca verilen alanı değiştirir, öneriyi yeni bilgilerle verir", async () => {
+  const { call, db } = await startTools();
+  expect((await call("update_profile", { ...newId(), ...BODY })).data).toMatchObject({ profile: BODY, ...SUGGESTED });
+  // Amaç lose: 2759 × 0,85 = 2345,15.
+  const { data } = await call("update_profile", { ...newId(), goal: "lose" });
+  expect(data).toMatchObject({ profile: { ...BODY, goal: "lose" }, suggestion: { energy: 2345, protein: 128 } });
+  expect(getProfile(db)).toMatchObject({ ...BODY, goal: "lose", day_start: "04:00" });
+});
+
+test("birimi yanlış boy, boş çağrı ve bilinmeyen alan araç hatasıdır", async () => {
+  const { call, db } = await startTools();
+  const metres = await call("update_profile", { ...newId(), height_cm: 1.8 });
+  expect(metres).toMatchObject({ isError: true, data: { problems: [{ field: "height_cm", received: 1.8 }] } });
+  expect((await call("update_profile", newId())).isError).toBe(true);
+  expect((await call("update_profile", { ...newId(), age: 30 })).text).toContain("age");
+  expect(getProfile(db).height_cm).toBeNull();
+});
+
+test("aynı istek yeniden gelince sonraki değişiklik geri alınmaz", async () => {
+  const { call, db } = await startTools();
+  const request = { ...newId(), weight_kg: 80 };
+  const first = await call("update_profile", request);
+  await call("update_profile", { ...newId(), weight_kg: 79 });
+  expect((await call("update_profile", request)).data).toEqual(first.data);
+  expect(getProfile(db).weight_kg).toBe(79);
 });
