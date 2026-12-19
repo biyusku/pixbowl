@@ -23,6 +23,19 @@ export const requiredText = (max: number) => {
 export const oneOf = <const Values extends readonly [string, ...string[]]>(values: Values) =>
   z.enum(values, `şunlardan biri olmalı: ${values.join(", ")}`);
 
+/** Boş gönderilen bir güncelleme, çoğunlukla yanlış yere yazılmış bir alandır. */
+export const notEmpty = (value: object) => Object.values(value).some((item) => item !== undefined);
+
+export const numberBetween = (min: number, max: number) => {
+  const message = `${min} ile ${max} arasında sayı olmalı`;
+  return z.number(message).min(min, message).max(max, message);
+};
+export const pageLimit = z
+  .int("1 ile 200 arasında tam sayı olmalı")
+  .min(1, "1 ile 200 arasında tam sayı olmalı")
+  .max(200, "1 ile 200 arasında tam sayı olmalı")
+  .default(50);
+
 /**
  * @param listField Toplu çağrıda kayıtların durduğu alan. Bu alandaki hatalar kaydın sırasını taşır.
  */

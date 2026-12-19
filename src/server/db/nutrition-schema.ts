@@ -3,7 +3,7 @@
  * (snake_case); arada ad çeviren bir katman yoktur.
  */
 import { sql } from "drizzle-orm";
-import { check, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { check, index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const NUTRIENT_GROUPS = ["macro", "vitamin", "mineral", "brain", "other"] as const;
 
@@ -37,4 +37,25 @@ export const profile = sqliteTable(
     day_start: text().notNull(),
   },
   (table) => [check("profile_single_row", sql`${table.id} = 1`)],
+);
+
+export const ACTORS = ["claude", "manual"] as const;
+export const AUDITED_ENTITIES = ["entry", "food", "target", "profile"] as const;
+export const AUDIT_ACTIONS = ["create", "update", "delete", "restore"] as const;
+
+/** Her yazmanın geçmişi. Değerler yuvarlanmadan saklanır ki ileride geri alma birebir olsun. */
+export const auditLog = sqliteTable(
+  "audit_log",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    at: text().notNull(),
+    actor: text({ enum: ACTORS }).notNull(),
+    entity: text({ enum: AUDITED_ENTITIES }).notNull(),
+    /** Hedefte besin anahtarı, profilde "1", ötekilerde satır numarası. */
+    entity_id: text().notNull(),
+    action: text({ enum: AUDIT_ACTIONS }).notNull(),
+    before: text({ mode: "json" }).$type<Record<string, unknown>>(),
+    after: text({ mode: "json" }).$type<Record<string, unknown>>(),
+  },
+  (table) => [index("audit_log_entity_idx").on(table.entity, table.entity_id)],
 );
