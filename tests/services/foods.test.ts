@@ -137,11 +137,33 @@ describe("yiyecek arama", () => {
     expect(search(query)).toEqual([name]);
   });
 
+  test.each([
+    ["yoğurdu", ["Yoğurt (tam yağlı)"]],
+    ["tam yağlı yoğurdu", ["Yoğurt (tam yağlı)"]],
+    ["YOĞURDUNU", ["Yoğurt (tam yağlı)"]],
+    ["ekmeği", ["Ekmek"]],
+    ["ekmeğini", ["Ekmek"]],
+    ["ekmeğe", ["Ekmek"]],
+    ["mercimek çorbasını", ["Mercimek çorba"]],
+    ["peyniri", ["Peynir"]],
+    // Kökü kütüphanede olsa da ek olmayan bir fark eşleşmez.
+    ["ekmekk", []],
+    ["yoğurdum1", []],
+    ["köy ekmeği", []],
+    ["peynirli", []],
+  ])("yalnızca aranan sözcük ek almışsa da bulur: %s", (query, names) => {
+    const { db } = openDatabase(":memory:");
+    for (const name of ["Yoğurt (tam yağlı)", "Ekmek", "Mercimek çorba", "Peynir"]) {
+      createFood(db, claude, { name, source: "label", nutrients_per_100g: { energy: 1 } });
+    }
+    expect(searchFoods(db, { query }).foods.map((food) => food.name)).toEqual(names);
+  });
+
   test("ayrışık yazılmış Türkçe harfler de eşleşir", () => {
     expect(search("çekirdeği".normalize("NFD"))).toEqual(["Kabak çekirdeği"]);
   });
 
-  test.each(["fındık", "kabak tatlısı", "", "  ", "!?"])("eşleşme yoksa boş liste: %j", (query) => {
+  test.each(["fındık", "kabak tatlısı", "çekirdekk", "", "  ", "!?"])("eşleşme yoksa boş liste: %j", (query) => {
     expect(search(query)).toEqual([]);
   });
 
