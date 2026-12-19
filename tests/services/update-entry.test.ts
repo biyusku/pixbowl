@@ -80,6 +80,14 @@ describe("kayıt düzeltme", () => {
   });
 });
 
+test("aralık dışı gün reddedilir ve kayıt değişmez", () => {
+  const db = withFree();
+  expect(problemsOf(() => updateEntry(db, claude, { id: 1, eaten_at: "2206-12-19" }))).toMatchObject([
+    { position: null, field: "eaten_at", expected: expect.stringContaining("2000-01-01 ile") },
+  ]);
+  expect(readEntries(db, [1])[0]?.day).toBe("2026-12-19");
+});
+
 describe("gram değişince", () => {
   test("kütüphane kaydı kendi kopyasından hesaplanır, yiyeceğin yeni değerleri girmez", () => {
     const db = withLibrary({ grams: 80 });

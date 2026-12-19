@@ -15,7 +15,13 @@ export function strictObject<Shape extends z.ZodRawShape>(shape: Shape) {
 }
 
 export const positiveNumber = z.number("pozitif sayı olmalı").positive("pozitif sayı olmalı");
-export const isoDate = z.iso.date("YYYY-AA-GG biçiminde gerçek bir tarih olmalı");
+
+/** Kabul edilen ilk ve son gün. Dışındaki bir tarih ("2206", "0026") yazım hatasıdır. */
+export const FIRST_DAY = "2000-01-01";
+const LAST_DAY = "2099-12-31";
+export const isoDate = z.iso
+  .date("YYYY-AA-GG biçiminde gerçek bir tarih olmalı")
+  .refine((day) => day >= FIRST_DAY && day <= LAST_DAY, `${FIRST_DAY} ile ${LAST_DAY} arasında bir tarih olmalı`);
 export const requiredText = (max: number) => {
   const message = `1 ile ${max} karakter arasında metin olmalı`;
   return z.string(message).trim().min(1, message).max(max, message);

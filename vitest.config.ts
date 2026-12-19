@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["tests/*.test.ts", "tests/services/*.test.ts"],
+    setupFiles: ["tests/clock.ts"],
     // Sunucu günlükleri yalnızca başarısız testte görünsün.
     silent: "passed-only",
   },

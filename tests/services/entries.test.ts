@@ -90,6 +90,41 @@ describe("kaydın günü", () => {
   });
 });
 
+describe("tarih aralığı", () => {
+  const now = new Date("2026-12-19T12:00:00Z");
+  const log = (eaten_at: string) => {
+    const { db } = openDatabase(":memory:");
+    const run = () => createEntries(db, { ...claude, now }, { entries: [freeEntry(), freeEntry({ eaten_at })] });
+    return { db, run };
+  };
+
+  test.each([
+    "9999-12-31T23:00:00-12:00",
+    "2206-12-19",
+    "2206-12-19T13:00:00+03:00",
+    "2027-12-20",
+    "0001-01-01",
+    "0001-01-01T00:00:00+14:00",
+    "0026-12-19T13:00:00+03:00",
+    "1999-12-31",
+  ])("%s reddedilir, hata kaydın sırasını ve alanını söyler", (eaten_at) => {
+    const { db, run } = log(eaten_at);
+    const expected = "2000-01-01 ile 2027-12-19 arasında bir gün olmalı";
+    const message = `2. kayıt: eaten_at ${expected}, gelen: "${eaten_at}"`;
+    expect(problemsOf(run)).toEqual([{ position: 2, field: "eaten_at", received: eaten_at, expected, message }]);
+    expect(countEntries(db)).toBe(0);
+  });
+
+  test.each([
+    ["2027-12-19", ["future_day"]],
+    ["2026-06-19", []],
+    ["2026-06-18", ["old_day"]],
+    ["2000-01-01", ["old_day"]],
+  ])("%s yazılır, uyarılar: %j", (eaten_at, codes) => {
+    expect(log(eaten_at).run().warnings.map(({ code, position }) => [code, position])).toEqual(codes.map((code) => [code, 2]));
+  });
+});
+
 describe("toplu yazma", () => {
   test("20 kayıt tek çağrıda yazılır, verilen sırayla döner", () => {
     const { db } = openDatabase(":memory:");

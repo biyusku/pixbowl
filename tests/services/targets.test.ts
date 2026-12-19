@@ -116,6 +116,14 @@ describe("hedef değiştirme", () => {
     ]);
   });
 
+  test.each(["2206-01-01", "1999-12-31"])("aralık dışı başlangıç tarihi reddedilir: %s", (valid_from) => {
+    const { db } = openDatabase(":memory:");
+    const change = { nutrient_key: "iron", amount: 10, type: "min" as const, valid_from };
+    expect(problemsOf(() => setTargets(db, manual, { targets: [change] }))).toMatchObject([
+      { position: 1, field: "valid_from", received: valid_from },
+    ]);
+  });
+
   test("listeden biri geçersizse hiçbiri yazılmaz", () => {
     const { db } = openDatabase(":memory:");
     const set = (...list: object[]) => problemsOf(() => setTargets(db, manual, { targets: list as never }));

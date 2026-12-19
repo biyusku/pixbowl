@@ -5,7 +5,7 @@ import { CONFIDENCES, entries, entryNutrients, GRAMS_BASES, MEALS, SOURCES } fro
 import { type DaySettings, dayOf } from "./day.ts";
 import { notFound, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
-import { isoDate, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
+import { FIRST_DAY, isoDate, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
 import { knownValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
 import { nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
@@ -89,6 +89,21 @@ function placeInTime(eaten_at: string, settings: DaySettings): { day: string; ea
   return { day: dayOf(new Date(eaten_at), settings), eaten_at };
 }
 
+const addMonths = (day: string, months: number) => {
+  const [year = 0, month = 0, date = 0] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1 + months, date)).toISOString().slice(0, 10);
+};
+
+/**
+ * Yılı yanlış yazılmış kayıt ("2206") bir daha hiçbir özette görünmez, o yüzden reddedilir. Bir yıla kadar
+ * ilerisi ve altı aydan eskisi mümkündür ama olağan değildir; onlar `entryWarnings` ile uyarı döndürür.
+ */
+function dayProblems(day: string, received: string, today: string, position: number | null): Problem[] {
+  const last = addMonths(today, 12);
+  if (day >= FIRST_DAY && day <= last) return [];
+  return [problem({ position, field: "eaten_at", received, expected: `${FIRST_DAY} ile ${last} arasında bir gün olmalı` })];
+}
+
 /** Kayıtları besinleriyle, yuvarlanmadan okur. Sıra, verilen kimliklerin sırasıdır; olmayan atlanır. */
 export function readEntries(db: Reader, ids: number[]): Entry[] {
   const byId = new Map<number, Entry>();
@@ -162,6 +177,10 @@ function entryWarnings(entry: Entry, today: string, position: number | null): Wa
     const message = `${prefix}kayıt ileri bir güne yazıldı: ${entry.day}, bugün: ${today}`;
     warnings.push({ code: "future_day", position, field: "eaten_at", received: entry.eaten_at ?? entry.day, message });
   }
+  if (entry.day < addMonths(today, -6)) {
+    const message = `${prefix}kayıt altı aydan eski bir güne yazıldı: ${entry.day}, bugün: ${today}`;
+    warnings.push({ code: "old_day", position, field: "eaten_at", received: entry.eaten_at ?? entry.day, message });
+  }
   return warnings;
 }
 
@@ -179,6 +198,7 @@ export function createEntries(
   const list = parseInput(createEntriesInput, input, "entries").entries;
   return write(db, context, "create_entries", input, ({ tx, now, actor, record }) => {
     const settings = getProfile(tx);
+    const today = dayOf(now, settings);
     const checkKey = nutrientKeyChecker(tx);
     const library = new Map(
       readFoods(tx, [...new Set(list.flatMap((entry) => entry.food_id ?? []))]).map((food) => [food.id, food]),
@@ -186,8 +206,10 @@ export function createEntries(
     const problems: Problem[] = [];
     const prepared = list.map((entry, index) => {
       const position = index + 1;
+      const time = placeInTime(entry.eaten_at, settings);
+      problems.push(...dayProblems(time.day, entry.eaten_at, today, position));
       problems.push(...unknownKeyProblems(checkKey, entry.nutrients ?? {}, { position, field: "nutrients" }));
-      if (entry.food_id == null) return { entry, measured: measureFree(entry) };
+      if (entry.food_id == null) return { entry, time, measured: measureFree(entry) };
       const food = library.get(entry.food_id);
       const basis = entry.grams_basis ?? "eaten";
       if (!food) {
@@ -196,17 +218,17 @@ export function createEntries(
       } else if (basis === "with_shell" && food.edible_ratio === null) {
         problems.push(problem({ position, field: "grams_basis", received: basis, expected: noEdibleRatio }));
       } else {
-        return { entry, measured: measureFood(food, entry.grams ?? 0, basis) };
+        return { entry, time, measured: measureFood(food, entry.grams ?? 0, basis) };
       }
-      return { entry, measured: measureFree(entry) };
+      return { entry, time, measured: measureFree(entry) };
     });
     if (problems.length > 0) throw new ServiceError("invalid_input", problems);
 
-    const ids = prepared.map(({ entry, measured: { nutrients, ...measured } }) => {
+    const ids = prepared.map(({ entry, time, measured: { nutrients, ...measured } }) => {
       const { id } = tx
         .insert(entries)
         .values({
-          ...placeInTime(entry.eaten_at, settings),
+          ...time,
           ...measured,
           meal: entry.meal,
           food_id: entry.food_id,
@@ -227,7 +249,6 @@ export function createEntries(
     for (const entry of created) {
       record({ entity: "entry", entity_id: String(entry.id), action: "create", before: null, after: entry });
     }
-    const today = dayOf(now, settings);
     return {
       entries: created.map(roundEntry),
       warnings: created.flatMap((entry, index) => entryWarnings(entry, today, index + 1)),
@@ -261,19 +282,23 @@ export function updateEntry(db: Db, context: WriteContext, input: z.input<typeof
   return write(db, context, "update_entry", input, ({ tx, now, record }) => {
     const before = activeEntry(tx, id);
     const settings = getProfile(tx);
+    const today = dayOf(now, settings);
     const problems = unknownKeyProblems(nutrientKeyChecker(tx), nutrients, { field: "nutrients" });
     const fromLibrary = before.food_id !== null;
     if (grams_basis === "with_shell" && before.edible_ratio === null) {
       const expected = fromLibrary ? noEdibleRatio : "serbest kayıtta eaten olmalı, yenebilir oran yalnızca kütüphanede var";
       problems.push(problem({ field: "grams_basis", received: grams_basis, expected }));
     }
-    if (problems.length > 0) throw new ServiceError("invalid_input", problems);
-
     const changes: Partial<typeof entries.$inferInsert> = { ...fields };
     const sameInstant =
       before.eaten_at !== null && eaten_at?.includes("T") && Date.parse(eaten_at) === Date.parse(before.eaten_at);
     // Aynı an yeniden gönderilirse gün, o zamanki ayarla belirlenmiş haliyle kalır.
-    if (eaten_at !== undefined && !sameInstant) Object.assign(changes, placeInTime(eaten_at, settings));
+    if (eaten_at !== undefined && !sameInstant) {
+      const time = placeInTime(eaten_at, settings);
+      problems.push(...dayProblems(time.day, eaten_at, today, null));
+      Object.assign(changes, time);
+    }
+    if (problems.length > 0) throw new ServiceError("invalid_input", problems);
 
     let values = { ...before.nutrients };
     const measured = grams ?? before.grams;
@@ -299,7 +324,6 @@ export function updateEntry(db: Db, context: WriteContext, input: z.input<typeof
     const after = activeEntry(tx, id);
     record({ entity: "entry", entity_id: String(id), action: "update", before, after });
 
-    const today = dayOf(now, settings);
     const known = new Set(entryWarnings(before, today, null).map((warning) => warning.message));
     const warnings = entryWarnings(after, today, null).filter((warning) => !known.has(warning.message));
     if (!fromLibrary && after.grams !== before.grams && Object.keys(nutrients).length === 0) {

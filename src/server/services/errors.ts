@@ -50,7 +50,7 @@ export class ServiceError extends Error {
   }
 }
 
-export type WarningCode = "duplicate_food" | "high_energy" | "future_day" | "nutrients_unchanged";
+export type WarningCode = "duplicate_food" | "high_energy" | "future_day" | "old_day" | "nutrients_unchanged";
 
 /** Yazılan ama göz atılması gereken değer. Hatadan farkı: işlem yapılmıştır. */
 export type Warning = {
