@@ -271,13 +271,11 @@ export function createEntries(
 
 export type EntryResult = { entry: Entry; warnings: Warning[]; day_summaries: Summary[] };
 
-function activeEntry(db: Reader, id: number): Entry {
+function activeEntry(db: Reader, id: number, ifDeleted = "silinmemiş bir kayıt olmalı; önce geri getirilmeli"): Entry {
   const [entry] = readEntries(db, [id]);
   if (!entry) throw notFound("kayıt", "id", id);
   if (entry.deleted_at !== null) {
-    throw new ServiceError("conflict", [
-      problem({ field: "id", received: id, expected: "silinmemiş bir kayıt olmalı; önce geri getirilmeli" }),
-    ]);
+    throw new ServiceError("conflict", [problem({ field: "id", received: id, expected: ifDeleted })]);
   }
   return entry;
 }
@@ -351,7 +349,7 @@ export const entryIdInput = strictObject({ id: rowId });
 export function deleteEntry(db: Db, context: WriteContext, input: z.input<typeof entryIdInput>): EntryResult {
   const { id } = parseInput(entryIdInput, input);
   return write(db, context, "delete_entry", input, ({ tx, now, record }) => {
-    const before = activeEntry(tx, id);
+    const before = activeEntry(tx, id, "silinmemiş bir kayıt olmalı; bu kayıt zaten silinmiş");
     const after = { ...before, deleted_at: now.toISOString() };
     tx.update(entries).set({ deleted_at: after.deleted_at }).where(eq(entries.id, id)).run();
     record({ entity: "entry", entity_id: String(id), action: "delete", before, after });

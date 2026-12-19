@@ -62,6 +62,17 @@ test("silinmiş kayıt yeniden silinemez ve düzeltilemez, silinmemiş kayıt ge
   expect(errorOf(() => restoreEntry(db, claude, { id: 99 })).code).toBe("not_found");
 });
 
+test("silinmiş kayıtta ileti, yapılmak istenen işe göre yol gösterir", () => {
+  const db = withTwo();
+  deleteEntry(db, claude, { id: 1 });
+  expect(errorOf(() => deleteEntry(db, claude, { id: 1 })).message).toBe(
+    "id silinmemiş bir kayıt olmalı; bu kayıt zaten silinmiş, gelen: 1",
+  );
+  expect(errorOf(() => updateEntry(db, claude, { id: 1, note: "x" })).message).toBe(
+    "id silinmemiş bir kayıt olmalı; önce geri getirilmeli, gelen: 1",
+  );
+});
+
 test("aynı client_request_id ile yinelenen silme ilk sonucu döndürür", () => {
   const db = withTwo();
   const context = { ...claude, client_request_id: "sil-1" };
