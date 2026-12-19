@@ -2,9 +2,10 @@ import { describe, expect, test } from "vitest";
 import { openDatabase } from "../../src/server/db/client.ts";
 import { entries } from "../../src/server/db/nutrition-schema.ts";
 import { createEntries, readEntries } from "../../src/server/services/entries.ts";
+import { createFood, updateFood } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
-import { errorOf, freeEntry, problemsOf } from "./helpers.ts";
+import { errorOf, freeEntry, libraryEntry, PUMPKIN_SEEDS, problemsOf } from "./helpers.ts";
 
 const claude = { actor: "claude" as const };
 const countEntries = (db: ReturnType<typeof openDatabase>["db"]) => db.select().from(entries).all().length;
@@ -136,5 +137,49 @@ describe("toplu yazma", () => {
     expect(countEntries(db)).toBe(1);
     expect(errorOf(() => createEntries(db, context, { entries: [freeEntry({ grams: 5 })] })).code).toBe("conflict");
     expect(countEntries(db)).toBe(1);
+  });
+});
+
+describe("kütüphaneden kayıt", () => {
+  const withFood = () => {
+    const { db } = openDatabase(":memory:");
+    createFood(db, claude, PUMPKIN_SEEDS);
+    return db;
+  };
+
+  test("besinleri sunucu hesaplar, adı ve değerleri yiyecekten kopyalar", () => {
+    const { entries: created } = createEntries(withFood(), claude, { entries: [libraryEntry({ grams: 30 })] });
+    expect(created[0]).toMatchObject({
+      food_id: 1,
+      name: "Kabak çekirdeği",
+      grams: 30,
+      grams_basis: "eaten",
+      edible_grams: 30,
+      edible_ratio: 0.7,
+      nutrients: { energy: 172.2, protein: 9, fat: 14.7, magnesium: 165, sodium: 5.4 },
+    });
+  });
+
+  test("yiyecek güncellenince eski kayıt değişmez", () => {
+    const db = withFood();
+    createEntries(db, claude, { entries: [libraryEntry()] });
+    const before = readEntries(db, [1]);
+    updateFood(db, claude, { id: 1, name: "Başka ad", edible_ratio: 0.5, nutrients_per_100g: { energy: 1, iron: 9 } });
+    expect(readEntries(db, [1])).toEqual(before);
+    expect(createEntries(db, claude, { entries: [libraryEntry()] }).entries[0]?.name).toBe("Başka ad");
+  });
+
+  test.each([
+    ["iki biçim birden", { name: "Çekirdek", nutrients: { energy: 5 } }, ["name", "nutrients"]],
+    ["kütüphaneden ama gramsız", { grams: undefined }, ["grams"]],
+    ["hiçbir biçim", { food_id: undefined }, ["food_id"]],
+    ["serbest ama besinsiz", { food_id: undefined, name: "Çorba" }, ["nutrients"]],
+    ["serbest ama adsız", { food_id: null, nutrients: { energy: 5 } }, ["name"]],
+    ["olmayan yiyecek", { food_id: 99 }, ["food_id"]],
+  ])("%s reddedilir", (_name, over, fields) => {
+    const db = withFood();
+    const problems = problemsOf(() => createEntries(db, claude, { entries: [libraryEntry(), libraryEntry(over)] }));
+    expect(problems.map(({ position, field }) => [position, field])).toEqual(fields.map((field) => [2, field]));
+    expect(countEntries(db)).toBe(0);
   });
 });

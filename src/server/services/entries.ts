@@ -3,8 +3,9 @@ import * as z from "zod";
 import type { Db, Reader } from "../db/client.ts";
 import { CONFIDENCES, entries, entryNutrients, MEALS, SOURCES } from "../db/nutrition-schema.ts";
 import { type DaySettings, dayOf } from "./day.ts";
-import { ServiceError } from "./errors.ts";
-import { oneOf, parseInput, positiveNumber, requiredText, strictObject } from "./input.ts";
+import { type Problem, problem, ServiceError } from "./errors.ts";
+import { type Food, readFoods } from "./foods.ts";
+import { oneOf, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
 import { knownValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
 import { nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
@@ -22,17 +23,36 @@ const entryFields = {
     eatenAt,
   ),
   meal: oneOf(MEALS),
-  name: requiredText(200),
+  food_id: rowId.nullish().describe("Kütüphanedeki yiyecek. Verilirse grams zorunludur, name ve nutrients verilmez"),
   grams: positiveNumber.nullish(),
-  quantity_text: requiredText(200).nullish().describe('Serbest metin miktar, örnek: "2 küçük paket"'),
+  name: requiredText(200).nullish().describe("Yalnızca serbest kayıtta: nutrients ile birlikte"),
   nutrients: nutrientValues
-    .refine((values) => knownValues(values).length > 0, "en az bir besinin miktarını içermeli")
-    .describe("Kaydın toplam besin değerleri (100 gram başına değil). Bilinmeyen besin yazılmaz"),
+    .nullish()
+    .describe("Yalnızca serbest kayıtta: kaydın toplam değerleri (100 gram başına değil). Bilinmeyen yazılmaz"),
+  quantity_text: requiredText(200).nullish().describe('Serbest metin miktar, örnek: "2 küçük paket"'),
   source: oneOf(SOURCES),
   confidence: oneOf(CONFIDENCES),
   note: requiredText(1000).nullish(),
 };
-const newEntry = strictObject(entryFields);
+
+/** İki biçim vardır: kütüphaneden (food_id, grams) ya da serbest (name, nutrients). */
+const newEntry = strictObject(entryFields).superRefine((entry, ctx) => {
+  const reject = (field: keyof typeof entryFields, message: string) =>
+    ctx.addIssue({ code: "custom", path: [field], message });
+  if (entry.food_id != null) {
+    if (entry.grams == null) reject("grams", "food_id ile birlikte pozitif sayı olarak verilmeli");
+    if (entry.name != null) reject("name", "food_id ile birlikte verilmemeli, ad kütüphaneden gelir");
+    if (entry.nutrients != null) reject("nutrients", "food_id ile birlikte verilmemeli, besinler kütüphaneden hesaplanır");
+  } else if (entry.name == null && entry.nutrients == null) {
+    reject("food_id", "ve grams (kütüphaneden) ya da name ve nutrients (serbest) verilmeli");
+  } else {
+    if (entry.name == null) reject("name", "nutrients ile birlikte verilmeli");
+    if (entry.nutrients == null || knownValues(entry.nutrients).length === 0) {
+      reject("nutrients", "en az bir besinin miktarını içermeli");
+    }
+  }
+});
+type NewEntry = z.output<typeof newEntry>;
 
 const entryCount = "1 ile 100 arasında kayıt içeren liste olmalı";
 export const createEntriesInput = strictObject({
@@ -72,6 +92,32 @@ function roundEntry(entry: Entry): Entry {
   };
 }
 
+type Measured = Pick<
+  typeof entries.$inferInsert,
+  "name" | "grams" | "grams_basis" | "edible_grams" | "edible_ratio"
+> & { nutrients: [key: string, amount: number][] };
+
+/** Yiyeceğin o andaki değerlerinden kaydın kendi kopyasını çıkarır. */
+function measureFood(food: Food, grams: number): Measured {
+  return {
+    name: food.name,
+    grams,
+    grams_basis: "eaten",
+    edible_grams: grams,
+    edible_ratio: food.edible_ratio,
+    nutrients: Object.entries(food.nutrients_per_100g).map(([key, per100g]) => [key, (per100g * grams) / 100]),
+  };
+}
+
+/** Besinler kaydın toplamı olarak geldiği için gram burada yalnızca bilgidir. */
+function measureFree({ name, grams, nutrients }: NewEntry): Measured {
+  return {
+    name: name ?? "",
+    ...(grams != null && { grams, grams_basis: "eaten", edible_grams: grams }),
+    nutrients: knownValues(nutrients ?? {}),
+  };
+}
+
 /** Kayıtların hepsini ya da hiçbirini yazar. */
 export function createEntries(
   db: Db,
@@ -82,24 +128,39 @@ export function createEntries(
   return write(db, context, "create_entries", input, ({ tx, actor, record }) => {
     const settings = getProfile(tx);
     const checkKey = nutrientKeyChecker(tx);
-    const problems = list.flatMap((entry, index) =>
-      unknownKeyProblems(checkKey, entry.nutrients, { position: index + 1, field: "nutrients" }),
+    const library = new Map(
+      readFoods(tx, [...new Set(list.flatMap((entry) => entry.food_id ?? []))]).map((food) => [food.id, food]),
     );
+    const problems: Problem[] = [];
+    const prepared = list.map((entry, index) => {
+      const position = index + 1;
+      problems.push(...unknownKeyProblems(checkKey, entry.nutrients ?? {}, { position, field: "nutrients" }));
+      if (entry.food_id == null) return { entry, measured: measureFree(entry) };
+      const food = library.get(entry.food_id);
+      if (food) return { entry, measured: measureFood(food, entry.grams ?? 0) };
+      const expected = "kütüphanede var olan bir yiyecek olmalı";
+      problems.push(problem({ position, field: "food_id", received: entry.food_id, expected }));
+      return { entry, measured: measureFree(entry) };
+    });
     if (problems.length > 0) throw new ServiceError("invalid_input", problems);
 
-    const ids = list.map((entry) => {
-      const { nutrients, eaten_at, grams, ...fields } = entry;
+    const ids = prepared.map(({ entry, measured: { nutrients, ...measured } }) => {
       const { id } = tx
         .insert(entries)
         .values({
-          ...fields,
-          ...placeInTime(eaten_at, settings),
-          ...(grams && { grams, grams_basis: "eaten", edible_grams: grams }),
+          ...placeInTime(entry.eaten_at, settings),
+          ...measured,
+          meal: entry.meal,
+          food_id: entry.food_id,
+          quantity_text: entry.quantity_text,
+          source: entry.source,
+          confidence: entry.confidence,
+          note: entry.note,
           created_by: actor,
         })
         .returning({ id: entries.id })
         .get();
-      for (const [nutrient_key, amount] of knownValues(nutrients)) {
+      for (const [nutrient_key, amount] of nutrients) {
         tx.insert(entryNutrients).values({ entry_id: id, nutrient_key, amount }).run();
       }
       return id;

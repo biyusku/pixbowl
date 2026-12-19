@@ -35,3 +35,14 @@ export const freeEntry = (over: object = {}) => ({
   confidence: "medium" as const,
   ...over,
 });
+
+/** Kütüphanedeki 1 numaralı yiyecekten geçerli bir kayıt. */
+export const libraryEntry = (over: object = {}) => ({
+  eaten_at: "2026-12-19",
+  meal: "snack" as const,
+  food_id: 1,
+  grams: 80,
+  source: "weighed" as const,
+  confidence: "high" as const,
+  ...over,
+});
