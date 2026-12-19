@@ -3,7 +3,10 @@ import { APP_URL, startApp } from "../helpers.ts";
 import { startSite } from "./helpers.ts";
 
 /** Uç eklenince buraya da eklenir; hepsi aynı denetimden geçer. */
-const ENDPOINTS: [method: string, path: string][] = [["GET", "/api/meta"]];
+const ENDPOINTS: [method: string, path: string][] = [
+  ["GET", "/api/meta"],
+  ["GET", "/api/summary"],
+];
 
 test.each([...ENDPOINTS, ["GET", "/api/olmayan"], ["POST", "/api/olmayan"]])("oturumsuz %s %s 401 alır, veri dönmez", async (method, path) => {
   const app = await startApp();

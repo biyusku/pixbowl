@@ -4,6 +4,7 @@ import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import { type ErrorCode, ServiceError } from "../services/errors.ts";
 import { getMeta } from "../services/meta.ts";
+import { getSummary } from "../services/summary.ts";
 import { unexpectedError } from "../unexpected-error.ts";
 
 const STATUS = { invalid_input: 400, not_found: 404, conflict: 409 } as const satisfies Record<ErrorCode, number>;
@@ -36,6 +37,8 @@ export function createNutritionApi({ auth, config, db }: { auth: Auth; config: C
     // Kaydın zamanı tarayıcının saatinden değil sunucununkinden çıksın diye o an da gider.
     return c.json({ ...getMeta(db, now), now: now.toISOString() });
   });
+
+  api.get("/summary", (c) => c.json(getSummary(db, c.req.query())));
 
   api.all("*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));
   api.onError((error, c: Context) => {
