@@ -185,6 +185,37 @@ test("çift dokunma ve yanıtı kaybolan istekten sonra yeniden deneme tek kayı
   await expect.poll(() => saved().length).toBe(3);
 });
 
+test("yazmadan önce başlamış okuma sonradan gelirse yeni kaydı ekrandan silmez", async () => {
+  await openAdd();
+  await tap("button", /Zeytinyağı/);
+  // Sayfa öne gelince başlayan ilk okuma kaydı görmeden yanıtlanır, yanıtı yazmadan sonra ulaşır.
+  let answered = () => {};
+  let release = () => {};
+  const wasAnswered = new Promise<void>((resolve) => (answered = resolve));
+  const released = new Promise<void>((resolve) => (release = resolve));
+  const list = /\/api\/entries\?/;
+  await page.route(
+    list,
+    async (route) => {
+      const response = await route.fetch();
+      answered();
+      await released;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  const stale = page.waitForRequest(list);
+  await page.evaluate("dispatchEvent(new Event('focus'))");
+  await wasAnswered;
+  await tap("button", "Kaydet");
+  await entry("Zeytinyağı").waitFor();
+  release();
+  await (await (await stale).response())?.finished();
+  await page.evaluate("new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))");
+  expect(await entry("Zeytinyağı").count()).toBe(1);
+  expect(await page.locator("main header").innerText()).toContain("1 kayıt");
+});
+
 test("geçmiş bir günde eklenen kayıt o güne, saatsiz yazılır", async () => {
   await page.getByRole("link", { name: "Önceki gün" }).click();
   await page.getByRole("heading", { name: "18 Aralık Cuma", level: 1 }).waitFor();
