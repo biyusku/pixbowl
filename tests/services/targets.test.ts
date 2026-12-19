@@ -3,7 +3,9 @@ import { describe, expect, test } from "vitest";
 import { openDatabase } from "../../src/server/db/client.ts";
 import { targets } from "../../src/server/db/nutrition-schema.ts";
 import { seedDatabase } from "../../src/server/db/seed.ts";
-import { getTargets } from "../../src/server/services/targets.ts";
+import { listChanges } from "../../src/server/services/history.ts";
+import { getTargets, setTargets } from "../../src/server/services/targets.ts";
+import { problemsOf } from "./helpers.ts";
 
 const targetOf = (list: ReturnType<typeof getTargets>, key: string) =>
   list.targets.find((item) => item.key === key)?.target;
@@ -70,5 +72,62 @@ describe("hedefleri okuma", () => {
     seedDatabase(db);
     expect(db.select().from(targets).all()).toEqual(before);
     expect(targetOf(getTargets(db), "iron")?.amount).toBe(10);
+  });
+});
+
+describe("hedef değiştirme", () => {
+  const now = new Date("2026-12-19T12:00:00Z");
+  const manual = { actor: "manual" as const, now };
+  const change = (over: object = {}) => ({
+    nutrient_key: "energy",
+    amount: 2400,
+    type: "min" as const,
+    valid_from: "2026-12-19",
+    ...over,
+  });
+
+  test("başlangıç tarihinden itibaren geçerli olur, önceki günler değişmez", () => {
+    const { db } = openDatabase(":memory:");
+    setTargets(db, manual, { targets: [change({ amount: 2000, valid_from: "2026-12-01" })] });
+    const result = setTargets(db, manual, { targets: [change()] });
+    expect(result.changed).toEqual([change()]);
+    expect(targetOf(result.current, "energy")).toEqual({ amount: 2400, type: "min", valid_from: "2026-12-19" });
+    expect(targetOf(getTargets(db, { date: "2026-12-18" }), "energy")?.amount).toBe(2000);
+    expect(targetOf(getTargets(db, { date: "2026-11-30" }), "energy")).toBeNull();
+  });
+
+  test("ileri tarihli hedef bugünkü listeyi değiştirmez", () => {
+    const { db } = openDatabase(":memory:");
+    const { current } = setTargets(db, manual, { targets: [change({ valid_from: "2027-01-01" })] });
+    expect(current.date).toBe("2026-12-19");
+    expect(targetOf(current, "energy")).toBeNull();
+  });
+
+  test("aynı tarih için ikinci çağrı düzeltir, null hedefi kaldırır", () => {
+    const { db } = openDatabase(":memory:");
+    setTargets(db, manual, { targets: [change()] });
+    setTargets(db, manual, { targets: [change({ amount: 2500 })] });
+    expect(targetOf(getTargets(db, { date: "2026-12-19" }), "energy")?.amount).toBe(2500);
+    expect(targetOf(setTargets(db, manual, { targets: [change({ amount: null })] }).current, "energy")).toBeNull();
+    expect(listChanges(db, { entity: "target", entity_id: "energy" }).changes).toMatchObject([
+      { action: "update", actor: "manual", before: { amount: 2500 }, after: { amount: null } },
+      { action: "update", before: { amount: 2400 }, after: { amount: 2500 } },
+      { action: "create", before: null, after: { amount: 2400, valid_from: "2026-12-19" } },
+    ]);
+  });
+
+  test("listeden biri geçersizse hiçbiri yazılmaz", () => {
+    const { db } = openDatabase(":memory:");
+    const set = (...list: object[]) => problemsOf(() => setTargets(db, manual, { targets: list as never }));
+    expect(set(change(), change({ nutrient_key: "kalori" }))[0]).toMatchObject({
+      position: 2,
+      field: "nutrient_key",
+      received: "kalori",
+      expected: expect.stringContaining("energy, protein, carbs"),
+    });
+    expect(set(change(), change({ amount: 0 }))[0]?.message).toBe("2. kayıt: amount pozitif sayı olmalı, gelen: 0");
+    expect(set(change(), change())[0]).toMatchObject({ position: 2, field: "nutrient_key" });
+    expect(targetOf(getTargets(db, { date: "2026-12-19" }), "energy")).toBeNull();
+    expect(listChanges(db).changes).toEqual([]);
   });
 });

@@ -1,11 +1,13 @@
-import { asc, lte } from "drizzle-orm";
-import type * as z from "zod";
-import type { Reader } from "../db/client.ts";
-import { targets } from "../db/nutrition-schema.ts";
+import { and, asc, eq, lte } from "drizzle-orm";
+import * as z from "zod";
+import type { Db, Reader } from "../db/client.ts";
+import { TARGET_TYPES, targets } from "../db/nutrition-schema.ts";
 import { dayOf } from "./day.ts";
-import { isoDate, parseInput, strictObject } from "./input.ts";
-import { listNutrients, type Nutrient } from "./nutrients.ts";
+import { type Problem, problem, ServiceError } from "./errors.ts";
+import { isoDate, oneOf, parseInput, positiveNumber, strictObject } from "./input.ts";
+import { listNutrients, type Nutrient, nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
+import { type WriteContext, write } from "./write.ts";
 
 export type Target = { amount: number; type: "min" | "max"; valid_from: string };
 
@@ -33,4 +35,61 @@ export function getTargets(db: Reader, input: z.input<typeof getTargetsInput> = 
     date,
     targets: listNutrients(db).map((nutrient) => ({ ...nutrient, target: current.get(nutrient.key) ?? null })),
   };
+}
+
+const targetInput = strictObject({
+  nutrient_key: z.string("besin anahtarı olmalı"),
+  amount: positiveNumber.nullable().describe("Günlük miktar, besinin kendi biriminde. null hedefi kaldırır"),
+  type: oneOf(TARGET_TYPES).describe("min: ulaşılacak hedef, max: aşılmayacak üst sınır"),
+  valid_from: isoDate.describe("Hedefin geçerli olduğu ilk gün"),
+});
+
+const targetCount = "1 ile 100 arasında hedef içeren liste olmalı";
+export const setTargetsInput = strictObject({
+  targets: z.array(targetInput, targetCount).min(1, targetCount).max(100, targetCount),
+});
+
+export type TargetChange = z.output<typeof targetInput>;
+
+/**
+ * Hedefi bir tarihten itibaren değiştirir; önceki günler eski hedefiyle kalır. Aynı besin ve aynı
+ * tarih için ikinci kez çağrılırsa o tarihteki hedefi düzeltir.
+ */
+export function setTargets(
+  db: Db,
+  context: WriteContext,
+  input: z.input<typeof setTargetsInput>,
+): { changed: TargetChange[]; current: TargetList } {
+  const changes = parseInput(setTargetsInput, input, "targets").targets;
+  return write(db, context, "set_targets", input, ({ tx, now, record }) => {
+    const checkKey = nutrientKeyChecker(tx);
+    const seen = new Set<string>();
+    const problems = changes.flatMap(({ nutrient_key, valid_from }, index): Problem[] => {
+      const position = index + 1;
+      const unknown = checkKey(nutrient_key, { position, field: "nutrient_key", received: nutrient_key });
+      if (unknown) return [unknown];
+      const id = `${nutrient_key} ${valid_from}`;
+      if (!seen.has(id)) {
+        seen.add(id);
+        return [];
+      }
+      const expected = "aynı besin ve başlangıç tarihi için listede bir kez geçmeli";
+      return [problem({ position, field: "nutrient_key", received: nutrient_key, expected })];
+    });
+    if (problems.length > 0) throw new ServiceError("invalid_input", problems);
+
+    for (const change of changes) {
+      const { nutrient_key, amount, type, valid_from } = change;
+      const row = and(eq(targets.nutrient_key, nutrient_key), eq(targets.valid_from, valid_from));
+      const before = tx.select().from(targets).where(row).get();
+      const after = tx
+        .insert(targets)
+        .values(change)
+        .onConflictDoUpdate({ target: [targets.nutrient_key, targets.valid_from], set: { amount, type } })
+        .returning()
+        .get();
+      record({ entity: "target", entity_id: nutrient_key, action: before ? "update" : "create", before, after });
+    }
+    return { changed: changes, current: getTargets(tx, {}, now) };
+  });
 }
