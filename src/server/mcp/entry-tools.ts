@@ -45,7 +45,7 @@ Besinler ve birimleri: ${units.join(", ")}.
 
 Kabuğu, çekirdeği ya da kemiğiyle tartılan kütüphane yiyeceğinde grams_basis with_shell verilir; sunucu gramı yiyeceğin edible_ratio değeriyle çarpar. Kabuksuz tartıldıysa eaten.
 
-Yanıt: kayıtların kimlikleri ve etkilenen her günün kısa özeti. Kısa özette makrolar ve aşılan üst sınırlar vardır, kalan besinler get_summary ile alınır. total null ise o besinin verisi hiçbir kayıtta yoktur; entries_with_data entry_count'tan küçükse toplam eksiktir. target yoksa hedef konmamıştır.
+Yanıt: kayıtların kimlikleri ve etkilenen günlerin kısa özeti (en çok son üç gün; kalanlar days_without_summary'dedir). Kısa özette makrolar ve aşılan üst sınırlar vardır, kalan besinler get_summary ile alınır. total null ise o besinin verisi hiçbir kayıtta yoktur; entries_with_data entry_count'tan küçükse toplam eksiktir. target yoksa hedef konmamıştır.
 warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer yanlışsa update_entry ile düzeltilir.`,
     input: createEntriesInput.shape,
     output: z.object({ entries: z.array(entryLine), ...writeResult }),

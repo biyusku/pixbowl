@@ -1,0 +1,25 @@
+# Yanıt boyu
+
+Bu dosyayı `tests/tools/size.test.ts` üretir, elle düzenlenmez. Yenilemek için:
+`pnpm vitest run tests/tools/size.test.ts -u`.
+
+Karakter sayısı, yüzlüğe yukarı yuvarlanmış. İstemciye giden sonucun tamamıdır: aynı veri metin ve yapı
+olarak iki kez gider. En kötü durumlarda adlar ve notlar, kaçışlanınca en çok yer tutan karakterle doludur.
+
+| Araç | Tipik | En kötü |
+|---|---|---|
+| `get_meta` | 3.900 | 3.900 |
+| `search_foods` | 1.300 (bir sonuç) | 80.000 (200'lük sayfa, 30 uzun eş ad, bütün besinler) |
+| `upsert_food` | 800 (yeni yiyecek) | 70.300 (30 uzun eş ad, 60 aynı adlı yiyecek) |
+| `log_entries` | 2.200 (üç kayıt) | 89.300 (100 kayıt, 100 ayrı gün, hepsi uyarılı) |
+| `update_entry` | 2.000 (gram değişir) | 26.800 (gün değişir, bütün alanlar uzun) |
+| `delete_entry` | 1.800 | 9.300 (bütün sınırlar aşılmış gün) |
+| `restore_entry` | 1.800 | 9.300 (aynı) |
+| `list_entries` | 2.800 (bugün, 6 kayıt) | 88.900 (200'lük sayfa, uzun notlar, bütün besinler) |
+| `get_summary` | 2.100 (bugün) | 11.500 (ay, her hedef değişmiş) |
+| `get_targets` | 3.600 | 5.000 (24 hedef) |
+| `set_targets` | 4.000 (bir hedef) | 23.300 (100 hedef) |
+| `update_profile` | 800 (kilo) | 900 (dolu profil) |
+| `get_profile` | 800 (eksik profil) | 900 (dolu profil) |
+| Hata yanıtı | | 25.500 (100 kayıt, 200'den çok sorun) |
+| `tools/list` | 37.500 | aynı |

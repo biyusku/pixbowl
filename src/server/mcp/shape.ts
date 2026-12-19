@@ -46,7 +46,7 @@ const daySummary = z.object({
 });
 
 /** Geniş bir içe aktarmada en son günlerin özeti yazılır, kalanların yalnızca tarihi söylenir. */
-const MAX_DAYS = 5;
+const MAX_DAYS = 3;
 
 /** Yazan kayıt araçlarının ortak yanıtı: etkilenen günler ve uyarılar. */
 export const writeResult = {
@@ -153,11 +153,14 @@ export function toEntryFields(entry: Entry): z.input<typeof entryFields> {
   };
 }
 
-/**
- * Bir sayfanın JSON uzunluğu. Yanıtta hem metin hem yapı olarak iki kez gittiği için toplamın
- * 100.000 karakterin altında kalması için yarısından az.
- */
-const PAGE_BUDGET = 40_000;
+/** Bir sayfanın satırlarının yanıtta tuttuğu yer. Yanıtın tamamı 100.000 karakterin altında kalır. */
+const PAGE_BUDGET = 90_000;
+
+/** Satır iki kez gider: yapı olarak ve metnin içinde, tırnakları bir daha kaçışlanmış halde. */
+function sizeInResult(row: unknown) {
+  const json = JSON.stringify(row);
+  return json.length + JSON.stringify(json).length;
+}
 
 export const pageInfo = { total: z.number(), next_offset: z.number().nullable() };
 
@@ -165,7 +168,7 @@ export const pageInfo = { total: z.number(), next_offset: z.number().nullable() 
 export function fitPage<T>(rows: T[], { offset, total }: { offset: number; total: number }) {
   let size = 0;
   const overflow = rows.findIndex((row, index) => {
-    size += JSON.stringify(row).length + 1;
+    size += sizeInResult(row);
     return size > PAGE_BUDGET && index > 0;
   });
   const page = overflow === -1 ? rows : rows.slice(0, overflow);

@@ -68,7 +68,7 @@ test("uzun kayıtlarda sayfa bütçede kesilir, next_offset ile hepsi eksiksiz a
   let pages = 0;
   while (offset !== null) {
     const { text, data }: { text: string; data: any } = await call("list_entries", { limit: 200, offset });
-    expect(text.length).toBeLessThan(42_000);
+    expect(JSON.stringify({ text, data }).length).toBeLessThan(91_000);
     seen.push(...ids({ data }));
     offset = data.next_offset;
     pages += 1;

@@ -120,12 +120,12 @@ describe("log_entries", () => {
     ]);
   });
 
-  test("çok güne yayılan yazmada son beş günün özeti döner, kalanların tarihi söylenir", async () => {
+  test("çok güne yayılan yazmada son üç günün özeti döner, kalanların tarihi söylenir", async () => {
     const { call } = await startTools();
     const list = Array.from({ length: 7 }, (_, index) => freeEntry({ eaten_at: `2026-12-1${index}` }));
     const { data } = await call("log_entries", { ...newId(), entries: list });
-    expect(data.day_summaries.map((day: any) => day.date)).toEqual(["12", "13", "14", "15", "16"].map((day) => `2026-12-${day}`));
-    expect(data.days_without_summary).toEqual(["2026-12-10", "2026-12-11"]);
+    expect(data.day_summaries.map((day: any) => day.date)).toEqual(["14", "15", "16"].map((day) => `2026-12-${day}`));
+    expect(data.days_without_summary).toEqual(["10", "11", "12", "13"].map((day) => `2026-12-${day}`));
   });
 
   test("açıklama besin birimlerini veriden okur", async () => {
