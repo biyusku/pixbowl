@@ -5,6 +5,7 @@
 import * as z from "zod";
 import type { Entry } from "../services/entries.ts";
 import type { Warning } from "../services/errors.ts";
+import type { Nutrient } from "../services/nutrients.ts";
 import { STATUSES } from "../services/status.ts";
 import type { NutrientSummary, Summary } from "../services/summary.ts";
 import { TARGET_TYPES } from "../db/nutrition-schema.ts";
@@ -150,4 +151,33 @@ export function toEntryFields(entry: Entry): z.input<typeof entryFields> {
     ...withoutNulls({ eaten_at, food_id, grams, quantity_text, note, deleted_at }),
     ...(withShell && withoutNulls({ grams_basis: entry.grams_basis, edible_grams: entry.edible_grams })),
   };
+}
+
+/**
+ * Bir sayfanın JSON uzunluğu. Yanıtta hem metin hem yapı olarak iki kez gittiği için toplamın
+ * 100.000 karakterin altında kalması için yarısından az.
+ */
+const PAGE_BUDGET = 40_000;
+
+export const pageInfo = { total: z.number(), next_offset: z.number().nullable() };
+
+/** İstenen sayfadan bütçeye sığan kadarı. Kalan ya da sonraki sayfa varsa `next_offset` doludur. */
+export function fitPage<T>(rows: T[], { offset, total }: { offset: number; total: number }) {
+  let size = 0;
+  const overflow = rows.findIndex((row, index) => {
+    size += JSON.stringify(row).length + 1;
+    return size > PAGE_BUDGET && index > 0;
+  });
+  const page = overflow === -1 ? rows : rows.slice(0, overflow);
+  const next = offset + page.length;
+  return { rows: page, total, next_offset: page.length > 0 && next < total ? next : null };
+}
+
+/** Makro grubunun değerleri; verisi olmayan null. Grup veridir, besin adı koda yazılmaz. */
+export const macroValues = z.record(z.string(), z.number().nullable());
+
+export function toMacros(nutrients: Nutrient[], values: Record<string, number>): z.input<typeof macroValues> {
+  return Object.fromEntries(
+    nutrients.filter((nutrient) => nutrient.group === "macro").map(({ key }) => [key, values[key] ?? null]),
+  );
 }

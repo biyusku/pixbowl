@@ -1,9 +1,30 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { Db } from "../db/client.ts";
-import { createEntries, createEntriesInput, deleteEntry, entryIdInput, restoreEntry, updateEntry, updateEntryInput } from "../services/entries.ts";
+import {
+  createEntries,
+  createEntriesInput,
+  deleteEntry,
+  entryIdInput,
+  listEntries,
+  listEntriesInput,
+  restoreEntry,
+  updateEntry,
+  updateEntryInput,
+} from "../services/entries.ts";
 import { listNutrients } from "../services/nutrients.ts";
-import { entryFields, entryLine, toEntryFields, toEntryLine, toWriteResult, writeResult } from "./shape.ts";
+import {
+  entryFields,
+  entryLine,
+  fitPage,
+  macroValues,
+  pageInfo,
+  toEntryFields,
+  toEntryLine,
+  toMacros,
+  toWriteResult,
+  writeResult,
+} from "./shape.ts";
 import { addTool } from "./tool.ts";
 
 export function registerEntryTools(server: McpServer, db: Db) {
@@ -81,6 +102,38 @@ Yanıt: kaydın son hali (nutrients içinde olmayan besin bilinmiyor) ve günün
     run: (input, context) => {
       const result = restoreEntry(db, context, input);
       return { entry: toEntryLine(result.entry), ...toWriteResult(result) };
+    },
+  });
+
+  addTool(server, "list_entries", {
+    scope: "nutrition:read",
+    title: "Kayıtları listele",
+    description: `Kayıtları en yeni gün başta listeler; tarih aralığı, öğün ve metinle süzülür. Kayıt kimliği bulmak ya da ne yendiğine bakmak içindir; toplamlar için get_summary kullanılır.
+
+Her kayıtta macros vardır; null o kaydın değeri bilinmiyor demektir. include_nutrients: true verilirse macros yerine nutrients gelir: bilinen bütün besinler, listede olmayan bilinmiyor. Boş alanlar yazılmaz.
+include_deleted: true silinmişleri de getirir; onlarda deleted_at doludur ve restore_entry ile geri alınabilirler.
+next_offset null değilse devamı vardır, offset olarak verilir.`,
+    input: {
+      ...listEntriesInput.shape,
+      include_nutrients: z.boolean("true ya da false olmalı").default(false).describe("Makrolar yerine bütün besinler"),
+    },
+    output: z.object({
+      entries: z.array(
+        entryFields.extend({ macros: macroValues.optional(), nutrients: z.record(z.string(), z.number()).optional() }),
+      ),
+      ...pageInfo,
+    }),
+    run: ({ include_nutrients, ...input }) => {
+      const { entries, total } = listEntries(db, input);
+      const nutrients = listNutrients(db);
+      const { rows, ...page } = fitPage(
+        entries.map((entry) => ({
+          ...toEntryFields(entry),
+          ...(include_nutrients ? { nutrients: entry.nutrients } : { macros: toMacros(nutrients, entry.nutrients) }),
+        })),
+        { offset: input.offset, total },
+      );
+      return { entries: rows, ...page };
     },
   });
 }

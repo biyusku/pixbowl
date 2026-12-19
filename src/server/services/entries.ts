@@ -378,7 +378,7 @@ export const listEntriesInput = strictObject({
   date_to: isoDate.optional().describe("Son gün, dahil"),
   meal: oneOf(MEALS).optional(),
   query: z.string("metin olmalı").optional().describe("Ad, miktar metni ya da notta aranır"),
-  include_deleted: z.boolean("true ya da false olmalı").default(false),
+  include_deleted: z.boolean("true ya da false olmalı").default(false).describe("Silinmiş kayıtlar da gelsin"),
   limit: pageLimit,
   offset: pageOffset,
 }).refine(({ date_from, date_to }) => !date_from || !date_to || date_from <= date_to, {
