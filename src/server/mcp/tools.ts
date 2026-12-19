@@ -3,6 +3,7 @@ import * as z from "zod";
 import type { Db } from "../db/client.ts";
 import { NUTRIENT_GROUPS } from "../db/nutrition-schema.ts";
 import { getMeta } from "../services/meta.ts";
+import { registerEntryTools } from "./entry-tools.ts";
 import { addTool } from "./tool.ts";
 
 export function registerTools(server: McpServer, db: Db) {
@@ -30,4 +31,5 @@ export function registerTools(server: McpServer, db: Db) {
     }),
     run: () => getMeta(db, new Date()),
   });
+  registerEntryTools(server, db);
 }

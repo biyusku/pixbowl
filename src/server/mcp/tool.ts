@@ -1,7 +1,7 @@
 import { type CallToolResult, type McpServer, requireScopes } from "@modelcontextprotocol/server";
 import type * as z from "zod";
 import type { NutritionScope } from "../scopes.ts";
-import { type Problem, ServiceError } from "../services/errors.ts";
+import { ServiceError } from "../services/errors.ts";
 import { parseInput, strictObject } from "../services/input.ts";
 import { clientRequestId, type WriteContext } from "../services/write.ts";
 import { announced } from "./announce.ts";
@@ -38,14 +38,14 @@ const MAX_PROBLEMS = 20;
 
 const clip = (text: string, length: number) => (text.length > length ? `${text.slice(0, length)}…` : text);
 
-/** Gelen değer ve alan adı istemciden gelir, boyları sınırsızdır. */
-function shorten({ received, ...problem }: Problem): Problem {
-  const text = JSON.stringify(received) ?? "null";
+/** Sorun ve uyarıda gelen değer ile alan adı istemciden gelir, boyları sınırsızdır. */
+export function shorten<T extends { field: string; received: unknown; message: string }>(item: T): T {
+  const text = JSON.stringify(item.received) ?? "null";
   return {
-    ...problem,
-    field: clip(problem.field, 200),
-    received: text.length > 200 ? clip(text, 200) : received,
-    message: clip(problem.message, 1000),
+    ...item,
+    field: clip(item.field, 200),
+    received: text.length > 200 ? clip(text, 200) : item.received,
+    message: clip(item.message, 800),
   };
 }
 

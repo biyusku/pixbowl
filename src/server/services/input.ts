@@ -38,6 +38,11 @@ export const requiredText = (max: number) => {
 export const oneOf = <const Values extends readonly [string, ...string[]]>(values: Values) =>
   z.enum(values, `şunlardan biri olmalı: ${values.join(", ")}`);
 
+/** Kayıtta ve yiyecekte ortak `source` alanının anlamı. */
+export const sourceMeaning =
+  "Değerlerin kaynağı. weighed: tartıldı, label: etiketten, database: besin veritabanından (USDA, TürKomp), " +
+  "photo_estimate: fotoğraftan tahmin, general_estimate: genel bilgiden tahmin";
+
 export const rowId = z.int("pozitif tam sayı olmalı").positive("pozitif tam sayı olmalı");
 
 /** Boş gönderilen bir güncelleme, çoğunlukla yanlış yere yazılmış bir alandır. */

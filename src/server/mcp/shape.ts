@@ -1,0 +1,120 @@
+/**
+ * Servis yanıtının modele giden kısa hali. Her yazma yanıtı sohbetin bağlamına girdiği için boş alanlar
+ * ve tekrarlar atılır. Değişmeyen kural: "veri yok" ile "sıfır" hiçbir yerde karışmaz.
+ */
+import * as z from "zod";
+import type { Entry } from "../services/entries.ts";
+import type { Warning } from "../services/errors.ts";
+import { STATUSES } from "../services/status.ts";
+import type { NutrientSummary, Summary } from "../services/summary.ts";
+import { TARGET_TYPES } from "../db/nutrition-schema.ts";
+import { shorten } from "./tool.ts";
+
+/** Değeri null olan alanları atar; atılan alanın "yok" demek olduğu yerlerde kullanılır. */
+export function withoutNulls<T extends object>(value: T): { [Key in keyof T]?: NonNullable<T[Key]> } {
+  return Object.fromEntries(Object.entries(value).filter(([, item]) => item !== null)) as never;
+}
+
+const target = z.object({ amount: z.number(), type: z.enum(TARGET_TYPES) });
+export const nutrientLine = z.object({
+  key: z.string(),
+  unit: z.string(),
+  total: z.number().nullable(),
+  entries_with_data: z.number(),
+  target: target.optional(),
+  target_percent: z.number().optional(),
+  status: z.enum(STATUSES).optional(),
+});
+
+export function toNutrientLine(nutrient: NutrientSummary): z.input<typeof nutrientLine> {
+  const { key, unit, total, entries_with_data, target, target_percent, status } = nutrient;
+  return {
+    key,
+    unit,
+    total,
+    entries_with_data,
+    ...withoutNulls({ target: target && { amount: target.amount, type: target.type }, target_percent, status }),
+  };
+}
+
+const daySummary = z.object({
+  date: z.string(),
+  entry_count: z.number(),
+  low_confidence_energy_percent: z.number().nullable(),
+  nutrients: z.array(nutrientLine),
+});
+
+/** Geniş bir içe aktarmada en son günlerin özeti yazılır, kalanların yalnızca tarihi söylenir. */
+const MAX_DAYS = 5;
+
+/** Yazan kayıt araçlarının ortak yanıtı: etkilenen günler ve uyarılar. */
+export const writeResult = {
+  day_summaries: z.array(daySummary),
+  days_without_summary: z.array(z.string()).optional(),
+  warnings: z.array(
+    z.object({
+      code: z.string(),
+      position: z.number().nullable(),
+      field: z.string(),
+      received: z.unknown(),
+      message: z.string(),
+    }),
+  ),
+  omitted_warnings: z.number().optional(),
+};
+
+const MAX_WARNINGS = 20;
+
+export function toWarnings(warnings: Warning[]) {
+  const rest = warnings.length - MAX_WARNINGS;
+  return { warnings: warnings.slice(0, MAX_WARNINGS).map(shorten), ...(rest > 0 && { omitted_warnings: rest }) };
+}
+
+/**
+ * Kullanıcıya "bugün şuradasın" demeye yetecek kadarı: makrolar her zaman (verisi yoksa total null),
+ * ötekilerden yalnızca üst sınırı aşanlar. Besinler adıyla değil grubuyla seçilir; grup veridir.
+ */
+function toDaySummary(summary: Summary): z.input<typeof daySummary> {
+  return {
+    date: summary.date_from,
+    entry_count: summary.entry_count,
+    low_confidence_energy_percent: summary.low_confidence_energy.percent,
+    nutrients: summary.nutrients
+      .filter((nutrient) => nutrient.group === "macro" || nutrient.status === "over")
+      .map(toNutrientLine),
+  };
+}
+
+export function toWriteResult({ day_summaries, warnings }: { day_summaries: Summary[]; warnings: Warning[] }) {
+  const skipped = day_summaries.slice(0, -MAX_DAYS).map((summary) => summary.date_from);
+  return {
+    day_summaries: day_summaries.slice(-MAX_DAYS).map(toDaySummary),
+    ...(skipped.length > 0 && { days_without_summary: skipped }),
+    ...toWarnings(warnings),
+  };
+}
+
+export const entryLine = z.object({
+  id: z.number(),
+  day: z.string(),
+  meal: z.string(),
+  name: z.string(),
+  food_id: z.number().optional(),
+  grams: z.number().optional(),
+  edible_grams: z.number().optional(),
+  energy: z.number().nullable(),
+});
+
+/** Yazılan kaydı tanımaya yeten tek satır. Yenen gram yalnızca tartılandan farklıysa yazılır. */
+export function toEntryLine(entry: Entry): z.input<typeof entryLine> {
+  const { id, day, meal, name, food_id, grams, nutrients } = entry;
+  const edible_grams = entry.edible_grams === grams ? null : entry.edible_grams;
+  return {
+    id,
+    day,
+    meal,
+    name: name.length > 60 ? `${name.slice(0, 60)}…` : name,
+    ...withoutNulls({ food_id, grams, edible_grams }),
+    energy: nutrients.energy ?? null,
+  };
+}

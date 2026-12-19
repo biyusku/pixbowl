@@ -18,6 +18,10 @@ export async function connect(app: TestApp, scope?: string) {
   return { client, call };
 }
 
+let requests = 0;
+/** Yeni bir yazma için yeni bir kimlik. */
+export const newId = () => ({ client_request_id: `istek-${++requests}` });
+
 /** Uygulama ve bağlı istemci; `registerTools` verilirse gerçek araçların yerine onlar eklenir. */
 export async function startTools(registerTools?: RegisterTools) {
   const app = await startApp({ registerTools });

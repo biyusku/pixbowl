@@ -5,7 +5,7 @@ import { CONFIDENCES, entries, entryNutrients, GRAMS_BASES, MEALS, SOURCES } fro
 import { type DaySettings, dayOf } from "./day.ts";
 import { notFound, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
-import { FIRST_DAY, isoDate, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, strictObject, zonedTime } from "./input.ts";
+import { FIRST_DAY, isoDate, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject, zonedTime } from "./input.ts";
 import { knownValues, nutrientValues, scaledValueProblems, unknownKeyProblems } from "./nutrient-values.ts";
 import { nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
@@ -23,6 +23,9 @@ const entryFields = {
   eaten_at: z.union(
     [...zonedTime, z.iso.date()],
     eatenAt,
+  ).describe(
+    "Yenme zamanı, saat dilimiyle: 2026-12-19T13:30:00+03:00. Saat bilinmiyorsa yalnızca gün: 2026-12-19. " +
+      "Saatle gelen kaydın gününü sunucu bulur; gün başlangıcından (day_start) önce yenen önceki güne yazılır",
   ),
   meal: oneOf(MEALS),
   food_id: rowId.nullish().describe("Kütüphanedeki yiyecek. Verilirse grams zorunludur, name ve nutrients verilmez"),
@@ -35,8 +38,8 @@ const entryFields = {
     .nullish()
     .describe("Yalnızca serbest kayıtta: kaydın toplam değerleri (100 gram başına değil). Bilinmeyen yazılmaz"),
   quantity_text: requiredText(200).nullish().describe('Serbest metin miktar, örnek: "2 küçük paket"'),
-  source: oneOf(SOURCES),
-  confidence: oneOf(CONFIDENCES),
+  source: oneOf(SOURCES).describe(sourceMeaning),
+  confidence: oneOf(CONFIDENCES).describe("Değerlere ne kadar güvenildiği. Tahmin edilen değerde low"),
   note: requiredText(1000).nullish(),
 };
 

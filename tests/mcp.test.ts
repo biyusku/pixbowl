@@ -34,7 +34,7 @@ describe("resmî MCP istemcisi", () => {
     expect(client.getNegotiatedProtocolVersion()).toMatch(mode === "auto" ? /^2026-07-28$/ : /^2025-/);
 
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["get_meta"]);
+    expect(tools[0]?.name).toBe("get_meta");
     expect(tools[0]?.annotations?.readOnlyHint).toBe(true);
     expect((await client.callTool({ name: "get_meta", arguments: {} })).structuredContent).toEqual({
       time_zone: "Europe/Istanbul",
