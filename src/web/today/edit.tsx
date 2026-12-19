@@ -1,5 +1,5 @@
 import { type SubmitEvent, useState } from "react";
-import { changeEntry, type Entry, type EntryPatch, type Meta } from "../api.ts";
+import { changeEntry, type Entry, type EntryPatch, type Meta, removeEntry } from "../api.ts";
 import { AmountField, amountText, Check, Choice, Dialog, Field, GeneralProblems, parseAmount, problemsOf } from "../form.tsx";
 import { MEALS } from "../labels.ts";
 import { Button } from "../ui.tsx";
@@ -11,11 +11,12 @@ type Props = {
   entry: Entry;
   meta: Meta;
   onChanged: (result: Awaited<ReturnType<typeof changeEntry>>) => void;
+  onRemoved: (result: Awaited<ReturnType<typeof removeEntry>>) => void;
   onClose: () => void;
 };
 
 /** Kutular kaydın şimdiki değerleriyle dolu gelir; yalnızca değişenler gönderilir. */
-export function EditDialog({ entry, meta, onChanged, onClose }: Props) {
+export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props) {
   const isFree = entry.food_id === null;
   const initial = {
     name: entry.name,
@@ -30,9 +31,11 @@ export function EditDialog({ entry, meta, onChanged, onClose }: Props) {
   const [form, setForm] = useState(initial);
   const set = (change: Partial<typeof initial>) => setForm((current) => ({ ...current, ...change }));
   const { submit, busy, error } = useSubmit(async (patch: EntryPatch, key) => onChanged(await changeEntry(entry.id, patch, key)));
+  const removal = useSubmit(async (_body: null, key) => onRemoved(await removeEntry(entry.id, key)));
   const fields = ["grams", "grams_basis", "meal", "eaten_at"];
   if (isFree) fields.push("name", "quantity_text", ...nutrientFields(meta.nutrients));
   const { at, general } = problemsOf(error, fields);
+  const removalProblems = problemsOf(removal.error, []).general;
 
   function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,7 +61,7 @@ export function EditDialog({ entry, meta, onChanged, onClose }: Props) {
   return (
     <Dialog title={isFree ? "Kaydı düzelt" : entry.name} onClose={onClose}>
       <form onSubmit={save} noValidate className="flex flex-col gap-5">
-        <GeneralProblems problems={general} />
+        <GeneralProblems problems={[...general, ...removalProblems]} />
         {isFree && <Field label="Ad" value={form.name} onChange={(name) => set({ name })} error={at("name")} />}
         {entry.grams !== null && (
           <AmountField label="Gram" unit="g" value={form.grams} onChange={(grams) => set({ grams })} error={at("grams")} />
@@ -102,8 +105,11 @@ export function EditDialog({ entry, meta, onChanged, onClose }: Props) {
             <span className="text-muted">Not:</span> {entry.note}
           </p>
         )}
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || removal.busy}>
           {busy ? "Kaydediliyor…" : "Kaydet"}
+        </Button>
+        <Button secondary disabled={busy || removal.busy} onClick={() => removal.submit(null, () => null)}>
+          {removal.busy ? "Siliniyor…" : "Kaydı sil"}
         </Button>
       </form>
     </Dialog>

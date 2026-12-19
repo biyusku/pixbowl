@@ -13,8 +13,8 @@ let taps = 0;
 
 const tap = async (role: "button" | "radio" | "checkbox", name: string | RegExp) => {
   // Seçeneğin kendisi gizlidir, kullanıcı yazısına dokunur.
-  if (role === "radio") await page.getByRole("dialog").getByText(String(name), { exact: true }).click();
-  else await page.getByRole(role, { name }).click();
+  if (role === "radio") await dialog().getByText(String(name), { exact: true }).click();
+  else await dialog().getByRole(role, { name }).click();
   taps++;
 };
 const dialog = () => page.getByRole("dialog");

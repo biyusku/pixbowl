@@ -25,7 +25,7 @@ test("gece 03:30'da sayfa önceki günü gösterir, eklenen kayıt o güne ve su
   const { page } = site;
   await page.getByText("18 Aralık Cuma").waitFor();
   await page.getByRole("button", { name: "Ekle", exact: true }).click();
-  await page.getByRole("button", { name: /Yoğurt/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Yoğurt/ }).click();
   expect(await page.getByRole("radio", { name: "Ara öğün" }).isChecked()).toBe(true);
   await page.getByRole("button", { name: "Kaydet" }).click();
   const entry = page.getByRole("region", { name: "Kayıtlar" }).getByRole("listitem", { name: "Yoğurt" });
@@ -44,7 +44,7 @@ test("sayfa açıkken 04:00 geçilirse kayıt yeni güne yazılır, sayfa da ora
   await page.clock.fastForward("30:30");
   expect(await page.locator("main header").innerText()).toContain("18 Aralık Cuma");
   await page.getByRole("button", { name: "Ekle", exact: true }).click();
-  await page.getByRole("button", { name: /Yoğurt/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Yoğurt/ }).click();
   await page.getByRole("button", { name: "Kaydet" }).click();
   await page.getByText("19 Aralık Cumartesi").first().waitFor();
   expect(listEntries(claude.db).entries.map(({ day }) => day)).toEqual(["2026-12-19", "2026-12-18"]);

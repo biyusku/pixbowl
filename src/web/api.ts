@@ -1,5 +1,11 @@
 import type { MetaResponse } from "../server/http/nutrition-api.ts";
-import type { createEntries, listEntries, updateEntry } from "../server/services/entries.ts";
+import type {
+  createEntries,
+  deleteEntry,
+  listEntries,
+  restoreEntry as restoreEntryService,
+  updateEntry,
+} from "../server/services/entries.ts";
 import type { ErrorCode, Problem } from "../server/services/errors.ts";
 import type { searchFoods } from "../server/services/foods.ts";
 import type { getSummary } from "../server/services/summary.ts";
@@ -75,3 +81,7 @@ export const addEntry = (entry: NewEntry, key: string) =>
   request<ReturnType<typeof createEntries>>("POST", "/entries", { body: { entries: [entry] }, key });
 export const changeEntry = (id: number, patch: EntryPatch, key: string) =>
   request<ReturnType<typeof updateEntry>>("PATCH", `/entries/${id}`, { body: patch, key });
+export const removeEntry = (id: number, key: string) =>
+  request<ReturnType<typeof deleteEntry>>("DELETE", `/entries/${id}`, { key });
+export const restoreEntry = (id: number, key: string) =>
+  request<ReturnType<typeof restoreEntryService>>("POST", `/entries/${id}/restore`, { key });

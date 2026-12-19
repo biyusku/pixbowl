@@ -2,16 +2,20 @@ import type { Warning } from "../api.ts";
 import { formatDay } from "../format.ts";
 import { Link } from "../router.tsx";
 import { linkClass } from "../ui.tsx";
+import { useSubmit } from "../use-submit.ts";
 
 export type NoticeContent = {
   text: string;
   warnings?: Warning[];
   /** Kayıt görünen günde değil, bu günde. */
   movedTo?: string;
+  /** Verilirse "Geri al" çıkar. */
+  undo?: (key: string) => Promise<void>;
 };
 
 /** Son yazmanın sonucu. Kendiliğinden kaybolmaz: uyarı okunmadan gitmesin. */
-export function Notice({ text, warnings = [], movedTo, today, onClose }: NoticeContent & { today: string; onClose: () => void }) {
+export function Notice({ text, warnings = [], movedTo, undo, today, onClose }: NoticeContent & { today: string; onClose: () => void }) {
+  const { submit, busy, error } = useSubmit(async (_body: null, key) => undo?.(key));
   return (
     <div role="status" className="mx-3 mb-3 flex items-start gap-3 rounded-2xl bg-ink px-4 py-2 text-paper shadow-lg">
       <div className="grow py-2">
@@ -21,6 +25,7 @@ export function Notice({ text, warnings = [], movedTo, today, onClose }: NoticeC
             {message}
           </p>
         ))}
+        {error && <p className="mt-1">{error.message}</p>}
         {movedTo && (
           <p className="mt-1">
             Kayıt şu günde:{" "}
@@ -30,6 +35,16 @@ export function Notice({ text, warnings = [], movedTo, today, onClose }: NoticeC
           </p>
         )}
       </div>
+      {undo && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => submit(null, () => null)}
+          className={`min-h-10 ${linkClass} text-paper!`}
+        >
+          Geri al
+        </button>
+      )}
       <button type="button" onClick={onClose} className={`min-h-10 ${linkClass} text-paper!`}>
         Kapat
       </button>

@@ -139,6 +139,53 @@ test("reddedilen düzeltme açık kalır; değişiklik yoksa istek gitmez", asyn
   expect(await field("Gram").inputValue()).toBe("60");
 });
 
+test("silinen kayıt listeden ve toplamdan düşer, geri al onu geri getirir", async () => {
+  await open("Kabak çekirdeği");
+  await dialog().getByRole("button", { name: "Kaydı sil" }).click();
+  await page.getByText("Silindi: Kabak çekirdeği").waitFor();
+  expect(await dialog().count()).toBe(0);
+  expect(await entry("Kabak çekirdeği").count()).toBe(0);
+  expect(await headline()).toContain("180");
+  expect(saved(seeds)?.deleted_at).not.toBeNull();
+
+  // Geri alma başarısız olursa düğme durur, aynı istek yinelenir.
+  await page.route("**/restore", (route) => route.abort(), { times: 1 });
+  await page.getByRole("button", { name: "Geri al" }).click();
+  await page.getByRole("status").getByText("Sunucuya ulaşılamadı.").waitFor();
+  await page.getByRole("button", { name: "Geri al" }).click();
+  await entry("Kabak çekirdeği").waitFor();
+  expect(await headline()).toContain("754");
+  expect(await page.getByRole("button", { name: "Geri al" }).count()).toBe(0);
+  expect(saved(seeds)?.deleted_at).toBeNull();
+  expect(reads).toEqual([]);
+  expect(listChanges(claude.db).changes.slice(0, 2)).toMatchObject([
+    { actor: "manual", action: "restore" },
+    { actor: "manual", action: "delete" },
+  ]);
+});
+
+test("aynı kayıt yeniden silinip yeniden geri alınabilir", async () => {
+  for (const _round of [1, 2]) {
+    await open("Kabak çekirdeği");
+    await dialog().getByRole("button", { name: "Kaydı sil" }).click();
+    await page.getByRole("button", { name: "Geri al" }).click();
+    await page.getByText("Geri alındı: Kabak çekirdeği").waitFor();
+    await entry("Kabak çekirdeği").waitFor();
+    expect(saved(seeds)?.deleted_at).toBeNull();
+  }
+});
+
+test("günün tek kaydı silinince sayfa boş güne döner, geri al yine çalışır", async () => {
+  for (const name of ["Kabak çekirdeği", "Mercimek çorbası"]) {
+    await open(name);
+    await dialog().getByRole("button", { name: "Kaydı sil" }).click();
+    await page.getByText(`Silindi: ${name}`).waitFor();
+  }
+  await page.getByText("Bu günde kayıt yok.").waitFor();
+  await page.getByRole("button", { name: "Geri al" }).click();
+  await entry("Mercimek çorbası").waitFor();
+});
+
 test("düzeltmede betik ya da içerik güvenliği hatası çıkmadı", () => {
   expect(site.pageErrors).toEqual([]);
 });

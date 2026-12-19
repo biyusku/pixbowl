@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import type { Entry, Warning } from "../api.ts";
+import { type Entry, restoreEntry } from "../api.ts";
 import { addDays, formatDay, formatPercent } from "../format.ts";
 import { leadOf } from "../labels.ts";
 import { Link, useAddress } from "../router.tsx";
@@ -22,7 +22,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
   const { day, error, reload, apply } = useDay(wanted);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Entry>();
-  const [notice, setNotice] = useState<NoticeContent>();
+  const [notice, setNotice] = useState<NoticeContent & { id: string }>();
   const retry = (
     <Button secondary className="" onClick={reload}>
       Yeniden dene
@@ -56,10 +56,11 @@ function DayPage({ wanted }: { wanted: string | null }) {
   const lead = leadOf(summary.nutrients);
 
   /** Sonucu sayfaya işler ve ne olduğunu söyler. Kayıt başka güne yazıldıysa listede görünmez, nerede olduğu yazılır. */
-  function show(written: Written, text: string, warnings: Warning[] = []) {
+  function show(written: Written, text: string, { warnings, undo }: Pick<NoticeContent, "warnings" | "undo"> = {}) {
     apply(written);
     const elsewhere = written.entries.find((entry) => entry.deleted_at === null && entry.day !== date);
-    setNotice({ text, warnings, movedTo: elsewhere?.day });
+    // Her bildirim kendi bileşenidir: "geri al"ın istek kimliği bir öncekinden kalmasın.
+    setNotice({ id: crypto.randomUUID(), text, warnings, undo, movedTo: elsewhere?.day });
     // Bugün sayfası açıkken gün değişmiş olabilir.
     if (elsewhere && wanted === null) void reload();
   }
@@ -71,7 +72,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
           Ekle
         </Button>
       }
-      notice={notice && <Notice {...notice} today={meta.today} onClose={() => setNotice(undefined)} />}
+      notice={notice && <Notice key={notice.id} {...notice} today={meta.today} onClose={() => setNotice(undefined)} />}
     >
       {adding && (
         <AddDialog
@@ -80,7 +81,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
           onClose={() => setAdding(false)}
           onAdded={(written) => {
             setAdding(false);
-            show(written, `Eklendi: ${written.entries.map(({ name }) => name).join(", ")}`, written.warnings);
+            show(written, `Eklendi: ${written.entries.map(({ name }) => name).join(", ")}`, written);
           }}
         />
       )}
@@ -91,7 +92,16 @@ function DayPage({ wanted }: { wanted: string | null }) {
           onClose={() => setEditing(undefined)}
           onChanged={({ entry, warnings, day_summaries }) => {
             setEditing(undefined);
-            show({ entries: [entry], day_summaries }, `Düzeltildi: ${entry.name}`, warnings);
+            show({ entries: [entry], day_summaries }, `Düzeltildi: ${entry.name}`, { warnings });
+          }}
+          onRemoved={({ entry, day_summaries }) => {
+            setEditing(undefined);
+            show({ entries: [entry], day_summaries }, `Silindi: ${entry.name}`, {
+              undo: async (key) => {
+                const restored = await restoreEntry(entry.id, key);
+                show({ ...restored, entries: [restored.entry] }, `Geri alındı: ${entry.name}`);
+              },
+            });
           }}
         />
       )}
