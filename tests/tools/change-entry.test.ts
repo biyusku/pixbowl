@@ -96,3 +96,20 @@ describe("delete_entry", () => {
     expect(await call("delete_entry", { ...newId(), id: 1 })).toMatchObject({ isError: true, data: { code: "conflict" } });
   });
 });
+
+describe("restore_entry", () => {
+  test("silinen kaydı özete geri koyar", async () => {
+    const { call, db } = await start();
+    await call("delete_entry", { ...newId(), id: 1 });
+    const { data } = await call("restore_entry", { ...newId(), id: 1 });
+    expect(data.entry.id).toBe(1);
+    expect([data.day_summaries[0].entry_count, energy(data.day_summaries[0])]).toEqual([2, 639.2]);
+    expect(listChanges(db).changes[0]).toMatchObject({ action: "restore", actor: "claude" });
+  });
+
+  test("silinmemiş ve olmayan kayıt araç hatasıdır", async () => {
+    const { call } = await start();
+    expect(await call("restore_entry", { ...newId(), id: 1 })).toMatchObject({ isError: true, data: { code: "conflict" } });
+    expect(await call("restore_entry", { ...newId(), id: 99 })).toMatchObject({ isError: true, data: { code: "not_found" } });
+  });
+});
