@@ -3,7 +3,7 @@ import * as z from "zod";
 import type { Db, Reader } from "../db/client.ts";
 import { CONFIDENCES, entries, entryNutrients, GRAMS_BASES, MEALS, SOURCES } from "../db/nutrition-schema.ts";
 import { type DaySettings, dayOf } from "./day.ts";
-import { type Problem, problem, ServiceError } from "./errors.ts";
+import { type Problem, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
 import { oneOf, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
 import { knownValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
@@ -128,14 +128,33 @@ function measureFree({ name, grams, nutrients }: NewEntry): Measured {
   };
 }
 
+const HIGH_ENERGY_KCAL = 3000;
+
+/** Mümkün ama sıra dışı değerler. Kayıt yine de yazılır. */
+function entryWarnings(entry: Entry, today: string, position: number | null): Warning[] {
+  const prefix = position === null ? "" : `${position}. kayıt: `;
+  const warnings: Warning[] = [];
+  const energy = entry.nutrients.energy;
+  if (energy !== undefined && energy > HIGH_ENERGY_KCAL) {
+    const received = roundAmount(energy);
+    const message = `${prefix}tek kayıtta ${HIGH_ENERGY_KCAL} kcal üstü, gelen: ${received}`;
+    warnings.push({ code: "high_energy", position, field: "nutrients.energy", received, message });
+  }
+  if (entry.day > today) {
+    const message = `${prefix}kayıt ileri bir güne yazıldı: ${entry.day}, bugün: ${today}`;
+    warnings.push({ code: "future_day", position, field: "eaten_at", received: entry.eaten_at ?? entry.day, message });
+  }
+  return warnings;
+}
+
 /** Kayıtların hepsini ya da hiçbirini yazar. */
 export function createEntries(
   db: Db,
   context: WriteContext,
   input: z.input<typeof createEntriesInput>,
-): { entries: Entry[] } {
+): { entries: Entry[]; warnings: Warning[] } {
   const list = parseInput(createEntriesInput, input, "entries").entries;
-  return write(db, context, "create_entries", input, ({ tx, actor, record }) => {
+  return write(db, context, "create_entries", input, ({ tx, now, actor, record }) => {
     const settings = getProfile(tx);
     const checkKey = nutrientKeyChecker(tx);
     const library = new Map(
@@ -185,6 +204,10 @@ export function createEntries(
     for (const entry of created) {
       record({ entity: "entry", entity_id: String(entry.id), action: "create", before: null, after: entry });
     }
-    return { entries: created.map(roundEntry) };
+    const today = dayOf(now, settings);
+    return {
+      entries: created.map(roundEntry),
+      warnings: created.flatMap((entry, index) => entryWarnings(entry, today, index + 1)),
+    };
   });
 }

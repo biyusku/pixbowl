@@ -218,3 +218,32 @@ describe("kabuklu tartım", () => {
     expect(problemsOf(() => createEntries(db, claude, { entries: [entry] }))[0]?.field).toBe("grams_basis");
   });
 });
+
+describe("uyarılar", () => {
+  const now = new Date("2026-12-19T12:00:00Z");
+  const log = (...list: object[]) => {
+    const { db } = openDatabase(":memory:");
+    const result = createEntries(db, { ...claude, now }, { entries: list.map((over) => freeEntry(over)) });
+    expect(countEntries(db)).toBe(list.length);
+    return result.warnings;
+  };
+
+  test("3000 kcal üstü tek kayıt yazılır ve uyarı döner", () => {
+    expect(log({}, { nutrients: { energy: 3200 } })).toEqual([
+      {
+        code: "high_energy",
+        position: 2,
+        field: "nutrients.energy",
+        received: 3200,
+        message: "2. kayıt: tek kayıtta 3000 kcal üstü, gelen: 3200",
+      },
+    ]);
+    expect(log({ nutrients: { energy: 3000 } }, { nutrients: { protein: 5000 } })).toEqual([]);
+  });
+
+  test("ileri tarihli kayıt yazılır ve uyarı döner", () => {
+    expect(log({ eaten_at: "2026-12-20" }, { eaten_at: "2026-12-19" })).toMatchObject([
+      { code: "future_day", position: 1, field: "eaten_at", received: "2026-12-20" },
+    ]);
+  });
+});
