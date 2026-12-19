@@ -32,7 +32,7 @@ export function registerSummaryTools(server: McpServer, db: Db) {
 - total: dönemin toplamı. daily_average: kayıtlı gün ortalaması (takvim günü değil, logged_days); yalnızca hafta ve ayda yazılır.
 - entries_with_data entry_count'tan küçükse bazı kayıtlarda o besin bilinmiyordur, gerçek toplam daha yüksek olabilir.
 - no_data: dönemde hiçbir kayıtta verisi olmayan besinler. Bilinmiyor demektir, sıfır değil.
-- target günlük hedeftir: min ulaşılacak, max aşılmayacak miktar. Yoksa hedef konmamıştır. target_percent ve status günlük ortalamaya göredir. status: met hedefe ulaştı, low hedefin altında, neutral üst sınırı aşmadı, over üst sınırı aştı.
+- target günlük hedeftir: min ulaşılacak, max aşılmayacak miktar. Yoksa hedef konmamıştır. target_percent ve status günlük ortalamaya göredir. status: met hedefe ulaştı, low hedefin yarısının altında, over üst sınırı aştı, neutral bunların hiçbiri.
 - Hedefler target_date gününden okunur; target.valid_from yazılıysa hedef dönem içinde o gün değişmiştir.
 - low_confidence_energy: kalorinin düşük güvenli tahminlerden gelen kısmı.`,
     input: getSummaryInput.shape,
