@@ -2,10 +2,12 @@ import { type Context, Hono } from "hono";
 import type { Auth } from "../auth/auth.ts";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
-import { listEntries } from "../services/entries.ts";
-import { type ErrorCode, ServiceError } from "../services/errors.ts";
+import { createEntries, listEntries } from "../services/entries.ts";
+import { type ErrorCode, problem, ServiceError } from "../services/errors.ts";
+import { parseInput, strictObject } from "../services/input.ts";
 import { getMeta } from "../services/meta.ts";
 import { getSummary } from "../services/summary.ts";
+import { clientRequestId, type WriteContext } from "../services/write.ts";
 import { unexpectedError } from "../unexpected-error.ts";
 
 const STATUS = { invalid_input: 400, not_found: 404, conflict: 409 } as const satisfies Record<ErrorCode, number>;
@@ -15,6 +17,22 @@ const toNumber = (text: string) => (/^\d+$/.test(text) ? Number(text) : text) as
 function fromQuery(c: Context) {
   const { limit, offset, ...rest } = c.req.query();
   return { ...rest, ...(limit && { limit: toNumber(limit) }), ...(offset && { offset: toNumber(offset) }) };
+}
+
+/** Tipi yalnızca servisin beklediğidir; gövdenin gerçekten öyle olduğunu servis denetler. */
+async function readBody<Input>(c: Context): Promise<Input> {
+  try {
+    return (await c.req.json()) as Input;
+  } catch {
+    const expected = "geçerli JSON olmalı";
+    throw new ServiceError("invalid_input", [problem({ field: "girdi", received: undefined, expected })]);
+  }
+}
+
+/** Siteden yazan her zaman kullanıcının kendisidir, istekten alınmaz. Tekrar güvenliği için istek kimliği zorunludur. */
+function writeContext(c: Context): WriteContext {
+  const client_request_id = c.req.header("idempotency-key");
+  return { actor: "manual", ...parseInput(strictObject({ client_request_id: clientRequestId }), { client_request_id }) };
 }
 
 const READS = new Set(["GET", "HEAD"]);
@@ -50,6 +68,7 @@ export function createNutritionApi({ auth, config, db }: { auth: Auth; config: C
   api.get("/summary", (c) => c.json(getSummary(db, c.req.query())));
 
   api.get("/entries", (c) => c.json(listEntries(db, fromQuery(c))));
+  api.post("/entries", async (c) => c.json(createEntries(db, writeContext(c), await readBody(c))));
 
   api.all("*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));
   api.onError((error, c: Context) => {
