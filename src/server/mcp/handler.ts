@@ -11,6 +11,17 @@ import type { Db } from "../db/client.ts";
 import { NUTRITION_SCOPES } from "../scopes.ts";
 import { registerTools } from "./tools.ts";
 
+/**
+ * Araçların birlikte nasıl kullanıldığı. Her istemci bunu modele vermeyebilir: burada yazan ve
+ * vazgeçilmez olan her şey araç açıklamalarında da vardır.
+ */
+export const INSTRUCTIONS = `Kullanıcının kişisel beslenme günlüğü: yenenleri kaydeder, günlük hedeflerle karşılaştırır. Toplam, oran ve öneri hesabını sunucu yapar.
+
+- Yemek kaydı: search_foods, bulunursa food_id ile, bulunmazsa serbest kayıtla log_entries.
+- Bugünün tarihi, gün sınırı ve besinlerin birimleri: get_meta.
+- Durum soruları: get_summary. Tek tek kayıtlar: list_entries.
+- Bilinmeyen değer 0 yazılmaz, boş bırakılır. Yanıtlarda null ve no_data "bilinmiyor" demektir.`;
+
 export type RegisterTools = (server: McpServer, db: Db) => void;
 
 /** Hangi istemcinin hangi protokolle ne çağırdığını yazar. Araç girdileri kişisel veridir, yazılmaz. */
@@ -40,7 +51,7 @@ export function createMcpEndpoint(
   // `legacy` verilmedi: varsayılan değer 2025 protokolünü kullanan istemcileri de (yine oturumsuz)
   // kabul eder. Better Auth örneğindeki `legacy: "reject"` claude.ai'yi dışarıda bırakabilir.
   const handler = createMcpHandler(() => {
-    const server = new McpServer({ name: "beslenme", version: "0.1.0" });
+    const server = new McpServer({ name: "beslenme", version: "0.1.0" }, { instructions: INSTRUCTIONS });
     register(server, db);
     return server;
   });
