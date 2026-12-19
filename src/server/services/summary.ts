@@ -43,6 +43,11 @@ export type Summary = {
    * değiştiyse en son geçerli olan kullanılır; `target.valid_from` `date_from`'dan sonraysa değişmiştir.
    */
   target_date: string;
+  /**
+   * Dönem kalorisinin düşük güvenli kayıtlardan gelen kısmı: toplamın ne kadarı tahmine dayanıyor.
+   * Kalorisi bilinen kayıt yoksa ikisi de null, toplam sıfırsa yüzde null.
+   */
+  low_confidence_energy: { amount: number | null; percent: number | null };
   nutrients: NutrientSummary[];
 };
 
@@ -69,6 +74,15 @@ export function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = 
       .map((row) => [row.key, row]),
   );
 
+  const energy = totals.get("energy")?.total ?? null;
+  const uncertain =
+    db
+      .select({ energy: sum(entryNutrients.amount).mapWith(Number) })
+      .from(entryNutrients)
+      .innerJoin(entries, eq(entries.id, entryNutrients.entry_id))
+      .where(and(inPeriod, eq(entries.confidence, "low"), eq(entryNutrients.nutrient_key, "energy")))
+      .get()?.energy ?? 0;
+
   const target_date = last_day ?? date;
   const targets = targetsOn(db, target_date);
 
@@ -79,6 +93,10 @@ export function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = 
     logged_days,
     entry_count,
     target_date,
+    low_confidence_energy: {
+      amount: energy === null ? null : roundAmount(uncertain),
+      percent: energy ? roundPercent((uncertain / energy) * 100) : null,
+    },
     nutrients: listNutrients(db).map((nutrient) => {
       const data = totals.get(nutrient.key);
       const daily_average = data ? roundAmount(data.total / logged_days) : null;

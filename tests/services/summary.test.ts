@@ -159,3 +159,25 @@ describe("hedefle karşılaştırma", () => {
     expect(getSummary(db, { period: "week", date: "2026-11-30" }).target_date).toBe("2026-11-30");
   });
 });
+
+describe("tahmin payı", () => {
+  test("kalorinin düşük güvenli kayıtlardan gelen kısmı", () => {
+    const low = { confidence: "low" };
+    const db = logged(
+      ["2026-12-19", { energy: 300 }, low],
+      ["2026-12-19", { protein: 10 }, low],
+      ["2026-12-19", { energy: 500 }, { confidence: "medium" }],
+      ["2026-12-19", { energy: 400 }, { confidence: "high" }],
+    );
+    const share = (date: string) => getSummary(db, { date }).low_confidence_energy;
+    expect(share("2026-12-19")).toEqual({ amount: 300, percent: 25 });
+    expect(share("2026-12-18")).toEqual({ amount: null, percent: null });
+  });
+
+  test("hepsi güvenliyse sıfır, toplam kalori sıfırsa yüzde yoktur", () => {
+    const share = (energy: number) =>
+      getSummary(logged(["2026-12-19", { energy }]), { date: "2026-12-19" }).low_confidence_energy;
+    expect(share(500)).toEqual({ amount: 0, percent: 0 });
+    expect(share(0)).toEqual({ amount: 0, percent: null });
+  });
+});
