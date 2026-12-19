@@ -2,11 +2,14 @@ import { and, eq, inArray } from "drizzle-orm";
 import * as z from "zod";
 import type { Db, Reader } from "../db/client.ts";
 import { foodNutrients, foods, SOURCES } from "../db/nutrition-schema.ts";
+import { dayOf } from "./day.ts";
 import { notFound, ServiceError, type Warning } from "./errors.ts";
 import { notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
 import { knownValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
 import { nutrientKeyChecker } from "./nutrients.ts";
+import { getProfile } from "./profile.ts";
 import { matchesWords, normalizeText } from "./text.ts";
+import { unusualAmounts } from "./unusual.ts";
 import { type WriteContext, write } from "./write.ts";
 
 export type Food = typeof foods.$inferSelect & { nutrients_per_100g: Record<string, number> };
@@ -78,6 +81,11 @@ function duplicateWarnings(db: Reader, food: Food): Warning[] {
     }));
 }
 
+function amountWarnings(db: Reader, food: Food, now: Date): Warning[] {
+  const day = dayOf(now, getProfile(db));
+  return unusualAmounts(db, food.nutrients_per_100g, { day, grams: 100, field: "nutrients_per_100g" });
+}
+
 export type FoodResult = { food: Food; warnings: Warning[] };
 
 function readFood(db: Reader, id: number): Food {
@@ -88,7 +96,7 @@ function readFood(db: Reader, id: number): Food {
 
 export function createFood(db: Db, context: WriteContext, input: z.input<typeof createFoodInput>): FoodResult {
   const { nutrients_per_100g, ...fields } = parseInput(createFoodInput, input);
-  return write(db, context, "create_food", input, ({ tx, record }) => {
+  return write(db, context, "create_food", input, ({ tx, now, record }) => {
     const problems = unknownKeyProblems(nutrientKeyChecker(tx), nutrients_per_100g, { field: "nutrients_per_100g" });
     if (problems.length > 0) throw new ServiceError("invalid_input", problems);
 
@@ -98,7 +106,7 @@ export function createFood(db: Db, context: WriteContext, input: z.input<typeof 
     }
     const food = readFood(tx, id);
     record({ entity: "food", entity_id: String(id), action: "create", before: null, after: food });
-    return { food, warnings: duplicateWarnings(tx, food) };
+    return { food, warnings: [...duplicateWarnings(tx, food), ...amountWarnings(tx, food, now)] };
   });
 }
 
@@ -108,7 +116,7 @@ export function createFood(db: Db, context: WriteContext, input: z.input<typeof 
  */
 export function updateFood(db: Db, context: WriteContext, input: z.input<typeof updateFoodInput>): FoodResult {
   const { id, nutrients_per_100g = {}, ...fields } = parseInput(updateFoodInput, input);
-  return write(db, context, "update_food", input, ({ tx, record }) => {
+  return write(db, context, "update_food", input, ({ tx, now, record }) => {
     const [before] = readFoods(tx, [id]);
     if (!before) throw notFound("yiyecek", "id", id);
     const problems = unknownKeyProblems(nutrientKeyChecker(tx), nutrients_per_100g, { field: "nutrients_per_100g" });
@@ -123,7 +131,9 @@ export function updateFood(db: Db, context: WriteContext, input: z.input<typeof 
     const food = readFood(tx, id);
     record({ entity: "food", entity_id: String(id), action: "update", before, after: food });
     const renamed = food.name !== before.name || food.brand !== before.brand;
-    return { food, warnings: renamed ? duplicateWarnings(tx, food) : [] };
+    const known = new Set(amountWarnings(tx, before, now).map((warning) => warning.message));
+    const amounts = amountWarnings(tx, food, now).filter((warning) => !known.has(warning.message));
+    return { food, warnings: [...(renamed ? duplicateWarnings(tx, food) : []), ...amounts] };
   });
 }
 

@@ -14,7 +14,11 @@ export function strictObject<Shape extends z.ZodRawShape>(shape: Shape) {
   });
 }
 
-export const positiveNumber = z.number("pozitif sayı olmalı").positive("pozitif sayı olmalı");
+/** Hiçbir besinin ve gramın gerçekte ulaşmayacağı sınır. Anlamsız büyük bir sayı özetleri bozmasın diye vardır. */
+export const MAX_AMOUNT = 1_000_000;
+export const tooLarge = `en fazla ${MAX_AMOUNT} olmalı`;
+
+export const positiveNumber = z.number("pozitif sayı olmalı").positive("pozitif sayı olmalı").max(MAX_AMOUNT, tooLarge);
 
 /** Kabul edilen ilk ve son gün. Dışındaki bir tarih ("2206", "0026") yazım hatasıdır. */
 export const FIRST_DAY = "2000-01-01";

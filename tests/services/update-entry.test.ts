@@ -121,6 +121,12 @@ describe("gram değişince", () => {
     expect(problemsOf(() => updateEntry(db, claude, { id: 1, grams_basis: "with_shell" }))[0]?.field).toBe("grams_basis");
   });
 
+  test("ölçeklenen değer anlamsız büyüyemez", () => {
+    const db = withLibrary({ grams: 1e-300 });
+    updateEntry(db, claude, { id: 1, nutrients: { energy: 500 } });
+    expect(problemsOf(() => updateEntry(db, claude, { id: 1, grams: 100 }))).toMatchObject([{ field: "grams", received: 100 }]);
+  });
+
   test("serbest kaydın besinleri değişmez, uyarı döner", () => {
     const db = withFree({ grams: 100 });
     const { entry, warnings } = updateEntry(db, claude, { id: 1, grams: 200 });

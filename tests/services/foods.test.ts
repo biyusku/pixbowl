@@ -68,6 +68,18 @@ describe("yiyecek ekleme", () => {
   });
 });
 
+test("100 gramda olağan dışı miktar yazılır ama uyarı döner, düzeltme dışındaki güncellemede yinelenmez", () => {
+  const { db } = openDatabase(":memory:");
+  const { warnings } = createFood(db, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { magnesium: 550_000, fat: 101 } });
+  expect(warnings).toMatchObject([
+    { code: "unusual_amount", field: "nutrients_per_100g", position: null, received: { fat: 101, magnesium: 550_000 } },
+  ]);
+  expect(updateFood(db, claude, { id: 1, verified: true }).warnings).toEqual([]);
+  expect(updateFood(db, claude, { id: 1, nutrients_per_100g: { magnesium: 550 } }).warnings).toMatchObject([
+    { received: { fat: 101 } },
+  ]);
+});
+
 describe("yiyecek güncelleme", () => {
   test("yalnızca verilen alanlar ve besinler değişir", () => {
     const { db } = openDatabase(":memory:");

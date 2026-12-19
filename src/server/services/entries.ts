@@ -6,12 +6,13 @@ import { type DaySettings, dayOf } from "./day.ts";
 import { notFound, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
 import { FIRST_DAY, isoDate, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
-import { knownValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
+import { knownValues, nutrientValues, scaledValueProblems, unknownKeyProblems } from "./nutrient-values.ts";
 import { nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
 import { roundAmount } from "./round.ts";
 import { matchesWords, normalizeText } from "./text.ts";
 import { getSummary, type Summary } from "./summary.ts";
+import { unusualAmounts } from "./unusual.ts";
 import { type WriteContext, write } from "./write.ts";
 
 export type Entry = typeof entries.$inferSelect & { nutrients: Record<string, number> };
@@ -164,7 +165,7 @@ function measureFree({ name, grams, nutrients }: NewEntry): Measured {
 const HIGH_ENERGY_KCAL = 3000;
 
 /** Mümkün ama sıra dışı değerler. Kayıt yine de yazılır. */
-function entryWarnings(entry: Entry, today: string, position: number | null): Warning[] {
+function entryWarnings(db: Reader, entry: Entry, today: string, position: number | null): Warning[] {
   const prefix = position === null ? "" : `${position}. kayıt: `;
   const warnings: Warning[] = [];
   const energy = entry.nutrients.energy;
@@ -173,6 +174,8 @@ function entryWarnings(entry: Entry, today: string, position: number | null): Wa
     const message = `${prefix}tek kayıtta ${HIGH_ENERGY_KCAL} kcal üstü, gelen: ${received}`;
     warnings.push({ code: "high_energy", position, field: "nutrients.energy", received, message });
   }
+  const { day, edible_grams: grams } = entry;
+  warnings.push(...unusualAmounts(db, entry.nutrients, { day, grams, position, field: "nutrients" }));
   if (entry.day > today) {
     const message = `${prefix}kayıt ileri bir güne yazıldı: ${entry.day}, bugün: ${today}`;
     warnings.push({ code: "future_day", position, field: "eaten_at", received: entry.eaten_at ?? entry.day, message });
@@ -218,7 +221,10 @@ export function createEntries(
       } else if (basis === "with_shell" && food.edible_ratio === null) {
         problems.push(problem({ position, field: "grams_basis", received: basis, expected: noEdibleRatio }));
       } else {
-        return { entry, time, measured: measureFood(food, entry.grams ?? 0, basis) };
+        const grams = entry.grams ?? 0;
+        const measured = measureFood(food, grams, basis);
+        problems.push(...scaledValueProblems(measured.nutrients, { position, grams }));
+        return { entry, time, measured };
       }
       return { entry, time, measured: measureFree(entry) };
     });
@@ -251,7 +257,7 @@ export function createEntries(
     }
     return {
       entries: created.map(roundEntry),
-      warnings: created.flatMap((entry, index) => entryWarnings(entry, today, index + 1)),
+      warnings: created.flatMap((entry, index) => entryWarnings(tx, entry, today, index + 1)),
       day_summaries: summarizeDays(
         tx,
         created.map((entry) => entry.day),
@@ -298,7 +304,6 @@ export function updateEntry(db: Db, context: WriteContext, input: z.input<typeof
       problems.push(...dayProblems(time.day, eaten_at, today, null));
       Object.assign(changes, time);
     }
-    if (problems.length > 0) throw new ServiceError("invalid_input", problems);
 
     let values = { ...before.nutrients };
     const measured = grams ?? before.grams;
@@ -309,12 +314,15 @@ export function updateEntry(db: Db, context: WriteContext, input: z.input<typeof
       if (fromLibrary && before.edible_grams !== null) {
         const scale = edible_grams / before.edible_grams;
         values = Object.fromEntries(Object.entries(values).map(([key, amount]) => [key, amount * scale]));
+        problems.push(...scaledValueProblems(Object.entries(values), { grams: measured }));
       }
     }
     for (const [key, amount] of Object.entries(nutrients)) {
       if (amount === null) delete values[key];
       else values[key] = amount;
     }
+
+    if (problems.length > 0) throw new ServiceError("invalid_input", problems);
 
     if (notEmpty(changes)) tx.update(entries).set(changes).where(eq(entries.id, id)).run();
     tx.delete(entryNutrients).where(eq(entryNutrients.entry_id, id)).run();
@@ -324,8 +332,8 @@ export function updateEntry(db: Db, context: WriteContext, input: z.input<typeof
     const after = activeEntry(tx, id);
     record({ entity: "entry", entity_id: String(id), action: "update", before, after });
 
-    const known = new Set(entryWarnings(before, today, null).map((warning) => warning.message));
-    const warnings = entryWarnings(after, today, null).filter((warning) => !known.has(warning.message));
+    const known = new Set(entryWarnings(tx, before, today, null).map((warning) => warning.message));
+    const warnings = entryWarnings(tx, after, today, null).filter((warning) => !known.has(warning.message));
     if (!fromLibrary && after.grams !== before.grams && Object.keys(nutrients).length === 0) {
       const message = "gram değişti, besinler değişmedi: serbest kaydın değerleri gramdan hesaplanmaz";
       warnings.push({ code: "nutrients_unchanged", position: null, field: "grams", received: after.grams, message });

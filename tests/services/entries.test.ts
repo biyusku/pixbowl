@@ -6,6 +6,7 @@ import { createFood, updateFood } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
+import { setTargets } from "../../src/server/services/targets.ts";
 import { errorOf, freeEntry, libraryEntry, PUMPKIN_SEEDS, problemsOf } from "./helpers.ts";
 
 const claude = { actor: "claude" as const };
@@ -274,7 +275,60 @@ describe("uyarılar", () => {
         message: "2. kayıt: tek kayıtta 3000 kcal üstü, gelen: 3200",
       },
     ]);
-    expect(log({ nutrients: { energy: 3000 } }, { nutrients: { protein: 5000 } })).toEqual([]);
+    expect(log({ nutrients: { energy: 3000 } }, { nutrients: { protein: 500 } })).toEqual([]);
+  });
+
+  test("birimi karıştırılmış gibi duran miktar yazılır ve tek uyarıda döner", () => {
+    // Magnezyum mg yerine µg sanılmış (1000 kat), protein gram yerine mg.
+    expect(log({}, { nutrients: { magnesium: 308000, protein: 16800, sodium: 60 } })).toEqual([
+      {
+        code: "unusual_amount",
+        position: 2,
+        field: "nutrients",
+        received: { protein: 16800, magnesium: 308000 },
+        message:
+          "2. kayıt: olağan dışı miktar, birimi denetlenmeli: " +
+          "protein 16800 g (1000 gramdan ağır), magnesium 308000 mg (günlük hedef 400 mg)",
+      },
+    ]);
+    expect(log({ nutrients: { magnesium: 4000, sodium: 23000, protein: 1000, water: 1500 } })).toEqual([]);
+    expect(log({ nutrients: { magnesium: 4001 } })).toMatchObject([{ received: { magnesium: 4001 } }]);
+  });
+
+  test("besin, kaydın kendi gramından ağır olamaz", () => {
+    expect(log({ grams: 100, nutrients: { carbs: 100, protein: 100.01 } })).toMatchObject([
+      { received: { protein: 100.01 }, message: expect.stringContaining("protein 100.01 g (100 g yiyecekten ağır)") },
+    ]);
+  });
+
+  test("eşik veriden gelir: sonradan eklenen besinde ve o günün hedefiyle çalışır", () => {
+    const { db, sqlite } = openDatabase(":memory:");
+    sqlite.exec(`insert into nutrients (key, name, unit, "group") values ('iodine', 'İyot', 'mcg', 'mineral')`);
+    const entry = { entries: [freeEntry({ nutrients: { iodine: 1600 } })] };
+    expect(createEntries(db, { ...claude, now }, entry).warnings).toEqual([]);
+    const target = { nutrient_key: "iodine", amount: 150, type: "min" as const, valid_from: "2026-12-19" };
+    setTargets(db, claude, { targets: [target] });
+    expect(createEntries(db, { ...claude, now }, entry).warnings).toMatchObject([{ received: { iodine: 1600 } }]);
+    const earlier = { entries: [freeEntry({ eaten_at: "2026-12-18", nutrients: { iodine: 1600 } })] };
+    expect(createEntries(db, { ...claude, now }, earlier).warnings).toEqual([]);
+  });
+
+  test.each([
+    [{ nutrients: { energy: 1e300 } }, "nutrients.energy"],
+    [{ nutrients: { energy: 1_000_001 } }, "nutrients.energy"],
+    [{ grams: 1e308 }, "grams"],
+  ])("anlamsız büyüklükteki sayı reddedilir: %j", (over, field) => {
+    const { db } = openDatabase(":memory:");
+    const problems = problemsOf(() => createEntries(db, claude, { entries: [freeEntry(), freeEntry(over)] }));
+    expect(problems).toMatchObject([{ position: 2, field, expected: "en fazla 1000000 olmalı" }]);
+    expect(countEntries(db)).toBe(0);
+  });
+
+  test("gramdan hesaplanan değer de sınırı aşamaz", () => {
+    const { db } = openDatabase(":memory:");
+    createFood(db, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { energy: 900 } });
+    const problems = problemsOf(() => createEntries(db, claude, { entries: [libraryEntry({ grams: 1_000_000 })] }));
+    expect(problems).toMatchObject([{ position: 1, field: "grams", expected: expect.stringContaining("(energy)") }]);
   });
 
   test("ileri tarihli kayıt yazılır ve uyarı döner", () => {
