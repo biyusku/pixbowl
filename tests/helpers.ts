@@ -46,12 +46,15 @@ export async function startApp({ setupToken, registerTools }: Options = {}) {
     SETUP_TOKEN: setupToken,
   });
   const { db, sqlite } = openDatabase(config.databasePath);
+  const fetchedDocuments: string[] = [];
   const auth = createAuth({
     config,
     db,
     fetchClientMetadata: async (input) => {
-      const document = CLIENT_DOCUMENTS.get(String(input instanceof Request ? input.url : input));
-      return document ? Response.json(document) : new Response(null, { status: 404 });
+      const url = String(input instanceof Request ? input.url : input);
+      fetchedDocuments.push(url);
+      // Bilinmeyen adres, adı "Claude" olan geçerli bir belge verir: yabancı istemci de bunu yapabilir.
+      return Response.json(CLIENT_DOCUMENTS.get(url) ?? { ...CLAUDE_CLIENT, client_id: url });
     },
   });
   await auth.$context;
@@ -74,7 +77,7 @@ export async function startApp({ setupToken, registerTools }: Options = {}) {
     return `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${session.token}.${signature}`)}`;
   }
 
-  return { app, auth, config, db, sqlite, fetch: fetchApp, signIn };
+  return { app, auth, config, db, sqlite, fetch: fetchApp, signIn, fetchedDocuments };
 }
 
 export type TestApp = Awaited<ReturnType<typeof startApp>>;

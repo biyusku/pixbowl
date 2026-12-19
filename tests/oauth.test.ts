@@ -195,6 +195,51 @@ describe("reddedilenler", () => {
   });
 });
 
+describe("istemci belgesinin adresi", () => {
+  const ask = (target: TestApp, clientId: string) => {
+    const url = authorizeUrl({ challenge: pkce().challenge });
+    url.searchParams.set("client_id", clientId);
+    return target.fetch(url);
+  };
+
+  test.each([
+    ["yabancı alan adı", "https://kotu.example/istemci-1.json"],
+    ["alt alan adı", "https://alt.claude.ai/istemci.json"],
+    ["claude.ai ile başlayan alan adı", "https://claude.ai.kotu.example/istemci.json"],
+    ["claude.ai ile biten alan adı", "https://kotuclaude.ai/istemci.json"],
+    ["kullanıcı adı olarak claude.ai", "https://claude.ai@kotu.example/istemci.json"],
+    ["başka port", "https://claude.ai:8443/istemci.json"],
+    ["http", "http://claude.ai/oauth/mcp-oauth-client-metadata"],
+  ])("%s indirilmeden ve satır yazılmadan reddedilir", async (_, clientId) => {
+    const fresh = await startApp();
+    const response = await ask(fresh, clientId);
+    expect(response.headers.get("location") ?? "").not.toMatch(/\/(giris|onay)/);
+    // Belirteç ucu da istemciyi adresinden tanımaya çalışır.
+    const token = await requestToken(fresh, { client_id: clientId, grant_type: "authorization_code", code: "x" });
+    expect(token.status).toBeGreaterThanOrEqual(400);
+    expect(fresh.fetchedDocuments).toEqual([]);
+    expect(fresh.db.select().from(schema.oauthClient).all()).toEqual([]);
+  });
+
+  test("reddedilen alan adı günlüğe yazılır, yolu yazılmaz", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await ask(await startApp(), "https://kotu.example/gizli-yol.json?a=b");
+    expect(warn.mock.calls.flat()).toContain('{"event":"oauth_client_rejected","host":"kotu.example"}');
+    expect(warn.mock.calls.flat().join()).not.toContain("gizli-yol");
+    warn.mockRestore();
+  });
+
+  test.each([CLAUDE_CLIENT, CLAUDE_CODE_CLIENT])("$client_name belgesi kabul edilir", async ({ client_id }) => {
+    const fresh = await startApp();
+    const url = authorizeUrl({ challenge: pkce().challenge });
+    url.searchParams.set("client_id", client_id);
+    if (client_id === CLAUDE_CODE_CLIENT.client_id) url.searchParams.set("redirect_uri", "http://localhost:4567/callback");
+    const response = await fresh.fetch(url, { headers: { cookie: await fresh.signIn() } });
+    expect(new URL(response.headers.get("location") ?? "", APP_URL).pathname).toBe("/onay");
+    expect(fresh.fetchedDocuments).toEqual([client_id]);
+  });
+});
+
 describe("onay sayfasının verisi", () => {
   async function openConsentPage() {
     const fresh = await startApp();

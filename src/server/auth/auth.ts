@@ -10,6 +10,7 @@ import type { Config } from "../config.ts";
 import * as schema from "../db/auth-schema.ts";
 import type { Db } from "../db/client.ts";
 import { OAUTH_SCOPES } from "../scopes.ts";
+import { isClientDocumentAllowed } from "./client-origin.ts";
 import { isSetupAllowed } from "./setup-token.ts";
 
 /**
@@ -83,7 +84,12 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
         clientPrivileges: async () => false,
         resourcePrivileges: async () => false,
       }),
-      cimd({ fetchClientMetadataResource: fetchClientMetadata, metadataProfile: "mcp-2026-07-28" }),
+      cimd({
+        fetchClientMetadataResource: fetchClientMetadata,
+        metadataProfile: "mcp-2026-07-28",
+        // Belge indirilmeden ve `oauth_client`'a satır yazılmadan önce çağrılır.
+        isMetadataDocumentUrlAllowed: isClientDocumentAllowed,
+      }),
       passkey({
         rpID: config.rpId,
         rpName: "Beslenme Takibi",
