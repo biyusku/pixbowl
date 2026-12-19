@@ -1,0 +1,46 @@
+import { type Context, Hono } from "hono";
+import type { Auth } from "../auth/auth.ts";
+import type { Config } from "../config.ts";
+import type { Db } from "../db/client.ts";
+import { type ErrorCode, ServiceError } from "../services/errors.ts";
+import { getMeta } from "../services/meta.ts";
+import { unexpectedError } from "../unexpected-error.ts";
+
+const STATUS = { invalid_input: 400, not_found: 404, conflict: 409 } as const satisfies Record<ErrorCode, number>;
+const READS = new Set(["GET", "HEAD"]);
+
+/**
+ * Sitenin uçları. Her uç tek bir servisi çağırır ve yanıtını olduğu gibi döndürür; girdiyi servis
+ * denetler. Oturum ve köken denetiminin yapıldığı tek yer burasıdır: yeni uç `api`'ye eklenir.
+ */
+export function createNutritionApi({ auth, config, db }: { auth: Auth; config: Config; db: Db }) {
+  const api = new Hono();
+
+  api.use(async (c, next) => {
+    c.header("Cache-Control", "no-store");
+    const { headers, response: session } = await auth.api.getSession({ headers: c.req.raw.headers, returnHeaders: true });
+    if (!session) return c.json({ code: "unauthorized", message: "Oturum açılmalı." }, 401);
+    // Oturumun süresi burada uzarsa tarayıcıdaki çerez de uzamalı, yoksa site her gün açılsa da düşer.
+    for (const cookie of headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
+
+    // Oturum çerezle taşınır. Tarayıcı GET dışındaki her isteğe Origin koyar; Better Auth'un köken
+    // denetimi yalnızca kendi uçlarını kapsar, Hono'nunki de JSON gövdeli isteğe bakmaz.
+    if (!READS.has(c.req.method) && c.req.header("origin") !== config.appUrl) {
+      return c.json({ code: "forbidden_origin", message: "İstek bu siteden gelmeli." }, 403);
+    }
+    await next();
+  });
+
+  api.get("/meta", (c) => {
+    const now = new Date();
+    // Kaydın zamanı tarayıcının saatinden değil sunucununkinden çıksın diye o an da gider.
+    return c.json({ ...getMeta(db, now), now: now.toISOString() });
+  });
+
+  api.all("*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));
+  api.onError((error, c: Context) => {
+    if (error instanceof ServiceError) return c.json({ code: error.code, problems: error.problems }, STATUS[error.code]);
+    return c.json(unexpectedError("http_error", { method: c.req.method, path: c.req.path }, error), 500);
+  });
+  return api;
+}

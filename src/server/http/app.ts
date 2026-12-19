@@ -11,6 +11,7 @@ import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import { createMcpEndpoint, type RegisterTools } from "../mcp/handler.ts";
 import { unexpectedError } from "../unexpected-error.ts";
+import { createNutritionApi } from "./nutrition-api.ts";
 
 export type AppDeps = {
   config: Config;
@@ -68,7 +69,7 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
     const request = await readConsentRequest(auth, new URL(c.req.url).searchParams, c.req.raw.headers);
     return request ? c.json(request) : c.json({ error: "invalid_request" }, 400);
   });
-  app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
+  app.route("/api", createNutritionApi({ auth, config, db }));
 
   if (webRoot) {
     // Derlenen dosyaların adında içerik özeti var; içerik değişince ad da değişir.
