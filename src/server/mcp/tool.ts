@@ -3,19 +3,34 @@ import type * as z from "zod";
 import type { NutritionScope } from "../scopes.ts";
 import { type Problem, ServiceError } from "../services/errors.ts";
 import { parseInput, strictObject } from "../services/input.ts";
+import { clientRequestId, type WriteContext } from "../services/write.ts";
 import { announced } from "./announce.ts";
 
 type Args<Shape extends z.ZodRawShape> = z.output<z.ZodObject<Shape, z.core.$strict>>;
 
-type Tool<Shape extends z.ZodRawShape, Output extends z.ZodObject> = {
-  /** Aracın istediği kapsam. Zorunludur: kapsamını bildirmeyen araç derlenmez. */
-  scope: NutritionScope;
+type Tool<Shape extends z.ZodRawShape, Output extends z.ZodObject> = Access & {
   title: string;
   description: string;
   /** Alanlar servis şemasından gelir (`createEntriesInput.shape`), burada yeniden yazılmaz. */
   input: Shape;
   output: Output;
-  run: (args: Args<Shape>) => z.input<Output>;
+  /** `context` yazan servis fonksiyonuna olduğu gibi verilir; okuma aracının işine yaramaz. */
+  run: (args: Args<Shape>, context: WriteContext) => z.input<Output>;
+};
+
+/** Aracın istediği kapsam. Zorunludur: kapsamını bildirmeyen araç derlenmez. */
+type Access =
+  | { scope: Extract<NutritionScope, "nutrition:read"> }
+  | {
+      scope: Extract<NutritionScope, "nutrition:write">;
+      /** Var olan bir değeri silebilir ya da üzerine yazabilir mi; yalnızca ekliyorsa false. */
+      destructive: boolean;
+    };
+
+const writeInput = {
+  client_request_id: clientRequestId.describe(
+    "Bu yazma için üretilen benzersiz kimlik, örnek: UUID. Her yeni yazmada yenisi, aynı yazma yeniden denenirken aynısı",
+  ),
 };
 
 /** Bir hata yanıtında en çok bu kadar sorun yazılır; hepsi aynı yanlışın tekrarıysa yanıt şişmesin. */
@@ -69,13 +84,17 @@ function unexpectedErrorResult(tool: string, error: unknown): CallToolResult {
 /**
  * Bütün araçlar buradan eklenir; kapsam denetiminin yapıldığı tek yer burasıdır.
  * Kapsam eksikse SDK aracı hiç çalıştırmadan 403 `insufficient_scope` döner.
+ *
+ * Yazan araçta `client_request_id` zorunludur ve servise bağlamla gider. İşlemi yapan her zaman
+ * `claude`'dur, girdiden alınmaz.
  */
 export function addTool<Shape extends z.ZodRawShape, Output extends z.ZodObject>(
   server: McpServer,
   name: string,
   tool: Tool<Shape, Output>,
 ) {
-  const input = strictObject(tool.input);
+  const writes = tool.scope === "nutrition:write";
+  const input = strictObject({ ...(writes && writeInput), ...tool.input });
   server.registerTool(
     name,
     {
@@ -83,13 +102,18 @@ export function addTool<Shape extends z.ZodRawShape, Output extends z.ZodObject>
       description: tool.description,
       inputSchema: announced(input),
       outputSchema: tool.output,
-      annotations: { readOnlyHint: tool.scope === "nutrition:read", openWorldHint: false },
+      annotations: {
+        openWorldHint: false,
+        // Aynı client_request_id ile gelen ikinci çağrı bir şey değiştirmediği için yazan araç da yinelenebilir.
+        ...(writes ? { readOnlyHint: false, destructiveHint: tool.destructive, idempotentHint: true } : { readOnlyHint: true }),
+      },
       scopeChallenge: requireScopes(tool.scope),
     },
     (args: unknown): CallToolResult => {
       try {
         // Çıktı da burada denetlenir: uymazsa SDK'nın ayrıntılı iletisi yerine genel ileti dönsün.
-        const result = tool.output.parse(tool.run(parseInput(input, args ?? {}) as Args<Shape>));
+        const { client_request_id, ...own } = parseInput(input, args ?? {}) as Args<typeof writeInput>;
+        const result = tool.output.parse(tool.run(own as Args<Shape>, { actor: "claude", client_request_id }));
         return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
       } catch (error) {
         if (error instanceof ServiceError) return serviceErrorResult(error);

@@ -90,6 +90,44 @@ test("geçersiz girdi, servisin iletisi ve yapısıyla araç hatası olarak dön
   expect(await call("try", { entries: [good] })).toEqual({ isError: false, text: '{"ok":true}', data: { ok: true } });
 });
 
+test("yazan araç client_request_id ister, onu girdiden ayırıp bağlama koyar; işlemi yapan hep claude'dur", async () => {
+  const runs: unknown[] = [];
+  const { client, call } = await startTools((server) => {
+    for (const destructive of [true, false]) {
+      addTool(server, destructive ? "overwrite" : "append", {
+        scope: "nutrition:write",
+        destructive,
+        title: "Deneme",
+        description: "Yalnızca testte vardır",
+        input: { note: requiredText(20) },
+        output: z.object({ ok: z.boolean() }),
+        run: (args, context) => {
+          runs.push([args, context]);
+          return { ok: true };
+        },
+      });
+    }
+  });
+  expect(await call("append", { note: "a" })).toMatchObject({
+    isError: true,
+    text: "client_request_id 1 ile 200 karakter arasında metin olmalı, gelen: yok",
+  });
+  expect((await call("append", { note: "a", client_request_id: "k1", actor: "manual" })).data.problems).toMatchObject([
+    { field: "actor", expected: "bilinmeyen alan; geçerli alanlar: client_request_id, note" },
+  ]);
+  expect(runs).toEqual([]);
+  await call("append", { note: "a", client_request_id: "k1" });
+  expect(runs).toEqual([[{ note: "a" }, { actor: "claude", client_request_id: "k1" }]]);
+
+  const { tools } = await client.listTools();
+  const common = { readOnlyHint: false, idempotentHint: true, openWorldHint: false };
+  expect(tools.map((tool) => tool.annotations)).toEqual([
+    { ...common, destructiveHint: true },
+    { ...common, destructiveHint: false },
+  ]);
+  expect(tools[0]?.inputSchema.required).toEqual(["client_request_id", "note"]);
+});
+
 test("araç içinde servisten gelen hata kendi koduyla döner", async () => {
   const { call } = await start(() => {
     throw notFound("kayıt", "id", 7);

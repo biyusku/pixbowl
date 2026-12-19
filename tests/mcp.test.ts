@@ -60,6 +60,7 @@ describe("kapsam denetimi", () => {
         registerTools(server, db);
         addTool(server, "test_write", {
           scope: "nutrition:write",
+          destructive: false,
           title: "Deneme",
           description: "Yalnızca testte vardır",
           input: {},
@@ -121,7 +122,10 @@ describe("kapsam denetimi", () => {
 
   test("yazma kapsamı olan belirteç çalıştırır", async () => {
     const { access_token } = await obtainTokens(app, { scope: "nutrition:read nutrition:write" });
-    const response = await callTool(app, access_token, "test_write");
+    const response = await callMcp(app, access_token, {
+      method: "tools/call",
+      params: { name: "test_write", arguments: { client_request_id: "deneme-1" } },
+    });
     expect(response.status).toBe(200);
     await response.text();
     expect(writes).toBe(1);
