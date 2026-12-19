@@ -14,6 +14,7 @@ export default defineConfig({
   server: {
     port: 3000,
     strictPort: true,
-    proxy: { "/api": server, "/mcp": server, "/.well-known": server, "/health": server },
+    // "/api" yazılsaydı sitenin kendi kaynağı olan /api.ts de sunucuya giderdi.
+    proxy: { "^/api/": server, "/mcp": server, "/.well-known": server, "/health": server },
   },
 });
