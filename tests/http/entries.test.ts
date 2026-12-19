@@ -1,8 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
-import { createEntries, listEntries } from "../../src/server/services/entries.ts";
+import { createEntries, deleteEntry, listEntries } from "../../src/server/services/entries.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
-import { freeEntry } from "../services/helpers.ts";
+import { createFood } from "../../src/server/services/foods.ts";
+import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { connect, newId } from "../tools/helpers.ts";
 import { startSite } from "./helpers.ts";
 
@@ -136,5 +137,37 @@ describe("POST /api/entries", () => {
     expect(logged).toContain('"event":"http_error","method":"POST","path":"/api/entries"');
     expect(logged).not.toMatch(/gizli|insert into/);
     expect(listEntries(db).total).toBe(0);
+  });
+});
+
+describe("PATCH /api/entries/:id", () => {
+  test("yalnızca verilen alan değişir; iki günün özeti döner, geçmişte manual görünür", async () => {
+    const { db, call } = await startSite();
+    createFood(db, claude, PUMPKIN_SEEDS);
+    createEntries(db, claude, { entries: [libraryEntry()] });
+    const { status, data } = await call("PATCH", "/api/entries/1", {
+      body: { grams: 40, grams_basis: "with_shell", eaten_at: "2026-12-18" },
+      key: "k1",
+    });
+    expect(status).toBe(200);
+    expect(data.entry).toMatchObject({ grams: 40, edible_grams: 28, meal: "snack", day: "2026-12-18", created_by: "claude" });
+    expect(data.day_summaries).toEqual(["2026-12-18", "2026-12-19"].map((date) => getSummary(db, { date })));
+    expect(listChanges(db).changes[0]).toMatchObject({ action: "update", actor: "manual" });
+  });
+
+  test("olmayan kayıt 404, silinmiş kayıt 409, geçersiz alan ya da kimlik 400", async () => {
+    const { db, call } = await startSite();
+    createEntries(db, claude, { entries: [freeEntry(), freeEntry()] });
+    deleteEntry(db, claude, { id: 2 });
+    const patch = (id: string, body: unknown) => call("PATCH", `/api/entries/${id}`, { body, key: "k1" });
+    expect(await patch("99", { meal: "dinner" })).toMatchObject({ status: 404, data: { code: "not_found" } });
+    expect(await patch("2", { meal: "dinner" })).toMatchObject({ status: 409, data: { code: "conflict" } });
+    expect(await patch("1", { meal: "brunch" })).toMatchObject({ status: 400, data: { problems: [{ field: "meal" }] } });
+    expect(await patch("bir", { meal: "dinner" })).toMatchObject({
+      status: 400,
+      data: { problems: [{ field: "id", received: "bir" }] },
+    });
+    expect((await patch("1", null)).status).toBe(400);
+    expect(listEntries(db).entries).toMatchObject([{ id: 1, meal: "lunch" }]);
   });
 });

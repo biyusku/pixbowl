@@ -2,7 +2,7 @@ import { type Context, Hono } from "hono";
 import type { Auth } from "../auth/auth.ts";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
-import { createEntries, listEntries } from "../services/entries.ts";
+import { createEntries, listEntries, updateEntry } from "../services/entries.ts";
 import { type ErrorCode, problem, ServiceError } from "../services/errors.ts";
 import { parseInput, strictObject } from "../services/input.ts";
 import { getMeta } from "../services/meta.ts";
@@ -69,6 +69,10 @@ export function createNutritionApi({ auth, config, db }: { auth: Auth; config: C
 
   api.get("/entries", (c) => c.json(listEntries(db, fromQuery(c))));
   api.post("/entries", async (c) => c.json(createEntries(db, writeContext(c), await readBody(c))));
+  api.patch("/entries/:id", async (c) => {
+    const patch = await readBody<object>(c);
+    return c.json(updateEntry(db, writeContext(c), { ...patch, id: toNumber(c.req.param("id")) }));
+  });
 
   api.all("*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));
   api.onError((error, c: Context) => {
