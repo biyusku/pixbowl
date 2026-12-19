@@ -1,9 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { Db } from "../db/client.ts";
-import { createEntries, createEntriesInput } from "../services/entries.ts";
+import { createEntries, createEntriesInput, updateEntry, updateEntryInput } from "../services/entries.ts";
 import { listNutrients } from "../services/nutrients.ts";
-import { entryLine, toEntryLine, toWriteResult, writeResult } from "./shape.ts";
+import { entryFields, entryLine, toEntryFields, toEntryLine, toWriteResult, writeResult } from "./shape.ts";
 import { addTool } from "./tool.ts";
 
 export function registerEntryTools(server: McpServer, db: Db) {
@@ -31,6 +31,26 @@ warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer 
     run: (input, context) => {
       const result = createEntries(db, context, input);
       return { entries: result.entries.map(toEntryLine), ...toWriteResult(result) };
+    },
+  });
+
+  addTool(server, "update_entry", {
+    scope: "nutrition:write",
+    destructive: true,
+    title: "Kaydı düzelt",
+    description: `Var olan bir kaydı düzeltir; yalnızca verilen alanlar değişir. id, log_entries yanıtından ya da list_entries'ten alınır.
+
+- Kütüphane kaydında grams ya da grams_basis değişince besinler yeni grama göre yeniden hesaplanır.
+- Serbest kayıtta hesaplanmaz: gram değişiyorsa yeni toplamlar nutrients ile birlikte verilir.
+- nutrients içinde yalnızca verilen besinler değişir; değerler yine kaydın toplamıdır, null "bilinmiyor" yapar.
+- Kaydın yiyeceği değiştirilemez; kayıt silinip doğrusu yeniden girilir.
+
+Yanıt: kaydın son hali (nutrients içinde olmayan besin bilinmiyor) ve günün log_entries'teki gibi kısa özeti. Kayıt başka güne taşınırsa iki günün özeti döner.`,
+    input: updateEntryInput.shape,
+    output: z.object({ entry: entryFields.extend({ nutrients: z.record(z.string(), z.number()) }), ...writeResult }),
+    run: (input, context) => {
+      const result = updateEntry(db, context, input);
+      return { entry: { ...toEntryFields(result.entry), nutrients: result.entry.nutrients }, ...toWriteResult(result) };
     },
   });
 }

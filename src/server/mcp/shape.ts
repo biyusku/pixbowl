@@ -118,3 +118,36 @@ export function toEntryLine(entry: Entry): z.input<typeof entryLine> {
     energy: nutrients.energy ?? null,
   };
 }
+
+/** Kaydın bütün alanları; boş olanlar yazılmaz. Besinler ayrı verilir çünkü iki biçimi vardır. */
+export const entryFields = z.object({
+  id: z.number(),
+  day: z.string(),
+  eaten_at: z.string().optional(),
+  meal: z.string(),
+  name: z.string(),
+  food_id: z.number().optional(),
+  grams: z.number().optional(),
+  grams_basis: z.string().optional(),
+  edible_grams: z.number().optional(),
+  quantity_text: z.string().optional(),
+  source: z.string(),
+  confidence: z.string(),
+  note: z.string().optional(),
+  deleted_at: z.string().optional(),
+});
+
+export function toEntryFields(entry: Entry): z.input<typeof entryFields> {
+  const { id, day, meal, name, source, confidence, eaten_at, food_id, grams, quantity_text, note, deleted_at } = entry;
+  const withShell = entry.grams_basis === "with_shell";
+  return {
+    id,
+    day,
+    meal,
+    name,
+    source,
+    confidence,
+    ...withoutNulls({ eaten_at, food_id, grams, quantity_text, note, deleted_at }),
+    ...(withShell && withoutNulls({ grams_basis: entry.grams_basis, edible_grams: entry.edible_grams })),
+  };
+}
