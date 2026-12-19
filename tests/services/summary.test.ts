@@ -3,6 +3,7 @@ import { openDatabase } from "../../src/server/db/client.ts";
 import { createEntries } from "../../src/server/services/entries.ts";
 import { periodRange } from "../../src/server/services/period.ts";
 import { getSummary, type Summary } from "../../src/server/services/summary.ts";
+import { setTargets } from "../../src/server/services/targets.ts";
 import { freeEntry, THREE_ENTRIES } from "./helpers.ts";
 
 const claude = { actor: "claude" as const };
@@ -93,5 +94,62 @@ describe("özet", () => {
       total: 75,
       entries_with_data: 1,
     });
+  });
+});
+
+describe("hedefle karşılaştırma", () => {
+  const day = (nutrients: Record<string, number>) => getSummary(logged(["2026-12-19", nutrients]), { date: "2026-12-19" });
+
+  test.each([
+    ["sodium", 2300.01, "over", 100],
+    ["sodium", 2300, "neutral", 100],
+    ["sodium", 100, "neutral", 4.3],
+    ["magnesium", 400, "met", 100],
+    ["magnesium", 520, "met", 130],
+    ["magnesium", 399.9, "neutral", 100],
+    ["magnesium", 200, "neutral", 50],
+    ["magnesium", 199.9, "low", 50],
+    ["magnesium", 0, "low", 0],
+  ])("%s %d → %s", (key, amount, status, target_percent) => {
+    expect(of(day({ [key]: amount }), key)).toMatchObject({ status, target_percent });
+  });
+
+  test("toplamdaki ikili sayı artığı tutan hedefi tutmamış göstermez", () => {
+    // 133.1 + 133.2 + 133.7 ikili sayılarla 400'ün kıl payı altında ya da üstünde çıkabilir.
+    const db = logged(...[0.1, 0.7, 0.2, 399].map((magnesium) => ["2026-12-19", { magnesium }] as [string, { magnesium: number }]));
+    expect(of(getSummary(db, { date: "2026-12-19" }), "magnesium")).toMatchObject({ total: 400, status: "met" });
+  });
+
+  test("hedefsiz ya da verisiz besinin yüzdesi ve durumu yoktur", () => {
+    const summary = day({ water: 1500 });
+    expect(of(summary, "water")).toMatchObject({ total: 1500, target: null, target_percent: null, status: null });
+    expect(of(summary, "iron")).toMatchObject({ total: null, target: { amount: 8 }, target_percent: null, status: null });
+  });
+
+  test("dönemde toplam değil günlük ortalama hedefle karşılaştırılır", () => {
+    const db = logged(["2026-12-14", { magnesium: 300 }], ["2026-12-15", { magnesium: 100 }]);
+    expect(of(getSummary(db, { period: "week", date: "2026-12-15" }), "magnesium")).toMatchObject({
+      total: 400,
+      target_percent: 50,
+      status: "neutral",
+    });
+  });
+
+  test("hedef değişince eski günün özeti eski hedefi kullanır", () => {
+    const db = logged(["2026-12-18", { magnesium: 400 }], ["2026-12-19", { magnesium: 400 }]);
+    const change = { nutrient_key: "magnesium", amount: 1000, type: "min" as const, valid_from: "2026-12-19" };
+    setTargets(db, claude, { targets: [change] });
+    expect(of(getSummary(db, { date: "2026-12-18" }), "magnesium")).toMatchObject({ target: { amount: 400 }, status: "met" });
+    expect(of(getSummary(db, { date: "2026-12-19" }), "magnesium")).toMatchObject({ target: { amount: 1000 }, status: "low" });
+  });
+
+  test("dönem içinde değişen hedefte son kayıtlı günün hedefi geçerlidir", () => {
+    const db = logged(["2026-12-14", { iron: 8 }], ["2026-12-16", { iron: 8 }]);
+    const change = (amount: number, valid_from: string) => ({ nutrient_key: "iron", amount, type: "min" as const, valid_from });
+    setTargets(db, claude, { targets: [change(10, "2026-12-16"), change(99, "2026-12-18")] });
+    const week = getSummary(db, { period: "week", date: "2026-12-14" });
+    expect(week.target_date).toBe("2026-12-16");
+    expect(of(week, "iron")?.target).toEqual({ amount: 10, type: "min", valid_from: "2026-12-16" });
+    expect(getSummary(db, { period: "week", date: "2026-11-30" }).target_date).toBe("2026-11-30");
   });
 });
