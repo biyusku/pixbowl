@@ -10,6 +10,7 @@ import { knownValues, nutrientValues, unknownKeyProblems } from "./nutrient-valu
 import { nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
 import { roundAmount } from "./round.ts";
+import { getSummary, type Summary } from "./summary.ts";
 import { type WriteContext, write } from "./write.ts";
 
 export type Entry = typeof entries.$inferSelect & { nutrients: Record<string, number> };
@@ -147,12 +148,17 @@ function entryWarnings(entry: Entry, today: string, position: number | null): Wa
   return warnings;
 }
 
+/** Yazmadan etkilenen günlerin güncel özeti, tarih sırasıyla; ikinci bir okuma gerekmesin diye döner. */
+function summarizeDays(db: Reader, days: string[]): Summary[] {
+  return [...new Set(days)].sort().map((date) => getSummary(db, { period: "day", date }));
+}
+
 /** Kayıtların hepsini ya da hiçbirini yazar. */
 export function createEntries(
   db: Db,
   context: WriteContext,
   input: z.input<typeof createEntriesInput>,
-): { entries: Entry[]; warnings: Warning[] } {
+): { entries: Entry[]; warnings: Warning[]; day_summaries: Summary[] } {
   const list = parseInput(createEntriesInput, input, "entries").entries;
   return write(db, context, "create_entries", input, ({ tx, now, actor, record }) => {
     const settings = getProfile(tx);
@@ -208,6 +214,10 @@ export function createEntries(
     return {
       entries: created.map(roundEntry),
       warnings: created.flatMap((entry, index) => entryWarnings(entry, today, index + 1)),
+      day_summaries: summarizeDays(
+        tx,
+        created.map((entry) => entry.day),
+      ),
     };
   });
 }

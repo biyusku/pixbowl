@@ -5,6 +5,7 @@ import { createEntries, readEntries } from "../../src/server/services/entries.ts
 import { createFood, updateFood } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
+import { getSummary } from "../../src/server/services/summary.ts";
 import { errorOf, freeEntry, libraryEntry, PUMPKIN_SEEDS, problemsOf } from "./helpers.ts";
 
 const claude = { actor: "claude" as const };
@@ -245,5 +246,21 @@ describe("uyarılar", () => {
     expect(log({ eaten_at: "2026-12-20" }, { eaten_at: "2026-12-19" })).toMatchObject([
       { code: "future_day", position: 1, field: "eaten_at", received: "2026-12-20" },
     ]);
+  });
+});
+
+describe("yazma sonrası özet", () => {
+  test("etkilenen her günün güncel özeti döner, önceki kayıtları da kapsar", () => {
+    const { db } = openDatabase(":memory:");
+    createEntries(db, claude, { entries: [freeEntry({ eaten_at: "2026-12-18", nutrients: { energy: 100 } })] });
+    const { day_summaries } = createEntries(db, claude, {
+      entries: [freeEntry(), freeEntry({ eaten_at: "2026-12-18", nutrients: { energy: 50 } }), freeEntry()],
+    });
+    expect(day_summaries.map((summary) => [summary.date_from, summary.entry_count])).toEqual([
+      ["2026-12-18", 2],
+      ["2026-12-19", 2],
+    ]);
+    expect(day_summaries[0]?.nutrients[0]).toMatchObject({ key: "energy", total: 150 });
+    expect(day_summaries[1]).toEqual(getSummary(db, { date: "2026-12-19" }));
   });
 });
