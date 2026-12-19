@@ -1,6 +1,7 @@
 /** Claude'un gördüğü araç listesi: eksiksiz mi ve servislerin gerçekten kabul ettiğiyle aynı mı. */
 import { beforeAll, describe, expect, test } from "vitest";
 import * as z from "zod";
+import { INSTRUCTIONS } from "../../src/server/mcp/handler.ts";
 import { createEntriesInput, entryIdInput, listEntriesInput, updateEntryInput } from "../../src/server/services/entries.ts";
 import { createFoodInput, searchFoodsInput, updateFoodInput } from "../../src/server/services/foods.ts";
 import { updateProfileInput } from "../../src/server/services/profile.ts";
@@ -119,6 +120,53 @@ describe.each(Object.entries(SERVICES))("%s: duyurulan şema ile servis ayrışm
     const validator = z.fromJSONSchema(announcedOf(name));
     for (const args of examples) expect(validator.safeParse(args).error).toBeUndefined();
   });
+});
+
+/** Alanın tipi tek satırda: "low / medium / high", "sayı, 0'dan büyük, null olabilir". */
+function typeText(field: Json): string {
+  if (field.anyOf) {
+    const options = [...new Set(field.anyOf.filter((option: Json) => option.type !== "null").map(typeText))];
+    return options.join(" ya da ") + (field.anyOf.some((option: Json) => option.type === "null") ? ", null olabilir" : "");
+  }
+  if (field.enum) return field.enum.join(" / ");
+  const names: Json = { integer: "tam sayı", number: "sayı", string: "metin", boolean: "true / false", array: "liste", object: "anahtar-değer" };
+  const formats: Json = { date: "gün", "date-time": "zaman" };
+  return formats[field.format] ?? names[field.type] ?? field.type;
+}
+
+test("docs/araclar.md Claude'un gördüğü metinlerle aynı", async () => {
+  const sections = [...tools].map(([name, tool]) => {
+    const required = new Set([...(tool.inputSchema.required ?? [])]);
+    const rows = [...fieldsOf(tool.inputSchema)].map(([path, field]) => {
+      const list = path.includes("[].") ? announcedOf(name).properties[path.split("[].")[0] ?? ""].items : undefined;
+      const must = list ? list.required?.includes(path.split("[].")[1]) : required.has(path);
+      return `| \`${path}\` | ${typeText(field)} | ${must ? "evet" : ""} | ${field.description ?? ""} |`;
+    });
+    const { readOnlyHint, destructiveHint } = tool.annotations;
+    return [
+      `## ${name}`,
+      "",
+      `**${tool.title}** · ${readOnlyHint ? "yalnızca okur" : destructiveHint ? "yazar, var olanı değiştirebilir" : "yazar, yalnızca ekler"}`,
+      "",
+      tool.description,
+      "",
+      ...(rows.length > 0 ? ["| Alan | Tip | Zorunlu | Açıklama |", "|---|---|---|---|", ...rows] : ["Girdisi yok."]),
+      "",
+    ].join("\n");
+  });
+  const document = [
+    "# Claude'un gördüğü araçlar",
+    "",
+    "Bu dosyayı `tests/tools/catalog.test.ts` üretir, elle düzenlenmez. Metinler kodda değişince yenilemek için:",
+    "`pnpm vitest run tests/tools/catalog.test.ts -u`.",
+    "",
+    "## Sunucu talimatı",
+    "",
+    INSTRUCTIONS,
+    "",
+    ...sections,
+  ].join("\n");
+  await expect(document).toMatchFileSnapshot("../../docs/araclar.md");
 });
 
 test("yeni yiyecek de güncelleme de aynı alanları alır", () => {
