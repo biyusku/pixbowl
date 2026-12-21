@@ -1,6 +1,6 @@
 import { type SubmitEvent, useCallback, useState } from "react";
 import { ambiguousFields, amountText, parseAmount } from "../amount.ts";
-import { getHistory, type NewTarget, type NutrientTarget, type TargetHistory, type TargetList, writeTargets } from "../api.ts";
+import { type ApiError, getHistory, type NewTarget, type NutrientTarget, type TargetHistory, type TargetList, writeTargets } from "../api.ts";
 import { AmountField, DayField, DescribedChoice, Dialog, ErrorMessage, GeneralProblems, problemsOf } from "../form.tsx";
 import { dayInSentence } from "../format.ts";
 import { TARGET_TYPES } from "../labels.ts";
@@ -104,17 +104,8 @@ export function TargetDialog({ item, today, onSaved, onClose }: Props) {
       </form>
       {past ? (
         <History past={past} unit={unit} />
-      ) : pastError ? (
-        <div role="alert" className="flex flex-col items-start gap-3 px-1">
-          <p>
-            Hedefin geçmişi okunamadı; neyin değişeceği bilinmeden kaydedilmez. <ErrorMessage error={pastError} reading />
-          </p>
-          <Button secondary className="" onClick={reload}>
-            Yeniden dene
-          </Button>
-        </div>
       ) : (
-        <p className="px-1 text-sm text-muted">Geçmiş yükleniyor…</p>
+        <HistoryState error={pastError} onRetry={reload} />
       )}
       {canRemove && (
         <button
@@ -127,6 +118,21 @@ export function TargetDialog({ item, today, onSaved, onClose }: Props) {
         </button>
       )}
     </Dialog>
+  );
+}
+
+/** Geçmiş gelmeden ya da gelmeyince: etkisi söylenemeyen hedef kaydedilmez, nedeni yazar. */
+export function HistoryState({ error, onRetry }: { error: ApiError | undefined; onRetry: () => void }) {
+  if (!error) return <p className="px-1 text-sm text-muted">Geçmiş yükleniyor…</p>;
+  return (
+    <div role="alert" className="flex flex-col items-start gap-3 px-1">
+      <p>
+        Hedefin geçmişi okunamadı; neyin değişeceği bilinmeden kaydedilmez. <ErrorMessage error={error} reading />
+      </p>
+      <Button secondary className="" onClick={onRetry}>
+        Yeniden dene
+      </Button>
+    </div>
   );
 }
 

@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { addSampleDay } from "../../scripts/sample-data.ts";
+import { updateProfile } from "../../src/server/services/profile.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
 import { decorations } from "./plain.ts";
 import { asClaude } from "./sample.ts";
@@ -166,6 +167,10 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^Profil / }).click();
   await look("profil penceresi");
+  updateProfile(claude.db, { actor: "claude" }, { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "lose" });
+  await open("/hedefler");
+  await page.getByRole("button", { name: /^Profiline göre öneri/ }).click();
+  await look("öneri penceresi");
   for (const path of ["/hesap", "/hata?error=access_denied", "/kurulum", "/giris", "/giris?sig=x"]) {
     await page.goto(`${site.appUrl}${path}`);
     await page.locator("h1").first().waitFor();

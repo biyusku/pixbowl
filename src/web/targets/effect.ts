@@ -36,13 +36,19 @@ export const rowText = ({ amount, type }: Pick<Row, "amount" | "type">, unit: st
 
 export type EffectText = { text: string; /** Geçmiş günlerin özeti değişiyor ya da var olan bir satır siliniyor: gözden kaçmamalı. */ warn: boolean };
 
+/** Bir cümle, öteki besinlerde aynı söylenebiliyorsa çoğul hali ve bu besindeki değeriyle. */
+type ShareableText = EffectText & { shared?: { text: string; value: string } };
+
 /** Kaydetmeden önce söylenecekler; `removes`: hedef konmuyor, kaldırılıyor. Bugün başlayan ve kimsenin yerine geçmeyen hedefte söylenecek bir şey yoktur. */
-export function effectTexts(day: string, history: TargetHistory, unit: string, removes = false): EffectText[] {
+export const effectTexts = (day: string, history: TargetHistory, unit: string, removes = false): EffectText[] =>
+  shareableTexts(day, history, unit, removes).map(({ text, warn }) => ({ text, warn }));
+
+function shareableTexts(day: string, history: TargetHistory, unit: string, removes: boolean): ShareableText[] {
   if (day === "") return [];
   const { today } = history;
   const { changed, replaces, next } = effectOf(day, history);
   const at = (date: string, role: "from" | "at" | "to") => dayInSentence(date, today, role);
-  const texts: EffectText[] = [];
+  const texts: ShareableText[] = [];
 
   if (!changed) {
     const start = removes ? `${at(day, "from")} itibaren hedef olmaz` : `Bu hedef ${at(day, "at")} başlar`;
@@ -62,19 +68,38 @@ export function effectTexts(day: string, history: TargetHistory, unit: string, r
   if (replaces && !(removes && replaces.amount === null)) {
     const same = day === today ? "Bugün" : at(day, "at");
     const what = replaces.amount === null ? `Hedef ${same.toLocaleLowerCase("tr")} kaldırılmıştı; onun` : `${same} başlayan hedefin (${rowText(replaces, unit)})`;
-    texts.push({ text: `${what} yerine geçer.`, warn: true });
+    const shared = replaces.amount === null ? undefined : { text: `${same} başlayan şu hedeflerin yerine geçer`, value: rowText(replaces, unit) };
+    texts.push({ text: `${what} yerine geçer.`, warn: true, ...(shared && { shared }) });
   }
   if (next) {
-    const started = next.valid_from <= today;
+    const starts = `${at(next.valid_from, "at")} ${next.valid_from <= today ? "başlayan" : "başlayacak"}`;
     texts.push({
       text:
         next.amount === null
           ? `${at(next.valid_from, "from")} sonrası hedefsiz kalır.`
-          : `${at(next.valid_from, "at")} ${started ? "başlayan" : "başlayacak"} hedef (${rowText(next, unit)}) yerinde kalır.`,
+          : `${starts} hedef (${rowText(next, unit)}) yerinde kalır.`,
       warn: false,
+      ...(next.amount !== null && { shared: { text: `${starts} şu hedefler yerinde kalır`, value: rowText(next, unit) } }),
     });
   }
   return texts;
+}
+
+/** Birkaç hedef birlikte yazılırken söylenecekler: ortak olan bir kez, ayrılan hangi besinde olduğuyla. */
+export function jointEffectTexts(day: string, items: { name: string; unit: string; history: TargetHistory }[]): EffectText[] {
+  const groups = new Map<string, { name: string; effect: ShareableText }[]>();
+  for (const { name, unit, history } of items) {
+    for (const effect of shareableTexts(day, history, unit, false)) {
+      const key = effect.shared?.text ?? effect.text;
+      groups.set(key, [...(groups.get(key) ?? []), { name, effect }]);
+    }
+  }
+  return [...groups.values()].map((group) => {
+    const { text, warn, shared } = group[0]!.effect;
+    const names = group.map(({ name }) => name).join(", ");
+    if (shared && group.length > 1) return { text: `${shared.text}: ${group.map(({ name, effect }) => `${name} (${effect.shared!.value})`).join(", ")}.`, warn };
+    return { text: group.length === items.length ? text : `${names}: ${text}`, warn };
+  });
 }
 
 /** Hedef geçmişinde bir satırın geçerli olduğu günler: "14 Aralık’tan beri", "1 Aralık ile 13 Aralık arası". */

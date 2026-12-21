@@ -1,0 +1,161 @@
+import type { Page } from "playwright";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { listChanges } from "../../src/server/services/history.ts";
+import { updateProfile } from "../../src/server/services/profile.ts";
+import { getTargets, setTargets } from "../../src/server/services/targets.ts";
+import { asClaude } from "./sample.ts";
+import { openSite, type Site } from "./site.ts";
+
+// Öneriyi hedefe çevirme (docs/parca-4c.md, "Hedefler ve profil sayfası"; ölçüt 7 ve 8).
+
+let site: Site;
+let page: Page;
+let claude: ReturnType<typeof asClaude>;
+
+const NOW = new Date("2026-12-19T17:30:00Z");
+const TODAY = "2026-12-19";
+const KEYS = ["energy", "protein", "carbs", "fat"];
+const BODY = { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "maintain" } as const;
+
+const dialog = () => page.getByRole("dialog");
+const suggestionRow = () => page.locator("main").getByRole("button", { name: /^Profiline göre öneri/ });
+const four = () => {
+  const { targets } = getTargets(claude.db, {}, NOW);
+  return Object.fromEntries(KEYS.map((key) => [key, targets.find((item) => item.key === key)?.target ?? null]));
+};
+const open = async () => {
+  await page.goto(`${site.appUrl}/hedefler`);
+  await suggestionRow().waitFor();
+};
+const approve = () => dialog().getByRole("button", { name: "Bu dördünü hedef yap" }).click();
+const closed = () => dialog().waitFor({ state: "detached" });
+
+beforeAll(async () => {
+  site = await openSite();
+  page = site.page;
+  await site.start({ clock: NOW.toISOString() });
+  claude = asClaude(site.databasePath);
+});
+
+afterAll(async () => {
+  claude?.close();
+  await site?.close();
+});
+
+beforeEach(() => {
+  updateProfile(claude.db, { actor: "claude" }, BODY);
+  claude.db.$client.exec("delete from targets where nutrient_key in ('energy', 'protein', 'carbs', 'fat')");
+});
+
+test("eksik profilde öneri yoktur, satır profil penceresine götürür; tamamlanınca elle hesaplanan örnek çıkar", async () => {
+  updateProfile(claude.db, { actor: "claude" }, { weight_kg: null });
+  await open();
+  expect(await suggestionRow().textContent()).toBe("Profiline göre öneriProfil eksik");
+  await suggestionRow().click();
+  await dialog().getByRole("heading", { name: "Profil" }).waitFor();
+  expect(await dialog().innerText()).toContain("Öneri için eksik: kilo.");
+  await dialog().getByLabel("Kilo", { exact: true }).fill("76");
+  await dialog().getByRole("button", { name: "Kaydet" }).click();
+  await closed();
+  // 1996 doğumlu, erkek, 178 cm, 76 kg, haftada 1–3 gün hareket, kiloyu korumak, 2026-12-19.
+  expect(await suggestionRow().textContent()).toBe("Profiline göre öneri2.375 kcal");
+  await suggestionRow().click();
+  expect(await dialog().innerText()).toContain("Bazal metabolizman günde 1.728 kcal, günlük harcaman 2.375 kcal.");
+  const values = await Promise.all(["Kalori, kcal", "Protein, g", "Karbonhidrat, g", "Yağ, g"].map((name) => dialog().getByLabel(name).inputValue()));
+  expect(values).toEqual(["2375", "122", "294", "79"]);
+  const types = await dialog().getByRole("combobox").evaluateAll((selects) => selects.map((select) => (select as unknown as { value: string }).value));
+  expect(types).toEqual(["around", "min", "around", "around"]);
+  // Yalnızca bakmak hedef yapmaz.
+  await page.keyboard.press("Escape");
+  await closed();
+  expect(Object.values(four())).toEqual([null, null, null, null]);
+});
+
+test("amaç kilo vermekse öneri harcamadan düşüktür ve nedeni yazar", async () => {
+  updateProfile(claude.db, { actor: "claude" }, { goal: "lose" });
+  await open();
+  await suggestionRow().click();
+  expect(await dialog().innerText()).toContain("günlük harcaman 2.375 kcal. Amacın kilo vermek: günlük harcamanın %15 altı.");
+  expect(await dialog().getByLabel("Kalori, kcal").inputValue()).toBe("2019");
+});
+
+test("bir değer değiştirilip onaylanınca dört hedef tek işlemle yazılır", async () => {
+  await open();
+  await suggestionRow().click();
+  await dialog().getByLabel("Protein, g").fill("130");
+  await dialog().getByLabel("Yağ hedefinin türü").selectOption({ label: "En çok" });
+  const sent: unknown[] = [];
+  const count = (request: { method: () => string; postDataJSON: () => unknown }) => request.method() === "PUT" && sent.push(request.postDataJSON());
+  page.on("request", count);
+  await approve();
+  await page.getByRole("status").getByText("Dört hedef yazıldı, bugünden itibaren.").waitFor();
+  page.off("request", count);
+  expect(sent).toHaveLength(1);
+  expect(four()).toEqual({
+    energy: { amount: 2375, type: "around", valid_from: TODAY },
+    protein: { amount: 130, type: "min", valid_from: TODAY },
+    carbs: { amount: 294, type: "around", valid_from: TODAY },
+    fat: { amount: 79, type: "max", valid_from: TODAY },
+  });
+  const changes = listChanges(claude.db, { limit: 4 }).changes;
+  expect(changes.map(({ entity, actor }) => `${entity} ${actor}`)).toEqual(Array(4).fill("target manual"));
+  expect(new Set(changes.map(({ at }) => at)).size).toBe(1);
+  expect(await page.getByRole("region", { name: "Günlük hedefler" }).innerText()).toMatch(/2\.375\s*kcal/);
+});
+
+test("biri geçersizse hiçbiri yazılmaz; hata o değerin kutusunda çıkar, ötekiler durur", async () => {
+  await open();
+  await suggestionRow().click();
+  const carbs = dialog().getByLabel("Karbonhidrat, g");
+  await dialog().getByLabel("Kalori, kcal").fill("2200");
+  await carbs.fill("0");
+  await approve();
+  const described = async (name: string) => {
+    const id = await dialog().getByLabel(name).getAttribute("aria-describedby");
+    return id && page.locator(`[id="${id}"]`).textContent();
+  };
+  await dialog().getByText("Sıfırdan büyük bir sayı yaz.").waitFor();
+  expect(await described("Karbonhidrat, g")).toBe("Sıfırdan büyük bir sayı yaz.");
+  for (const name of ["Kalori, kcal", "Protein, g", "Yağ, g"]) expect(await described(name), name).toBeNull();
+  expect(Object.values(four())).toEqual([null, null, null, null]);
+  expect(await dialog().getByLabel("Kalori, kcal").inputValue()).toBe("2200");
+
+  // Boş kutu hedefi kaldırmaz; belirsiz yazım o kutuda sorulur.
+  await carbs.fill("");
+  await approve();
+  await dialog().getByText("Boş bırakılamaz.").waitFor();
+  await carbs.fill("1.250");
+  await approve();
+  await dialog().getByText(/iki türlü okunabilir/).waitFor();
+  await carbs.fill("280");
+  await approve();
+  await closed();
+  expect([four().energy?.amount, four().carbs?.amount]).toEqual([2200, 280]);
+});
+
+test("geçmiş günden başlatılırsa etkisi önceden yazar; besinler ayrılıyorsa hangisinde olduğu söylenir", async () => {
+  setTargets(claude.db, { actor: "claude" }, { targets: [{ nutrient_key: "protein", amount: 100, type: "min", valid_from: "2026-12-17" }] });
+  await open();
+  await suggestionRow().click();
+  await dialog().getByLabel("Başlangıç").fill("2026-12-15");
+  await dialog().getByText("Kalori, Karbonhidrat, Yağ: 15 Aralık’tan bugüne kadarki günlerin özeti de bu hedefe göre değişir.").waitFor();
+  const text = await dialog().innerText();
+  expect(text).toContain("Protein: Yalnızca 15 Aralık’tan 16 Aralık’a kadar (o gün dahil) günlerin özeti bu hedefe göre değişir.");
+  expect(text).toContain("Protein: 17 Aralık’ta başlayan hedef (en az 100 g) yerinde kalır.");
+  // Aynı gün ikinci kez: ezilecek dört değer tek cümlede yazar.
+  setTargets(claude.db, { actor: "claude" }, {
+    targets: [["energy", 2400, "around"], ["protein", 120, "min"], ["carbs", 290, "around"], ["fat", 80, "around"]].map(([nutrient_key, amount, type]) => ({ nutrient_key, amount, type, valid_from: TODAY }) as never),
+  });
+  await open();
+  await suggestionRow().click();
+  await dialog()
+    .getByText("Bugün başlayan şu hedeflerin yerine geçer: Kalori (yaklaşık 2.400 kcal), Protein (en az 120 g), Karbonhidrat (yaklaşık 290 g), Yağ (yaklaşık 80 g).", { exact: true })
+    .waitFor();
+  // Dördünde de aynı olan bir kez yazar.
+  await dialog().getByLabel("Başlangıç").fill("2026-12-25");
+  await dialog().getByText("Bu hedef 25 Aralık’ta başlar; o güne kadar bir şey değişmez.", { exact: true }).waitFor();
+});
+
+test("öneri penceresinde betik ya da içerik güvenliği hatası çıkmadı", () => {
+  expect(site.pageErrors).toEqual([]);
+});

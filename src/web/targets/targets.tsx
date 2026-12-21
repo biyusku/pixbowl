@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { getTargetList, type NutrientTarget, type ProfileAnswer, readProfile, type TargetList } from "../api.ts";
-import { formatAmount } from "../format.ts";
+import { formatAmount, formatNumber } from "../format.ts";
 import { Groups } from "../groups.tsx";
 import { ChevronRightIcon } from "../icons.tsx";
 import { targetTypeText } from "../labels.ts";
@@ -11,6 +11,7 @@ import { cardClass, PageHeader, SectionHeading } from "../ui.tsx";
 import { useLoaded } from "../use-loaded.ts";
 import { ProfileDialog } from "./profile-dialog.tsx";
 import { TargetScene } from "./scene.tsx";
+import { SuggestionDialog } from "./suggestion-dialog.tsx";
 import { TargetDialog } from "./target-dialog.tsx";
 
 type Data = { targets: TargetList; profile: ProfileAnswer };
@@ -26,11 +27,18 @@ async function load(): Promise<Data> {
  */
 export function Targets() {
   const { data, error, reload, apply } = useLoaded(load);
-  const [inProfile, setInProfile] = useState(false);
+  const [open, setOpen] = useState<"profile" | "suggestion">();
   const [editing, setEditing] = useState<NutrientTarget>();
   const [notice, setNotice] = useState<NoticeContent & { id: string }>();
 
+  const close = () => setOpen(undefined);
   const say = (text: string) => setNotice({ id: crypto.randomUUID(), text });
+
+  const showTargets = (targets: TargetList, text: string) => {
+    apply((current) => ({ ...current, targets }));
+    say(text);
+  };
+  const { suggestion, basis } = data?.profile ?? {};
 
   return (
     <Shell
@@ -45,21 +53,34 @@ export function Targets() {
           onClose={() => setEditing(undefined)}
           onSaved={(targets, text) => {
             setEditing(undefined);
-            apply((current) => ({ ...current, targets }));
-            say(text);
+            showTargets(targets, text);
           }}
         />
       )}
-      {inProfile && data && (
+      {open === "profile" && data && (
         <ProfileDialog
           answer={data.profile}
-          onClose={() => setInProfile(false)}
+          onClose={close}
           onSaved={(profile) => {
-            setInProfile(false);
+            close();
             apply((current) => ({ ...current, profile }));
             say("Profil kaydedildi; hedeflerin değişmedi.");
             // Saat dilimi ya da gün başlangıcı değiştiyse bugün de değişmiş olabilir; hedefler o günündür.
             void reload();
+          }}
+        />
+      )}
+      {open === "suggestion" && data && suggestion && basis && (
+        <SuggestionDialog
+          profile={data.profile.profile}
+          suggestion={suggestion}
+          basis={basis}
+          targets={data.targets.targets}
+          today={data.targets.date}
+          onClose={close}
+          onSaved={(targets, text) => {
+            close();
+            showTargets(targets, text);
           }}
         />
       )}
@@ -69,8 +90,14 @@ export function Targets() {
           <div className="mt-2.5 flex flex-col gap-7">
             {error && <StaleNotice error={error} nutrients={data.targets.targets} onRetry={reload} />}
             <TargetScene targets={data.targets.targets} onOpen={setEditing} />
-            <div className={`${cardClass} px-4 py-1`}>
-              <ProfileRow profile={data.profile.profile} onOpen={() => setInProfile(true)} />
+            <div className={`${cardClass} divide-y divide-line px-4 py-1`}>
+              <ProfileRow profile={data.profile.profile} onOpen={() => setOpen("profile")} />
+              {/* Eksik profilde sayı yoktur; satır neyin eksik olduğunun yazdığı yere götürür. */}
+              <LinkRow
+                name="Profiline göre öneri"
+                value={suggestion ? `${formatNumber(suggestion.energy)} kcal` : "Profil eksik"}
+                onOpen={() => setOpen(suggestion ? "suggestion" : "profile")}
+              />
             </div>
             <OtherTargets targets={data.targets.targets} onOpen={setEditing} />
           </div>

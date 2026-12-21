@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { addSampleDay } from "../../scripts/sample-data.ts";
+import { updateProfile } from "../../src/server/services/profile.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
 import { asClaude } from "./sample.ts";
@@ -126,6 +127,11 @@ test("360 px'te Hedefler ve hedef penceresi yatay kaymaz; en uzun ad ve beş han
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^Profil / }).click();
   expect(await overflow(), "profil penceresi").toBeNull();
+  updateProfile(claude.db, { actor: "claude" }, { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "gain" });
+  await page.reload();
+  await page.getByRole("button", { name: /^Profiline göre öneri/ }).click();
+  for (const name of ["Kalori, kcal", "Karbonhidrat, g"]) await dialog().getByLabel(name).fill("123456,75");
+  expect(await overflow(), "öneri penceresi").toBeNull();
 });
 
 test("360 px'te Hesap, giriş, kurulum ve hata sayfaları yatay kaymaz", async () => {
