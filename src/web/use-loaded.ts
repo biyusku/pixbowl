@@ -1,0 +1,65 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError } from "./api.ts";
+
+/**
+ * Sayfanın verisi. `load` değişince (başka gün, başka hafta) yeniden okunur; sonradan gelen eski yanıt
+ * ekrandakinin üstüne yazılmaz. Sayfa öne gelince tazelenir: kullanıcı kaydı Claude'a yazdırmış, hedefi
+ * başka sekmede değiştirmiş ya da gün dönmüş olabilir.
+ *
+ * @param load Değişmediği sürece aynı fonksiyon olmalı (`useCallback` ya da bileşenin dışında).
+ */
+export function useLoaded<Data>(load: () => Promise<Data>) {
+  const [data, setData] = useState<Data>();
+  const [error, setError] = useState<ApiError>();
+  const latest = useRef(0);
+  const loading = useRef(false);
+
+  const reload = useCallback(async () => {
+    const request = ++latest.current;
+    loading.current = true;
+    try {
+      const loaded = await load();
+      if (request !== latest.current) return;
+      setData(loaded);
+      setError(undefined);
+    } catch (failure) {
+      if (!(failure instanceof ApiError)) throw failure;
+      if (request !== latest.current) return;
+      if (failure.status === 401) location.replace("/giris");
+      // Eldeki veri silinmez; tazelenemediği ayrıca söylenir.
+      else setError(failure);
+    } finally {
+      if (request === latest.current) loading.current = false;
+    }
+  }, [load]);
+
+  /** Yazmanın yanıtını eldeki veriye işler; ikinci bir okuma gerekmez. */
+  const apply = useCallback(
+    (change: (current: Data) => Data) => {
+      setData((current) => current && change(current));
+      // Yazmadan önce başlamış bir okuma eski veriyi getirir; onun yerine yeniden okunur.
+      if (loading.current) void reload();
+    },
+    [reload],
+  );
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") void reload();
+    };
+    // Geri tuşuyla önbellekten dönen sayfa; ilk açılışta da gelir, o zaman veri zaten yükleniyordur.
+    const returned = (event: PageTransitionEvent) => event.persisted && refresh();
+    void reload();
+    document.addEventListener("visibilitychange", refresh);
+    addEventListener("focus", refresh);
+    addEventListener("pageshow", returned);
+    return () => {
+      latest.current++;
+      document.removeEventListener("visibilitychange", refresh);
+      removeEventListener("focus", refresh);
+      removeEventListener("pageshow", returned);
+    };
+  }, [reload]);
+
+  return { data, error, reload, apply };
+}

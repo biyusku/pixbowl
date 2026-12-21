@@ -1,18 +1,18 @@
 import { type ReactNode, useState } from "react";
 import { type ApiError, type Entry, restoreEntry } from "../api.ts";
-import { ErrorMessage } from "../form.tsx";
 import { addDays, formatDay } from "../format.ts";
 import { leadOf } from "../labels.ts";
 import { Link, useAddress } from "../router.tsx";
 import { Shell } from "../shell.tsx";
 import { NextIcon, PreviousIcon } from "../icons.tsx";
-import { Button, cardClass, headerClass, iconButtonClass, linkClass, PageHeader, titleClass } from "../ui.tsx";
+import { Notice, type NoticeContent } from "../notice.tsx";
+import { Failed, Loading, StaleNotice } from "../page-state.tsx";
+import { headerClass, iconButtonClass, linkClass, titleClass } from "../ui.tsx";
 import { AddDialog } from "./add.tsx";
 import { EditDialog } from "./edit.tsx";
 import { EntryList } from "./entries.tsx";
 import { Nutrients } from "./nutrients.tsx";
 import { EmptyScene, Scene } from "./scene.tsx";
-import { Notice, type NoticeContent } from "./notice.tsx";
 import { type Day, useDay, type Written } from "./use-day.ts";
 
 /** Adreste `gun` varsa o gün, yoksa bugün. Gün değişince sayfanın durumu baştan kurulur. */
@@ -82,19 +82,19 @@ function DayPage({ wanted }: { wanted: string | null }) {
       {day ? (
         <DayContent day={day} error={error} onRetry={reload} onAdd={() => setAdding(true)} onOpen={setEditing} />
       ) : error ? (
-        <Failed wanted={wanted} error={error} onRetry={reload} />
+        <Failed title="Gün açılamadı" lead={wanted !== null && `Adresteki gün: ${wanted}. `} error={error} onRetry={reload}>
+          {wanted !== null && (
+            <Link href="/" className={linkClass}>
+              Bugüne dön
+            </Link>
+          )}
+        </Failed>
       ) : (
         <Loading />
       )}
     </Shell>
   );
 }
-
-const Retry = ({ onRetry }: { onRetry: () => void }) => (
-  <Button secondary className="" onClick={onRetry}>
-    Yeniden dene
-  </Button>
-);
 
 type DayContentProps = { day: Day; error: ApiError | undefined; onRetry: () => void; onAdd: () => void; onOpen: (entry: Entry) => void };
 
@@ -105,14 +105,7 @@ function DayContent({ day, error, onRetry, onAdd, onOpen }: DayContentProps) {
     <>
       <DayHeader day={day} />
       <div className="mt-2.5 flex flex-col gap-7">
-        {error && (
-          <div role="alert" className={`${cardClass} flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-[18px] py-4`}>
-            <p className="min-w-0 flex-1 basis-56">
-              Tazelenemedi, görünen veri eski olabilir. <ErrorMessage error={error} nutrients={meta.nutrients} reading />
-            </p>
-            <Retry onRetry={onRetry} />
-          </div>
-        )}
+        {error && <StaleNotice error={error} nutrients={meta.nutrients} onRetry={onRetry} />}
         {summary.entry_count === 0 ? (
           <EmptyScene onAdd={onAdd} />
         ) : (
@@ -124,29 +117,6 @@ function DayContent({ day, error, onRetry, onAdd, onOpen }: DayContentProps) {
         )}
       </div>
     </>
-  );
-}
-
-/** Gün hiç açılamadı: adreste yazan gün geçersiz ya da sunucuya ulaşılamıyor. */
-function Failed({ wanted, error, onRetry }: { wanted: string | null; error: ApiError; onRetry: () => void }) {
-  return (
-    <div role="alert" className="flex flex-col gap-2.5">
-      <PageHeader title="Gün açılamadı" />
-      <div className={`${cardClass} flex flex-col items-start gap-4 px-[18px] py-5`}>
-        <p>
-          {wanted !== null && `Adresteki gün: ${wanted}. `}
-          <ErrorMessage error={error} reading />
-        </p>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <Retry onRetry={onRetry} />
-          {wanted !== null && (
-            <Link href="/" className={linkClass}>
-              Bugüne dön
-            </Link>
-          )}
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -193,22 +163,5 @@ function DayLink({ date, today, label, children }: { date: string; today: string
     <Link href={date === today ? "/" : `/?gun=${date}`} aria-label={label} className={iconButtonClass}>
       {children}
     </Link>
-  );
-}
-
-/** Yükleniyor: sayfanın iskeleti, aynı yerlerde aynı biçimler. Kendiliğinden oynayan hareket yoktur. */
-function Loading() {
-  return (
-    <div aria-busy="true">
-      <p className="sr-only" role="status">
-        Yükleniyor
-      </p>
-      <div aria-hidden className="flex min-h-13 flex-col justify-center gap-2 pl-1">
-        <div className="h-6 w-28 rounded-control bg-track" />
-        <div className="h-3 w-36 rounded-full bg-track" />
-      </div>
-      <div aria-hidden className="mt-2.5 h-[200px] rounded-scene bg-track" />
-      <div aria-hidden className="mt-7 h-44 rounded-card bg-track" />
-    </div>
   );
 }

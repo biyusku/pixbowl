@@ -1,10 +1,10 @@
-import type { Meta, Warning } from "../api.ts";
-import { ErrorMessage } from "../form.tsx";
-import { formatDay } from "../format.ts";
-import { CloseIcon } from "../icons.tsx";
-import { warningText } from "../messages.ts";
-import { Link } from "../router.tsx";
-import { useSubmit } from "../use-submit.ts";
+import type { Meta, Warning } from "./api.ts";
+import { ErrorMessage } from "./form.tsx";
+import { formatDay } from "./format.ts";
+import { CloseIcon } from "./icons.tsx";
+import { warningText } from "./messages.ts";
+import { Link } from "./router.tsx";
+import { useSubmit } from "./use-submit.ts";
 
 export type NoticeContent = {
   text: string;
