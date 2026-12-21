@@ -5,7 +5,7 @@ import { CONFIDENCES, entries, entryNutrients, GRAMS_BASES, MEALS, SOURCES } fro
 import { type DaySettings, dayOf } from "./day.ts";
 import { notFound, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
-import { FIRST_DAY, isoDate, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject, zonedTime } from "./input.ts";
+import { FIRST_DAY, isoDate, notBefore, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject, zonedTime } from "./input.ts";
 import { knownValues, nutrientValues, scaledValueProblems, unknownKeyProblems } from "./nutrient-values.ts";
 import { listNutrients, nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
@@ -381,10 +381,7 @@ export const listEntriesInput = strictObject({
   include_deleted: z.boolean("true ya da false olmalı").default(false).describe("Silinmiş kayıtlar da gelsin"),
   limit: pageLimit,
   offset: pageOffset,
-}).refine(({ date_from, date_to }) => !date_from || !date_to || date_from <= date_to, {
-  path: ["date_to"],
-  message: "date_from ile aynı ya da sonraki bir gün olmalı",
-});
+}).refine(({ date_from, date_to }) => !date_from || !date_to || date_from <= date_to, notBefore);
 
 /** Kayıtlar, en yeni gün başta; gün içinde yenme sırasıyla, saati bilinmeyenler sonda. */
 export function listEntries(

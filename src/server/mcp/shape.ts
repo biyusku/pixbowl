@@ -7,7 +7,8 @@ import type { Entry } from "../services/entries.ts";
 import type { Warning } from "../services/errors.ts";
 import type { Nutrient } from "../services/nutrients.ts";
 import { STATUSES } from "../services/status.ts";
-import type { NutrientSummary, Summary } from "../services/summary.ts";
+import type { Summary } from "../services/summary.ts";
+import type { NutrientSummary } from "../services/totals.ts";
 import { TARGET_TYPES } from "../db/nutrition-schema.ts";
 import { shorten } from "./tool.ts";
 

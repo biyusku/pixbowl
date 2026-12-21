@@ -26,6 +26,8 @@ const LAST_DAY = "2099-12-31";
 export const isoDate = z.iso
   .date("YYYY-AA-GG biçiminde gerçek bir tarih olmalı")
   .refine((day) => day >= FIRST_DAY && day <= LAST_DAY, `${FIRST_DAY} ile ${LAST_DAY} arasında bir tarih olmalı`);
+/** `date_from` ve `date_to` alan girdilerde ters aralığın hatası. */
+export const notBefore = { path: ["date_to"], message: "date_from ile aynı ya da sonraki bir gün olmalı" };
 /** Saat dilimi farkı yazılmış zaman. İkincisi saniyesi yazılmamış halidir; duyurulan şemada ikisi tek biçimdir. */
 export const zonedTime = [
   z.iso.datetime({ offset: true }),
