@@ -43,6 +43,8 @@ beforeAll(async () => {
   // Bütün hedefler tutuyor: dikkat isteyen besin yok, verisi bilinmeyen de yok.
   const targets = getSummary(claude.db, { date: "2026-12-17" }).nutrients.filter(({ target }) => target);
   claude.addEntries(at("2026-12-17", Object.fromEntries(targets.map(({ key, target }) => [key, target!.type === "max" ? target!.amount / 2 : target!.amount]))));
+  // Yalnızca ikisinin verisi var, ikisi de tutuyor.
+  claude.addEntries(at("2026-12-15", { energy: 500, zinc: 12, vitamin_c: 100 }));
   // Hedefli besinlerin hiçbirinin verisi yok.
   claude.addEntries(at("2026-12-16", { energy: 500 }));
 });
@@ -111,7 +113,7 @@ test("Daha az göster listeyi kapatır; ekran ve odak başlığa döner", async 
   await page.setViewportSize(size);
 });
 
-test("dikkat isteyen besin yoksa tek cümle söyler, Tüm besinler kalır", async () => {
+test("hepsinin verisi varken dikkat isteyen besin yoksa tek cümle söyler, Tüm besinler kalır", async () => {
   await open("2026-12-17");
   const text = await list("Dikkat çekenler").innerText();
   expect(text).toContain("Kalori ve makrolar dışında eksik ya da aşılan besin yok.");
@@ -126,11 +128,23 @@ test("dikkat isteyen besin yoksa tek cümle söyler, Tüm besinler kalır", asyn
   expect(await page.locator("[data-at-least]").count()).toBe(0);
 });
 
-test("verisi bilinmeyen besinler 'eksik yok' cümlesinin arkasında kaybolmaz", async () => {
+test("bir kısmının verisi yoksa cümle yalnızca verisi olanlar için konuşur, satır kaçının verisi olmadığını yazar", async () => {
+  await open("2026-12-15");
+  const targeted = getSummary(claude.db, { date: "2026-12-15" }).nutrients.filter(({ group, target }) => group !== "macro" && target);
+  const unknown = targeted.filter(({ total }) => total === null).length;
+  expect(targeted.length - unknown).toBe(2);
+  const text = await list("Dikkat çekenler").innerText();
+  expect(text).toContain("Kalori ve makrolar dışında, verisi olan besinlerde eksik ya da aşılan yok.");
+  expect(text).not.toContain("aşılan besin yok");
+  expect(await opener().innerText()).toContain(`${unknown} besinin verisi yok`);
+});
+
+test("hiçbirinin verisi yoksa 'eksik yok' demez, verinin olmadığını bir kez söyler", async () => {
   await open("2026-12-16");
-  const unknown = getSummary(claude.db, { date: "2026-12-16" }).nutrients.filter(({ group, target, total }) => group !== "macro" && target && total === null);
-  expect(unknown.length).toBeGreaterThan(5);
-  expect(await opener().innerText()).toContain(`${unknown.length} besinin verisi yok`);
+  const text = await list("Dikkat çekenler").innerText();
+  expect(text).toContain("Kalori ve makrolar dışındaki besinlerin verisi yok.");
+  expect(text).not.toMatch(/eksik|aşılan/);
+  expect(text.match(/verisi yok/g)).toHaveLength(1);
 });
 
 test("en az işaretinin anlamı yalnızca işaret görünürken, bir kez yazar", async () => {

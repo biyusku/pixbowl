@@ -66,12 +66,24 @@ function attentionOf(nutrients: NutrientSummary[]) {
   return [...over, ...low];
 }
 
-/** Kapalı satırın sağında gizli kalanı söyler: "1 aşılan, 5 eksik daha"; o da yoksa verisi bilinmeyen hedefli besinleri. */
-function restText(hidden: NutrientSummary[], unknown: number): string | null {
+/**
+ * Kapalı satırın sağında gizli kalanı söyler: "1 aşılan, 5 eksik daha"; o da yoksa verisi bilinmeyen hedefli besinleri.
+ * Hiçbirinin verisi yoksa bunu listedeki cümle söylüyordur, burada yinelenmez.
+ */
+function restText(hidden: NutrientSummary[], targeted: NutrientSummary[]): string | null {
   const count = (status: Status) => hidden.filter((nutrient) => nutrient.status === status).length;
   const parts = [count("over") > 0 && `${count("over")} aşılan`, count("low") > 0 && `${count("low")} eksik`].filter(Boolean);
   if (parts.length > 0) return `${parts.join(", ")} daha`;
-  return unknown > 0 ? `${unknown} besinin verisi yok` : null;
+  const unknown = targeted.filter(({ total }) => total === null).length;
+  return unknown > 0 && unknown < targeted.length ? `${unknown} besinin verisi yok` : null;
+}
+
+/** Eksik ya da aşılan besin yokken ne söylenir. Verisi bilinmeyen besin için "eksik değil" denemez. */
+function nothingText(targeted: NutrientSummary[]): string {
+  const known = targeted.filter(({ total }) => total !== null).length;
+  if (known === 0) return "Kalori ve makrolar dışındaki besinlerin verisi yok.";
+  if (known < targeted.length) return "Kalori ve makrolar dışında, verisi olan besinlerde eksik ya da aşılan yok.";
+  return "Kalori ve makrolar dışında eksik ya da aşılan besin yok.";
 }
 
 /**
@@ -100,7 +112,7 @@ export function Nutrients({ summary }: { summary: Summary }) {
   const targeted = rest.filter(({ target }) => target);
   const attention = attentionOf(rest);
   const shown = attention.slice(0, SHOWN);
-  const more = restText(attention.slice(SHOWN), targeted.filter(({ total }) => total === null).length);
+  const more = restText(attention.slice(SHOWN), targeted);
   // İşaretin anlamı, sayfada işaret varken bir kez yazar. Sahne kartındaki makrolar da sayılır.
   const marked = (open ? summary.nutrients : [...macros, ...shown]).some((nutrient) => isPartial(nutrient, summary));
 
@@ -119,7 +131,7 @@ export function Nutrients({ summary }: { summary: Summary }) {
             ))}
           </ul>
         ) : (
-          targeted.length > 0 && <p className="py-3">Kalori ve makrolar dışında eksik ya da aşılan besin yok.</p>
+          targeted.length > 0 && <p className="py-3">{nothingText(targeted)}</p>
         )}
         <button
           type="button"
