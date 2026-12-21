@@ -88,6 +88,9 @@ export const cardClass = "rounded-card border-[1.5px] border-line bg-card";
 /** Kart altı notu: bütün kartı ilgilendiren bilgi, kartın hemen altında bir kez. */
 export const noteClass = "px-1 text-[13.5px] leading-snug text-muted";
 export const linkClass = "font-semibold text-ink underline decoration-2 underline-offset-4";
+/** Sayfa başlığının altındaki "Bugüne dön", "Bu haftaya dön": satırı büyütmeden 48 px dokunma alanı. */
+export const underlinedClass =
+  "-my-4 inline-flex min-h-12 items-center font-semibold text-ember-text underline decoration-2 underline-offset-4";
 /** Giriş kutusu: kart rengi, köşe 18; odakta 2 px mürekkep çerçeve. */
 export const inputClass =
   "min-h-14 w-full rounded-field border-2 border-line bg-card px-4 text-base font-medium focus:border-ink focus-visible:outline-none";
@@ -95,10 +98,13 @@ export const inputClass =
 type Status = NonNullable<NutrientSummary["status"]>;
 
 /** Durumun dolgu rengi; gece zemininde ayrı değerler. Durum yalnızca renkle söylenmez, yanında işaret ve yazı durur. */
-const FILLS: Record<"day" | "night", Record<Status, string>> = {
+export const FILLS: Record<"day" | "night", Record<Status, string>> = {
   day: { low: "bg-low-fill", neutral: "bg-rest", met: "bg-met-fill", over: "bg-over-fill" },
   night: { low: "bg-night-low", neutral: "bg-on-night", met: "bg-night-met", over: "bg-night-over" },
 };
+
+/** Ölçeğin dışında kalan sütunun sivri ucu. */
+export const POINTED_TOP = "[clip-path:polygon(0_9px,50%_0,100%_9px,100%_100%,0_100%)]";
 
 const BAR_LOOK = {
   day: { track: "bg-track", band: "bg-line", limit: "bg-ink" },

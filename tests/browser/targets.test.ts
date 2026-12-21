@@ -183,6 +183,7 @@ test("ileri tarihli hedef bugünkünü değiştirmez, pencerede \"henüz başlam
   expect(await row("Kalsiyum").textContent()).toContain("1.000 mg");
   await row("Kalsiyum").click();
   const past = dialog().getByRole("region", { name: "Geçmiş" }).getByRole("listitem");
+  await past.first().waitFor();
   expect(await past.allTextContents()).toEqual(["25 Aralık’tan itibaren, henüz başlamadıen az 1.200 mg", "başlangıçtan berien az 1.000 mg"]);
 });
 

@@ -1,0 +1,17 @@
+import { setTargets } from "../../src/server/services/targets.ts";
+import type { asClaude } from "./sample.ts";
+
+type Claude = ReturnType<typeof asClaude>;
+type Target = [key: string, amount: number | null, type: "min" | "max" | "around", from: string];
+
+export const goals = (claude: Claude, ...targets: Target[]) =>
+  setTargets(claude.db, { actor: "claude" }, {
+    targets: targets.map(([nutrient_key, amount, type, valid_from]) => ({ nutrient_key, amount, type, valid_from })) as never,
+  });
+
+/** O güne saatsiz tek öğün. */
+export const eat = (claude: Claude, day: string, nutrients: Record<string, number>, extra: object = {}) =>
+  claude.addEntries({ eaten_at: day, meal: "lunch", name: "Öğün", source: "database", confidence: "medium", nutrients, ...extra } as never);
+
+/** Kaydı ve hedefi olmayan boş bir veritabanına döner. */
+export const clear = (claude: Claude) => claude.db.$client.exec("delete from entry_nutrients; delete from entries; delete from targets");

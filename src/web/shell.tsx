@@ -1,13 +1,16 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import type { PagePath } from "../server/http/pages.ts";
 import { authClient } from "./auth-client.ts";
-import { AccountIcon, PlusIcon, TargetsIcon, TodayIcon } from "./icons.tsx";
+import { AccountIcon, PlusIcon, TargetsIcon, TodayIcon, WeekIcon } from "./icons.tsx";
 import { Link, navigate, takeState, useAddress } from "./router.tsx";
 
 type Tab = { href: PagePath; label: string; icon: (props: { className?: string }) => ReactNode };
 
 /** Alt gezinme: yalnızca simge, ortada Ekle. Yeni sayfa buraya ve main.tsx'e eklenir; var olmayan sayfaya bağlantı konmaz. */
-const BEFORE_ADD: Tab[] = [{ href: "/", label: "Bugün", icon: TodayIcon }];
+const BEFORE_ADD: Tab[] = [
+  { href: "/", label: "Bugün", icon: TodayIcon },
+  { href: "/hafta", label: "Hafta", icon: WeekIcon },
+];
 const AFTER_ADD: Tab[] = [
   { href: "/hedefler", label: "Hedefler", icon: TargetsIcon },
   { href: "/hesap", label: "Hesap", icon: AccountIcon },
@@ -61,7 +64,7 @@ export function Shell({ children, onAdd = openAddToday, notice }: Props) {
               type="button"
               aria-label="Ekle"
               onClick={onAdd}
-              className="col-start-3 grid size-13 place-items-center justify-self-center rounded-full bg-ember text-on-ember"
+              className="grid size-13 place-items-center justify-self-center rounded-full bg-ember text-on-ember"
             >
               <PlusIcon />
             </button>

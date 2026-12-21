@@ -7,7 +7,7 @@ import { Shell } from "../shell.tsx";
 import { NextIcon, PreviousIcon } from "../icons.tsx";
 import { Notice, type NoticeContent } from "../notice.tsx";
 import { Failed, Loading, StaleNotice } from "../page-state.tsx";
-import { headerClass, iconButtonClass, linkClass, titleClass } from "../ui.tsx";
+import { headerClass, iconButtonClass, linkClass, titleClass, underlinedClass } from "../ui.tsx";
 import { AddDialog } from "./add.tsx";
 import { EditDialog } from "./edit.tsx";
 import { EntryList } from "./entries.tsx";
@@ -132,7 +132,7 @@ function DayHeader({ day: { date, meta } }: { day: Day }) {
         <p className="mt-[5px] flex flex-wrap items-center gap-x-3.5 text-sm leading-tight text-muted">
           {formatDay(date, meta.today)}
           {date !== meta.today && (
-            <Link href="/" className="-my-4 inline-flex min-h-12 items-center font-semibold text-ember-text underline decoration-2 underline-offset-4">
+            <Link href="/" className={underlinedClass}>
               Bugüne dön
             </Link>
           )}

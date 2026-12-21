@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { dayInSentence, formatDate, formatTime, zonedTime } from "../../src/web/format.ts";
+import { dayInSentence, formatDate, formatTime, isDay, weekText, zonedTime } from "../../src/web/format.ts";
 
 test.each([
   ["2026-12-19", "13:30", "Europe/Istanbul", "2026-12-19T13:30:00+03:00"],
@@ -32,4 +32,18 @@ test.each([
   ["2025-12-15", "15 Aralık 2025 gününden", "15 Aralık 2025 gününde", "15 Aralık 2025 gününe"],
 ])("cümlede gün: %s", (day, from, at, to) => {
   expect((["from", "at", "to"] as const).map((role) => dayInSentence(day, "2026-12-19", role))).toEqual([from, at, to]);
+});
+
+test.each([
+  ["2026-12-14", "14–20 Aralık"],
+  ["2026-11-30", "30 Kasım – 6 Aralık"],
+  ["2025-12-01", "1–7 Aralık 2025"],
+  ["2026-12-28", "28 Aralık – 3 Ocak 2027"],
+])("haftanın adı: %s", (monday, text) => {
+  expect(weekText(monday, "2026-12-19")).toBe(text);
+});
+
+test("takvimde olmayan gün tanınır", () => {
+  expect(["2026-12-19", "2024-02-29"].every(isDay)).toBe(true);
+  expect(["2026-02-30", "2026-02-29", "2026-13-01", "2026-1-1", "dün", ""].filter(isDay)).toEqual([]);
 });

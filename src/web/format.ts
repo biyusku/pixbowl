@@ -11,6 +11,29 @@ export function shortDay(day: string, today: string): string {
   return new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "numeric", month: "long", year }).format(new Date(`${day}T00:00:00Z`));
 }
 
+/** Pazartesiden pazara, kısa ve uzun adlarıyla. */
+export const WEEK_DAYS = [
+  { short: "Pt", name: "Pazartesi" },
+  { short: "Sa", name: "Salı" },
+  { short: "Ça", name: "Çarşamba" },
+  { short: "Pe", name: "Perşembe" },
+  { short: "Cu", name: "Cuma" },
+  { short: "Ct", name: "Cumartesi" },
+  { short: "Pz", name: "Pazar" },
+] as const;
+
+/** Pazartesisi verilen hafta: "14–20 Aralık", ay değişiyorsa "30 Kasım – 6 Aralık". */
+export function weekText(monday: string, today: string): string {
+  const sunday = addDays(monday, 6);
+  const sameMonth = monday.slice(0, 7) === sunday.slice(0, 7);
+  return sameMonth ? `${Number(monday.slice(8))}–${shortDay(sunday, today)}` : `${shortDay(monday, today)} – ${shortDay(sunday, today)}`;
+}
+
+/** Takvimde var olan bir gün mü: "2026-02-30" değildir. */
+export function isDay(text: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(`${text}T00:00:00Z`)) && addDays(text, 0) === text;
+}
+
 // Ayların ekleri okunuşlarından gelir: "Ocak’tan", "Nisan’dan", "Eylül’den".
 const MONTH_FROM = ["tan", "tan", "tan", "dan", "tan", "dan", "dan", "tan", "den", "den", "dan", "tan"];
 const MONTH_TO = ["a", "a", "a", "a", "a", "a", "a", "a", "e", "e", "a", "a"];

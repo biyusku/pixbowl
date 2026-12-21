@@ -52,17 +52,19 @@ export function Failed({ title, error, onRetry, lead, children }: FailedProps) {
   );
 }
 
-/** Yükleniyor: sayfanın iskeleti, aynı yerlerde aynı biçimler. Kendiliğinden oynayan hareket yoktur. */
-export function Loading() {
+/** Yükleniyor: sayfanın iskeleti, aynı yerlerde aynı biçimler. `header` false ise başlık zaten yazılıdır. Kendiliğinden oynayan hareket yoktur. */
+export function Loading({ header = true }: { header?: boolean }) {
   return (
     <div aria-busy="true">
       <p className="sr-only" role="status">
         Yükleniyor
       </p>
-      <div aria-hidden className="flex min-h-13 flex-col justify-center gap-2 pl-1">
-        <div className="h-6 w-28 rounded-control bg-track" />
-        <div className="h-3 w-36 rounded-full bg-track" />
-      </div>
+      {header && (
+        <div aria-hidden className="flex min-h-13 flex-col justify-center gap-2 pl-1">
+          <div className="h-6 w-28 rounded-control bg-track" />
+          <div className="h-3 w-36 rounded-full bg-track" />
+        </div>
+      )}
       <div aria-hidden className="mt-2.5 h-[200px] rounded-scene bg-track" />
       <div aria-hidden className="mt-7 h-44 rounded-card bg-track" />
     </div>

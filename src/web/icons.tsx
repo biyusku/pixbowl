@@ -53,6 +53,15 @@ export const TodayIcon = ({ className }: { className?: string }) => (
   </Solid>
 );
 
+/** Gezinme: Hafta, üç sütun. */
+export const WeekIcon = ({ className }: { className?: string }) => (
+  <Solid className={className}>
+    <rect x="4" y="17" width="6" height="11" rx="1.5" />
+    <rect x="13" y="5" width="6" height="23" rx="1.5" />
+    <rect x="22" y="11" width="6" height="17" rx="1.5" />
+  </Solid>
+);
+
 /** Gezinme: Hedefler, iç içe iki halka. */
 export const TargetsIcon = ({ className }: { className?: string }) => (
   <Solid className={className}>

@@ -9,6 +9,7 @@ import type {
 import type { ErrorCode, Problem } from "../server/services/errors.ts";
 import type { searchFoods } from "../server/services/foods.ts";
 import type { updateProfile } from "../server/services/profile.ts";
+import type { getSeries as getSeriesService } from "../server/services/series.ts";
 import type { withSuggestion } from "../server/services/suggestion.ts";
 import type { getSummary } from "../server/services/summary.ts";
 import type { getTargetHistory, getTargets, setTargets } from "../server/services/targets.ts";
@@ -17,6 +18,9 @@ import type { getTargetHistory, getTargets, setTargets } from "../server/service
 export type Meta = MetaResponse;
 export type Summary = ReturnType<typeof getSummary>;
 export type NutrientSummary = Summary["nutrients"][number];
+/** Gün gün değerler; adı ve birimi `nutrients`tadır, `values` onunla aynı sıradadır. */
+export type Series = ReturnType<typeof getSeriesService>;
+export type DayValue = Series["days"][number]["values"][number];
 export type Nutrient = Meta["nutrients"][number];
 export type Food = ReturnType<typeof searchFoods>["foods"][number];
 export type NewEntry = Parameters<typeof createEntries>[2]["entries"][number];
@@ -83,6 +87,10 @@ export async function getMeta(): Promise<Meta> {
   return meta;
 }
 export const getDaySummary = (date: string) => request<Summary>("GET", "/summary", { query: { period: "day", date } });
+/** `date` haftanın herhangi bir günü; null ise sunucunun bugünü. */
+export const getWeekSummary = (date: string | null) =>
+  request<Summary>("GET", "/summary", { query: { period: "week", ...(date !== null && { date }) } });
+export const getSeries = (date_from: string, date_to: string) => request<Series>("GET", "/series", { query: { date_from, date_to } });
 /** Bir yanıta sığan en çok kayıt 200'dür; günün kayıt sayısı özettedir. */
 export const listDay = (date: string) =>
   request<ReturnType<typeof listEntries>>("GET", "/entries", { query: { date_from: date, date_to: date, limit: "200" } });

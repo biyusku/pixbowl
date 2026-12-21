@@ -8,11 +8,13 @@ import { Setup } from "./pages/setup.tsx";
 import { SignIn } from "./pages/sign-in.tsx";
 import { Targets } from "./targets/targets.tsx";
 import { Today } from "./today/today.tsx";
+import { WeekPage } from "./week/week.tsx";
 import { useAddress } from "./router.tsx";
 import "./styles.css";
 
 const pages: Record<PagePath, ComponentType> = {
   "/": Today,
+  "/hafta": WeekPage,
   "/hedefler": Targets,
   "/hesap": Account,
   "/giris": SignIn,
