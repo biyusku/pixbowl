@@ -32,6 +32,13 @@ describe("çubuğun geometrisi", () => {
     expect(barGeometry(500, "max", null)).toMatchObject({ fill: 100, overflow: true });
   });
 
+  test("aralığı aşılan around hedefte hedefin yeri çizgiyle kalır; aralıkta ve altında çizgi yoktur", () => {
+    expect(barGeometry(111, "around", around).limit).toBeCloseTo(83.333, 2);
+    expect(barGeometry(500, "around", around).limit).toBeCloseTo(83.333, 2);
+    expect(barGeometry(110, "around", around).limit).toBeNull();
+    expect(barGeometry(50, "around", around).limit).toBeNull();
+  });
+
   test("max hedefte sınır çizgisi hedefin yerindedir; min hedefte dolmak yeter, üstü taşma sayılmaz", () => {
     expect(barGeometry(50, "max", null).limit).toBeCloseTo(83.333, 2);
     expect(barGeometry(50, "max", null).band).toBeNull();

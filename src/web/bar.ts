@@ -15,7 +15,7 @@ export type BarGeometry = {
   overflow: boolean;
   /** `around` hedefte tamam sayılan aralık, çubuğun yüzdesi olarak. */
   band: { from: number; to: number } | null;
-  /** `max` hedefte sınırın yeri, çubuğun yüzdesi olarak. */
+  /** Çizgiyle gösterilen hedef: `max` hedefte sınır, `around` hedefte yalnızca aralık aşılınca. Çubuğun yüzdesi olarak. */
   limit: number | null;
 };
 
@@ -26,10 +26,11 @@ export function barGeometry(
 ): BarGeometry {
   const scale = BAR_SCALE[type];
   const at = (value: number) => Math.min(100, (Math.max(0, value) / scale) * 100);
+  const passed = metRange !== null && percent > metRange.to;
   return {
     fill: at(percent),
     overflow: type !== "min" && percent > scale,
     band: metRange && { from: at(metRange.from), to: at(metRange.to) },
-    limit: type === "max" ? at(100) : null,
+    limit: type === "max" || passed ? at(100) : null,
   };
 }

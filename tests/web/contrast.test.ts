@@ -35,14 +35,8 @@ const PAIRS: [string, string, number][] = [
     `meal-${meal}`,
     GRAPHIC,
   ]),
-  // Sahne kartı iki temada da gecedir. Kutucuğun yarı saydam zemini gecenin üstünde.
-  ...["night", "night-tile/night"].flatMap((bg): [string, string, number][] => [
-    ["on-night", bg, TEXT],
-    ["on-night-muted", bg, TEXT],
-    ["night-low", bg, TEXT],
-    ["night-met", bg, TEXT],
-    ["night-over", bg, TEXT],
-  ]),
+  // Sahne kartı iki temada da gecedir.
+  ...["on-night", "on-night-muted", "night-low", "night-met", "night-over"].map((fg): [string, string, number] => [fg, "night", TEXT]),
   ...["night-low", "night-met", "night-over", "on-night"].map((fill): [string, string, number] => [
     fill,
     "night-track/night",
@@ -50,7 +44,6 @@ const PAIRS: [string, string, number][] = [
   ]),
   // Tamam aralığının bandı yoldan ayrılır; durum dolgusu da banttan.
   ["night-band/night", "night-track/night", 1.5],
-  ["night-edge/night", "night", GRAPHIC],
 ];
 
 describe.each([

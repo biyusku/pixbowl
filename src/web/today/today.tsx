@@ -1,12 +1,12 @@
 import { type ReactNode, useState } from "react";
 import { type Entry, restoreEntry } from "../api.ts";
 import { ErrorMessage } from "../form.tsx";
-import { addDays, formatDay } from "../format.ts";
+import { addDays, formatDay, percentOf } from "../format.ts";
 import { leadOf } from "../labels.ts";
 import { Link, useAddress } from "../router.tsx";
 import { Shell } from "../shell.tsx";
 import { NextIcon, PreviousIcon } from "../icons.tsx";
-import { Button, cardClass, linkClass, squareClass, titleClass } from "../ui.tsx";
+import { Button, cardClass, headerClass, iconButtonClass, linkClass, noteClass, PageHeader, titleClass } from "../ui.tsx";
 import { AddDialog } from "./add.tsx";
 import { EditDialog } from "./edit.tsx";
 import { EntryList } from "./entries.tsx";
@@ -36,10 +36,8 @@ function DayPage({ wanted }: { wanted: string | null }) {
     return (
       <Shell>
         {error ? (
-          <div role="alert" className="flex flex-col gap-6">
-            <header className="-mx-4 border-b-[1.5px] border-line px-5 pb-4">
-              <h1 className={titleClass}>Gün açılamadı</h1>
-            </header>
+          <div role="alert" className="flex flex-col gap-2.5">
+            <PageHeader title="Gün açılamadı" />
             <div className={`${cardClass} flex flex-col items-start gap-4 px-[18px] py-5`}>
               <p>
                 {wanted !== null && `Adresteki gün: ${wanted}. `}
@@ -64,6 +62,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
 
   const { date, summary, entries, meta } = day;
   const lead = leadOf(summary.nutrients);
+  const { percent: estimated } = summary.low_confidence_energy;
 
   /** Sonucu sayfaya işler ve ne olduğunu söyler. Kayıt başka güne yazıldıysa listede görünmez, nerede olduğu yazılır. */
   function show(written: Written, text: string, { warnings, undo }: Pick<NoticeContent, "warnings" | "undo"> = {}) {
@@ -111,8 +110,8 @@ function DayPage({ wanted }: { wanted: string | null }) {
           }}
         />
       )}
-      <div className="flex flex-col gap-6">
-        <DayHeader day={day} />
+      <DayHeader day={day} />
+      <div className="mt-2.5 flex flex-col gap-7">
         {error && (
           <div role="alert" className={`${cardClass} flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-[18px] py-4`}>
             <p className="min-w-0 flex-1 basis-56">
@@ -141,6 +140,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
                 {summary.entry_count} kaydın ilk {entries.length} tanesi gösteriliyor; toplamlar hepsini kapsar.
               </p>
             )}
+            {estimated !== null && estimated > 0 && <p className={`-mt-4 ${noteClass}`}>Kalorinin {percentOf(estimated)} tahmin.</p>}
             <AllNutrients summary={summary} />
           </>
         )}
@@ -150,35 +150,30 @@ function DayPage({ wanted }: { wanted: string | null }) {
 }
 
 /**
- * Sayfa başlığı: gösteri yazısıyla günün adı, altında tarih; sağda önceki ve sonraki gün. Bugünden
- * başka bir günde ad "Dün", "Yarın" ya da haftanın günüdür; tarihin tamamı alt satırdadır, "Bugüne dön"
- * de onun altında. Uzun gün adları ("Cumartesi") 360 px'te kare düğmelerin yanına sığsın diye bir boy küçük yazılır.
+ * Sayfa başlığı: günün adı, altında tarihi; sağda önceki ve sonraki gün. Bugünden başka bir günde ad "Dün", "Yarın"
+ * ya da haftanın günüdür ve tarihin yanında "Bugüne dön" durur.
  */
 function DayHeader({ day: { date, meta } }: { day: Day }) {
-  const isToday = date === meta.today;
-  const name = dayName(date, meta.today);
   return (
-    <header>
-      <div className="-mx-4 flex items-end justify-between gap-3 border-b-[1.5px] border-line px-5 pb-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-          <h1 className={`type-display text-balance ${name.length > 5 ? "text-sheet" : "text-page"}`}>{name}</h1>
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="text-sm text-muted">{formatDay(date, meta.today)}</span>
-            {!isToday && (
-              <Link href="/" className="-my-4 inline-flex min-h-12 items-center text-sm font-semibold text-ember-text underline decoration-2 underline-offset-4">
-                Bugüne dön
-              </Link>
-            )}
-          </p>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          <DayLink date={addDays(date, -1)} today={meta.today} label="Önceki gün">
-            <PreviousIcon />
-          </DayLink>
-          <DayLink date={addDays(date, 1)} today={meta.today} label="Sonraki gün">
-            <NextIcon />
-          </DayLink>
-        </div>
+    <header className={headerClass}>
+      <div className="min-w-0">
+        <h1 className={titleClass}>{dayName(date, meta.today)}</h1>
+        <p className="mt-[5px] flex flex-wrap items-center gap-x-3.5 text-sm leading-tight text-muted">
+          {formatDay(date, meta.today)}
+          {date !== meta.today && (
+            <Link href="/" className="-my-4 inline-flex min-h-12 items-center font-semibold text-ember-text underline decoration-2 underline-offset-4">
+              Bugüne dön
+            </Link>
+          )}
+        </p>
+      </div>
+      <div className="-mr-2 flex shrink-0">
+        <DayLink date={addDays(date, -1)} today={meta.today} label="Önceki gün">
+          <PreviousIcon />
+        </DayLink>
+        <DayLink date={addDays(date, 1)} today={meta.today} label="Sonraki gün">
+          <NextIcon />
+        </DayLink>
       </div>
     </header>
   );
@@ -194,7 +189,7 @@ function dayName(date: string, today: string): string {
 
 function DayLink({ date, today, label, children }: { date: string; today: string; label: string; children: ReactNode }) {
   return (
-    <Link href={date === today ? "/" : `/?gun=${date}`} aria-label={label} className={squareClass}>
+    <Link href={date === today ? "/" : `/?gun=${date}`} aria-label={label} className={iconButtonClass}>
       {children}
     </Link>
   );
@@ -203,16 +198,16 @@ function DayLink({ date, today, label, children }: { date: string; today: string
 /** Yükleniyor: sayfanın iskeleti, aynı yerlerde aynı biçimler. Kendiliğinden oynayan hareket yoktur. */
 function Loading() {
   return (
-    <div aria-busy="true" className="flex flex-col gap-6">
+    <div aria-busy="true">
       <p className="sr-only" role="status">
         Yükleniyor
       </p>
-      <div aria-hidden className="-mx-4 flex flex-col gap-3 border-b-[1.5px] border-line px-5 pb-4">
-        <div className="h-[2.625rem] w-44 rounded-control bg-track" />
-        <div className="h-3 w-48 rounded-full bg-track" />
+      <div aria-hidden className="flex min-h-13 flex-col justify-center gap-2 pl-1">
+        <div className="h-6 w-28 rounded-control bg-track" />
+        <div className="h-3 w-36 rounded-full bg-track" />
       </div>
-      <div aria-hidden className="min-h-[23rem] rounded-card bg-track" />
-      <div aria-hidden className="h-44 rounded-card bg-track" />
+      <div aria-hidden className="mt-2.5 h-[200px] rounded-scene bg-track" />
+      <div aria-hidden className="mt-7 h-44 rounded-card bg-track" />
     </div>
   );
 }

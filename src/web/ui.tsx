@@ -8,12 +8,12 @@ import { barGeometry } from "./bar.ts";
  */
 
 /**
- * Sayfa başlığı: gösteri yazısıyla sayfa adı, sayfa boyunca ince çizgi. Yanına ya da üstüne etiket konmaz.
+ * Sayfa başlığı: gösteri yazısıyla sayfa adı, tek satırlık yer. Yanına ya da üstüne etiket konmaz.
  * Bugün sayfası kendi başlığını kurar (sağında gün düğmeleri var); öteki sayfalar bunu kullanır.
  */
 export function PageHeader({ title }: { title: string }) {
   return (
-    <header className="-mx-4 border-b-[1.5px] border-line px-5 pb-4">
+    <header className={headerClass}>
       <h1 className={titleClass}>{title}</h1>
     </header>
   );
@@ -22,14 +22,16 @@ export function PageHeader({ title }: { title: string }) {
 /** Kabuğun dışındaki tek işlik sayfalar: giriş, kurulum, onay, hata. Gezinme yoktur; başlık kabuktakiyle aynı yerdedir. */
 export function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-10">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-10">
       <PageHeader title={title} />
       {children}
     </main>
   );
 }
 
-/** Sayfa adı: gösteri yazısı, 42 px. Uzun gün adı alt satıra iner, taşmaz. */
+/** Sayfa başının yeri: en az 52 px, altında çizgi yok. */
+export const headerClass = "flex min-h-13 items-center justify-between gap-3 pl-1";
+/** Sayfa adı: gösteri yazısı, 27 px. */
 export const titleClass = "type-display text-page text-balance break-words";
 
 /** Düğme görünüşü; başka sayfaya götüren bağlantı da düğme gibi görünecekse bunlarla. */
@@ -60,12 +62,11 @@ export function SectionHeading({ id, children }: { id: string; children: ReactNo
   );
 }
 
-/** Kare düğme: 48 px, köşe 14, kart renginde. Yalnızca simge taşır; adı `label`'dır ve ekran okuyucu onu okur. */
-export const squareClass =
-  "grid size-12 shrink-0 place-items-center rounded-control border-[1.5px] border-line bg-card text-ink";
+/** Simge düğmesi: 48 px, çerçevesiz. Adı `label`'dır ve ekran okuyucu onu okur. */
+export const iconButtonClass = "grid size-12 shrink-0 place-items-center rounded-control text-ink";
 
-export function SquareButton({ label, ...props }: Omit<ComponentProps<"button">, "aria-label"> & { label: string }) {
-  return <button type="button" {...props} aria-label={label} className={squareClass} />;
+export function IconButton({ label, ...props }: Omit<ComponentProps<"button">, "aria-label"> & { label: string }) {
+  return <button type="button" {...props} aria-label={label} className={iconButtonClass} />;
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
@@ -76,8 +77,10 @@ export function ErrorText({ children }: { children: ReactNode }) {
   );
 }
 
-/** Açık kart: kart rengi, 1,5 px çizgi, köşe 22, sıcak gölge. Kart içinde kart olmaz; satırlar çizgiyle ayrılır. */
-export const cardClass = "rounded-card border-[1.5px] border-line bg-card shadow-warm";
+/** Açık kart: kart rengi, 1,5 px çizgi, köşe 18, gölgesiz. Kart içinde kart olmaz; satırlar çizgiyle ayrılır. */
+export const cardClass = "rounded-card border-[1.5px] border-line bg-card";
+/** Kart altı notu: bütün kartı ilgilendiren bilgi, kartın hemen altında bir kez. */
+export const noteClass = "px-1 text-[13.5px] leading-snug text-muted";
 export const linkClass = "font-semibold text-ink underline decoration-2 underline-offset-4";
 /** Giriş kutusu: kart rengi, köşe 18; odakta 2 px mürekkep çerçeve. */
 export const inputClass =
@@ -92,44 +95,71 @@ const FILLS: Record<"day" | "night", Record<Status, string>> = {
 };
 
 const BAR_LOOK = {
-  day: { track: "bg-track", band: "bg-line", cut: "bg-card", limit: "bg-ink" },
-  night: { track: "bg-night-track", band: "bg-night-band", cut: "bg-night", limit: "bg-on-night" },
+  day: { track: "bg-track", band: "bg-line", limit: "bg-ink" },
+  night: { track: "bg-night-track", band: "bg-night-band", limit: "bg-on-night" },
 };
 
-const BAR_SIZE = { thin: "h-[5px]", medium: "h-2.5", thick: "h-3" };
-
 /**
- * Hedefe göre ilerleme; kalın, tam yuvarlak uçlu. `around` hedefte tamam aralığı yolda açık bir bant ve iki
- * kertiktir, `max` hedefte sınır bir çizgidir. Değer ölçeği aşarsa çubuk dolar ve ucu sivrilir, kartı
+ * Hedefe göre ilerleme; tam yuvarlak uçlu. `around` hedefte tamam aralığı yolda daha açık bir banttır; `max`
+ * hedefte sınır, aşılmış `around` hedefte hedefin yeri bir çizgidir. Değer ölçeği aşarsa çubuk dolar ve ucu sivrilir, kartı
  * taşırmaz. Hedefi olmayan besinde çubuk yoktur: boş çubuk "eksik" gibi okunur.
  */
 export function Bar({
   nutrient: { target, target_percent: percent, status, met_range },
   tone = "day",
-  size = "medium",
 }: {
   nutrient: Pick<NutrientSummary, "target" | "target_percent" | "status" | "met_range">;
   tone?: "day" | "night";
-  size?: keyof typeof BAR_SIZE;
 }) {
   if (!target || percent === null || !status) return null;
   const { fill, overflow, band, limit } = barGeometry(percent, target.type, met_range);
   const look = BAR_LOOK[tone];
   const at = (value: number) => ({ left: `${value}%` });
   return (
-    <div aria-hidden className={`relative ${BAR_SIZE[size]}`} data-bar={overflow ? "taşıyor" : "içinde"}>
+    <div aria-hidden className="relative h-2" data-bar={overflow ? "taşıyor" : "içinde"}>
       <div className={`absolute inset-0 overflow-hidden rounded-full ${look.track}`}>
         {band && <div className={`absolute inset-y-0 ${look.band}`} style={{ ...at(band.from), width: `${band.to - band.from}%` }} />}
         <div
           className={`relative h-full rounded-full transition-[width] duration-300 ${FILLS[tone][status]} ${overflow ? "rounded-r-none [clip-path:polygon(0_0,calc(100%-9px)_0,100%_50%,calc(100%-9px)_100%,0_100%)]" : ""}`}
           style={{ width: `${fill}%` }}
         />
-        {band &&
-          [band.from, band.to].map((edge) => (
-            <div key={edge} className={`absolute inset-y-0 w-[3px] -translate-x-1/2 ${look.cut}`} style={at(edge)} />
-          ))}
       </div>
       {limit !== null && <div className={`absolute -inset-y-1 w-0.5 -translate-x-1/2 ${look.limit}`} style={at(limit)} />}
     </div>
+  );
+}
+
+/**
+ * Sahne kartının sütunlarındaki 4 px'lik çubuk: hedefin ne kadarı dolmuş. Bant, sınır çizgisi ve sivri uç bu boyda
+ * okunmaz; hedefin aşıldığını yanındaki işaret söyler.
+ */
+export function ThinBar({ target_percent: percent, status }: Pick<NutrientSummary, "target_percent" | "status">) {
+  if (percent === null || !status) return null;
+  return (
+    <div aria-hidden className={`h-1 overflow-hidden rounded-full ${BAR_LOOK.night.track}`} data-bar>
+      <div className={`h-full rounded-full ${FILLS.night[status]}`} style={{ width: `${Math.min(100, percent)}%` }} />
+    </div>
+  );
+}
+
+/**
+ * Sahne kartının çerçevesi: gece zemini, piksel resim, üstünde koyulaşan geçiş; kenarsız ve gölgesiz. Yüksekliği
+ * içeriğinden gelir. Her sayfada en fazla bir tane. Resim süstür (alt metni boş); yüklenmezse zemin gecedir.
+ */
+export function SceneFrame({ label, image, children }: { label: string; image: string; children: ReactNode }) {
+  return (
+    <section
+      aria-label={label}
+      className="relative isolate overflow-hidden rounded-scene bg-night px-[18px] pt-[17px] pb-[15px] text-on-night @container"
+    >
+      <img
+        src={image}
+        alt=""
+        data-scene
+        className="pointer-events-none absolute top-[73%] left-0 -z-20 h-auto w-[120%] max-w-none -translate-y-[73%] [image-rendering:pixelated]"
+      />
+      <div aria-hidden className="absolute inset-0 -z-10 scene-shade" />
+      {children}
+    </section>
   );
 }

@@ -88,7 +88,7 @@ test("durum yazıyla ve işaretle okunur: aşılan, tutan, eksik; hedefsiz besin
   expect(await nutrient("Kalori").textContent()).not.toContain("%");
 
   // Üstteki makrolar da yalnızca çubuğun rengine bırakılmaz.
-  // Sahne kartı: ekran okuyucu "Lif, en az 10 g, eksik" okur; gözle ≥ işareti, çubuk ve ▼ eksik görünür.
+  // Sahne kartı: ekran okuyucu "Lif, en az 10 g, eksik" okur; gözle ≥ işareti, çubuk ve ▼ görünür.
   const headline = page.getByRole("region", { name: "Günün özeti" });
   expect(await headline.textContent()).toMatch(/Lif\s*en az\s*10 g\s*eksik/);
   expect(await headline.locator("[data-mark]").count()).toBe(1);
@@ -120,12 +120,12 @@ test("boş ile sıfır ayrıdır; verisi eksik besin bunu belli eder", async () 
   expect(await iron.textContent()).not.toContain("veri yok");
 });
 
-test("düşük güvenli kayıt işaretlidir, sahne kartı kalorinin ne kadarının tahmin olduğunu söyler", async () => {
+test("düşük güvenli kayıt işaretlidir, kalorinin ne kadarının tahmin olduğu bir kez yazar", async () => {
   const entry = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name, exact: true });
   expect(await entry("Kabak çekirdeği").textContent()).toMatch(/320 kcal[\s\S]*56 g[\s\S]*tahmin/);
   expect(await entry("Soslu makarna").textContent()).not.toContain("tahmin");
   expect(await entry("Takviye").innerText()).toContain("veri yok");
-  expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toMatch(/^\s*kalorinin %29 kadarı tahmin/);
+  expect(await page.locator("main").getByText(/Kalorinin/).allTextContents()).toEqual(["Kalorinin %29’u tahmin."]);
 });
 
 test("kayıtlar öğünlere göredir, saat profilin saat dilimindedir", async () => {

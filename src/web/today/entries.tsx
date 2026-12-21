@@ -30,7 +30,7 @@ type Props = {
  */
 export function EntryList({ entries, meals, lead, timeZone, onOpen }: Props) {
   return (
-    <section aria-labelledby="kayitlar" className="flex flex-col gap-3.5">
+    <section aria-labelledby="kayitlar" className="flex flex-col gap-[11px]">
       <SectionHeading id="kayitlar">Ne yedin</SectionHeading>
       {(Object.keys(MEALS) as Entry["meal"][]).map((meal) => {
         const list = entries.filter((entry) => entry.meal === meal);

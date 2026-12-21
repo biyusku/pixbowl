@@ -47,3 +47,19 @@ const numbers = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 10 });
 export const formatNumber = (value: number) => numbers.format(value);
 export const formatAmount = (value: number, unit: string) => `${numbers.format(value)} ${unit}`;
 export const formatPercent = (value: number) => `%${numbers.format(value)}`;
+
+// Sayının okunuşundaki son sözcüğe göre iyelik eki: "bir"den "dokuz"a, "on"dan "doksan"a.
+const UNIT_ENDINGS = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
+const TEN_ENDINGS = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
+
+/** "%83’ü", "%42’si": cümlenin içinde geçen yüzde. Ek yazının değil okunuşun ekidir ("seksen üçü"). */
+export function percentOf(value: number): string {
+  // Ondalıklı sayı virgülden sonrasıyla biter: 12,5 "on iki virgül beşi".
+  const digits = Number(String(Math.abs(value)).split(".").at(-1));
+  let ending = "ı"; // sıfır
+  if (digits % 10) ending = UNIT_ENDINGS[digits % 10]!;
+  else if (digits % 100) ending = TEN_ENDINGS[(digits % 100) / 10]!;
+  else if (digits % 1000) ending = "ü"; // yüz
+  else if (digits) ending = "i"; // bin
+  return `${formatPercent(value)}’${ending}`;
+}

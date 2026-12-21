@@ -38,7 +38,7 @@ export function Shell({ children, action, notice }: Props) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <main className="mx-auto w-full max-w-md grow px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-24">{children}</main>
+      <main className="mx-auto w-full max-w-md grow px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-24">{children}</main>
       <div className="pointer-events-none sticky bottom-0 z-10 flex flex-col">
         {action && (
           <div className="mx-auto flex w-full max-w-md justify-end px-4 pb-3.5">

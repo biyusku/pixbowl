@@ -66,6 +66,8 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
   });
   const context = await browser.newContext({ ...PHONE, ...options });
   const page: Page = await context.newPage();
+  // Beklenen her şey bir iki saniyede olur; bozuk bir testin yarım dakika beklemesinin yararı yok.
+  page.setDefaultTimeout(15_000);
   page.on("pageerror", (error) => pageErrors.push(String(error)));
   page.on("console", (message) => {
     if (message.type() === "error" && !message.text().includes("Failed to load resource")) pageErrors.push(message.text());

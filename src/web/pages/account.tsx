@@ -23,9 +23,9 @@ export function Account() {
 
   return (
     <Shell>
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-7">
         <PageHeader title="Hesap" />
-        <section aria-labelledby="claude" className="flex flex-col gap-3.5">
+        <section aria-labelledby="claude" className="flex flex-col gap-[11px]">
           <SectionHeading id="claude">Claude bağlantısı</SectionHeading>
           <div className={`${cardClass} flex flex-col gap-3 px-[18px] py-5`}>
             <p>Claude’a özel bağlayıcı olarak bu adres eklenir; ilk bağlanışta izin sorulur.</p>
@@ -41,7 +41,7 @@ export function Account() {
             </div>
           </div>
         </section>
-        <section aria-labelledby="oturum" className="flex flex-col gap-3.5">
+        <section aria-labelledby="oturum" className="flex flex-col gap-[11px]">
           <SectionHeading id="oturum">Oturum</SectionHeading>
           <div className={`${cardClass} flex flex-col items-start gap-3 px-[18px] py-5`}>
             <p>Bu cihazda açık. Çıkınca yeniden passkey ile girersin.</p>

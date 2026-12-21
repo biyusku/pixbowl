@@ -2,11 +2,11 @@ import { type ComponentProps, type ReactNode, useId, useLayoutEffect, useRef } f
 import type { ApiError } from "./api.ts";
 import { generalProblemText, problemText } from "./messages.ts";
 import { CloseIcon } from "./icons.tsx";
-import { ErrorText, inputClass, SquareButton } from "./ui.tsx";
+import { ErrorText, inputClass, IconButton } from "./ui.tsx";
 
 /**
  * Alttan açılan pencere: zemin renginde, üst köşeleri 26, üstünde tutamak; arkadaki sayfa kararır. Başlığı
- * gösteri yazısıyla, sağında kare kapatma düğmesi. Tarayıcının kipli penceresidir: odak içine girer, içeride
+ * gösteri yazısıyla, sağında kapatma düğmesi. Tarayıcının kipli penceresidir: odak içine girer, içeride
  * kalır, Escape kapatır ve kapanınca odak açan düğmeye döner. Uzun içerik pencerenin içinde kayar.
  */
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -25,15 +25,17 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       onClose={(event) => event.target === dialog.current && !dialog.current.open && onClose()}
       className="mx-auto mt-auto mb-0 max-h-[94dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-sheet bg-paper text-ink shadow-warm transition-[translate] duration-200 backdrop:bg-scrim starting:open:translate-y-10"
     >
-      <div className="flex flex-col gap-5 px-4 pt-2.5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="flex flex-col gap-3.5 px-4 pt-2.5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div aria-hidden className="mx-auto h-[5px] w-11 rounded-full bg-line" />
-        <div className="flex items-center justify-between gap-4 px-1">
+        <div className="flex items-center justify-between gap-4 pl-1">
           <h2 id={titleId} className="type-display text-sheet text-balance break-words">
             {title}
           </h2>
-          <SquareButton label="Kapat" onClick={onClose}>
-            <CloseIcon />
-          </SquareButton>
+          <div className="-mr-2">
+            <IconButton label="Kapat" onClick={onClose}>
+              <CloseIcon />
+            </IconButton>
+          </div>
         </div>
         {children}
       </div>

@@ -88,7 +88,7 @@ const INKS = `(() => {
 })()`;
 
 /**
- * Yazıyı ve işaretleri saklar ya da geri getirir: geriye yalnızca arkalarındaki görsel, geçiş ve kutucuk zemini
+ * Yazıyı ve işaretleri saklar ya da geri getirir: geriye yalnızca arkalarındaki görsel ve geçiş
  * kalır. Sayfanın içerik güvenliği politikası satır içi <style>'a izin vermez; öğelerin kendi stili değiştirilir.
  */
 const inkVisible = (visible: boolean) => `(() => {
@@ -151,10 +151,10 @@ function extremes(pixels: Pixels, sums: Float64Array, scale: number, ink: Ink) {
   return { lightest, darkest };
 }
 
-/** Kartın yazılarını ölçer, gerekeni tutmayanları döner. */
-async function unreadable(): Promise<string[]> {
+/** Kartın yazılarını ölçer, gerekeni tutmayanları döner. `least`: kartta en az bu kadar yazı satırı vardır. */
+async function unreadable(least = 6): Promise<string[]> {
   const { width, inks } = await page.evaluate<{ width: number; inks: Ink[] }>(INKS);
-  expect(inks.length).toBeGreaterThan(5);
+  expect(inks.length).toBeGreaterThanOrEqual(least);
   await page.evaluate(inkVisible(false));
   const pixels = decodePng(await card().screenshot({ animations: "disabled" }));
   await page.evaluate(inkVisible(true));
@@ -171,7 +171,18 @@ async function unreadable(): Promise<string[]> {
 }
 
 // Son gün boş: davet de aynı kartta durur.
-const DAYS = ["2026-12-19", "2026-12-18", "2026-12-17", "2026-12-16", "2026-12-15", "2026-12-05", "2026-12-25"];
+const EMPTY = "2026-12-25";
+const DAYS = ["2026-12-19", "2026-12-18", "2026-12-17", "2026-12-16", "2026-12-15", "2026-12-05", EMPTY];
+
+/** Kartın iç kenarını aşan ya da kendi kutusuna sığmayan öğeler. Resim bilerek karttan geniştir, sayılmaz. */
+const overflowing = () =>
+  card().evaluate((section) => {
+    const right = section.getBoundingClientRect().right - 18;
+    const inside = [...section.querySelectorAll("p, strong, dl, dl *, [data-bar]")].filter((element) => !element.closest(".sr-only"));
+    return inside
+      .filter((element) => element.getBoundingClientRect().right > right + 1 || (element.matches("dl > div, p") && element.scrollWidth > element.clientWidth + 1))
+      .map((element) => element.outerHTML.slice(0, 120));
+  });
 
 for (const width of [390, 360]) {
   test(`${width} px: kartın her yazısı görselin en açık bölgesinde de okunur`, async () => {
@@ -179,7 +190,7 @@ for (const width of [390, 360]) {
     const failures: string[] = [];
     for (const day of DAYS) {
       await open(day);
-      failures.push(...(await unreadable()).map((failure) => `${day}: ${failure}`));
+      failures.push(...(await unreadable(day === EMPTY ? 4 : 6)).map((failure) => `${day}: ${failure}`));
     }
     expect(failures).toEqual([]);
   });
@@ -191,11 +202,7 @@ test("360 px'te beş haneli kalori ve dört haneli makrolar sığar; sayfa ve ka
   const text = (await card().textContent()) ?? "";
   expect(text).toContain("12.345");
   expect(text).toMatch(/Protein\s*en az\s*1.234/);
-  const fits = await card().evaluate((section) => {
-    const all = [section, ...section.querySelectorAll("dl > div, strong")];
-    return all.every((element) => element.scrollWidth <= element.clientWidth + 1);
-  });
-  expect(fits).toBe(true);
+  expect(await overflowing()).toEqual([]);
   expect(await page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")).toBe(true);
 });
 
@@ -203,7 +210,7 @@ test("kalori hedefinin altı, aralığın içi ve üstü ayırt edilir; beş kat
   await page.setViewportSize({ width: 390, height: 844 });
   const energy = async (day: string) => {
     await open(day);
-    const line = card().locator("p", { hasText: "Hedef 2.400 kcal" });
+    const line = card().locator("p", { hasText: "2.400 kcal hedefin" });
     return {
       line: (await line.textContent()) ?? "",
       // İşaret yoksa beklenmez, boş liste döner.
@@ -211,28 +218,42 @@ test("kalori hedefinin altı, aralığın içi ve üstü ayırt edilir; beş kat
       bar: await card().locator(":scope > div > [data-bar]").getAttribute("data-bar"),
     };
   };
-  expect(await energy("2026-12-17")).toEqual({ line: "Hedef 2.400 kcal, %42eksik", mark: ["low"], bar: "içinde" });
-  expect(await energy("2026-12-19")).toEqual({ line: "Hedef 2.400 kcal, %83", mark: [], bar: "içinde" });
-  expect(await energy("2026-12-16")).toEqual({ line: "Hedef 2.400 kcal, %100tamam", mark: ["met"], bar: "içinde" });
+  expect(await energy("2026-12-17")).toEqual({ line: "2.400 kcal hedefin %42’sieksik", mark: ["low"], bar: "içinde" });
+  expect(await energy("2026-12-19")).toEqual({ line: "2.400 kcal hedefin %83’ü", mark: [], bar: "içinde" });
+  expect(await energy("2026-12-16")).toEqual({ line: "2.400 kcal hedefin %100’ütamam", mark: ["met"], bar: "içinde" });
   // %113, 120'lik ölçeğin içinde: çubuk dolmaz, aralığın üstünde biter.
-  expect(await energy("2026-12-15")).toEqual({ line: "Hedef 2.400 kcal, %113aşıldı", mark: ["over"], bar: "içinde" });
+  expect(await energy("2026-12-15")).toEqual({ line: "2.400 kcal hedefin %113’üaşıldı", mark: ["over"], bar: "içinde" });
   const five = await energy("2026-12-18");
   expect(five).toMatchObject({ mark: ["over"], bar: "taşıyor" });
   expect(five.line).toContain("aşıldı");
-  expect(await card().evaluate((section) => section.scrollWidth <= section.clientWidth)).toBe(true);
+  expect(await overflowing()).toEqual([]);
 });
 
 test("hedef yokken ne hedef satırı ne çubuk vardır", async () => {
   await open("2026-12-05");
-  expect(await card().textContent()).not.toMatch(/Hedef|Sınır|%/);
+  expect(await card().textContent()).not.toMatch(/hedef|sınır|%/i);
   expect(await card().locator(":scope > div > [data-bar]").count()).toBe(0);
 });
 
-test("tahmin payı hap içinde yazılır, ekran okuyucu ne olduğunu duyar", async () => {
+test("günün tahmin payı sayfada bir kez yazar; tahmin yoksa hiç yazmaz", async () => {
+  const notes = () => page.locator("main").getByText(/Kalorinin .* tahmin/).allTextContents();
   await open("2026-12-19");
-  expect(await card().textContent()).toMatch(/^\s*kalorinin %24 kadarı tahmin/);
-  await open("2026-12-16");
+  expect(await notes()).toEqual(["Kalorinin %24’ü tahmin."]);
   expect(await card().textContent()).not.toContain("tahmin");
+  await open("2026-12-16");
+  expect(await notes()).toEqual([]);
+});
+
+test("kartın yüksekliği içeriği kadardır: dolu günde yaklaşık 200 px, boş günde daha büyük değil", async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const height = async (day: string) => {
+    await open(day);
+    return (await card().boundingBox())!.height;
+  };
+  const full = await height("2026-12-19");
+  expect(full).toBeGreaterThan(180);
+  expect(full).toBeLessThan(210);
+  expect(await height("2026-12-25")).toBeLessThanOrEqual(full);
 });
 
 test("görsel yüklenmezse yazılar gece zemininde okunur; görsel ekran okuyucuya okunmaz", async () => {

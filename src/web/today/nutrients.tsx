@@ -17,7 +17,7 @@ export function Mark({ status, tone = "day" }: { status: Status; tone?: "day" | 
   const mark = MARKS[status];
   if (!mark) return null;
   return (
-    <svg viewBox="0 0 12 12" aria-hidden data-mark={status} className={`inline size-3 shrink-0 ${mark[tone]}`}>
+    <svg viewBox="0 0 12 12" aria-hidden data-mark={status} className={`inline size-[11px] shrink-0 ${mark[tone]}`}>
       <path d={mark.path} />
     </svg>
   );
@@ -91,7 +91,7 @@ export function Attention({ summary }: { summary: Summary }) {
   const shown = groups.flatMap(({ list }) => list);
   const anyPartial = shown.some((nutrient) => isPartial(nutrient, summary));
   return (
-    <section aria-labelledby="dikkat" className="flex flex-col gap-3.5">
+    <section aria-labelledby="dikkat" className="flex flex-col gap-[11px]">
       <SectionHeading id="dikkat">Dikkat çekenler</SectionHeading>
       <div className={`${cardClass} divide-y-[1.5px] divide-line`}>
         {groups.map(({ status, list }) => (
