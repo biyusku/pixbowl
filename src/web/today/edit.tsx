@@ -1,10 +1,10 @@
 import { type SubmitEvent, useState } from "react";
 import { changeEntry, type Entry, type EntryPatch, type Meta, removeEntry } from "../api.ts";
-import { AmountField, amountText, Check, Choice, Dialog, Field, GeneralProblems, parseAmount, problemsOf } from "../form.tsx";
-import { MEALS } from "../labels.ts";
+import { AmountField, amountText, Check, Dialog, Field, GeneralProblems, parseAmount, problemsOf } from "../form.tsx";
 import { Button } from "../ui.tsx";
 import { useSubmit } from "../use-submit.ts";
 import { confidenceOf } from "./defaults.ts";
+import { MealChoice } from "./meal-choice.tsx";
 import { NutrientFields, nutrientFields } from "./nutrient-fields.tsx";
 
 type Props = {
@@ -82,7 +82,7 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
             errorAt={at}
           />
         )}
-        <Choice label="Öğün" options={MEALS} value={form.meal} onChange={(meal) => set({ meal })} error={at("meal")} />
+        <MealChoice value={form.meal} onChange={(meal) => set({ meal })} error={at("meal")} />
         {isFree && (
           <Field
             label="Miktar"

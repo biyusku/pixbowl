@@ -130,3 +130,24 @@ test("bölüm başlığının etiketi sunucunun sayılarını söyler; ekran oku
   const order = await entries.evaluate((section) => section.innerText.split("\n").filter(Boolean).slice(0, 2));
   expect(order).toEqual(["Kayıtlar", `${entry_count} KAYIT, ${meals.length} ÖĞÜN`]);
 });
+
+test("öğün kutucukları 360 px'te de 48 px'ten küçük değildir; yalnızca seçilenin halkası vardır", async () => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await open("/");
+  await page.getByRole("button", { name: "Ekle", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Muz/ }).click();
+  const tiles = page.getByRole("dialog").locator("[data-tile]");
+  expect(await tiles.count()).toBe(5);
+  const looks = await tiles.evaluateAll((labels) =>
+    labels.map((label) => {
+      const tile = label.querySelector("span")!;
+      const { width, height } = tile.getBoundingClientRect();
+      return { width, height, checked: label.querySelector("input")!.checked, ring: tile.computedStyleMap().get("box-shadow")?.toString() !== "none" };
+    }),
+  );
+  expect(looks.filter(({ width, height }) => width < 48 || height < 48)).toEqual([]);
+  expect(looks.filter(({ checked }) => checked)).toHaveLength(1);
+  expect(looks.every(({ checked, ring }) => checked === ring)).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
+});

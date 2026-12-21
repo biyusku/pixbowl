@@ -9,6 +9,15 @@ export const MEALS: Record<Entry["meal"], string> = {
   supplement: "Takviye",
 };
 
+/** Öğün kutucuklarının zemin renkleri; simgeleri icons.tsx'te. */
+export const MEAL_COLORS: Record<Entry["meal"], string> = {
+  breakfast: "bg-meal-breakfast",
+  lunch: "bg-meal-lunch",
+  dinner: "bg-meal-dinner",
+  snack: "bg-meal-snack",
+  supplement: "bg-meal-supplement",
+};
+
 export const GROUPS: Record<Nutrient["group"], string> = {
   macro: "Kalori ve makrolar",
   vitamin: "Vitamin",

@@ -138,34 +138,6 @@ type ChoiceProps<Value extends string> = {
   onChange: (value: Value) => void;
 };
 
-/** Tek dokunuşla seçilen kısa seçenekler. */
-export function Choice<Value extends string>({ label, options, value, error, onChange }: ChoiceProps<Value>) {
-  const name = useId();
-  return (
-    <fieldset>
-      <legend className={`mb-2 px-1 ${labelClass}`}>{label}</legend>
-      <div className="flex flex-wrap gap-2">
-        {(Object.entries(options) as [Value, string][]).map(([option, text]) => (
-          <label
-            key={option}
-            className="flex min-h-12 cursor-pointer items-center rounded-control border-[1.5px] border-line bg-card px-4 font-semibold outline-offset-3 has-checked:border-ink has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid"
-          >
-            <input
-              type="radio"
-              name={name}
-              checked={option === value}
-              onChange={() => onChange(option)}
-              className="sr-only"
-            />
-            {text}
-          </label>
-        ))}
-      </div>
-      {error && <p className="mt-2 px-1 text-sm font-semibold text-over">{error}</p>}
-    </fieldset>
-  );
-}
-
 type SegmentedProps<Value extends string> = Omit<ChoiceProps<Value>, "error"> & {
   /** Seçimin adı görünmesin, yalnızca ekran okuyucuya söylensin: pencerenin üstündeki kip seçimi gibi. */
   hideLabel?: boolean;
@@ -201,6 +173,43 @@ export function Segmented<Value extends string>({ label, hideLabel, options, val
           </label>
         ))}
       </div>
+    </fieldset>
+  );
+}
+
+export type Tile = { text: string; icon: ReactNode; /** Kutucuğun zemini: adlı renklerden biri. */ color: string };
+
+type TileChoiceProps<Value extends string> = Omit<ChoiceProps<Value>, "options"> & { options: Record<Value, Tile> };
+
+/**
+ * Seçim kutucukları: sık yapılan, dört beş seçenekli seçim (öğün gibi). Renkli kare kutucuk, mürekkep
+ * çerçeve, krem simge, altında adı. Seçilenin çevresinde turuncu halka ve adı koyu yazılır; halka
+ * zeminde 3:1'i tutsun diye vurgu yazısı rengindedir. Radyo düğmeleridir, ok tuşlarıyla gezilir.
+ */
+export function TileChoice<Value extends string>({ label, options, value, error, onChange }: TileChoiceProps<Value>) {
+  const name = useId();
+  const entries = Object.entries(options) as [Value, Tile][];
+  return (
+    <fieldset>
+      <legend className={`mb-2 px-1 ${labelClass}`}>{label}</legend>
+      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${entries.length}, minmax(0, 1fr))` }}>
+        {entries.map(([option, { text, icon, color }]) => (
+          <label
+            key={option}
+            data-tile
+            className="group flex cursor-pointer flex-col items-center gap-1.5 rounded-control p-0.5 text-center text-[13px] leading-tight font-semibold break-words text-muted outline-offset-2 has-checked:text-ink has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid"
+          >
+            <input type="radio" name={name} checked={option === value} onChange={() => onChange(option)} className="sr-only" />
+            <span
+              className={`grid aspect-square w-full min-w-12 place-items-center rounded-control border-[2.5px] border-ink text-on-meal group-has-checked:shadow-[0_0_0_3px_var(--color-paper),0_0_0_6px_var(--color-ember-text)] ${color}`}
+            >
+              {icon}
+            </span>
+            {text}
+          </label>
+        ))}
+      </div>
+      {error && <p className="mt-2 px-1 text-sm font-semibold text-over">{error}</p>}
     </fieldset>
   );
 }

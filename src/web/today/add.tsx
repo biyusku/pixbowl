@@ -4,7 +4,6 @@ import {
   AmountField,
   amountText,
   Check,
-  Choice,
   Dialog,
   Field,
   GeneralProblems,
@@ -13,9 +12,10 @@ import {
   Segmented,
 } from "../form.tsx";
 import { formatAmount, formatPercent } from "../format.ts";
-import { leadOf, MEALS } from "../labels.ts";
+import { leadOf } from "../labels.ts";
 import { Button, cardClass, ErrorText, linkClass } from "../ui.tsx";
 import { useSubmit } from "../use-submit.ts";
+import { MealChoice } from "./meal-choice.tsx";
 import { NutrientFields, nutrientFields } from "./nutrient-fields.tsx";
 import { confidenceOf, likelyMeal, timeFor } from "./defaults.ts";
 import type { Written } from "./use-day.ts";
@@ -161,7 +161,7 @@ function FoodForm({ food, date, meta, onAdded, onBack }: Props & { food: Food; o
           error={at("grams_basis")}
         />
       )}
-      <Choice label="Öğün" options={MEALS} value={meal} onChange={setMeal} error={at("meal")} />
+      <MealChoice value={meal} onChange={setMeal} error={at("meal")} />
       <Check label="Gramı tahmin ettim" checked={guessed} onChange={setGuessed} />
       <Button type="submit" disabled={busy}>
         {busy ? "Kaydediliyor…" : "Kaydet"}
@@ -225,7 +225,7 @@ function FreeForm({ name: initialName, date, meta, onAdded, onBack }: Props & { 
         value={origin}
         onChange={setOrigin}
       />
-      <Choice label="Öğün" options={MEALS} value={meal} onChange={setMeal} error={at("meal")} />
+      <MealChoice value={meal} onChange={setMeal} error={at("meal")} />
       <Field
         label="Miktar"
         hint="İsteğe bağlı, örnek: 1 porsiyon"
