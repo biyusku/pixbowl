@@ -27,9 +27,13 @@ export function Shell({ children, action, notice }: Props) {
 
   useEffect(() => {
     // Yanıt gelmediyse (bağlantı yok) oturumun kapandığı söylenemez; yalnızca açık yanıtta yönlendirilir.
-    authClient.getSession().then(({ data, error }) => {
-      if (!data && !error) location.replace("/giris");
-    });
+    authClient
+      .getSession()
+      .then(({ data, error }) => {
+        if (!data && !error) location.replace("/giris");
+      })
+      // Ağ hatası yanıt değildir; sayfa ulaşılamadığını kendi söyler.
+      .catch(() => {});
   }, []);
 
   return (

@@ -184,6 +184,15 @@ test("geçersiz gün ve ulaşılamayan sunucu ne olduğunu söyler, sayfa boş k
   await page.unroute("**/api/summary*");
   await page.getByRole("button", { name: "Yeniden dene" }).click();
   await page.getByRole("region", { name: "Ne yedin" }).waitFor();
+
+  // Sunucu hiç yanıt vermiyor (oturum denetimi dahil): sayfa giriş sayfasına atmaz, betik hatası da çıkmaz.
+  await page.route("**/api/**", (route) => route.abort());
+  await page.reload();
+  await page.getByRole("heading", { name: "Gün açılamadı", level: 1 }).waitFor();
+  await page.waitForTimeout(300);
+  expect(new URL(page.url()).pathname).toBe("/");
+  expect(site.pageErrors).toEqual([]);
+  await page.unroute("**/api/**");
 });
 
 test("hedefi hiç olmayan kullanıcı toplamları görür, durum ve çubuk görmez", async () => {
