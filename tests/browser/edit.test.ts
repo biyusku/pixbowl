@@ -118,6 +118,16 @@ test("tahmin işareti konur ve kalkar, kaynağın izin verdiğinden fazla güven
   expect(saved(soup)?.confidence).toBe("medium");
 });
 
+test("düzeltmede 1.250 sorulur, sunucuya gitmez", async () => {
+  await open("Kabak çekirdeği");
+  const before = saved(seeds)?.grams;
+  await field("Gram").fill("1.250");
+  await dialog().getByRole("button", { name: "Kaydet" }).click();
+  await dialog().getByText(/1\.250 iki türlü okunabilir: 1250 ya da 1,25/).waitFor();
+  expect(saved(seeds)?.grams).toBe(before);
+  await dialog().getByRole("button", { name: "Kapat" }).click();
+});
+
 test("reddedilen düzeltme açık kalır; değişiklik yoksa istek gitmez", async () => {
   await open("Kabak çekirdeği");
   await field("Gram").fill("");

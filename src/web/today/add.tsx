@@ -1,14 +1,13 @@
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import { ambiguousFields, amountText, parseAmount } from "../amount.ts";
 import { addEntry, type ApiError, type Entry, type Food, type Meta, type NewEntry, searchLibrary, type Warning } from "../api.ts";
 import {
   AmountField,
-  amountText,
   Check,
   Dialog,
   ErrorMessage,
   Field,
   GeneralProblems,
-  parseAmount,
   problemsOf,
   Segmented,
 } from "../form.tsx";
@@ -134,7 +133,9 @@ function FoodForm({ food, date, meta, onAdded, onBack }: Props & { food: Food; o
   const [guessed, setGuessed] = useState(false);
   const [meal, setMeal] = useState<Entry["meal"]>(() => likelyMeal(meta));
   const { submit, busy, error } = useSubmit(async (entry: NewEntry, key) => onAdded(await addEntry(entry, key)));
-  const { at, general } = problemsOf(error, ["grams", "grams_basis", "meal"], meta.nutrients);
+  const server = problemsOf(error, ["grams", "grams_basis", "meal"], meta.nutrients);
+  const [unclear, setUnclear] = useState<Record<string, string>>({});
+  const at = (field: string) => unclear[field] ?? server.at(field);
   const form = useRef<HTMLFormElement>(null);
 
   // Hazır gelen porsiyon seçili durur: doğruysa dokunmadan kaydedilir, değilse üstüne yazılır.
@@ -142,6 +143,9 @@ function FoodForm({ food, date, meta, onAdded, onBack }: Props & { food: Food; o
 
   function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    const questions = ambiguousFields({ grams });
+    setUnclear(questions);
+    if (Object.keys(questions).length > 0) return;
     const entry = {
       food_id: food.id,
       grams: parseAmount(grams),
@@ -155,7 +159,7 @@ function FoodForm({ food, date, meta, onAdded, onBack }: Props & { food: Food; o
 
   return (
     <form ref={form} onSubmit={save} noValidate className="flex flex-col gap-5">
-      <GeneralProblems problems={general} />
+      <GeneralProblems problems={server.general} />
       <AmountField label="Gram" unit="g" enterKeyHint="done" value={grams} onChange={setGrams} error={at("grams")} />
       {food.edible_ratio !== null && (
         <Check
@@ -191,7 +195,9 @@ function FreeForm({ name: initialName, date, meta, onAdded, onBack }: Props & { 
   const [meal, setMeal] = useState<Entry["meal"]>(() => likelyMeal(meta));
   const [origin, setOrigin] = useState<keyof typeof ORIGINS>("guess");
   const { submit, busy, error } = useSubmit(async (entry: NewEntry, key) => onAdded(await addEntry(entry, key)));
-  const { at, general } = problemsOf(error, ["name", "quantity_text", "meal", ...nutrientFields(meta.nutrients)], meta.nutrients);
+  const server = problemsOf(error, ["name", "quantity_text", "meal", ...nutrientFields(meta.nutrients)], meta.nutrients);
+  const [unclear, setUnclear] = useState<Record<string, string>>({});
+  const at = (field: string) => unclear[field] ?? server.at(field);
   const form = useRef<HTMLFormElement>(null);
 
   // Aranan ad buraya taşındıysa sıradaki kutu ilk değerdir.
@@ -199,6 +205,9 @@ function FreeForm({ name: initialName, date, meta, onAdded, onBack }: Props & { 
 
   function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    const questions = ambiguousFields(Object.fromEntries(Object.entries(values).map(([key, text]) => [`nutrients.${key}`, text])));
+    setUnclear(questions);
+    if (Object.keys(questions).length > 0) return;
     const { source, confidence } = ORIGINS[origin];
     // Boş kutu gönderilmez: "bilinmiyor" ile "sıfır" ayrı şeylerdir.
     const nutrients = Object.fromEntries(
@@ -220,7 +229,7 @@ function FreeForm({ name: initialName, date, meta, onAdded, onBack }: Props & { 
 
   return (
     <form ref={form} onSubmit={save} noValidate className="flex flex-col gap-5">
-      <GeneralProblems problems={general} />
+      <GeneralProblems problems={server.general} />
       <Field label="Ad" value={name} onChange={setName} error={at("name")} />
       <NutrientFields nutrients={meta.nutrients} values={values} onChange={setValues} errorAt={at} />
       <p className="-mt-2 text-sm text-muted">Yenen miktarın toplam değerleri. Bilmediğini boş bırak; olmadığını bildiğine 0 yaz (kahvede protein, takviyede kalori), yoksa gün eksik veri gösterir.</p>

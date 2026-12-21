@@ -41,22 +41,6 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   );
 }
 
-/**
- * "12,5" ve "12.5" aynı sayıdır. Boş kutu `undefined` olur, sıfır değil. Sayıya çevrilemeyen metin
- * olduğu gibi gider ve hatasını servis söyler. "1.250" de çevrilmez: Türkçede bin iki yüz elli, klavyede
- * bir virgül yirmi beş olabilir; yanlış tahmin edip sessizce yazmaktansa servis geri çevirsin.
- */
-export function parseAmount(text: string): number | undefined {
-  const value = text.trim();
-  if (value === "") return undefined;
-  const isAmbiguous = /^[1-9]\d{0,2}(\.\d{3})+$/.test(value);
-  if (isAmbiguous || !/^-?\d+([.,]\d+)?$/.test(value)) return value as unknown as number;
-  return Number(value.replace(",", "."));
-}
-
-/** Kutuya yazılacak sayı: ondalık virgüllü, basamak ayırıcısız; `parseAmount` aynı sayıyı geri okur. */
-export const amountText = (value: number | null | undefined) => (value == null ? "" : String(value).replace(".", ","));
-
 type NutrientNames = Parameters<typeof generalProblemText>[1];
 
 /**

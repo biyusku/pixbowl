@@ -1,6 +1,7 @@
 import { type SubmitEvent, useState } from "react";
 import { changeEntry, type Entry, type EntryPatch, type Meta, removeEntry } from "../api.ts";
-import { AmountField, amountText, Check, Dialog, Field, GeneralProblems, parseAmount, problemsOf } from "../form.tsx";
+import { ambiguousFields, amountText, parseAmount } from "../amount.ts";
+import { AmountField, Check, Dialog, Field, GeneralProblems, problemsOf } from "../form.tsx";
 import { Button } from "../ui.tsx";
 import { useSubmit } from "../use-submit.ts";
 import { confidenceOf } from "./defaults.ts";
@@ -34,11 +35,17 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
   const removal = useSubmit(async (_body: null, key) => onRemoved(await removeEntry(entry.id, key)));
   const fields = ["grams", "grams_basis", "meal", "eaten_at"];
   if (isFree) fields.push("name", "quantity_text", ...nutrientFields(meta.nutrients));
-  const { at, general } = problemsOf(error, fields, meta.nutrients);
+  const server = problemsOf(error, fields, meta.nutrients);
+  const [unclear, setUnclear] = useState<Record<string, string>>({});
+  const at = (field: string) => unclear[field] ?? server.at(field);
   const removalProblems = problemsOf(removal.error, [], meta.nutrients).general;
 
   function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    const texts = { grams: form.grams, ...Object.fromEntries(Object.entries(form.values).map(([key, text]) => [`nutrients.${key}`, text])) };
+    const questions = ambiguousFields(texts);
+    setUnclear(questions);
+    if (Object.keys(questions).length > 0) return;
     const nutrients = Object.entries(form.values).flatMap(([key, text]) =>
       // Silinen değer sıfır değil, yeniden "bilinmiyor" olur.
       text === (initial.values[key] ?? "") ? [] : [[key, parseAmount(text) ?? null]],
@@ -61,7 +68,7 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
   return (
     <Dialog title={isFree ? "Kaydı düzelt" : entry.name} onClose={onClose}>
       <form onSubmit={save} noValidate className="flex flex-col gap-5">
-        <GeneralProblems problems={[...general, ...removalProblems]} />
+        <GeneralProblems problems={[...server.general, ...removalProblems]} />
         {isFree && <Field label="Ad" value={form.name} onChange={(name) => set({ name })} error={at("name")} />}
         {entry.grams !== null && (
           <AmountField label="Gram" unit="g" value={form.grams} onChange={(grams) => set({ grams })} error={at("grams")} />

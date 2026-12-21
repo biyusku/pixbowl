@@ -112,6 +112,29 @@ test("12,5 ve 12.5 aynı sayıdır", async () => {
   expect(await entry("Yoğurt").first().innerText()).toContain("12,5 g");
 });
 
+test("1.250 sunucuya gitmeden sorulur; iki okuma da gösterilir", async () => {
+  await openAdd();
+  await tap("button", /Yoğurt/);
+  const grams = page.getByLabel("Gram", { exact: true });
+  await grams.fill("1.250");
+  const requests: string[] = [];
+  const listen = (request: { method: () => string }) => requests.push(request.method());
+  page.on("request", listen);
+  await tap("button", "Kaydet");
+  const question = dialog().getByText(/1\.250 iki türlü okunabilir/);
+  await question.waitFor();
+  expect(await question.innerText()).toMatch(/1250[\s\S]*1,25/);
+  expect(await grams.getAttribute("aria-invalid")).toBe("true");
+  expect(await grams.inputValue()).toBe("1.250");
+  page.off("request", listen);
+  expect(requests).toEqual([]);
+
+  await grams.fill("1,25");
+  await tap("button", "Kaydet");
+  await dialog().waitFor({ state: "detached" });
+  expect(saved().at(-1)?.grams).toBe(1.25);
+});
+
 test("sunucunun reddettiği form açık kalır; hata kutusunda, içerik yerinde", async () => {
   await openAdd();
   await tap("button", /Yoğurt/);

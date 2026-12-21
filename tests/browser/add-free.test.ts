@@ -106,6 +106,20 @@ test("reddedilen serbest kayıtta her hata kendi kutusunda, yazılanlar yerinded
   expect(saved().at(-1)?.nutrients).toEqual({ energy: 300 });
 });
 
+test("besin kutusundaki 1.250 sorulur, sunucuya gitmez", async () => {
+  await openFree();
+  await page.keyboard.type("Pilav");
+  await field("Kalori").fill("1.250");
+  const before = saved().length;
+  await save();
+  await dialog().getByText(/1\.250 iki türlü okunabilir: 1250 ya da 1,25/).waitFor();
+  expect(await field("Kalori").getAttribute("aria-invalid")).toBe("true");
+  expect(saved()).toHaveLength(before);
+  await field("Kalori").fill("1250");
+  await save();
+  await entry("Pilav").waitFor();
+});
+
 test("serbest kayıtta betik ya da içerik güvenliği hatası çıkmadı", () => {
   expect(site.pageErrors).toEqual([]);
 });
