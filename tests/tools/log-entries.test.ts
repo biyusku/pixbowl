@@ -138,6 +138,14 @@ describe("log_entries", () => {
     expect(description).toContain("iodine mcg");
   });
 
+  test("açıklamalar olmadığı bilinen değerin 0 yazılacağını söyler", async () => {
+    const { client } = await startTools();
+    const { tools } = await client.listTools();
+    const of = (name: string) => tools.find((tool) => tool.name === name)?.description ?? "";
+    expect(of("log_entries")).toContain("Olmadığı bilinen değer ise 0 yazılır: sade kahvede protein ve yağ, mineral tabletinde kalori ve makrolar");
+    expect(of("upsert_food")).toContain("olmadığı bilinen değer 0 yazılır");
+  });
+
   test("hedefi konan makro yüzdesi ve durumuyla gelir", async () => {
     const { call, db } = await startTools();
     setTargets(db, manual, { targets: [{ nutrient_key: "energy", amount: 2000, type: "min", valid_from: "2026-01-01" }] });

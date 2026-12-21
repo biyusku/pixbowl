@@ -233,3 +233,25 @@ describe("tahmin payı", () => {
     expect(share(0)).toEqual({ amount: 0, percent: null });
   });
 });
+
+describe("bilinen sıfır", () => {
+  // Bir yemek, makroları 0 yazılmış bir takviye ve hiç yazılmamış bir takviye.
+  const meal = { energy: 500, protein: 20, carbs: 60, fat: 15, fiber: 5 };
+  const zeroMacros = { energy: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, magnesium: 100 };
+
+  test("makroları 0 yazılmış takviye günün makrolarını eksik veri yapmaz", () => {
+    const summary = getSummary(logged(["2026-12-19", meal], ["2026-12-19", zeroMacros]), { date: "2026-12-19" });
+    for (const key of Object.keys(meal)) {
+      expect(of(summary, key)).toMatchObject({ entries_with_data: summary.entry_count });
+    }
+    expect(of(summary, "energy")?.total).toBe(500);
+  });
+
+  test("makroları yazılmamış takviye yapar", () => {
+    const summary = getSummary(logged(["2026-12-19", meal], ["2026-12-19", { magnesium: 100 }]), { date: "2026-12-19" });
+    for (const key of Object.keys(meal)) {
+      expect(of(summary, key)).toMatchObject({ entries_with_data: 1 });
+    }
+    expect(summary.entry_count).toBe(2);
+  });
+});

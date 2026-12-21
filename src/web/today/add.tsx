@@ -207,7 +207,7 @@ function FreeForm({ name: initialName, date, meta, onAdded, onBack }: Props & { 
       <GeneralProblems problems={general} />
       <Field label="Ad" value={name} onChange={setName} error={at("name")} />
       <NutrientFields nutrients={meta.nutrients} values={values} onChange={setValues} errorAt={at} />
-      <p className="-mt-2 text-sm text-muted">Yenen miktarın toplam değerleri. Bilmediğini boş bırak.</p>
+      <p className="-mt-2 text-sm text-muted">Yenen miktarın toplam değerleri. Bilmediğini boş bırak; olmadığını bildiğine 0 yaz (kahvede protein, takviyede kalori), yoksa gün eksik veri gösterir.</p>
       <Choice
         label="Değerler nereden?"
         options={{ guess: ORIGINS.guess.label, label: ORIGINS.label.label }}

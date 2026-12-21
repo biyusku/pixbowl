@@ -36,6 +36,8 @@ describe("resmî MCP istemcisi", () => {
     const instructions = client.getInstructions() ?? "";
     expect(instructions).toContain("beslenme günlüğü");
     expect(instructions.length).toBeLessThan(1000);
+    // Bilinen sıfır ile bilinmeyenin ayrımı talimatta da söylenir.
+    expect(instructions).toContain("Olmadığı bilinen değer ise 0 yazılır");
 
     const { tools } = await client.listTools();
     expect(tools[0]?.name).toBe("get_meta");

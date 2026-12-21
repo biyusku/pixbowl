@@ -86,7 +86,7 @@ next_offset null değilse devamı vardır, offset olarak verilir.`,
 - id yoksa yeni yiyecek eklenir: name, source ve nutrients_per_100g gerekir. Önce search_foods ile bakılır.
 - id varsa o yiyecek güncellenir ve yalnızca verilen alanlar değişir. Besinlerde de yalnızca verilenler değişir, null "bilinmiyor" yapar. aliases bütün olarak yenisiyle değişir. Eski kayıtlar etkilenmez.
 
-nutrients_per_100g 100 GRAM yenebilir kısmın değerleridir, porsiyonun değil: 30 gramlık porsiyonu 150 kcal olan yiyecekte energy 500 yazılır. Birimler get_meta'dadır. Bilinmeyen besin hiç yazılmaz; 0 "bu yiyecekte yok" demektir.
+nutrients_per_100g 100 GRAM yenebilir kısmın değerleridir, porsiyonun değil: 30 gramlık porsiyonu 150 kcal olan yiyecekte energy 500 yazılır. Birimler get_meta'dadır. Bilinmeyen besin hiç yazılmaz; 0 "bu yiyecekte yok" demektir ve olmadığı bilinen değer 0 yazılır (sade kahvede protein, takviyede kalori ve makrolar), yoksa bu yiyecekten yapılan her kayıt günün toplamını "eksik veri" gösterir.
 edible_ratio kabuklu, çekirdekli ya da kemikli tartılan yiyecekte yenen paydır; bilinmiyorsa verilmez.
 
 Yanıt: yiyeceğin son hali. warnings hata değildir, yazma yapılmıştır. duplicate_food aynı ad ve markayla başka bir yiyeceğin kimliğini söyler; kullanıcıya iletilir.`,

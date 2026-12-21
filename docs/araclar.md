@@ -10,7 +10,7 @@ Kullanıcının kişisel beslenme günlüğü: yenenleri kaydeder, günlük hede
 - Yemek kaydı: search_foods, bulunursa food_id ile, bulunmazsa serbest kayıtla log_entries.
 - Bugünün tarihi, gün sınırı ve besinlerin birimleri: get_meta.
 - Durum soruları: get_summary. Tek tek kayıtlar: list_entries.
-- Bilinmeyen değer 0 yazılmaz, boş bırakılır. Yanıtlarda null ve no_data "bilinmiyor" demektir.
+- Bilinmeyen değer 0 yazılmaz, boş bırakılır. Olmadığı bilinen değer ise 0 yazılır (sade kahvede protein, takviyede kalori ve makrolar); yoksa günün toplamı eksik görünür. Yanıtlarda null ve no_data "bilinmiyor" demektir.
 
 ## get_meta
 
@@ -48,7 +48,7 @@ Kişisel kütüphaneye yiyecek ekler ya da var olanı düzeltir. Sık yenen, eti
 - id yoksa yeni yiyecek eklenir: name, source ve nutrients_per_100g gerekir. Önce search_foods ile bakılır.
 - id varsa o yiyecek güncellenir ve yalnızca verilen alanlar değişir. Besinlerde de yalnızca verilenler değişir, null "bilinmiyor" yapar. aliases bütün olarak yenisiyle değişir. Eski kayıtlar etkilenmez.
 
-nutrients_per_100g 100 GRAM yenebilir kısmın değerleridir, porsiyonun değil: 30 gramlık porsiyonu 150 kcal olan yiyecekte energy 500 yazılır. Birimler get_meta'dadır. Bilinmeyen besin hiç yazılmaz; 0 "bu yiyecekte yok" demektir.
+nutrients_per_100g 100 GRAM yenebilir kısmın değerleridir, porsiyonun değil: 30 gramlık porsiyonu 150 kcal olan yiyecekte energy 500 yazılır. Birimler get_meta'dadır. Bilinmeyen besin hiç yazılmaz; 0 "bu yiyecekte yok" demektir ve olmadığı bilinen değer 0 yazılır (sade kahvede protein, takviyede kalori ve makrolar), yoksa bu yiyecekten yapılan her kayıt günün toplamını "eksik veri" gösterir.
 edible_ratio kabuklu, çekirdekli ya da kemikli tartılan yiyecekte yenen paydır; bilinmiyorsa verilmez.
 
 Yanıt: yiyeceğin son hali. warnings hata değildir, yazma yapılmıştır. duplicate_food aynı ad ve markayla başka bir yiyeceğin kimliğini söyler; kullanıcıya iletilir.
@@ -76,7 +76,7 @@ Yenen ve içilenleri kaydeder. Tek çağrıda 1-100 kayıt; biri geçersizse hi�
 - Kütüphaneden: food_id ve grams. Adı ve besinleri sunucu yazar; name ve nutrients verilmez.
 - Serbest: name ve nutrients. Buradaki nutrients kaydın TOPLAMIDIR, 100 gramın değeri değildir: 100 gramı 200 kcal olan yiyecekten 150 g yendiyse energy 300 yazılır.
 
-Bilinmeyen besin hiç yazılmaz. 0 "bu yiyecekte yok" demektir, "bilmiyorum" yerine yazılmaz.
+Bilinmeyen besin hiç yazılmaz. 0 "bu yiyecekte yok" demektir, "bilmiyorum" yerine yazılmaz. Olmadığı bilinen değer ise 0 yazılır: sade kahvede protein ve yağ, mineral tabletinde kalori ve makrolar. Yazılmazsa günün toplamı "eksik veri" görünür.
 Besinler ve birimleri: energy kcal, protein g, carbs g, fat g, fiber g, vitamin_c mg, vitamin_a mcg RAE, vitamin_d mcg, vitamin_e mg, vitamin_b12 mcg, folate mcg, calcium mg, iron mg, magnesium mg, zinc mg, potassium mg, sodium mg, omega3_epa_dha mg, choline mg, vitamin_b6 mg, water ml, caffeine mg, added_sugar g, saturated_fat g.
 
 Kabuğu, çekirdeği ya da kemiğiyle tartılan kütüphane yiyeceğinde grams_basis with_shell verilir; sunucu gramı yiyeceğin edible_ratio değeriyle çarpar. Kabuksuz tartıldıysa eaten.

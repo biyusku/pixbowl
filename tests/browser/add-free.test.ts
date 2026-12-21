@@ -37,6 +37,8 @@ async function openFree(query = "") {
 test("yalnızca doldurulan besin yazılır; boş bırakılan veri yok görünür, sıfır değil", async () => {
   await openFree("Mercimek çorbası");
   expect(await field("Ad").inputValue()).toBe("Mercimek çorbası");
+  // Bilinen sıfır ile bilinmeyenin farkı formda da söylenir.
+  expect(await dialog().innerText()).toContain("olmadığını bildiğine 0 yaz");
   await page.keyboard.type("180,5");
   await field("Protein").fill("9");
   await field("Yağ").fill("0");
