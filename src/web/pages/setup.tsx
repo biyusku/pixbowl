@@ -1,11 +1,13 @@
 import { type SubmitEvent, useEffect, useState } from "react";
 import { createSetupClient } from "../auth-client.ts";
-import { Button, ErrorText, inputClass, linkClass, Page } from "../ui.tsx";
+import { Field } from "../form.tsx";
+import { Button, cardClass, ErrorText, linkClass, Page } from "../ui.tsx";
 
 export function Setup() {
   const [open, setOpen] = useState<boolean>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [token, setToken] = useState("");
 
   useEffect(() => {
     fetch("/api/setup")
@@ -16,10 +18,13 @@ export function Setup() {
 
   async function register(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (token.trim() === "") {
+      setError("Kurulum anahtarını yaz.");
+      return;
+    }
     setBusy(true);
     setError(undefined);
-    const token = String(new FormData(event.currentTarget).get("token")).trim();
-    const result = await createSetupClient(token).passkey.addPasskey({ name: "Beslenme Takibi", createSession: true });
+    const result = await createSetupClient(token.trim()).passkey.addPasskey({ name: "Beslenme Takibi", createSession: true });
     if (!result.error) {
       location.assign("/");
       return;
@@ -35,11 +40,13 @@ export function Setup() {
   if (open === false) {
     return (
       <Page title="Kurulum kapalı">
-        <p>
-          Passkey eklemek için sunucuda <code>SETUP_TOKEN</code> değişkeni tanımlı olmalı. İşin bitince değişkeni sil;
-          kayıt yeniden kapanır.
-        </p>
-        <a className={linkClass} href="/giris">
+        <div className={`${cardClass} px-[18px] py-5`}>
+          <p>
+            Passkey eklemek için sunucuda <code className="font-mono">SETUP_TOKEN</code> değişkeni tanımlı olmalı. İşin
+            bitince değişkeni sil; kayıt yeniden kapanır.
+          </p>
+        </div>
+        <a className={`${linkClass} self-start px-1`} href="/giris">
           Giriş sayfası
         </a>
       </Page>
@@ -47,22 +54,19 @@ export function Setup() {
   }
 
   return (
-    <Page title="Passkey ekle">
-      <p>Bu cihazda parmak izi, yüz ya da ekran kilidiyle giriş yapabilmen için bir passkey oluşturulur.</p>
-      <form onSubmit={register} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-2 font-medium">
-          Kurulum anahtarı
-          <input
-            name="token"
-            type="password"
-            required
-            autoComplete="off"
-            className={inputClass}
-          />
-          <span className="text-sm font-normal text-muted">
-            Sunucudaki <code>SETUP_TOKEN</code> değişkeninin değeri.
-          </span>
-        </label>
+    <Page title="Passkey ekle" label="İlk kurulum">
+      <p className="px-1 text-muted">
+        Bu cihazda parmak izi, yüz ya da ekran kilidiyle giriş yapabilmen için bir passkey oluşturulur.
+      </p>
+      <form onSubmit={register} noValidate className="flex flex-col gap-5">
+        <Field
+          label="Kurulum anahtarı"
+          name="token"
+          type="password"
+          value={token}
+          onChange={setToken}
+          hint="Sunucudaki SETUP_TOKEN değişkeninin değeri."
+        />
         {error && <ErrorText>{error}</ErrorText>}
         <Button type="submit" disabled={busy || !open}>
           {busy ? "Bekleniyor…" : "Passkey oluştur"}

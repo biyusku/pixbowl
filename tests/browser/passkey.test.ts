@@ -30,6 +30,9 @@ test("yanlış kurulum anahtarı reddedilir, doğrusuyla passkey kaydolur", asyn
   await page.goto(`${appUrl}/kurulum`);
   await heading("Passkey ekle");
   await shot("kurulum");
+  // Boş anahtar sunucuya gitmeden sorulur.
+  await click("Passkey oluştur");
+  await page.getByText("Kurulum anahtarını yaz.").waitFor();
   await page.getByLabel("Kurulum anahtarı").fill("yanlis-anahtar");
   await click("Passkey oluştur");
   await page.getByText("Kurulum anahtarı kabul edilmedi.").waitFor();
@@ -52,6 +55,7 @@ test("kabuk: sayfalar arasında gezilir, hesap sayfası bağlayıcı adresini g�
   await page.goto(`${appUrl}/hesap`);
   await heading("Hesap");
   await shot("hesap");
+
 });
 
 test("sunucu SETUP_TOKEN olmadan yeniden başlayınca kayıt kapanır, passkey çalışmaya devam eder", async () => {
