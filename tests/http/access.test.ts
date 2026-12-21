@@ -76,3 +76,14 @@ test.each(ENDPOINTS.filter(([method]) => method !== "GET"))("%s %s başka köken
   const { status, data } = await call(method, path, { body: {}, key: "koken-denemesi", headers: { origin: "https://kotu.example" } });
   expect([status, data.code]).toEqual([403, "forbidden_origin"]);
 });
+
+test("içerik güvenliği politikası dar kalır: yalnızca sitenin kendisi, görselde data:, çerçeve yok", async () => {
+  const app = await startApp();
+  for (const path of ["/health", "/api/meta"]) {
+    const response = await app.fetch(path);
+    expect(response.headers.get("content-security-policy")).toBe(
+      "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    );
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+  }
+});

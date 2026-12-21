@@ -153,6 +153,15 @@ test("öğünün kalorisi sunucunun öğün toplamıdır; kayıt satırları 48 
   }
   const rows = await page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem").getByRole("button").all();
   for (const row of rows) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+
+  // Küsuratlı kayıtlar: sunucu 100,4 + 100,4'ü 201 yapar; sitede toplansa satırlardan 200, ham değerlerden 200,8 çıkardı.
+  for (const name of ["Ayran", "Simit yarımı"]) {
+    claude.addEntries({ eaten_at: "2026-12-14T20:00:00+03:00", meal: "dinner", name, source: "label", confidence: "high", nutrients: { energy: 100.4 } } as never);
+  }
+  await open("/?gun=2026-12-14");
+  const dinner = await page.getByRole("region", { name: "Ne yedin" }).getByRole("region", { name: "Akşam", exact: true }).textContent();
+  expect(dinner).toMatch(/^Akşam\s*201 kcal/);
+  expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("201");
 });
 
 test("öğün kutucukları 360 px'te de 48 px'ten küçük değildir; yalnızca seçilenin halkası vardır", async () => {
