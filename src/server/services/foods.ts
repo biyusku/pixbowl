@@ -1,7 +1,7 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 import * as z from "zod";
 import type { Db, Reader } from "../db/client.ts";
-import { foodNutrients, foods, SOURCES } from "../db/nutrition-schema.ts";
+import { entries, foodNutrients, foods, SOURCES } from "../db/nutrition-schema.ts";
 import { dayOf } from "./day.ts";
 import { notFound, ServiceError, type Warning } from "./errors.ts";
 import { notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject } from "./input.ts";
@@ -146,13 +146,46 @@ export const searchFoodsInput = strictObject({
   offset: pageOffset,
 });
 
+/** Kullanım puanında bir kaydın ağırlığı bu kadar günde yarıya iner. */
+const USE_HALF_LIFE_DAYS = 7;
+/** Bundan eski kayıtların ağırlığı binde birin altındadır, okunmaz. */
+const USE_WINDOW_DAYS = 70;
+
+const daysBetween = (from: string, to: string) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
+
+/**
+ * Yiyeceğin ne kadar son ve ne kadar sık kullanıldığı: silinmemiş her kaydı, yaşının yarılanma süresine
+ * göre azalan bir ağırlıkla sayar. Dün bir kez yenen (0,9) üç hafta önce üç kez yenenden (0,4) öne
+ * geçer; geçen hafta her gün yenen (yaklaşık 5) ikisinden de öndedir. Hiç kullanılmamış yiyecek 0'dır.
+ */
+function usageScores(db: Reader, today: string): Map<number, number> {
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - USE_WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const scores = new Map<number, number>();
+  const rows = db
+    .select({ food_id: entries.food_id, day: entries.day, uses: count() })
+    .from(entries)
+    .where(and(isNotNull(entries.food_id), isNull(entries.deleted_at), gte(entries.day, from)))
+    .groupBy(entries.food_id, entries.day)
+    .all();
+  for (const { food_id, day, uses } of rows) {
+    if (food_id === null) continue;
+    const age = Math.max(0, daysBetween(day, today));
+    scores.set(food_id, (scores.get(food_id) ?? 0) + uses * 0.5 ** (age / USE_HALF_LIFE_DAYS));
+  }
+  return scores;
+}
+
 /**
  * Yazım farkını hoş görür ama tahmin yürütmez: aranan bütün sözcükler adda, eş adlarda ya da markada
  * geçmiyorsa sonuç yoktur. Kişisel kütüphane birkaç yüz satır olduğu için eşleşme bellekte yapılır.
+ *
+ * Sıra: adı aranan metne tam eşit olan, sonra son ve sık kullanılan, sonra alfabetik. Metin yoksa
+ * ilk sırada her gün yenenler durur; ekleme penceresi bu sırayla açılır.
  */
 export function searchFoods(
   db: Reader,
   input: z.input<typeof searchFoodsInput> = {},
+  now = new Date(),
 ): { foods: Food[]; total: number } {
   const { query, limit, offset } = parseInput(searchFoodsInput, input);
   const wanted = query === undefined ? undefined : normalizeText(query);
@@ -166,12 +199,13 @@ export function searchFoods(
       const names = [name, ...aliases].map(normalizeText);
       return { id, name, names, text: [...names, normalizeText(brand ?? "")].join(" ") };
     })
-    .filter(({ text }) => wanted === undefined || matchesWords(wanted, text))
-    // Tam eşleşen ad önce gelir, kalanlar alfabetik.
-    .sort((a, b) => {
-      const exact = wanted === undefined ? 0 : Number(b.names.includes(wanted)) - Number(a.names.includes(wanted));
-      return exact || a.name.localeCompare(b.name, "tr") || a.id - b.id;
-    });
+    .filter(({ text }) => wanted === undefined || matchesWords(wanted, text));
+  const scores = usageScores(db, dayOf(now, getProfile(db)));
+  const score = (id: number) => scores.get(id) ?? 0;
+  matches.sort((a, b) => {
+    const exact = wanted === undefined ? 0 : Number(b.names.includes(wanted)) - Number(a.names.includes(wanted));
+    return exact || score(b.id) - score(a.id) || a.name.localeCompare(b.name, "tr") || a.id - b.id;
+  });
   const page = matches.slice(offset, offset + limit).map(({ id }) => id);
   return { foods: readFoods(db, page), total: matches.length };
 }

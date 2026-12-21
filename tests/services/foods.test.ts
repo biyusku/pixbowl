@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { openDatabase } from "../../src/server/db/client.ts";
-import { createEntries } from "../../src/server/services/entries.ts";
+import { createEntries, deleteEntry } from "../../src/server/services/entries.ts";
 import { createFood, readFoods, searchFoods, updateFood } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { errorOf, libraryEntry, PUMPKIN_SEEDS, problemsOf } from "./helpers.ts";
@@ -240,5 +240,50 @@ describe("yiyecek arama", () => {
     const page = searchFoods(db, { limit: 2, offset: 1 });
     expect(page.total).toBe(3);
     expect(page.foods.map((food) => food.name)).toEqual(["Çilek", "Elma"]);
+  });
+});
+
+describe("son ve sık kullanılanlar başta", () => {
+  /** Her yiyecekten verilen günlerde birer kayıt; bugün 2026-12-19. */
+  const library = (uses: Record<string, string[]>, extra: string[] = []) => {
+    const { db } = openDatabase(":memory:");
+    for (const name of [...Object.keys(uses), ...extra]) {
+      createFood(db, claude, { name, source: "label", nutrients_per_100g: { energy: 100 } });
+    }
+    const ids = new Map(searchFoods(db).foods.map((food) => [food.name, food.id]));
+    const list = Object.entries(uses).flatMap(([name, days]) =>
+      days.map((eaten_at) => ({ eaten_at, meal: "lunch", food_id: ids.get(name), grams: 100, source: "label", confidence: "high" })),
+    );
+    if (list.length > 0) createEntries(db, claude, { entries: list as never });
+    return db;
+  };
+  const names = (db: Parameters<typeof searchFoods>[0], query?: string) =>
+    searchFoods(db, query === undefined ? {} : { query }).foods.map((food) => food.name);
+
+  test("arama metni boşken en sık ve en son kullanılan başta, hiç kullanılmamışlar da listede", () => {
+    const db = library(
+      {
+        // Üç hafta önce üç kez: 3 × 0,5^3 ≈ 0,4
+        Armut: ["2026-11-28", "2026-11-28", "2026-11-28"],
+        // Dün bir kez: 0,5^(1/7) ≈ 0,9
+        Elma: ["2026-12-18"],
+        // Geçen hafta her gün: ≈ 4,6
+        Yulaf: ["2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19"],
+      },
+      ["Ayva", "Çilek"],
+    );
+    expect(names(db)).toEqual(["Yulaf", "Elma", "Armut", "Ayva", "Çilek"]);
+  });
+
+  test("silinen kayıt sayılmaz", () => {
+    const db = library({ Elma: ["2026-12-18"], Armut: ["2026-12-17"] });
+    expect(names(db)).toEqual(["Elma", "Armut"]);
+    deleteEntry(db, claude, { id: 1 });
+    expect(names(db)).toEqual(["Armut", "Elma"]);
+  });
+
+  test("arama metni varken de kullanım sırası geçerlidir; tam eşleşen ad yine önce gelir", () => {
+    const db = library({ "Süzme yoğurt": ["2026-12-19"], "Meyveli yoğurt": ["2026-12-10"] }, ["Yoğurt", "Ayran yoğurdu"]);
+    expect(names(db, "yoğurt")).toEqual(["Yoğurt", "Süzme yoğurt", "Meyveli yoğurt", "Ayran yoğurdu"]);
   });
 });
