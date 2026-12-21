@@ -45,16 +45,15 @@ export const TrashIcon = () => (
 /** Gezinme: Bugün sayfası, buharı tüten kâse. */
 export const TodayIcon = ({ className }: { className?: string }) => (
   <Solid className={className}>
-    <path d="M3 15.5h26c-.6 6.4-6 11-13 11s-12.4-4.6-13-11Z" />
-    <path d="M12 3.5c-2 1.8 2 3.6 0 5.5M17 3.5c-2 1.8 2 3.6 0 5.5" className="fill-none stroke-current stroke-[2.2] [stroke-linecap:round]" />
+    <path d="M3 15h26a13 13 0 0 1-9 12.4V29h-8v-1.6A13 13 0 0 1 3 15Zm8.5-11.5c2 2 2 3.5 0 5.5s-2 3.5 0 4h3c-2-1.5-2-2.5 0-4.5s2-3.5 0-5h-3Zm7 0c2 2 2 3.5 0 5.5s-2 3.5 0 4h3c-2-1.5-2-2.5 0-4.5s2-3.5 0-5h-3Z" />
   </Solid>
 );
 
 /** Gezinme: Hesap, omuzlarıyla bir kişi. */
 export const AccountIcon = ({ className }: { className?: string }) => (
   <Solid className={className}>
-    <circle cx="16" cy="10.5" r="5.5" />
-    <path d="M5 28.5c.5-6.4 5-10.5 11-10.5s10.5 4.1 11 10.5Z" />
+    <circle cx="16" cy="10.5" r="6.5" />
+    <path d="M4 28c0-6 5-9.5 12-9.5S28 22 28 28Z" />
   </Solid>
 );
 

@@ -89,22 +89,23 @@ try {
   await shot("02-bugun-koyu", { dark: true });
   await shot("03-bugun-360", { narrow: true });
   await shot("04-bugun-360-koyu", { narrow: true, dark: true });
+  await shot("05-bugun-tamami", { whole: true });
   await page.getByRole("button", { name: /^Tüm besinler/ }).click();
-  await shot("05-bugun-tamami-acik", { whole: true });
-  await shot("06-bugun-tamami-koyu", { whole: true, dark: true });
+  await shot("06-bugun-tum-besinler", { whole: true });
+  await shot("07-bugun-tum-besinler-koyu", { whole: true, dark: true });
 
   await open("/?gun=2026-12-20");
-  await shot("07-bos-gun");
+  await shot("08-bos-gun");
   await open("/?gun=2026-12-05");
-  await shot("08-hedefsiz-gun");
+  await shot("09-hedefsiz-gun");
   await open("/?gun=2026-12-17");
-  await shot("09-kalori-hedefin-altinda");
+  await shot("10-kalori-hedefin-altinda");
   await open("/?gun=2026-12-16");
-  await shot("10-kalori-araliginda");
+  await shot("11-kalori-araliginda");
   await open("/?gun=2026-12-15");
-  await shot("11-kalori-hedefin-ustunde");
+  await shot("12-kalori-hedefin-ustunde");
   await open("/?gun=2026-12-18");
-  await shot("12-verisi-eksik-gun", { whole: true });
+  await shot("13-verisi-eksik-gun", { whole: true });
 
   // Yükleniyor: sunucu yanıtları bekletilir. Açılamadı: sunucuya ulaşılamaz.
   await page.route("**/api/**", async (route) => {
@@ -113,30 +114,30 @@ try {
   });
   await page.goto(site.appUrl, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(600);
-  await shot("13-yukleniyor");
+  await shot("14-yukleniyor");
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.route("**/api/**", (route) => route.abort());
   await page.goto(site.appUrl);
   await page.getByRole("heading", { name: "Gün açılamadı" }).waitFor();
-  await shot("14-acilamadi");
+  await shot("15-acilamadi");
   await page.unrouteAll();
 
   // Ekleme, üç dokunuş: yiyecek, miktar, kaydet.
   await open("/");
   await addButton().click();
   await inDialog(/Muz/).waitFor();
-  await shot("15-ekle-1-liste");
+  await shot("16-ekle-1-liste");
   await page.keyboard.type("çekird");
   await inDialog(/Muz/).waitFor({ state: "detached" });
-  await shot("16-ekle-2-ara");
+  await shot("17-ekle-2-ara");
   await inDialog(/Kabak çekirdeği/).click();
   await dialog().getByLabel("Kabuğuyla tarttım").check();
-  await shot("17-ekle-3-miktar");
-  await shot("18-ekle-3-miktar-koyu", { dark: true });
-  await shot("19-ekle-3-miktar-360", { narrow: true });
+  await shot("18-ekle-3-miktar");
+  await shot("19-ekle-3-miktar-koyu", { dark: true });
+  await shot("20-ekle-3-miktar-360", { narrow: true });
   await inDialog("Kaydet").click();
   await page.getByText("Eklendi: Kabak çekirdeği").waitFor();
-  await shot("20-ekle-4-eklendi");
+  await shot("21-ekle-4-eklendi");
 
   // Serbest kayıt: aranan ad ad kutusuna taşınır.
   await addButton().click();
@@ -144,44 +145,44 @@ try {
   await dialog().getByText("Serbest kayıt", { exact: true }).click();
   await dialog().getByLabel("Kalori", { exact: true }).fill("350");
   await dialog().getByLabel("Protein", { exact: true }).fill("9,5");
-  await shot("21-serbest-kayit");
+  await shot("22-serbest-kayit");
   // Sunucunun reddettiği form: iletiler insan içindir.
   await dialog().getByLabel("Ad", { exact: true }).fill("");
   await dialog().getByLabel("Kalori", { exact: true }).fill("-5");
   await inDialog("Kaydet").click();
   await dialog().getByText("Boş bırakılamaz.", { exact: true }).waitFor();
   await dialog().evaluate((element) => element.scrollTo(0, 0));
-  await shot("22-hatali-form");
+  await shot("23-hatali-form");
   // "1.250" sunucuya gitmeden sorulur.
   await dialog().getByLabel("Ad", { exact: true }).fill("Ev yapımı börek");
   await dialog().getByLabel("Kalori", { exact: true }).fill("1.250");
   await inDialog("Kaydet").click();
   await dialog().getByText(/iki türlü okunabilir/).waitFor();
   await dialog().getByLabel("Kalori", { exact: true }).scrollIntoViewIfNeeded();
-  await shot("23-hatali-form-1250");
+  await shot("24-hatali-form-1250");
   await inDialog("Kapat").click();
 
   // Düzeltme ve silme.
   await page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name: "Kabak çekirdeği" }).first().getByRole("button").click();
   await dialog().waitFor();
-  await shot("24-duzeltme");
-  await shot("25-duzeltme-koyu", { dark: true });
+  await shot("25-duzeltme");
+  await shot("26-duzeltme-koyu", { dark: true });
   await dialog().evaluate((element) => element.scrollTo(0, element.scrollHeight));
-  await shot("26-duzeltme-alti");
+  await shot("27-duzeltme-alti");
   await inDialog("Kaydı sil").click();
   await page.getByText("Silindi: Kabak çekirdeği").waitFor();
-  await shot("27-silindi-geri-al");
+  await shot("28-silindi-geri-al");
 
   await open("/hesap");
-  await shot("28-hesap");
-  await shot("29-hesap-koyu", { dark: true });
+  await shot("29-hesap");
+  await shot("30-hesap-koyu", { dark: true });
   await page.getByRole("button", { name: "Çıkış yap" }).click();
   await page.getByRole("button", { name: "Passkey ile giriş yap" }).waitFor();
-  await shot("30-giris");
+  await shot("31-giris");
   await open("/kurulum");
-  await shot("31-kurulum");
+  await shot("32-kurulum");
   await open("/hata?error=access_denied");
-  await shot("32-hata");
+  await shot("33-hata");
 
   claude.close();
   if (site.pageErrors.length > 0) throw new Error(site.pageErrors.join("\n"));

@@ -18,13 +18,20 @@ import { useSubmit } from "../use-submit.ts";
 import { MealChoice } from "./meal-choice.tsx";
 import { NutrientFields, nutrientFields } from "./nutrient-fields.tsx";
 import { confidenceOf, likelyMeal, timeFor } from "./defaults.ts";
-import type { Written } from "./use-day.ts";
+import type { Day, Written } from "./use-day.ts";
 
 type Props = {
   /** Kaydın yazılacağı gün: sayfada görünen. */
   date: string;
   meta: Meta;
   onAdded: (written: Written & { warnings: Warning[] }) => void;
+};
+
+type AddDialogProps = Pick<Props, "onAdded"> & {
+  /** Gün yüklenmeden de açılır; yüklenince içi dolar. */
+  day: Pick<Day, "date" | "meta"> | undefined;
+  error: ApiError | undefined;
+  onRetry: () => void;
   onClose: () => void;
 };
 
@@ -32,11 +39,34 @@ type Props = {
  * Kayıt ekleme penceresi. En üstte kip seçimi (kütüphaneden ya da serbest kayıt); kütüphanede ara, yiyeceği seç,
  * miktarı yaz, kaydet: açıldıktan sonra üç dokunuş. Aranan ad serbest kayda geçerken ad kutusuna taşınır.
  */
-export function AddDialog(props: Props) {
+export function AddDialog({ day, error, onRetry, onClose, onAdded }: AddDialogProps) {
+  return (
+    <Dialog title="Kayıt ekle" onClose={onClose}>
+      {day ? (
+        <AddForm date={day.date} meta={day.meta} onAdded={onAdded} />
+      ) : error ? (
+        <div role="alert" className="flex flex-col items-start gap-4 px-1 pb-2">
+          <p>
+            Gün açılamadı. <ErrorMessage error={error} reading />
+          </p>
+          <Button secondary className="" onClick={onRetry}>
+            Yeniden dene
+          </Button>
+        </div>
+      ) : (
+        <p role="status" className="px-1 pb-2 text-muted">
+          Yükleniyor…
+        </p>
+      )}
+    </Dialog>
+  );
+}
+
+function AddForm(props: Props) {
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<Food | "free">();
   return (
-    <Dialog title="Kayıt ekle" onClose={props.onClose}>
+    <>
       <Segmented
         label="Nereden eklenecek?"
         hideLabel
@@ -51,7 +81,7 @@ export function AddDialog(props: Props) {
       ) : (
         <Library meta={props.meta} query={query} onQuery={setQuery} onPick={setChosen} />
       )}
-    </Dialog>
+    </>
   );
 }
 
@@ -210,7 +240,7 @@ function Picked({ food, meta, onBack }: { food: Food; meta: Meta; onBack: () => 
     <div className={`${cardClass} flex items-start justify-between gap-3 px-[18px] py-4`}>
       <div className="min-w-0">
         <p className="text-lg font-bold break-words">{food.name}</p>
-        {shown.length > 0 && <p className="mt-0.5 text-muted">100 g: {shown.join(", ")}</p>}
+        {shown.length > 0 && <p className="mt-0.5 text-muted">100 g’da {shown.join(", ")}</p>}
       </div>
       <button type="button" onClick={onBack} className={`-my-1 min-h-12 shrink-0 ${linkClass}`}>
         Değiştir

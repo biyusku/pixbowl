@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { type Entry, restoreEntry } from "../api.ts";
+import { type ApiError, type Entry, restoreEntry } from "../api.ts";
 import { ErrorMessage } from "../form.tsx";
 import { addDays, formatDay } from "../format.ts";
 import { leadOf } from "../labels.ts";
@@ -26,62 +26,32 @@ function DayPage({ wanted }: { wanted: string | null }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Entry>();
   const [notice, setNotice] = useState<NoticeContent & { id: string }>();
-  const retry = (
-    <Button secondary className="" onClick={reload}>
-      Yeniden dene
-    </Button>
-  );
-
-  if (!day) {
-    return (
-      <Shell>
-        {error ? (
-          <div role="alert" className="flex flex-col gap-2.5">
-            <PageHeader title="Gün açılamadı" />
-            <div className={`${cardClass} flex flex-col items-start gap-4 px-[18px] py-5`}>
-              <p>
-                {wanted !== null && `Adresteki gün: ${wanted}. `}
-                <ErrorMessage error={error} reading />
-              </p>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-                {retry}
-                {wanted !== null && (
-                  <Link href="/" className={linkClass}>
-                    Bugüne dön
-                  </Link>
-                )}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <Loading />
-        )}
-      </Shell>
-    );
-  }
-
-  const { date, summary, entries, meta } = day;
-  const lead = leadOf(summary.nutrients);
 
   /** Sonucu sayfaya işler ve ne olduğunu söyler. Kayıt başka güne yazıldıysa listede görünmez, nerede olduğu yazılır. */
   function show(written: Written, text: string, { warnings, undo }: Pick<NoticeContent, "warnings" | "undo"> = {}) {
     apply(written);
-    const elsewhere = written.entries.find((entry) => entry.deleted_at === null && entry.day !== date);
+    const elsewhere = written.entries.find((entry) => entry.deleted_at === null && entry.day !== day?.date);
     // Her bildirim kendi bileşenidir: "geri al"ın istek kimliği bir öncekinden kalmasın.
     setNotice({ id: crypto.randomUUID(), text, warnings, undo, movedTo: elsewhere?.day });
     // Bugün sayfası açıkken gün değişmiş olabilir.
     if (elsewhere && wanted === null) void reload();
   }
 
+  // Adresteki gün geçersizse eklenecek gün yoktur; Ekle bugünün penceresini açar. Bağlantı hatasında gün bellidir.
+  const isInvalidDay = !day && error?.status === 400;
+
   return (
     <Shell
-      action={{ label: "Ekle", onClick: () => setAdding(true) }}
-      notice={notice && <Notice key={notice.id} {...notice} today={meta.today} nutrients={meta.nutrients} onClose={() => setNotice(undefined)} />}
+      onAdd={isInvalidDay ? undefined : () => setAdding(true)}
+      notice={
+        notice && day && <Notice key={notice.id} {...notice} today={day.meta.today} nutrients={day.meta.nutrients} onClose={() => setNotice(undefined)} />
+      }
     >
       {adding && (
         <AddDialog
-          date={date}
-          meta={meta}
+          day={day}
+          error={error}
+          onRetry={reload}
           onClose={() => setAdding(false)}
           onAdded={(written) => {
             setAdding(false);
@@ -89,10 +59,10 @@ function DayPage({ wanted }: { wanted: string | null }) {
           }}
         />
       )}
-      {editing && (
+      {editing && day && (
         <EditDialog
           entry={editing}
-          meta={meta}
+          meta={day.meta}
           onClose={() => setEditing(undefined)}
           onChanged={({ entry, warnings, day_summaries }) => {
             setEditing(undefined);
@@ -109,6 +79,30 @@ function DayPage({ wanted }: { wanted: string | null }) {
           }}
         />
       )}
+      {day ? (
+        <DayContent day={day} error={error} onRetry={reload} onAdd={() => setAdding(true)} onOpen={setEditing} />
+      ) : error ? (
+        <Failed wanted={wanted} error={error} onRetry={reload} />
+      ) : (
+        <Loading />
+      )}
+    </Shell>
+  );
+}
+
+const Retry = ({ onRetry }: { onRetry: () => void }) => (
+  <Button secondary className="" onClick={onRetry}>
+    Yeniden dene
+  </Button>
+);
+
+type DayContentProps = { day: Day; error: ApiError | undefined; onRetry: () => void; onAdd: () => void; onOpen: (entry: Entry) => void };
+
+function DayContent({ day, error, onRetry, onAdd, onOpen }: DayContentProps) {
+  const { summary, entries, meta } = day;
+  const lead = leadOf(summary.nutrients);
+  return (
+    <>
       <DayHeader day={day} />
       <div className="mt-2.5 flex flex-col gap-7">
         {error && (
@@ -116,20 +110,43 @@ function DayPage({ wanted }: { wanted: string | null }) {
             <p className="min-w-0 flex-1 basis-56">
               Tazelenemedi, görünen veri eski olabilir. <ErrorMessage error={error} nutrients={meta.nutrients} reading />
             </p>
-            {retry}
+            <Retry onRetry={onRetry} />
           </div>
         )}
         {summary.entry_count === 0 ? (
-          <EmptyScene onAdd={() => setAdding(true)} />
+          <EmptyScene onAdd={onAdd} />
         ) : (
           <>
             <Scene summary={summary} />
             <Nutrients summary={summary} />
-            {lead && <EntryList entries={entries} summary={summary} lead={lead} onOpen={setEditing} />}
+            {lead && <EntryList entries={entries} summary={summary} lead={lead} onOpen={onOpen} />}
           </>
         )}
       </div>
-    </Shell>
+    </>
+  );
+}
+
+/** Gün hiç açılamadı: adreste yazan gün geçersiz ya da sunucuya ulaşılamıyor. */
+function Failed({ wanted, error, onRetry }: { wanted: string | null; error: ApiError; onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col gap-2.5">
+      <PageHeader title="Gün açılamadı" />
+      <div className={`${cardClass} flex flex-col items-start gap-4 px-[18px] py-5`}>
+        <p>
+          {wanted !== null && `Adresteki gün: ${wanted}. `}
+          <ErrorMessage error={error} reading />
+        </p>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Retry onRetry={onRetry} />
+          {wanted !== null && (
+            <Link href="/" className={linkClass}>
+              Bugüne dön
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 

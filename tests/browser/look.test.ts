@@ -241,17 +241,18 @@ test("başlık 360 px'te en uzun gün adıyla da taşmaz; gün düğmeleri adın
   await page.setViewportSize({ width: 1280, height: 720 });
 });
 
-test("gezinme beş simgeye kadar 360 px'te bozulmadan büyür", async () => {
+test("gezinme beş yere kadar 360 px'te bozulmadan büyür", async () => {
   await page.setViewportSize({ width: 360, height: 780 });
   await open("/");
   const nav = page.getByRole("navigation", { name: "Sayfalar" });
   expect(await nav.getByRole("link").count()).toBe(2);
   expect(await nav.getByRole("link", { name: "Bugün" }).getAttribute("aria-current")).toBe("page");
-  // 4c ve 4d'de gelecek üç sayfanın yerine var olan simgenin kopyaları konur.
+  // Hafta ve Hedefler gelene kadar yerlerine var olan simgenin kopyaları konur; ortadaki Ekle yerinde kalır.
   const fits = await nav.evaluate((element) => {
     const row = element.querySelector("a")!.parentElement!;
-    for (let copy = 0; copy < 3; copy++) row.append(row.querySelector("a")!.cloneNode(true));
-    const links = [...row.querySelectorAll("a")].map((link) => link.getBoundingClientRect());
+    const add = row.querySelector("button")!;
+    for (const place of ["before", "after"] as const) add[place](row.querySelector("a")!.cloneNode(true));
+    const links = [...row.children].map((link) => link.getBoundingClientRect());
     return {
       count: links.length,
       small: links.filter(({ width, height }) => width < 48 || height < 48).length,

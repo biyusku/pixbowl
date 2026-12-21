@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { addSampleDay } from "../../scripts/sample-data.ts";
+import { getSummary } from "../../src/server/services/summary.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
 import { asClaude } from "./sample.ts";
 import { openSite, type Site } from "./site.ts";
@@ -97,9 +98,19 @@ test("360 px'te Bugün sayfası, pencereler ve bildirim yatay kaymaz", async () 
   await page.keyboard.press("Escape");
   await dialog().waitFor({ state: "detached" });
 
-  for (const day of ["2026-12-25", "2026-12-18"]) {
+  // Dolu olmayan haller: kaydı olmayan gün, dikkat isteyen besini olmayan gün, hiç hedefi olmayan gün.
+  const nutrients = getSummary(claude.db, { date: "2026-12-16" }).nutrients;
+  const enough = Object.fromEntries(nutrients.flatMap(({ key, target }) => (target ? [[key, target.type === "max" ? target.amount / 2 : target.amount]] : [])));
+  const plain = { meal: "lunch", name: "Deneme", source: "label", confidence: "high" };
+  claude.addEntries({ ...plain, eaten_at: "2026-12-16", nutrients: enough } as never, { ...plain, eaten_at: "2025-12-01", nutrients: { energy: 12345 } } as never);
+  for (const [day, text] of [
+    ["2026-12-25", "Bu günde kayıt yok."],
+    ["2026-12-18", "Bu günde kayıt yok."],
+    ["2026-12-16", "Kalori ve makrolar dışında eksik ya da aşılan besin yok."],
+    ["2025-12-01", "12.345"],
+  ] as const) {
     await page.goto(`${site.appUrl}/?gun=${day}`);
-    await page.locator("main h1").waitFor();
+    await page.locator("main").getByText(text, { exact: false }).first().waitFor();
     expect(await overflow(), day).toBeNull();
   }
 });

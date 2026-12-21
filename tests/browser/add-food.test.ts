@@ -54,7 +54,7 @@ test("kütüphaneden ekleme, açıldıktan sonra en çok üç dokunuştur", asyn
   await tap("button", /Yoğurt/);
   await page.keyboard.type("150");
   // Seçilen yiyecek kütüphanedeki 100 gramıyla görünür; site çarpmaz, 150 g'ın kalorisini önceden yazmaz.
-  expect(await dialog().textContent()).toMatch(/Yoğurt\s*100 g: 60 kcal/);
+  expect(await dialog().textContent()).toMatch(/Yoğurt\s*100 g’da 60 kcal/);
   expect(await dialog().textContent()).not.toContain("90 kcal");
   await tap("radio", "Akşam");
   await tap("button", "Kaydet");

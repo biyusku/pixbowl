@@ -1,29 +1,29 @@
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import type { PagePath } from "../server/http/pages.ts";
 import { authClient } from "./auth-client.ts";
 import { AccountIcon, PlusIcon, TodayIcon } from "./icons.tsx";
-import { Link, useAddress } from "./router.tsx";
+import { Link, navigate, takeState, useAddress } from "./router.tsx";
 
-/**
- * Alt gezinme: yalnızca simge. Yeni sayfa buraya ve main.tsx'e eklenir; var olmayan sayfaya bağlantı
- * konmaz. Her simge 64 px'lik bir yuva tutar: beş simge 360 px'te de sığar.
- */
-const TABS: { href: PagePath; label: string; icon: (props: { className?: string }) => ReactNode }[] = [
-  { href: "/", label: "Bugün", icon: TodayIcon },
-  { href: "/hesap", label: "Hesap", icon: AccountIcon },
-];
+type Tab = { href: PagePath; label: string; icon: (props: { className?: string }) => ReactNode };
+
+/** Alt gezinme: yalnızca simge, ortada Ekle. Yeni sayfa buraya ve main.tsx'e eklenir; var olmayan sayfaya bağlantı konmaz. */
+const BEFORE_ADD: Tab[] = [{ href: "/", label: "Bugün", icon: TodayIcon }];
+const AFTER_ADD: Tab[] = [{ href: "/hesap", label: "Hesap", icon: AccountIcon }];
+
+/** Başka sayfadan Ekle'ye basılınca Bugün'e taşınan istek. Adreste değil geçmiş kaydındadır ve okununca silinir. */
+const ADD = "ekle";
 
 type Props = {
   children: ReactNode;
-  /** Sayfanın ana işi: sağ altta, gezinmenin üstünde yüzen turuncu daire. Adı ekran okuyucuya söylenir. */
-  action?: { label: string; onClick: () => void };
+  /** Ekle'ye basılınca ne olacağı. Verilmezse Bugün sayfası bugünün ekleme penceresiyle açılır. */
+  onAdd?: () => void;
   /** Son işlemin sonucu; gezinmenin hemen üstünde. */
   notice?: ReactNode;
 };
 
 /** Oturum isteyen bütün sayfaların çerçevesi. Masaüstünde de ortalanmış dar bir sütundur. */
-export function Shell({ children, action, notice }: Props) {
-  const { pathname } = useAddress();
+export function Shell({ children, onAdd = openAddToday, notice }: Props) {
+  const add = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     // Yanıt gelmediyse (bağlantı yok) oturumun kapandığı söylenemez; yalnızca açık yanıtta yönlendirilir.
@@ -36,41 +36,56 @@ export function Shell({ children, action, notice }: Props) {
       .catch(() => {});
   }, []);
 
+  // Başka sayfadan gelen istek düğmeye burada basılmış gibi işler: pencere kapanınca odak yine Ekle'ye döner.
+  useEffect(() => {
+    if (!takeState(ADD)) return;
+    add.current?.focus();
+    add.current?.click();
+  }, []);
+
   return (
     <div className="flex min-h-dvh flex-col">
-      <main className="mx-auto w-full max-w-md grow px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-24">{children}</main>
+      <main className="mx-auto w-full max-w-md grow px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-8">{children}</main>
       <div className="pointer-events-none sticky bottom-0 z-10 flex flex-col">
-        {action && (
-          <div className="mx-auto flex w-full max-w-md justify-end px-4 pb-3.5">
+        {notice && <div className="pointer-events-auto mx-auto w-full max-w-md">{notice}</div>}
+        <nav aria-label="Sayfalar" className="pointer-events-auto border-t-[1.5px] border-line bg-paper">
+          <div className="mx-auto grid max-w-md auto-cols-fr grid-flow-col items-center px-3 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            {BEFORE_ADD.map((tab) => (
+              <TabLink key={tab.href} {...tab} />
+            ))}
             <button
+              ref={add}
               type="button"
-              aria-label={action.label}
-              onClick={action.onClick}
-              className="pointer-events-auto grid size-14 place-items-center rounded-full bg-ember text-on-ember shadow-warm"
+              aria-label="Ekle"
+              onClick={onAdd}
+              className="grid size-13 place-items-center justify-self-center rounded-full bg-ember text-on-ember"
             >
               <PlusIcon />
             </button>
-          </div>
-        )}
-        {notice && <div className="pointer-events-auto mx-auto w-full max-w-md">{notice}</div>}
-        <nav aria-label="Sayfalar" className="pointer-events-auto border-t-[1.5px] border-line bg-paper">
-          <div className="mx-auto flex max-w-md justify-around px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            {TABS.map(({ href, label, icon: Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                aria-label={label}
-                aria-current={pathname === href ? "page" : undefined}
-                className="group relative grid h-14 w-16 place-items-center rounded-control text-rest aria-[current=page]:text-ink"
-              >
-                <Icon className="size-[30px]" />
-                {/* Etkin sayfa yalnızca renkle söylenmez: simgenin altında küçük bir çizgi. */}
-                <span aria-hidden className="absolute bottom-1 hidden h-1 w-5 rounded-full bg-ink group-aria-[current=page]:block" />
-              </Link>
+            {AFTER_ADD.map((tab) => (
+              <TabLink key={tab.href} {...tab} />
             ))}
           </div>
         </nav>
       </div>
     </div>
+  );
+}
+
+function openAddToday() {
+  navigate("/", ADD);
+}
+
+function TabLink({ href, label, icon: Icon }: Tab) {
+  const { pathname } = useAddress();
+  return (
+    <Link
+      href={href}
+      aria-label={label}
+      aria-current={pathname === href ? "page" : undefined}
+      className="grid h-13 place-items-center rounded-control text-rest aria-[current=page]:text-ink"
+    >
+      <Icon className="size-[27px]" />
+    </Link>
   );
 }
