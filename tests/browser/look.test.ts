@@ -155,7 +155,8 @@ test("öğün kutucukları 360 px'te de 48 px'ten küçük değildir; yalnızca 
 test("pencere açılınca odak içine girer, kapanınca açan düğmeye döner", async () => {
   await open("/");
   const inDialog = () => page.evaluate<boolean>("document.activeElement?.closest('dialog') !== null");
-  const focused = () => page.evaluate<string>("document.activeElement?.innerText ?? ''");
+  const focused = () =>
+    page.evaluate<string>("document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.innerText ?? ''");
 
   await page.getByRole("button", { name: "Ekle", exact: true }).click();
   await page.getByRole("dialog").waitFor();
@@ -175,4 +176,50 @@ test("pencere açılınca odak içine girer, kapanınca açan düğmeye döner",
   await page.getByRole("dialog").getByRole("button", { name: "Kapat" }).click();
   await page.getByRole("dialog").waitFor({ state: "detached" });
   expect(await focused()).toContain("Soslu makarna");
+});
+
+test("gezinme beş simgeye kadar 360 px'te bozulmadan büyür", async () => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await open("/");
+  const nav = page.getByRole("navigation", { name: "Sayfalar" });
+  expect(await nav.getByRole("link").count()).toBe(2);
+  expect(await nav.getByRole("link", { name: "Bugün" }).getAttribute("aria-current")).toBe("page");
+  // 4c ve 4d'de gelecek üç sayfanın yerine var olan simgenin kopyaları konur.
+  const fits = await nav.evaluate((element) => {
+    const row = element.querySelector("a")!.parentElement!;
+    for (let copy = 0; copy < 3; copy++) row.append(row.querySelector("a")!.cloneNode(true));
+    const links = [...row.querySelectorAll("a")].map((link) => link.getBoundingClientRect());
+    return {
+      count: links.length,
+      small: links.filter(({ width, height }) => width < 48 || height < 48).length,
+      overlapping: links.slice(1).filter((link, index) => link.left < links[index]!.right).length,
+      overflow: element.ownerDocument.documentElement.scrollWidth > element.ownerDocument.documentElement.clientWidth || row.scrollWidth > row.clientWidth,
+    };
+  });
+  expect(fits).toEqual({ count: 5, small: 0, overlapping: 0, overflow: false });
+  await page.setViewportSize({ width: 390, height: 844 });
+});
+
+test("hiçbir sayfa başka bir kökene istek atmaz; yazı tipleri sitenin kendisinden gelir", async () => {
+  const urls: string[] = [];
+  const listen = (request: { url: () => string }) => urls.push(request.url());
+  page.on("request", listen);
+  await open("/");
+  await page.evaluate("document.fonts.ready");
+  await page.getByRole("button", { name: "Ekle", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Muz/ }).click();
+  await page.keyboard.press("Escape");
+  await open("/hesap");
+  for (const path of ["/giris", "/kurulum", "/hata"]) {
+    await page.goto(`${site.appUrl}${path}`);
+    await page.locator("h1").first().waitFor();
+    await page.evaluate("document.fonts.ready");
+  }
+  page.off("request", listen);
+
+  const origin = new URL(site.appUrl).origin;
+  expect(urls.filter((url) => !url.startsWith("data:") && new URL(url).origin !== origin)).toEqual([]);
+  const fonts = urls.filter((url) => url.endsWith(".woff2")).map((url) => new URL(url).pathname);
+  expect(fonts.some((path) => path.includes("archivo"))).toBe(true);
+  expect(fonts.some((path) => path.includes("jetbrains-mono"))).toBe(true);
 });

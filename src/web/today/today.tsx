@@ -72,11 +72,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
 
   return (
     <Shell
-      action={
-        <Button className="px-6" onClick={() => setAdding(true)}>
-          Ekle
-        </Button>
-      }
+      action={{ label: "Ekle", onClick: () => setAdding(true) }}
       notice={notice && <Notice key={notice.id} {...notice} today={meta.today} nutrients={meta.nutrients} onClose={() => setNotice(undefined)} />}
     >
       {adding && (
