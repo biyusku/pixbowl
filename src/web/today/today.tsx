@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { type Entry, restoreEntry } from "../api.ts";
+import { ErrorMessage } from "../form.tsx";
 import { addDays, formatDay, formatPercent } from "../format.ts";
 import { leadOf } from "../labels.ts";
 import { Link, useAddress } from "../router.tsx";
@@ -36,7 +37,10 @@ function DayPage({ wanted }: { wanted: string | null }) {
         {error ? (
           <div role="alert" className="flex flex-col items-start gap-4 pt-2">
             <h1 className={titleClass}>Gün açılamadı</h1>
-            <p>{error.message}</p>
+            <p>
+              {wanted !== null && `Adresteki gün: ${wanted}. `}
+              <ErrorMessage error={error} />
+            </p>
             <div className="flex items-center gap-4">
               {retry}
               {wanted !== null && (
@@ -73,7 +77,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
           Ekle
         </Button>
       }
-      notice={notice && <Notice key={notice.id} {...notice} today={meta.today} onClose={() => setNotice(undefined)} />}
+      notice={notice && <Notice key={notice.id} {...notice} today={meta.today} nutrients={meta.nutrients} onClose={() => setNotice(undefined)} />}
     >
       {adding && (
         <AddDialog
@@ -110,7 +114,9 @@ function DayPage({ wanted }: { wanted: string | null }) {
         <DayHeader day={day} />
         {error && (
           <div role="alert" className={`${cardClass} flex items-center justify-between gap-3 p-3`}>
-            <p>Tazelenemedi, görünen veri eski olabilir. {error.message}</p>
+            <p>
+              Tazelenemedi, görünen veri eski olabilir. <ErrorMessage error={error} nutrients={meta.nutrients} />
+            </p>
             {retry}
           </div>
         )}

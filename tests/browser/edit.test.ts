@@ -122,7 +122,7 @@ test("reddedilen düzeltme açık kalır; değişiklik yoksa istek gitmez", asyn
   await open("Kabak çekirdeği");
   await field("Gram").fill("");
   await dialog().getByRole("button", { name: "Kaydet" }).click();
-  await dialog().getByText("grams pozitif sayı olmalı").waitFor();
+  await dialog().getByText("Boş bırakılamaz.", { exact: true }).waitFor();
   expect(await field("Gram").getAttribute("aria-invalid")).toBe("true");
   await field("Gram").fill("100");
   const requests: string[] = [];
@@ -135,7 +135,7 @@ test("reddedilen düzeltme açık kalır; değişiklik yoksa istek gitmez", asyn
   claude.db.$client.prepare("update entries set deleted_at = '2026-12-19T12:00:00.000Z' where id = ?").run(seeds);
   await field("Gram").fill("60");
   await dialog().getByRole("button", { name: "Kaydet" }).click();
-  await dialog().getByRole("alert").getByText("önce geri getirilmeli").waitFor();
+  await dialog().getByRole("alert").getByText("Bu kayıt silinmiş; düzeltmek için önce geri getir.", { exact: true }).waitFor();
   expect(await field("Gram").inputValue()).toBe("60");
 });
 

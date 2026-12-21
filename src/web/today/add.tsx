@@ -5,6 +5,7 @@ import {
   amountText,
   Check,
   Dialog,
+  ErrorMessage,
   Field,
   GeneralProblems,
   parseAmount,
@@ -79,7 +80,11 @@ function Library({ meta, query, onQuery, onPick }: LibraryProps) {
       <div ref={input}>
         <Field label="Yiyecek ara" type="search" enterKeyHint="search" value={query} onChange={onQuery} />
       </div>
-      {error && <ErrorText>{error.message}</ErrorText>}
+      {error && (
+        <ErrorText>
+          <ErrorMessage error={error} />
+        </ErrorText>
+      )}
       {result && result.foods.length > 0 && (
         <ul className={`divide-y divide-line ${cardClass}`}>
           {result.foods.map((food) => {
@@ -129,7 +134,7 @@ function FoodForm({ food, date, meta, onAdded, onBack }: Props & { food: Food; o
   const [guessed, setGuessed] = useState(false);
   const [meal, setMeal] = useState<Entry["meal"]>(() => likelyMeal(meta));
   const { submit, busy, error } = useSubmit(async (entry: NewEntry, key) => onAdded(await addEntry(entry, key)));
-  const { at, general } = problemsOf(error, ["grams", "grams_basis", "meal"]);
+  const { at, general } = problemsOf(error, ["grams", "grams_basis", "meal"], meta.nutrients);
   const form = useRef<HTMLFormElement>(null);
 
   // Hazır gelen porsiyon seçili durur: doğruysa dokunmadan kaydedilir, değilse üstüne yazılır.
@@ -186,7 +191,7 @@ function FreeForm({ name: initialName, date, meta, onAdded, onBack }: Props & { 
   const [meal, setMeal] = useState<Entry["meal"]>(() => likelyMeal(meta));
   const [origin, setOrigin] = useState<keyof typeof ORIGINS>("guess");
   const { submit, busy, error } = useSubmit(async (entry: NewEntry, key) => onAdded(await addEntry(entry, key)));
-  const { at, general } = problemsOf(error, ["name", "quantity_text", "meal", ...nutrientFields(meta.nutrients)]);
+  const { at, general } = problemsOf(error, ["name", "quantity_text", "meal", ...nutrientFields(meta.nutrients)], meta.nutrients);
   const form = useRef<HTMLFormElement>(null);
 
   // Aranan ad buraya taşındıysa sıradaki kutu ilk değerdir.

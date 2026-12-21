@@ -116,17 +116,19 @@ test("sunucunun reddettiği form açık kalır; hata kutusunda, içerik yerinde"
   await openAdd();
   await tap("button", /Yoğurt/);
   const grams = page.getByLabel("Gram", { exact: true });
-  for (const [text, received] of [
-    ["", "yok"],
-    ["0", "0"],
-    ["1.250", '"1.250"'],
-    ["bir avuç", '"bir avuç"'],
+  // İleti yalnızca ne beklendiğini söyler; alanın koddaki adı ve gelen değer görünmez.
+  for (const [text, message] of [
+    ["", "Boş bırakılamaz; sıfırdan büyük bir sayı yaz."],
+    ["0", "Sıfırdan büyük bir sayı yaz."],
+    ["bir avuç", "Sıfırdan büyük bir sayı yaz."],
   ] as const) {
     await grams.fill(text);
     await tap("button", "Kaydet");
-    await dialog().getByText(`gelen: ${received}`).waitFor();
+    await dialog().getByText(message, { exact: true }).waitFor();
+    const note = page.locator(`[id="${await grams.getAttribute("aria-describedby")}"]`);
+    expect(await note.innerText()).toBe(message);
     expect(await grams.getAttribute("aria-invalid")).toBe("true");
-    expect(await page.locator(`[id="${await grams.getAttribute("aria-describedby")}"]`).innerText()).toContain("grams");
+    expect(await dialog().innerText()).not.toMatch(/grams|gelen|null/);
     expect(await grams.inputValue()).toBe(text);
   }
   expect(saved()).toEqual([]);
@@ -142,7 +144,7 @@ test("uyarı veren kayıt yazılır, uyarı kapatılana kadar görünür", async
   await page.keyboard.type("400");
   await tap("button", "Kaydet");
   await entry("Zeytinyağı").waitFor();
-  expect(await page.getByRole("status").innerText()).toContain("tek kayıtta 3000 kcal üstü, gelen: 3536");
+  expect(await page.getByRole("status").innerText()).toContain("Tek kayıtta 3.000 kcal'den fazla; miktarı denetle.");
   await page.getByRole("status").getByRole("button", { name: "Kapat" }).click();
   expect(await page.getByRole("status").count()).toBe(0);
   expect(saved()).toHaveLength(1);

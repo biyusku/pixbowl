@@ -34,8 +34,8 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
   const removal = useSubmit(async (_body: null, key) => onRemoved(await removeEntry(entry.id, key)));
   const fields = ["grams", "grams_basis", "meal", "eaten_at"];
   if (isFree) fields.push("name", "quantity_text", ...nutrientFields(meta.nutrients));
-  const { at, general } = problemsOf(error, fields);
-  const removalProblems = problemsOf(removal.error, []).general;
+  const { at, general } = problemsOf(error, fields, meta.nutrients);
+  const removalProblems = problemsOf(removal.error, [], meta.nutrients).general;
 
   function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();

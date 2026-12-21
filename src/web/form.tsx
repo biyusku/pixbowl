@@ -1,5 +1,6 @@
 import { type ComponentProps, type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import type { ApiError } from "./api.ts";
+import { generalProblemText, problemText } from "./messages.ts";
 import { CloseIcon } from "./icons.tsx";
 import { ErrorText, inputClass, labelClass, SquareButton } from "./ui.tsx";
 
@@ -56,12 +57,34 @@ export function parseAmount(text: string): number | undefined {
 /** Kutuya yazılacak sayı: ondalık virgüllü, basamak ayırıcısız; `parseAmount` aynı sayıyı geri okur. */
 export const amountText = (value: number | null | undefined) => (value == null ? "" : String(value).replace(".", ","));
 
-/** Hatanın kutulara dağılımı. `fields`'ta olmayan alanın iletisi formun başında görünür, kaybolmaz. */
-export function problemsOf(error: ApiError | undefined, fields: string[]) {
+type NutrientNames = Parameters<typeof generalProblemText>[1];
+
+/**
+ * Hatanın kutulara dağılımı. İletiler insan içindir (messages.ts). `fields`'ta olmayan alanın iletisi
+ * formun başında, alanın adıyla görünür, kaybolmaz.
+ */
+export function problemsOf(error: ApiError | undefined, fields: string[], nutrients: NutrientNames = []) {
   const problems = error?.problems ?? [];
-  const at = (field: string) => problems.find((problem) => problem.field === field)?.message;
-  const others = problems.filter(({ field }) => !fields.includes(field)).map(({ message }) => message);
+  const at = (field: string) => {
+    const found = problems.find((problem) => problem.field === field);
+    return found && problemText(found);
+  };
+  const others = problems.filter(({ field }) => !fields.includes(field)).map((problem) => generalProblemText(problem, nutrients));
   return { at, general: error && problems.length === 0 ? [failureText(error)] : others };
+}
+
+/** Formu olmayan yerde (gün açılamadı, arama, geri al) hatanın okunur hali. */
+export function ErrorMessage({ error, nutrients = [] }: { error: ApiError; nutrients?: NutrientNames }) {
+  const { general } = problemsOf(error, [], nutrients);
+  return (
+    <>
+      {general.map((text, index) => (
+        <span key={index} className="block">
+          {text}
+        </span>
+      ))}
+    </>
+  );
 }
 
 function failureText({ status, message }: ApiError): ReactNode {

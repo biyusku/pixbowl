@@ -77,20 +77,21 @@ test("etiketten girilen değer tahmin sayılmaz", async () => {
 test("reddedilen serbest kayıtta her hata kendi kutusunda, yazılanlar yerindedir", async () => {
   await openFree();
   await save();
-  await dialog().getByText("name 1 ile 200 karakter").waitFor();
+  await dialog().getByText("Boş bırakılamaz.", { exact: true }).waitFor();
   expect(await field("Ad").getAttribute("aria-invalid")).toBe("true");
 
   await field("Ad").fill("Börek");
   await save();
   // Besinlerin hepsi boşsa hatanın tek bir kutusu yoktur, formun başında görünür.
-  await dialog().getByRole("alert").getByText("en az bir besinin miktarını içermeli").waitFor();
+  await dialog().getByRole("alert").getByText("En az bir besinin değerini yaz", { exact: false }).waitFor();
 
   await field("Kalori").fill("üç yüz");
   await dialog().getByText("Öteki besinler").click();
   await field("Sodyum").fill("-5");
   await dialog().getByText("Öteki besinler").click();
   await save();
-  await dialog().getByText('gelen: "üç yüz"').waitFor();
+  await dialog().getByText("Sıfır ya da daha büyük bir sayı yaz; bilmiyorsan boş bırak.").first().waitFor();
+  expect(await dialog().innerText()).not.toMatch(/energy|sodium|gelen|null/);
   expect(await field("Sodyum").isVisible()).toBe(true);
   expect(await field("Sodyum").getAttribute("aria-invalid")).toBe("true");
   expect(await field("Protein").getAttribute("aria-invalid")).toBe("false");

@@ -1,0 +1,141 @@
+import { describe, expect, test } from "vitest";
+import { openDatabase } from "../../src/server/db/client.ts";
+import { createEntries, deleteEntry, restoreEntry, updateEntry } from "../../src/server/services/entries.ts";
+import type { Problem, Warning } from "../../src/server/services/errors.ts";
+import { createFood } from "../../src/server/services/foods.ts";
+import { listNutrients } from "../../src/server/services/nutrients.ts";
+import { generalProblemText, problemText, warningText } from "../../src/web/messages.ts";
+import { errorOf, freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
+
+// Sitenin formlarının servisten alabileceği her sorun, gerçekten servise yaptırılarak üretilir; site
+// iletisi bunlardan çevrilir. Servisin bir metni değişirse burası genel cümleye düştüğünü yakalar.
+
+const claude = { actor: "claude" as const };
+const manual = { actor: "manual" as const };
+const { db } = openDatabase(":memory:");
+createFood(db, claude, PUMPKIN_SEEDS);
+createFood(db, claude, { ...PUMPKIN_SEEDS, name: "Muz", aliases: [], edible_ratio: null });
+const [free, fromLibrary, removed] = createEntries(db, claude, {
+  entries: [freeEntry(), libraryEntry(), freeEntry({ name: "Silinen" })],
+}).entries.map(({ id }) => id);
+deleteEntry(db, claude, { id: removed! });
+createEntries(db, { ...manual, client_request_id: "aynı-kimlik" }, { entries: [freeEntry()] });
+
+const nutrients = listNutrients(db);
+const add = (entry: object) => () => createEntries(db, manual, { entries: [entry as never] });
+const change = (patch: object) => () => updateEntry(db, manual, { id: free!, ...patch } as never);
+
+const CASES: [string, () => unknown][] = [
+  ["boş ad", add(freeEntry({ name: "  " }))],
+  ["çok uzun ad", add(freeEntry({ name: "a".repeat(201) }))],
+  ["çok uzun miktar", add(freeEntry({ quantity_text: "a".repeat(201) }))],
+  ["negatif kalori", add(freeEntry({ nutrients: { energy: -1 } }))],
+  ["sayı olmayan besin", add(freeEntry({ nutrients: { protein: "çok" } }))],
+  ["çok büyük besin", add(freeEntry({ nutrients: { iron: 2_000_000 } }))],
+  ["bilinmeyen besin", add(freeEntry({ nutrients: { unobtainium: 1 } }))],
+  ["boş gram", add(libraryEntry({ grams: "" }))],
+  ["gram yazılmamış", add(libraryEntry({ grams: undefined }))],
+  ["ad yazılmamış", add(freeEntry({ name: undefined }))],
+  ["hiç besin yazılmamış", add(freeEntry({ nutrients: {} }))],
+  ["değişen alan yok", () => updateEntry(db, manual, { id: free! })],
+  ["sıfır gram", add(libraryEntry({ grams: 0 }))],
+  ["belirsiz gram", add(libraryEntry({ grams: "1.250" }))],
+  ["çok büyük gram", add(libraryEntry({ grams: 2_000_000 }))],
+  ["hesaplanan değer çok büyük", add(libraryEntry({ grams: 500_000 }))],
+  ["kabuk oranı olmayan yiyecek", add(libraryEntry({ food_id: 2, grams_basis: "with_shell" }))],
+  ["kütüphanede olmayan yiyecek", add(libraryEntry({ food_id: 99 }))],
+  ["öğün seçilmemiş", add(freeEntry({ meal: undefined }))],
+  ["olmayan öğün", add(freeEntry({ meal: "brunch" }))],
+  ["gerçek olmayan gün", add(freeEntry({ eaten_at: "2026-02-30" }))],
+  ["yıl yanlış yazılmış", add(freeEntry({ eaten_at: "2206-01-01" }))],
+  ["boş gün", change({ eaten_at: "" })],
+  ["düzeltmede boş gram", () => updateEntry(db, manual, { id: fromLibrary!, grams: "" as never })],
+  ["serbest kayıtta kabuk", change({ grams_basis: "with_shell" })],
+  ["düzeltmede boş ad", change({ name: "" })],
+  ["silinmiş kaydı düzeltmek", () => updateEntry(db, manual, { id: removed!, meal: "dinner" })],
+  ["olmayan kayıt", () => updateEntry(db, manual, { id: 999, meal: "dinner" })],
+  ["silinmemiş kaydı geri getirmek", () => restoreEntry(db, manual, { id: free! })],
+  ["silinmiş kaydı yeniden silmek", () => deleteEntry(db, manual, { id: removed! })],
+  ["istek kimliği başka içerikle", () =>
+    createEntries(db, { ...manual, client_request_id: "aynı-kimlik" }, { entries: [freeEntry({ name: "Başka" })] })],
+];
+
+/** Kullanıcıya görünmemesi gerekenler: kayıt sırası, gelen değer, null ve koddaki alan adları. */
+const CODE_WORDS = [
+  "name", "grams", "grams_basis", "meal", "eaten_at", "quantity_text", "food_id", "nutrients", "note",
+  "confidence", "source", "client_request_id", "edible_ratio", "eaten", "with_shell", "id", "true", "false",
+  "breakfast", "lunch", "dinner", "snack", "supplement",
+  // Adıyla aynı yazılan anahtar ("protein") da Türkçe addır, yasak değildir.
+  ...nutrients.map(({ key }) => key).filter((key) => !nutrients.some(({ name }) => name.toLocaleLowerCase("tr") === key)),
+];
+
+function leaks(text: string): string[] {
+  const words = text.toLocaleLowerCase("tr").split(/[^\p{L}\p{N}_]+/u);
+  return [
+    ...(/\d+\. kayıt/.test(text) ? ["kayıt sırası"] : []),
+    ...(/gelen:/.test(text) ? ["gelen:"] : []),
+    ...(/\bnull\b/i.test(text) ? ["null"] : []),
+    ...CODE_WORDS.filter((word) => words.includes(word)),
+  ];
+}
+
+describe("form iletileri insan içindir", () => {
+  const problems: [string, Problem][] = CASES.flatMap(([name, run]) =>
+    errorOf(run).problems.map((problem): [string, Problem] => [name, problem]),
+  );
+
+  test("her durum en az bir sorun üretir", () => {
+    expect(new Set(problems.map(([name]) => name)).size).toBe(CASES.length);
+  });
+
+  test.each(problems)("%s: kutudaki ve formun başındaki iletide makine dili yok", (_name, problem) => {
+    for (const text of [problemText(problem), generalProblemText(problem, nutrients)]) {
+      expect(leaks(text), text).toEqual([]);
+    }
+  });
+
+  test.each(problems)("%s: ileti tanınmış sorundan gelir, genel cümleye düşmez", (_name, problem) => {
+    expect(problemText(problem), problem.expected).not.toBe("Bu değer kabul edilmedi.");
+  });
+
+  test("boş kutu ile yanlış değer ayrı söylenir; kutusu olmayan sorun alanın adını taşır", () => {
+    const [blank] = errorOf(add(freeEntry({ name: "" }))).problems;
+    const [long] = errorOf(add(freeEntry({ name: "a".repeat(201) }))).problems;
+    expect(problemText(blank!)).toBe("Boş bırakılamaz.");
+    expect(problemText(long!)).toBe("En çok 200 karakter olabilir.");
+    const [day] = errorOf(add(freeEntry({ eaten_at: "2206-01-01" }))).problems;
+    expect(generalProblemText(day!, nutrients)).toMatch(/^Gün: 1 Ocak 2000 ile .* arasında bir gün seç\.$/);
+    const [iron] = errorOf(add(freeEntry({ nutrients: { iron: -1 } }))).problems;
+    expect(generalProblemText(iron!, nutrients)).toBe("Demir: Sıfır ya da daha büyük bir sayı yaz; bilmiyorsan boş bırak.");
+  });
+});
+
+describe("bildirimdeki uyarılar insan içindir", () => {
+  const warnings: Warning[] = [
+    ...createEntries(db, manual, {
+      entries: [
+        freeEntry({ nutrients: { energy: 3500 } }),
+        freeEntry({ nutrients: { iron: 3200 } }),
+        freeEntry({ eaten_at: "2026-12-25" }),
+        freeEntry({ eaten_at: "2026-01-05" }),
+      ],
+    }).warnings,
+    ...updateEntry(db, manual, { id: free!, grams: 250 }).warnings,
+  ];
+
+  test("beş uyarı türü de üretildi", () => {
+    expect(new Set(warnings.map(({ code }) => code))).toEqual(
+      new Set(["high_energy", "unusual_amount", "future_day", "old_day", "nutrients_unchanged"]),
+    );
+  });
+
+  test.each(warnings.map((warning) => [warning.code, warning] as const))("%s", (_code, warning) => {
+    const text = warningText(warning, nutrients);
+    expect(leaks(text), text).toEqual([]);
+  });
+
+  test("olağan dışı miktar besinin adıyla ve birimiyle söylenir", () => {
+    const unusual = warnings.find(({ code }) => code === "unusual_amount")!;
+    expect(warningText(unusual, nutrients)).toBe("Olağan dışı miktar: Demir 3.200 mg. Birimi doğru mu?");
+  });
+});
