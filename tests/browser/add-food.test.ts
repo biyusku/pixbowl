@@ -31,6 +31,7 @@ beforeAll(async () => {
     PUMPKIN_SEEDS,
     { name: "Yoğurt", brand: "Sütaş", source: "label", nutrients_per_100g: { energy: 60 } },
     { name: "Zeytinyağı", source: "label", default_portion_g: 10, nutrients_per_100g: { energy: 884 } },
+    { name: "Ada çayı", source: "database", nutrients_per_100g: { fiber: 2 } },
   );
 });
 
@@ -67,6 +68,13 @@ test("kütüphaneden ekleme, açıldıktan sonra en çok üç dokunuştur", asyn
     { grams: 150, meal: "dinner", day: "2026-12-19", source: "label", confidence: "high", created_by: "manual" },
   ]);
   expect(listChanges(claude.db, { entity: "entry" }).changes).toMatchObject([{ actor: "manual", action: "create" }]);
+});
+
+test("arama listesi 100 gramdaki kaloriyi gösterir; bilinmeyen kalori sıfır değil boştur", async () => {
+  await openAdd();
+  expect(await dialog().getByRole("button", { name: /Yoğurt/ }).innerText()).toMatch(/60 kcal\s+100 g’da/);
+  expect(await dialog().getByRole("button", { name: /Zeytinyağı/ }).innerText()).toMatch(/884 kcal\s+100 g’da/);
+  expect(await dialog().getByRole("button", { name: /Ada çayı/ }).innerText()).toBe("Ada çayı");
 });
 
 test("olağan porsiyon hazır gelir, öğün saate göre seçilidir: iki dokunuş yeter", async () => {
