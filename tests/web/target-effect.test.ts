@@ -11,7 +11,7 @@ import { effectOf, effectTexts, periodText } from "../../src/web/targets/effect.
 const claude = { actor: "claude" as const };
 const NOW = new Date("2026-12-19T17:30:00Z");
 const TODAY = "2026-12-19";
-let db: Db;
+const db: Db = openDatabase(":memory:").db;
 
 const set = (valid_from: string, amount: number | null, type: "min" | "max" | "around" = "max") =>
   setTargets(db, claude, { targets: [{ nutrient_key: "water", amount, type, valid_from }] });
@@ -24,7 +24,7 @@ const targets = () =>
 const texts = (day: string, removes = false) => effectTexts(day, past(), "ml", removes).map(({ text }) => text);
 
 beforeEach(() => {
-  db = openDatabase(":memory:").db;
+  db.$client.exec("delete from targets");
 });
 
 const HISTORIES: Record<string, [string, number | null][]> = {

@@ -1,4 +1,4 @@
-import type { Entry, Nutrient, NutrientSummary, Target } from "./api.ts";
+import type { Entry, Nutrient, NutrientSummary, Profile, Target } from "./api.ts";
 
 /** Sabit seçeneklerin ekrandaki adları ve sırası. Sunucuda yeni bir seçenek eklenirse burası derlenmez. */
 export const MEALS: Record<Entry["meal"], string> = {
@@ -47,3 +47,15 @@ export const STATUSES: Record<NonNullable<NutrientSummary["status"]>, string | n
 export const TARGET_TYPES: Record<Target["type"], string> = { min: "En az", max: "En çok", around: "Yaklaşık" };
 /** Cümle içinde: "en az". */
 export const targetTypeText = (type: Target["type"]) => TARGET_TYPES[type].toLocaleLowerCase("tr");
+
+export const PROFILE_FIELDS: Record<keyof Profile, string> = {
+  birth_year: "Doğum yılı",
+  sex: "Cinsiyet",
+  height_cm: "Boy",
+  weight_kg: "Kilo",
+  activity_level: "Hareket",
+  goal: "Amaç",
+  time_zone: "Saat dilimi",
+  day_start: "Gün başlangıcı",
+};
+export const SEXES: Record<NonNullable<Profile["sex"]>, string> = { male: "Erkek", female: "Kadın" };

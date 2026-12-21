@@ -1,7 +1,7 @@
 import { type ComponentProps, type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import type { ApiError } from "./api.ts";
 import { generalProblemText, problemText } from "./messages.ts";
-import { CloseIcon } from "./icons.tsx";
+import { ChevronDownIcon, CloseIcon } from "./icons.tsx";
 import { ErrorText, inputClass, IconButton } from "./ui.tsx";
 
 /**
@@ -131,7 +131,7 @@ export function Field({ label, unit, hint, error, onChange, ...props }: FieldPro
           onChange={(event) => onChange(event.target.value)}
           aria-invalid={error !== undefined}
           aria-describedby={error || hint ? `${id}-not` : undefined}
-          className={`${inputClass} ${unit ? "pr-20" : ""} aria-invalid:border-over`}
+          className={`${inputClass} ${unit ? (unit.length > 3 ? "pr-20" : "pr-12") : ""} placeholder:text-muted aria-invalid:border-over`}
         />
         {unit && (
           <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-semibold text-muted">
@@ -195,7 +195,19 @@ type ChoiceProps<Value extends string> = {
   onChange: (value: Value) => void;
 };
 
-type SegmentedProps<Value extends string> = Omit<ChoiceProps<Value>, "error"> & {
+/** Seçimin adı. Hiçbir seçenek seçili değilse bunu söyler: boş alan boş olduğunu gösterir. */
+function Legend({ hidden, chosen, children }: { hidden?: boolean; chosen: boolean; children: ReactNode }) {
+  return (
+    <legend className={hidden ? "sr-only" : `mb-2 px-1 ${nameClass}`}>
+      {children}
+      {!chosen && <span className="font-medium"> (seçilmedi)</span>}
+    </legend>
+  );
+}
+
+type SegmentedProps<Value extends string> = Omit<ChoiceProps<Value>, "error" | "value"> & {
+  /** Henüz seçilmediyse yok; adın altında seçilmediği yazar. */
+  value: Value | undefined;
   /** Seçimin adı görünmesin, yalnızca ekran okuyucuya söylensin: pencerenin üstündeki kip seçimi gibi. */
   hideLabel?: boolean;
 };
@@ -209,7 +221,7 @@ export function Segmented<Value extends string>({ label, hideLabel, options, val
   const entries = Object.entries(options) as [Value, string][];
   return (
     <fieldset>
-      <legend className={hideLabel ? "sr-only" : `mb-2 px-1 ${nameClass}`}>{label}</legend>
+      <Legend hidden={hideLabel} chosen={value !== undefined}>{label}</Legend>
       <div
         className="grid gap-1 rounded-control border-[1.5px] border-line bg-card p-1"
         style={{ gridTemplateColumns: `repeat(${entries.length}, minmax(0, 1fr))` }}
@@ -287,7 +299,7 @@ export function DescribedChoice<Value extends string>({ label, hideLabel, option
   const entries = Object.entries(options) as [Value, { name: string; meaning: string }][];
   return (
     <fieldset aria-describedby={error ? `${name}-not` : undefined}>
-      <legend className={hideLabel ? "sr-only" : `mb-2 px-1 ${nameClass}`}>{label}</legend>
+      <Legend hidden={hideLabel} chosen={value !== undefined}>{label}</Legend>
       <div className="grid gap-2">
         {entries.map(([option, { name: text, meaning }]) => (
           <label
@@ -313,6 +325,44 @@ export function DescribedChoice<Value extends string>({ label, hideLabel, option
         </p>
       )}
     </fieldset>
+  );
+}
+
+type SelectProps = { label: string; options: { value: string; text: string }[]; error?: string; value: string; onChange: (value: string) => void };
+
+/** Açılır liste: seçenek çok ya da anlamı başka yerde okunuyorsa. Listeyi aygıt kendi biçiminde açar. */
+export function Select({ label, options, error, value, onChange }: SelectProps) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className={`${nameClass} px-1`}>
+        {label}
+      </label>
+      <div className="relative">
+        <select
+          id={id}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          aria-invalid={error !== undefined}
+          aria-describedby={error ? `${id}-not` : undefined}
+          className={`${inputClass} appearance-none pr-12 text-ellipsis aria-invalid:border-over`}
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.text}
+            </option>
+          ))}
+        </select>
+        <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center">
+          <ChevronDownIcon />
+        </span>
+      </div>
+      {error && (
+        <p id={`${id}-not`} className="px-1 text-sm font-semibold text-over">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

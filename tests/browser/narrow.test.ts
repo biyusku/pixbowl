@@ -123,6 +123,9 @@ test("360 px'te Hedefler ve hedef penceresi yatay kaymaz; en uzun ad ve beş han
   await page.getByRole("button", { name: /^Omega/ }).click();
   await dialog().getByLabel("Günde kaç mg").fill("123456,75");
   expect(await overflow(), "hedef penceresi").toBeNull();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /^Profil / }).click();
+  expect(await overflow(), "profil penceresi").toBeNull();
 });
 
 test("360 px'te Hesap, giriş, kurulum ve hata sayfaları yatay kaymaz", async () => {

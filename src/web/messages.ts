@@ -1,4 +1,5 @@
 import type { Problem, Warning } from "../server/services/errors.ts";
+import { PROFILE_FIELDS } from "./labels.ts";
 
 /*
  * Servisin sorunlarını ve uyarılarını kullanıcının dilinde söyler. Kuralı servis koyar ve doğrular; burada
@@ -28,6 +29,7 @@ const FIELDS: Record<string, string> = {
   amount: "Miktar",
   type: "Tür",
   valid_from: "Başlangıç",
+  ...PROFILE_FIELDS,
 };
 
 /** Bilinen beklentiler ve düz Türkçeleri. Sıra önemlidir: ilk eşleşen kullanılır. */
@@ -48,6 +50,11 @@ const RULES: [RegExp, (match: RegExpMatchArray, problem: Problem) => string][] =
   [/^saat dilimli ISO 8601/, () => "Geçerli bir gün ve saat seç."],
   [/^(\d{4}-\d{2}-\d{2}) ile (\d{4}-\d{2}-\d{2}) arasında bir (gün|tarih) olmalı$/, ([, from = "", to = ""]) =>
     `${dateText(from)} ile ${dateText(to)} arasında bir gün seç.`],
+  [/^(\d+) ile (\d+) arasında sayı olmalı$/, ([, min, max]) => `${numbers.format(Number(min))} ile ${numbers.format(Number(max))} arasında bir sayı yaz.`],
+  // Yıl basamaklara ayrılmaz: "1.900" değil "1900".
+  [/^(\d{4}) ile bu yıl arasında tam sayı olmalı$/, ([, min]) => `${min} ile bu yıl arasında bir yıl yaz.`],
+  [/^IANA saat dilimi olmalı/, () => "Listeden bir saat dilimi seç."],
+  [/biçiminde saat olmalı/, () => "Geçerli bir saat seç."],
   [/^kütüphanede var olan bir yiyecek olmalı$/, () => "Bu yiyecek artık kütüphanede yok; başka bir yiyecek seç."],
   [/^var olan bir kayıt olmalı$/, () => "Bu kayıt artık yok; sayfayı yenile."],
   [/^silinmemiş bir kayıt olmalı/, () => "Bu kayıt silinmiş; düzeltmek için önce geri getir."],

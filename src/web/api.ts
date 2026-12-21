@@ -8,6 +8,8 @@ import type {
 } from "../server/services/entries.ts";
 import type { ErrorCode, Problem } from "../server/services/errors.ts";
 import type { searchFoods } from "../server/services/foods.ts";
+import type { updateProfile } from "../server/services/profile.ts";
+import type { withSuggestion } from "../server/services/suggestion.ts";
 import type { getSummary } from "../server/services/summary.ts";
 import type { getTargetHistory, getTargets, setTargets } from "../server/services/targets.ts";
 
@@ -27,6 +29,10 @@ export type NutrientTarget = TargetList["targets"][number];
 export type Target = NonNullable<NutrientTarget["target"]>;
 export type TargetHistory = ReturnType<typeof getTargetHistory>;
 export type NewTarget = Parameters<typeof setTargets>[2]["targets"][number];
+/** Profil, eksik alanları ve ondan hesaplanan öneri. */
+export type ProfileAnswer = ReturnType<typeof withSuggestion>;
+export type Profile = ProfileAnswer["profile"];
+export type ProfilePatch = Parameters<typeof updateProfile>[2];
 
 /** Başarısız istek. `problems` doluysa iletiler servisindir ve olduğu gibi gösterilir. */
 export class ApiError extends Error {
@@ -98,3 +104,7 @@ export const getHistory = (nutrientKey: string) => request<TargetHistory>("GET",
 /** Hepsi tek işlemle yazılır: biri geçersizse hiçbiri yazılmaz. */
 export const writeTargets = (targets: NewTarget[], key: string) =>
   request<ReturnType<typeof setTargets>>("PUT", "/targets", { body: { targets }, key });
+
+export const readProfile = () => request<ProfileAnswer>("GET", "/profile");
+/** Yalnızca verilen alanlar değişir; `null` alanı boşaltır. Yanıt yenilenmiş öneriyi de taşır. */
+export const changeProfile = (patch: ProfilePatch, key: string) => request<ProfileAnswer>("PATCH", "/profile", { body: patch, key });

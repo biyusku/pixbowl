@@ -102,6 +102,9 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: /^Sodyum/ }).click();
     expect((await tabThrough(30)).missing).toEqual([]);
     await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^Profil / }).click();
+    expect((await tabThrough(40)).missing).toEqual([]);
+    await page.keyboard.press("Escape");
     await page.emulateMedia({ colorScheme: "light" });
   });
 }
@@ -160,6 +163,9 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
   await look("Hedefler");
   await page.getByRole("button", { name: /^Sodyum/ }).click();
   await look("hedef penceresi");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /^Profil / }).click();
+  await look("profil penceresi");
   for (const path of ["/hesap", "/hata?error=access_denied", "/kurulum", "/giris", "/giris?sig=x"]) {
     await page.goto(`${site.appUrl}${path}`);
     await page.locator("h1").first().waitFor();

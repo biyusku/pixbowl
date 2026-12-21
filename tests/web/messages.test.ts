@@ -4,6 +4,8 @@ import { createEntries, deleteEntry, restoreEntry, updateEntry } from "../../src
 import type { Problem, Warning } from "../../src/server/services/errors.ts";
 import { createFood } from "../../src/server/services/foods.ts";
 import { listNutrients } from "../../src/server/services/nutrients.ts";
+import { updateProfile } from "../../src/server/services/profile.ts";
+import { setTargets } from "../../src/server/services/targets.ts";
 import { generalProblemText, problemText, warningText } from "../../src/web/messages.ts";
 import { errorOf, freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 
@@ -24,6 +26,10 @@ createEntries(db, { ...manual, client_request_id: "aynı-kimlik" }, { entries: [
 const nutrients = listNutrients(db);
 const add = (entry: object) => () => createEntries(db, manual, { entries: [entry as never] });
 const change = (patch: object) => () => updateEntry(db, manual, { id: free!, ...patch } as never);
+
+const target = (values: object) => () =>
+  setTargets(db, manual, { targets: [{ nutrient_key: "iron", amount: 10, type: "min", valid_from: "2026-12-19", ...values } as never] });
+const profile = (patch: object) => () => updateProfile(db, manual, patch as never);
 
 const CASES: [string, () => unknown][] = [
   ["boş ad", add(freeEntry({ name: "  " }))],
@@ -58,12 +64,25 @@ const CASES: [string, () => unknown][] = [
   ["silinmiş kaydı yeniden silmek", () => deleteEntry(db, manual, { id: removed! })],
   ["istek kimliği başka içerikle", () =>
     createEntries(db, { ...manual, client_request_id: "aynı-kimlik" }, { entries: [freeEntry({ name: "Başka" })] })],
+  ["boş hedef miktarı", target({ amount: "" })],
+  ["sıfır hedef", target({ amount: 0 })],
+  ["olmayacak kadar büyük hedef", target({ amount: 2_000_000 })],
+  ["türü seçilmemiş hedef", target({ type: "" })],
+  ["başlangıcı boş hedef", target({ valid_from: "" })],
+  ["çok eski başlangıç", target({ valid_from: "1999-12-31" })],
+  ["doğum yılı ileride", profile({ birth_year: 2200 })],
+  ["doğum yılı sayı değil", profile({ birth_year: "bin" })],
+  ["boy metreyle", profile({ height_cm: 1.78 })],
+  ["kilo çok büyük", profile({ weight_kg: 900 })],
+  ["olmayan saat dilimi", profile({ time_zone: "Ay/Deniz" })],
+  ["boş gün başlangıcı", profile({ day_start: "" })],
 ];
 
 /** Kullanıcıya görünmemesi gerekenler: kayıt sırası, gelen değer, null ve koddaki alan adları. */
 const CODE_WORDS = [
   "name", "grams", "grams_basis", "meal", "eaten_at", "quantity_text", "food_id", "nutrients", "note",
   "confidence", "source", "client_request_id", "edible_ratio", "eaten", "with_shell", "id", "true", "false",
+  "amount", "type", "valid_from", "birth_year", "height_cm", "weight_kg", "time_zone", "day_start", "iana", "min", "max", "around",
   "breakfast", "lunch", "dinner", "snack", "supplement",
   // Adıyla aynı yazılan anahtar ("protein") da Türkçe addır, yasak değildir.
   ...nutrients.map(({ key }) => key).filter((key) => !nutrients.some(({ name }) => name.toLocaleLowerCase("tr") === key)),
