@@ -112,3 +112,13 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
 }
 
 export type Site = Awaited<ReturnType<typeof openSite>>;
+
+/** `act` sürerken sayfanın attığı istekler: yöntemi ve yolu. */
+export async function requestsDuring(page: Page, act: () => Promise<unknown>) {
+  const requests: string[] = [];
+  const listen = (request: { method: () => string; url: () => string }) => requests.push(`${request.method()} ${new URL(request.url()).pathname}`);
+  page.on("request", listen);
+  await act();
+  page.off("request", listen);
+  return requests;
+}

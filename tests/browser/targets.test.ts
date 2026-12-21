@@ -6,7 +6,7 @@ import { getSummary } from "../../src/server/services/summary.ts";
 import { getTargets, setTargets } from "../../src/server/services/targets.ts";
 import { inkOf } from "./ink.ts";
 import { asClaude } from "./sample.ts";
-import { openSite, type Site } from "./site.ts";
+import { openSite, requestsDuring, type Site } from "./site.ts";
 
 // Hedefler sayfası ve hedef penceresi (docs/parca-4c.md, "Hedefler ve profil sayfası"; ölçüt 5, 6, 9, 14, 20, 23).
 
@@ -134,8 +134,11 @@ test("boş kutu hedefi kaldırmaz, 1.250 sorulur, virgül ondalıktır; girilenl
   await save();
   await dialog().getByText("Boş bırakılamaz.").waitFor();
   await amount.fill("1.250");
-  await save();
-  await dialog().getByText(/iki türlü okunabilir/).waitFor();
+  const asked = await requestsDuring(page, async () => {
+    await save();
+    await dialog().getByText(/iki türlü okunabilir/).waitFor();
+  });
+  expect(asked).toEqual([]);
   await amount.fill("0");
   await save();
   await dialog().getByText("Sıfırdan büyük bir sayı yaz.").waitFor();
@@ -242,6 +245,8 @@ test("çift dokunma ve kopan bağlantıdan sonra yeniden deneme tek işlem yazar
   await open();
   await row("Çinko").click();
   await dialog().getByLabel("Günde kaç mg").fill("13");
+  const keys: (string | undefined)[] = [];
+  page.on("request", (request) => request.method() === "PUT" && keys.push(request.headers()["idempotency-key"]));
   // Yazılır ama yanıtı gelmez.
   await page.route("**/api/targets", async (route) => {
     await route.fetch();
@@ -252,6 +257,9 @@ test("çift dokunma ve kopan bağlantıdan sonra yeniden deneme tek işlem yazar
   await dialog().getByRole("button", { name: "Kaydet" }).dblclick();
   await closed();
   expect(count() - before).toBe(1);
+  // Yeniden deneme bir kez ve ilk isteğin kimliğiyle gider: sunucu onu tanır.
+  expect(keys).toEqual([keys[0], keys[0]]);
+  expect(keys[0]).toBeTruthy();
 });
 
 for (const width of [390, 360]) {

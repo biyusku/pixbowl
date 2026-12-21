@@ -6,7 +6,7 @@ import { getProfile, updateProfile } from "../../src/server/services/profile.ts"
 import { getTargets } from "../../src/server/services/targets.ts";
 import { ACTIVITY, GOAL } from "../../src/server/services/profile-options.ts";
 import { asClaude } from "./sample.ts";
-import { openSite, type Site } from "./site.ts";
+import { openSite, requestsDuring, type Site } from "./site.ts";
 
 // Profil penceresi (docs/parca-4c.md, "Hedefler ve profil sayfası"; ölçüt 7, 9, 10).
 
@@ -75,7 +75,7 @@ test("boş profil boş olduğunu ve öneri için neyin eksik olduğunu söyler; 
 });
 
 test("yalnızca değişen alan gider; boşaltılan kutu alanı siler; değişiklik yoksa yazılmaz", async () => {
-  updateProfile(claude.db, { actor: "claude" }, { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76 });
+  updateProfile(claude.db, { actor: "claude" }, { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "maintain" });
   await open();
   const bodies: unknown[] = [];
   page.on("request", (request) => request.method() === "PATCH" && bodies.push(request.postDataJSON()));
@@ -103,6 +103,13 @@ test("geçersiz değer kutusunun altında insan diliyle söylenir, hiçbiri yaz�
   await dialog().getByText("100 ile 250 arasında bir sayı yaz.").waitFor();
   expect(await dialog().getByLabel("Kilo", { exact: true }).inputValue()).toBe("76");
   expect(getProfile(claude.db)).toEqual(EMPTY);
+  // Belirsiz yazım sunucuya gitmeden kendi kutusunda sorulur.
+  await dialog().getByLabel("Doğum yılı").fill("1.996");
+  const asked = await requestsDuring(page, async () => {
+    await save();
+    await dialog().getByText(/1\.996 iki türlü okunabilir/).waitFor();
+  });
+  expect(asked).toEqual([]);
 });
 
 test("saat dilimi ve gün başlangıcı değişince eski kaydın günü değişmez, yenisi yeni sınırı kullanır", async () => {

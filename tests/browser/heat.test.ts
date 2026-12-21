@@ -203,7 +203,18 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`altı hal renksiz de ayrılır: ${colorScheme === "light" ? "açık" : "koyu"} tema`, async () => {
     await page.emulateMedia({ colorScheme });
     await open();
-    const cells = page.getByRole("list", { name: "Hücrelerin anlamı" }).locator("[data-cell]");
+    // Hücreler tam piksele oturtulur: kesirli yerde duran iki aynı hücre de farklı görünür, ayrım boşuna geçerdi.
+    await page.evaluate(`(() => {
+      const board = document.createElement("div");
+      board.id = "board";
+      Object.assign(board.style, { position: "fixed", inset: "0 0 auto 0", height: "40px", zIndex: "99", background: "var(--card)" });
+      document.querySelectorAll("[aria-label='Hücrelerin anlamı'] [data-cell]").forEach((cell, index) => {
+        const copy = board.appendChild(cell.cloneNode(true));
+        Object.assign(copy.style, { position: "absolute", top: "10px", left: 10 + index * 40 + "px" });
+      });
+      document.body.append(board);
+    })()`);
+    const cells = page.locator("#board [data-cell]");
     // Renkler tümüyle griye çevrilir ve dolguların tonu eşitlenir: geriye yalnızca biçim kalır.
     const shapes: { state: string; levels: number[] }[] = [];
     for (const cell of await cells.all()) {
@@ -213,6 +224,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       shapes.push({ state: (await cell.getAttribute("data-cell"))!, levels });
     }
     expect(shapes).toHaveLength(6);
+    expect(new Set(shapes.map(({ levels }) => levels.length)).size).toBe(1);
     for (const [index, a] of shapes.entries()) {
       for (const b of shapes.slice(index + 1)) {
         const differing = a.levels.filter((level, pixel) => Math.abs(level - b.levels[pixel]!) > 25).length / a.levels.length;

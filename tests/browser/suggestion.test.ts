@@ -4,7 +4,7 @@ import { listChanges } from "../../src/server/services/history.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { getTargets, setTargets } from "../../src/server/services/targets.ts";
 import { asClaude } from "./sample.ts";
-import { openSite, type Site } from "./site.ts";
+import { openSite, requestsDuring, type Site } from "./site.ts";
 
 // Öneriyi hedefe çevirme (docs/parca-4c.md, "Hedefler ve profil sayfası"; ölçüt 7 ve 8).
 
@@ -125,8 +125,11 @@ test("biri geçersizse hiçbiri yazılmaz; hata o değerin kutusunda çıkar, ö
   await approve();
   await dialog().getByText("Boş bırakılamaz.").waitFor();
   await carbs.fill("1.250");
-  await approve();
-  await dialog().getByText(/iki türlü okunabilir/).waitFor();
+  const asked = await requestsDuring(page, async () => {
+    await approve();
+    await dialog().getByText(/iki türlü okunabilir/).waitFor();
+  });
+  expect(asked).toEqual([]);
   await carbs.fill("280");
   await approve();
   await closed();
