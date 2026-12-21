@@ -62,8 +62,9 @@ test("kütüphaneden ekleme, açıldıktan sonra en çok üç dokunuştur", asyn
   expect(taps).toBeLessThanOrEqual(3);
 
   expect(await dialog().count()).toBe(0);
-  expect(await entry("Yoğurt").textContent()).toMatch(/90 kcal[\s\S]*150 g, 15:0\d/);
+  expect(await entry("Yoğurt").textContent()).toMatch(/^Yoğurt 150 g90 kcal$/);
   expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("90");
+  expect(saved()[0]?.eaten_at).toMatch(/^2026-12-19T12:0\d:/);
   expect(saved()).toMatchObject([
     { grams: 150, meal: "dinner", day: "2026-12-19", source: "label", confidence: "high", created_by: "manual" },
   ]);
@@ -88,14 +89,17 @@ test("olağan porsiyon hazır gelir, öğün saate göre seçilidir: iki dokunu�
   expect(saved()).toMatchObject([{ grams: 10, meal: "lunch" }]);
 });
 
-test("kabuğuyla tartılan yiyecek yenen gram üzerinden hesaplanır ve sayfa ikisini de gösterir", async () => {
+test("kabuğuyla tartılan yiyecek yenen gram üzerinden hesaplanır; pencere ikisini de gösterir", async () => {
   await openAdd();
   await tap("button", /Kabak çekirdeği/);
   await page.keyboard.type("80");
   await tap("checkbox", /Kabuğuyla tarttım/);
   await tap("button", "Kaydet");
   await entry("Kabak çekirdeği").waitFor();
-  expect(await entry("Kabak çekirdeği").textContent()).toMatch(/321 kcal[\s\S]*80 g kabuğuyla, yenen 56 g[\s\S]*tahmin/);
+  expect(await entry("Kabak çekirdeği").textContent()).toMatch(/80 g, tahmin321 kcal/);
+  await entry("Kabak çekirdeği").getByRole("button").click();
+  expect(await dialog().innerText()).toContain("80 g kabuğuyla, yenen 56 g");
+  await dialog().getByRole("button", { name: "Kapat" }).click();
   expect(saved()).toMatchObject([{ edible_grams: 56, confidence: "low" }]);
 });
 

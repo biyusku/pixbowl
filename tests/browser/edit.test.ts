@@ -66,7 +66,7 @@ test("gram ve öğün düzeltilir; sayfa yanıttaki özetle, yeniden okumadan g�
   await field("Gram").fill("50");
   await dialog().getByText("Kahvaltı").click();
   await save();
-  expect(await page.getByRole("region", { name: "Kahvaltı" }).textContent()).toMatch(/287 kcal[\s\S]*50 g, 10:00/);
+  expect(await page.getByRole("region", { name: "Kahvaltı" }).textContent()).toMatch(/287 kcal[\s\S]*Kabak çekirdeği 50 g/);
   expect(await headline()).toContain("467");
   expect(reads).toEqual([]);
   expect(saved(seeds)).toMatchObject({ grams: 50, meal: "breakfast", confidence: "high", created_by: "claude" });
@@ -77,7 +77,26 @@ test("tartım biçimi değişince kayıt yenen grama göre yeniden hesaplanır",
   await open("Kabak çekirdeği");
   await field("Kabuğuyla tarttım").check();
   await save();
-  expect(await entry("Kabak çekirdeği").textContent()).toMatch(/402 kcal[\s\S]*100 g kabuğuyla, yenen 70 g/);
+  expect(await entry("Kabak çekirdeği").innerText()).toMatch(/^Kabak çekirdeği 100 g\s+402/);
+  // Kabuklu tartım ve yenen miktar satırda değil, pencerededir.
+  await open("Kabak çekirdeği");
+  expect(await dialog().innerText()).toContain("Şimdi: 402 kcal, 100 g kabuğuyla, yenen 70 g");
+  expect(await field("Kabuğuyla tarttım").isChecked()).toBe(true);
+});
+
+test("satırda yazmayan her ayrıntı pencerededir: saat, tartım, miktarın yazılışı, tahmin, not", async () => {
+  claude.addEntries(
+    libraryEntry({ grams: 80, grams_basis: "with_shell", quantity_text: "2 küçük paket", confidence: "low", note: "Yolda", meal: "breakfast", eaten_at: "2026-12-19T09:15:00+03:00" }),
+  );
+  await page.goto(site.appUrl);
+  const row = page.getByRole("region", { name: "Kahvaltı" }).getByRole("listitem");
+  expect(await row.innerText()).toMatch(/^Kabak çekirdeği 80 g, tahmin\s+321\s+kcal$/);
+  await row.getByRole("button").click();
+  expect(await dialog().innerText()).toMatch(/Şimdi: 321 kcal, 80 g kabuğuyla, yenen 56 g, 2 küçük paket\s+Not: Yolda/);
+  expect(await field("Saat").inputValue()).toBe("09:15");
+  expect(await field("Kabuğuyla tarttım").isChecked()).toBe(true);
+  expect(await field("Değerler tahmin").isChecked()).toBe(true);
+  await dialog().getByRole("button", { name: "Kapat" }).click();
 });
 
 test("serbest kayıtta yalnızca değişen değer gider; silinen değer sıfır değil veri yok olur", async () => {
@@ -106,7 +125,8 @@ test("başka güne taşınan kayıt saatini korur, listeden ve toplamdan düşer
   expect(await headline()).toContain("180");
   await page.getByRole("status").getByRole("link", { name: "18 Aralık Cuma" }).click();
   await page.getByRole("heading", { name: "Dün", level: 1, exact: true }).waitFor();
-  expect(await entry("Kabak çekirdeği").textContent()).toContain("10:00");
+  await open("Kabak çekirdeği");
+  expect(await field("Saat").inputValue()).toBe("10:00");
   expect(Date.parse(saved(seeds)?.eaten_at ?? "")).toBe(Date.parse("2026-12-18T07:00:00Z"));
   expect(saved(seeds)?.day).toBe("2026-12-18");
 });
@@ -116,11 +136,11 @@ test("saat düzelir; gün başlangıcından erken saat kaydı önceki güne, bo�
   await open("Kabak çekirdeği");
   await field("Saat").fill("21:30");
   await save();
-  expect(await entry("Kabak çekirdeği").textContent()).toContain("21:30");
   expect(Date.parse(saved(seeds)?.eaten_at ?? "")).toBe(Date.parse("2026-12-19T18:30:00Z"));
 
   // Gece 01:30 gün başlangıcından (04:00) önce: kayıt 18 Aralık'a düşer, bildirim nerede olduğunu söyler.
   await open("Kabak çekirdeği");
+  expect(await field("Saat").inputValue()).toBe("21:30");
   expect(await dialog().textContent()).toContain("Gün başlangıcı 04:00");
   await field("Saat").fill("01:30");
   await save();

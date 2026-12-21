@@ -1,12 +1,12 @@
 import { type ReactNode, useState } from "react";
 import { type Entry, restoreEntry } from "../api.ts";
 import { ErrorMessage } from "../form.tsx";
-import { addDays, formatDay, percentOf } from "../format.ts";
+import { addDays, formatDay } from "../format.ts";
 import { leadOf } from "../labels.ts";
 import { Link, useAddress } from "../router.tsx";
 import { Shell } from "../shell.tsx";
 import { NextIcon, PreviousIcon } from "../icons.tsx";
-import { Button, cardClass, headerClass, iconButtonClass, linkClass, noteClass, PageHeader, titleClass } from "../ui.tsx";
+import { Button, cardClass, headerClass, iconButtonClass, linkClass, PageHeader, titleClass } from "../ui.tsx";
 import { AddDialog } from "./add.tsx";
 import { EditDialog } from "./edit.tsx";
 import { EntryList } from "./entries.tsx";
@@ -62,7 +62,6 @@ function DayPage({ wanted }: { wanted: string | null }) {
 
   const { date, summary, entries, meta } = day;
   const lead = leadOf(summary.nutrients);
-  const { percent: estimated } = summary.low_confidence_energy;
 
   /** Sonucu sayfaya işler ve ne olduğunu söyler. Kayıt başka güne yazıldıysa listede görünmez, nerede olduğu yazılır. */
   function show(written: Written, text: string, { warnings, undo }: Pick<NoticeContent, "warnings" | "undo"> = {}) {
@@ -126,21 +125,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
           <>
             <Scene summary={summary} />
             <Nutrients summary={summary} />
-            {lead && (
-              <EntryList
-                entries={entries}
-                meals={summary.meals}
-                lead={lead}
-                timeZone={meta.time_zone}
-                onOpen={setEditing}
-              />
-            )}
-            {entries.length < summary.entry_count && (
-              <p className="text-sm text-muted">
-                {summary.entry_count} kaydın ilk {entries.length} tanesi gösteriliyor; toplamlar hepsini kapsar.
-              </p>
-            )}
-            {estimated !== null && estimated > 0 && <p className={`-mt-4 ${noteClass}`}>Kalorinin {percentOf(estimated)} tahmin.</p>}
+            {lead && <EntryList entries={entries} summary={summary} lead={lead} onOpen={setEditing} />}
           </>
         )}
       </div>

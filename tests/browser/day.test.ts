@@ -111,20 +111,36 @@ test("boş ile sıfır ayrıdır; verisi eksik besin bunu belli eder, işaretin 
 
 test("düşük güvenli kayıt işaretlidir, kalorinin ne kadarının tahmin olduğu bir kez yazar", async () => {
   const entry = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name, exact: true });
-  expect(await entry("Kabak çekirdeği").textContent()).toMatch(/320 kcal[\s\S]*56 g[\s\S]*tahmin/);
+  expect(await entry("Kabak çekirdeği").textContent()).toMatch(/56 g, tahmin\s*320 kcal/);
   expect(await entry("Soslu makarna").textContent()).not.toContain("tahmin");
-  expect(await entry("Takviye").innerText()).toContain("veri yok");
+  expect(await entry("Takviye").innerText()).toMatch(/bilinmiyor$/);
+  expect(await entry("Takviye").innerText()).not.toMatch(/\b0\b/);
   expect(await page.locator("main").getByText(/Kalorinin/).allTextContents()).toEqual(["Kalorinin %29’u tahmin."]);
+});
+
+test("bütün öğünler tek karttadır; kalorisi hiç bilinmeyen öğün 0 değil, bilinmediğini yazar", async () => {
+  claude.addEntries({ ...THREE_ENTRIES[0], name: "D vitamini", meal: "supplement", eaten_at: "2026-12-15", nutrients: { vitamin_d: 25 } } as never);
+  claude.addEntries({ ...THREE_ENTRIES[0], meal: "lunch", eaten_at: "2026-12-15" } as never);
+  await open("/?gun=2026-12-15");
+  const list = page.getByRole("region", { name: "Ne yedin" });
+  const cards = await list.getByRole("region").evaluateAll((meals) => new Set(meals.map((meal) => meal.parentElement)).size);
+  expect(await list.getByRole("region").count()).toBe(2);
+  expect(cards).toBe(1);
+  expect(await list.getByRole("region", { name: "Takviye" }).innerText()).toMatch(/^Takviye\s+bilinmiyor\s+D vitamini[\s\S]*bilinmiyor$/);
+  await open("/");
 });
 
 test("kayıtlar öğünlere göredir, saat profilin saat dilimindedir", async () => {
   claude.addEntries({ ...THREE_ENTRIES[0], name: "Menemen", meal: "breakfast", eaten_at: "2026-12-19T06:15:00Z" } as never);
   await open("/");
   const section = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("region", { name });
-  expect(await section("Kahvaltı").textContent()).toMatch(/Menemen[\s\S]*09:15/);
+  expect(await section("Kahvaltı").innerText()).toMatch(/^Kahvaltı[\s\S]*Menemen/);
   expect(await section("Öğle").innerText()).toContain("Soslu makarna");
   expect(await section("Ara öğün").innerText()).toContain("Kabak çekirdeği");
   expect(await section("Akşam").count()).toBe(0);
+  await section("Kahvaltı").getByRole("button", { name: /Menemen/ }).click();
+  expect(await page.getByRole("dialog").getByLabel("Saat", { exact: true }).inputValue()).toBe("09:15");
+  await page.getByRole("dialog").getByRole("button", { name: "Kapat" }).click();
 });
 
 test("önceki ve sonraki güne geçilir, bugüne dönülür; başlık günün adını, altı tarihini söyler", async () => {

@@ -49,7 +49,7 @@ test("yalnızca doldurulan besin yazılır; boş bırakılan veri yok görünür
   await save();
 
   await entry("Mercimek çorbası").waitFor();
-  expect(await entry("Mercimek çorbası").textContent()).toMatch(/181 kcal[\s\S]*1 kâse[\s\S]*tahmin/);
+  expect(await entry("Mercimek çorbası").textContent()).toMatch(/^Mercimek çorbası 1 kâse, tahmin181 kcal$/);
   expect(saved()).toMatchObject([{ source: "general_estimate", confidence: "low", created_by: "manual" }]);
   // Saklanan değer yazıldığı gibidir; yanıt ve sayfa onu kalorinin ondalığıyla (0) gösterir.
   expect(readEntries(claude.db, saved().map(({ id }) => id))[0]?.nutrients).toEqual({ energy: 180.5, protein: 9, fat: 0, iron: 3.2 });

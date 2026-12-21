@@ -136,13 +136,20 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
   );
 }
 
-/** Düzeltilen kaydın şimdiki hali: adı, kalorisi ve notu. Değerler sunucunun kaydettiğidir. */
+/** "80 g kabuğuyla, yenen 56 g". Kabuklu tartımın sonucu yalnızca burada yazar; listede satır sade kalır. */
+function weightText({ grams, grams_basis, edible_grams }: Entry): string | null {
+  if (grams === null) return null;
+  const weight = formatAmount(grams, "g");
+  return grams_basis === "with_shell" && edible_grams !== null ? `${weight} kabuğuyla, yenen ${formatAmount(edible_grams, "g")}` : weight;
+}
+
+/** Düzeltilen kaydın şimdiki hali: adı, kalorisi, miktarı ve notu. Değerler sunucunun kaydettiğidir. */
 function Current({ entry, meta }: { entry: Entry; meta: Meta }) {
   const lead = leadOf(meta.nutrients);
   const value = lead && entry.nutrients[lead.key];
   const facts = [
     value !== undefined && lead && formatAmount(value, lead.unit),
-    entry.grams !== null && formatAmount(entry.grams, "g"),
+    weightText(entry),
     entry.quantity_text,
   ].filter(Boolean);
   return (

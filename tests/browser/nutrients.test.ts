@@ -92,12 +92,12 @@ test("Tüm besinler aynı yerde açılır, açık olduğunu söyler; başlık da
 });
 
 test("Daha az göster listeyi kapatır; ekran ve odak başlığa döner", async () => {
-  // Kısa ekran: sayfa kısalınca tarayıcının kendi geri çekmesi başlığı göstermeye yetmez.
+  // Kısa ekranda ve düğme ekranın üst kenarındayken: tarayıcının kendi kaydırması başlığı göstermeye yetmez.
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: size.width, height: 480 });
   await open(DAY);
   await opener().click();
-  await closer().scrollIntoViewIfNeeded();
+  await closer().evaluate((element) => element.scrollIntoView());
   expect(await page.evaluate<number>("scrollY")).toBeGreaterThan(400);
   await closer().click();
   await list("Dikkat çekenler").waitFor();
@@ -116,6 +116,8 @@ test("dikkat isteyen besin yoksa tek cümle söyler, Tüm besinler kalır", asyn
   const text = await list("Dikkat çekenler").innerText();
   expect(text).toContain("Kalori ve makrolar dışında eksik ya da aşılan besin yok.");
   expect(text).not.toMatch(/daha|verisi yok/);
+  // Günün kayıtları kesin: tahmin payı da yazmaz.
+  expect(await page.getByText(/^Kalorinin/).count()).toBe(0);
   expect(await list("Dikkat çekenler").getByRole("listitem").count()).toBe(0);
   await opener().click();
   expect(await rows("Tüm besinler")).toHaveLength(24);
