@@ -141,7 +141,44 @@ export function Field({ label, unit, hint, error, onChange, ...props }: FieldPro
   );
 }
 
-export const AmountField = (props: FieldProps) => <Field inputMode="decimal" {...props} />;
+/**
+ * Miktar kutusu: tek sayılık ana kutu. Sayı gösteri yazısıyla, birimi yanında, etiketi kutunun içinde sağda;
+ * 2 px mürekkep çerçeve. Kutu genişliği yazılan sayıya göre büyür; kutunun her yerine dokunmak odağı verir.
+ */
+export function AmountField({ label, unit, hint, error, onChange, ...props }: FieldProps) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="flex flex-col gap-2">
+      {/* Kutunun her yeri sayıya götürür; adı yalnızca etikettir, birim ada katılmaz. */}
+      <div
+        onClick={() => input.current?.focus()}
+        className={`flex min-h-20 cursor-text items-baseline gap-2 rounded-field border-2 bg-card px-[18px] py-3.5 outline-offset-2 has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid ${error ? "border-over" : "border-ink"}`}
+      >
+        <input
+          autoComplete="off"
+          inputMode="decimal"
+          {...props}
+          ref={input}
+          id={id}
+          onChange={(event) => onChange(event.target.value)}
+          aria-invalid={error !== undefined}
+          aria-describedby={error || hint ? `${id}-not` : undefined}
+          className="field-sizing-content min-w-[2ch] max-w-full bg-transparent type-display text-amount tabular-nums focus-visible:outline-none"
+        />
+        {unit && <span className="type-display text-lg">{unit}</span>}
+        <label htmlFor={id} className={`ml-auto cursor-text self-center ${labelClass}`}>
+          {label}
+        </label>
+      </div>
+      {(error || hint) && (
+        <p id={`${id}-not`} className={`px-1 text-sm ${error ? "font-semibold text-over" : "text-muted"}`}>
+          {error ?? hint}
+        </p>
+      )}
+    </div>
+  );
+}
 
 type ChoiceProps<Value extends string> = {
   label: string;

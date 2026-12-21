@@ -28,16 +28,26 @@ type Props = {
   onClose: () => void;
 };
 
+/**
+ * Kayıt ekleme penceresi. En üstte kip seçimi (kütüphaneden ya da serbest kayıt); kütüphanede ara, yiyeceği seç,
+ * miktarı yaz, kaydet: açıldıktan sonra üç dokunuş. Aranan ad serbest kayda geçerken ad kutusuna taşınır.
+ */
 export function AddDialog(props: Props) {
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<Food | "free">();
-  const back = () => setChosen(undefined);
   return (
-    <Dialog title={chosen === "free" ? "Serbest kayıt" : (chosen?.name ?? "Kayıt ekle")} onClose={props.onClose}>
+    <Dialog title="Kayıt ekle" onClose={props.onClose}>
+      <Segmented
+        label="Nereden eklenecek?"
+        hideLabel
+        options={{ library: "Kütüphaneden", free: "Serbest kayıt" }}
+        value={chosen === "free" ? "free" : "library"}
+        onChange={(mode) => setChosen(mode === "free" ? "free" : undefined)}
+      />
       {chosen === "free" ? (
-        <FreeForm {...props} name={query.trim()} onBack={back} />
+        <FreeForm {...props} name={query.trim()} />
       ) : chosen ? (
-        <FoodForm {...props} food={chosen} onBack={back} />
+        <FoodForm {...props} food={chosen} onBack={() => setChosen(undefined)} />
       ) : (
         <Library meta={props.meta} query={query} onQuery={setQuery} onPick={setChosen} />
       )}
@@ -45,8 +55,9 @@ export function AddDialog(props: Props) {
   );
 }
 
-type LibraryProps = { meta: Meta; query: string; onQuery: (query: string) => void; onPick: (food: Food | "free") => void };
+type LibraryProps = { meta: Meta; query: string; onQuery: (query: string) => void; onPick: (food: Food) => void };
 
+/** Kütüphane: arama kutusu ve yiyecek satırları. Boş aramada son ve sık kullanılanlar başta gelir (sunucunun sırası). */
 function Library({ meta, query, onQuery, onPick }: LibraryProps) {
   const [result, setResult] = useState<{ foods: Food[]; total: number }>();
   const [error, setError] = useState<ApiError>();
@@ -88,22 +99,25 @@ function Library({ meta, query, onQuery, onPick }: LibraryProps) {
         <ul className={`divide-y divide-line ${cardClass}`}>
           {result.foods.map((food) => {
             const energy = lead && food.nutrients_per_100g[lead.key];
-            const portion = food.default_portion_g && `porsiyonu ${formatAmount(food.default_portion_g, "g")}`;
+            const portion = food.default_portion_g && `porsiyon ${formatAmount(food.default_portion_g, "g")}`;
+            const details = [food.brand, portion].filter(Boolean).join(" · ");
             return (
               <li key={food.id}>
                 <button
                   type="button"
                   onClick={() => onPick(food)}
-                  className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2 text-left -outline-offset-2 "
+                  className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-[18px] py-3 text-left -outline-offset-2"
                 >
-                  <span>
-                    <span className="block font-semibold">{food.name}</span>
-                    <span className="block text-sm text-muted">{[food.brand, portion].filter(Boolean).join(", ")}</span>
+                  <span className="min-w-0">
+                    <span className="block font-semibold break-words">{food.name}</span>
+                    {details && <span className="mt-0.5 block text-sm break-words text-muted">{details}</span>}
                   </span>
                   {lead && energy !== undefined && (
-                    <span className="shrink-0 text-right text-sm text-muted">
-                      100 g’da
-                      <span className="block font-semibold text-ink">{formatAmount(energy, lead.unit)}</span>
+                    <span className="text-right whitespace-nowrap">
+                      <span className="block text-[17px] leading-none font-extrabold tracking-tight tabular-nums [font-stretch:112%]">
+                        {formatAmount(energy, lead.unit)}
+                      </span>
+                      <span className="text-xs text-muted">100 g’da</span>
                     </span>
                   )}
                 </button>
@@ -113,16 +127,15 @@ function Library({ meta, query, onQuery, onPick }: LibraryProps) {
         </ul>
       )}
       {result && result.foods.length < result.total && (
-        <p className="text-sm text-muted">
+        <p className="px-1 text-sm text-muted">
           {result.total} yiyeceğin ilk {result.foods.length} tanesi. Aramaya birkaç harf daha ekle.
         </p>
       )}
       {result?.total === 0 && (
-        <p className="text-muted">{query.trim() === "" ? "Kütüphanede henüz yiyecek yok." : "Kütüphanede bulunamadı."}</p>
+        <p className="px-1 text-muted">
+          {query.trim() === "" ? "Kütüphanede henüz yiyecek yok." : "Kütüphanede bulunamadı."} Serbest kayıtla kendin yazabilirsin.
+        </p>
       )}
-      <Button secondary onClick={() => onPick("free")}>
-        Kütüphanede yok, kendim yazacağım
-      </Button>
     </>
   );
 }
@@ -160,6 +173,7 @@ function FoodForm({ food, date, meta, onAdded, onBack }: Props & { food: Food; o
   return (
     <form ref={form} onSubmit={save} noValidate className="flex flex-col gap-5">
       <GeneralProblems problems={server.general} />
+      <Picked food={food} meta={meta} onBack={onBack} />
       <AmountField label="Gram" unit="g" enterKeyHint="done" value={grams} onChange={setGrams} error={at("grams")} />
       {food.edible_ratio !== null && (
         <Check
@@ -175,10 +189,34 @@ function FoodForm({ food, date, meta, onAdded, onBack }: Props & { food: Food; o
       <Button type="submit" disabled={busy}>
         {busy ? "Kaydediliyor…" : "Kaydet"}
       </Button>
-      <button type="button" onClick={onBack} className={`min-h-12 self-center ${linkClass}`}>
-        Başka yiyecek seç
-      </button>
     </form>
+  );
+}
+
+/**
+ * Seçilen yiyecek: adı ve 100 gramdaki kalorisiyle proteini, kütüphanedeki haliyle. Site çarpma yapmaz; kaydın
+ * kendi değerleri kaydedilince sunucudan gelir.
+ */
+function Picked({ food, meta, onBack }: { food: Food; meta: Meta; onBack: () => void }) {
+  const shown = meta.nutrients
+    .filter(({ group }) => group === leadOf(meta.nutrients)?.group)
+    .slice(0, 2)
+    .flatMap(({ key, name, unit }, index) => {
+      const value = food.nutrients_per_100g[key];
+      // Öne çıkan besin (kalori) birimiyle anlaşılır; ötekinin adı yazılır: "165 kcal, 31 g protein".
+      return value === undefined ? [] : [`${formatAmount(value, unit)}${index === 0 ? "" : ` ${name.toLocaleLowerCase("tr")}`}`];
+    });
+  return (
+    <div className={`${cardClass} flex items-start justify-between gap-3 px-[18px] py-4`}>
+      <div className="min-w-0">
+        <p className="type-label text-ember-text">Seçilen yiyecek</p>
+        <p className="mt-1.5 text-lg font-bold break-words">{food.name}</p>
+        {shown.length > 0 && <p className="mt-0.5 text-muted">100 g: {shown.join(", ")}</p>}
+      </div>
+      <button type="button" onClick={onBack} className={`-my-1 min-h-12 shrink-0 ${linkClass}`}>
+        Değiştir
+      </button>
+    </div>
   );
 }
 
@@ -188,7 +226,7 @@ const ORIGINS = {
   label: { label: "Etiketten", source: "label", confidence: "high" },
 } as const;
 
-function FreeForm({ name: initialName, date, meta, onAdded, onBack }: Props & { name: string; onBack: () => void }) {
+function FreeForm({ name: initialName, date, meta, onAdded }: Props & { name: string }) {
   const [name, setName] = useState(initialName);
   const [values, setValues] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState("");
@@ -231,8 +269,11 @@ function FreeForm({ name: initialName, date, meta, onAdded, onBack }: Props & { 
     <form ref={form} onSubmit={save} noValidate className="flex flex-col gap-5">
       <GeneralProblems problems={server.general} />
       <Field label="Ad" value={name} onChange={setName} error={at("name")} />
+      <p className="px-1 text-sm text-muted">
+        Aşağıya yenen miktarın toplam değerlerini yaz. Bilmediğini boş bırak; olmadığını bildiğine 0 yaz (kahvede
+        protein, takviyede kalori), yoksa gün eksik veri gösterir.
+      </p>
       <NutrientFields nutrients={meta.nutrients} values={values} onChange={setValues} errorAt={at} />
-      <p className="-mt-2 text-sm text-muted">Yenen miktarın toplam değerleri. Bilmediğini boş bırak; olmadığını bildiğine 0 yaz (kahvede protein, takviyede kalori), yoksa gün eksik veri gösterir.</p>
       <Segmented
         label="Değerler nereden?"
         options={{ guess: ORIGINS.guess.label, label: ORIGINS.label.label }}
@@ -250,9 +291,6 @@ function FreeForm({ name: initialName, date, meta, onAdded, onBack }: Props & { 
       <Button type="submit" disabled={busy}>
         {busy ? "Kaydediliyor…" : "Kaydet"}
       </Button>
-      <button type="button" onClick={onBack} className={`min-h-12 self-center ${linkClass}`}>
-        Kütüphaneye dön
-      </button>
     </form>
   );
 }

@@ -31,7 +31,7 @@ afterAll(async () => {
 async function openFree(query = "") {
   await page.getByRole("button", { name: "Ekle", exact: true }).click();
   await page.keyboard.type(query);
-  await page.getByRole("button", { name: "Kütüphanede yok, kendim yazacağım" }).click();
+  await page.getByRole("dialog").getByText("Serbest kayıt", { exact: true }).click();
 }
 
 test("yalnızca doldurulan besin yazılır; boş bırakılan veri yok görünür, sıfır değil", async () => {

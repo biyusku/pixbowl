@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Nutrient } from "../api.ts";
-import { AmountField } from "../form.tsx";
+import { Field } from "../form.tsx";
+import { ChevronDownIcon } from "../icons.tsx";
+import { cardClass, labelClass } from "../ui.tsx";
 import { GROUPS, leadOf } from "../labels.ts";
 
 type Props = {
@@ -29,8 +31,9 @@ export function NutrientFields({ nutrients, values, onChange, errorAt }: Props) 
   const fields = (list: Nutrient[]) => (
     <div className="grid grid-cols-2 gap-x-3 gap-y-4">
       {list.map(({ key, name, unit }) => (
-        <AmountField
+        <Field
           key={key}
+          inputMode="decimal"
           label={name}
           unit={unit}
           value={values[key] ?? ""}
@@ -43,20 +46,20 @@ export function NutrientFields({ nutrients, values, onChange, errorAt }: Props) 
   return (
     <>
       {fields(nutrients.filter(isOpen))}
-      <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)} className="group rounded-xl border border-line">
-        <summary className="flex min-h-12 cursor-pointer items-center justify-between px-4 font-semibold -outline-offset-2 ">
+      <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)} className={`group ${cardClass}`}>
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-[18px] font-semibold -outline-offset-2 [&::-webkit-details-marker]:hidden">
           Öteki besinler
-          <svg viewBox="0 0 12 12" aria-hidden className="size-3.5 fill-none stroke-current stroke-2 group-open:rotate-180">
-            <path d="m2 4 4 4 4-4" />
-          </svg>
+          <span className="transition-transform duration-200 group-open:rotate-180">
+            <ChevronDownIcon />
+          </span>
         </summary>
-        <div className="flex flex-col gap-5 px-4 pb-4">
+        <div className="flex flex-col gap-6 border-t-[1.5px] border-line px-[18px] pt-4 pb-5">
           {(Object.keys(GROUPS) as Nutrient["group"][]).map((group) => {
             const list = rest.filter((nutrient) => nutrient.group === group);
             return (
               list.length > 0 && (
                 <fieldset key={group}>
-                  <legend className="mb-2 text-muted">{GROUPS[group]}</legend>
+                  <legend className={`mb-3 ${labelClass}`}>{GROUPS[group]}</legend>
                   {fields(list)}
                 </fieldset>
               )

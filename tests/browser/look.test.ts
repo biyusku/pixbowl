@@ -85,7 +85,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.keyboard.press("Escape");
 
     await page.getByRole("button", { name: "Ekle", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Kütüphanede yok, kendim yazacağım" }).click();
+    await page.getByRole("dialog").getByText("Serbest kayıt", { exact: true }).click();
     const free = await tabThrough(60);
     expect(free.missing).toEqual([]);
     await page.keyboard.press("Escape");
