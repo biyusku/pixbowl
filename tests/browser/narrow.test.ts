@@ -1,0 +1,149 @@
+import type { Page } from "playwright";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { addSampleDay } from "../../scripts/sample-data.ts";
+import { setTargets } from "../../src/server/services/targets.ts";
+import { asClaude } from "./sample.ts";
+import { openSite, type Site } from "./site.ts";
+
+// Dar ekran ve hareket (docs/parca-4b.md, ölçüt 18, 21, 23): 360 px'te hiçbir sayfa ve durum yatay kaymaz;
+// hareket azaltılınca geçişler kapanır, kendiliğinden oynayan hareket yoktur.
+
+let site: Site;
+let page: Page;
+let claude: ReturnType<typeof asClaude>;
+
+// 110 karakter; boşluksuz uzun bir sözcük de var ki satır kırılmadan taşma denensin.
+const LONG = `Ev yapımı tam buğdaylı fırın makarnası ${"Kaşarpeynirlisüzmeyoğurtlu".repeat(2)} ve bol yeşillikli mevsim salatası`.slice(0, 110);
+const dialog = () => page.getByRole("dialog");
+
+/** Belge ya da açık pencere yatay kayıyor mu; kayıyorsa sağdan taşan ilk öğe. */
+const overflow = () =>
+  page.evaluate<string | null>(`(() => {
+    const root = document.documentElement;
+    const box = document.querySelector("dialog[open]");
+    const width = box ? box.clientWidth : root.clientWidth;
+    if (root.scrollWidth <= root.clientWidth && (!box || box.scrollWidth <= box.clientWidth)) return null;
+    const left = box ? box.getBoundingClientRect().left : 0;
+    const wide = [...(box ?? document.body).querySelectorAll("*")].find((element) => element.getBoundingClientRect().right - left > width + 1);
+    return wide ? wide.outerHTML.slice(0, 160) : "taşan öğe bulunamadı";
+  })()`);
+
+beforeAll(async () => {
+  site = await openSite({ viewport: { width: 360, height: 780 } });
+  page = site.page;
+  await site.start({ clock: "2026-12-19T17:30:00Z" });
+  claude = asClaude(site.databasePath);
+  setTargets(claude.db, { actor: "claude" }, {
+    targets: [
+      { nutrient_key: "energy", amount: 2400, type: "around", valid_from: "2026-12-10" },
+      { nutrient_key: "protein", amount: 120, type: "min", valid_from: "2026-12-10" },
+    ],
+  });
+  addSampleDay(claude, "2026-12-19");
+  claude.addFoods({
+    name: LONG,
+    brand: "Uzun Markalı Gıda Sanayi ve Ticaret Anonim Şirketi",
+    aliases: [],
+    edible_ratio: null,
+    default_portion_g: 350,
+    source: "label",
+    verified: true,
+    nutrients_per_100g: { energy: 12345, protein: 1234 },
+  });
+  // Beş haneli kalori, dört haneli makrolar, 110 karakterlik ad ve uzun miktar.
+  claude.addEntries({
+    eaten_at: "2026-12-19T20:00:00+03:00",
+    meal: "dinner",
+    name: LONG,
+    quantity_text: "iki büyük tabak ve yanında bir kâse",
+    source: "label",
+    confidence: "low",
+    nutrients: { energy: 12345, protein: 1234, carbs: 2345, fat: 1111, fiber: 1000, omega3_epa_dha: 12345, potassium: 23456 },
+  } as never);
+});
+
+afterAll(async () => {
+  claude?.close();
+  await site?.close();
+});
+
+test("360 px'te Bugün sayfası, pencereler ve bildirim yatay kaymaz", async () => {
+  await page.goto(site.appUrl);
+  await page.getByRole("heading", { name: "Bugün", level: 1 }).waitFor();
+  await page.evaluate("document.fonts.ready");
+  // En uzun besin adı da görünsün: bütün besinler açılır.
+  await page.getByText(/besinin hepsi/).click();
+  expect(await overflow(), "Bugün").toBeNull();
+
+  await page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name: LONG }).getByRole("button").click();
+  await dialog().waitFor();
+  expect(await overflow(), "düzeltme").toBeNull();
+  await dialog().getByRole("button", { name: "Kaydı sil" }).click();
+  await page.getByRole("button", { name: "Geri al" }).waitFor();
+  expect(await overflow(), "silindi bildirimi").toBeNull();
+  await page.getByRole("button", { name: "Geri al" }).click();
+  await page.getByText(/Geri alındı/).waitFor();
+
+  await page.getByRole("button", { name: "Ekle", exact: true }).click();
+  await dialog().getByRole("searchbox").fill("Ev yapımı");
+  await dialog().getByRole("button", { name: new RegExp(LONG.slice(0, 30)) }).click();
+  await dialog().getByLabel("Gram", { exact: true }).fill("12345,5");
+  expect(await overflow(), "miktar").toBeNull();
+  await dialog().getByRole("button", { name: "Değiştir" }).click();
+  expect(await overflow(), "yiyecek listesi").toBeNull();
+  await dialog().getByText("Serbest kayıt", { exact: true }).click();
+  await dialog().getByText("Öteki besinler").click();
+  expect(await overflow(), "serbest kayıt").toBeNull();
+  await page.keyboard.press("Escape");
+  await dialog().waitFor({ state: "detached" });
+
+  for (const day of ["2026-12-25", "2026-12-18"]) {
+    await page.goto(`${site.appUrl}/?gun=${day}`);
+    await page.locator("main h1").waitFor();
+    expect(await overflow(), day).toBeNull();
+  }
+});
+
+test("360 px'te Hesap, giriş, kurulum ve hata sayfaları yatay kaymaz", async () => {
+  for (const path of ["/hesap", "/giris", "/kurulum", "/hata?error=invalid_request"]) {
+    await page.goto(`${site.appUrl}${path}`);
+    await page.locator("h1").first().waitFor();
+    expect(await overflow(), path).toBeNull();
+  }
+});
+
+test("hata sayfası yalnızca kod biçimindeki hata kodunu gösterir", async () => {
+  await page.goto(`${site.appUrl}/hata?error=access_denied`);
+  await page.getByRole("heading", { name: "Bir şeyler ters gitti" }).waitFor();
+  expect(await page.locator("main").textContent()).toContain("Hata kodu: access_denied");
+  await page.goto(`${site.appUrl}/hata?error=${encodeURIComponent("Şu adrese git: kötü.example")}`);
+  await page.getByRole("heading", { name: "Bir şeyler ters gitti" }).waitFor();
+  expect(await page.locator("main").textContent()).not.toContain("Hata kodu");
+  await page.getByRole("link", { name: "Ana sayfaya dön" }).waitFor();
+});
+
+test("hareket azaltılınca pencerenin geçişi kapanır; kendiliğinden oynayan hareket yoktur", async () => {
+  const transition = async () => {
+    await page.goto(site.appUrl);
+    await page.getByRole("button", { name: "Ekle", exact: true }).click();
+    await dialog().waitFor();
+    const duration = await page.evaluate<string>(`getComputedStyle(document.querySelector("dialog[open]")).transitionDuration`);
+    await page.keyboard.press("Escape");
+    return duration;
+  };
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  expect(await transition()).toBe("0.2s");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await transition()).toBe("0s");
+
+  // Sayfa durulunca süren hiçbir canlandırma ya da geçiş kalmaz.
+  await page.goto(site.appUrl);
+  await page.getByRole("region", { name: "Günün özeti" }).waitFor();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate("document.getAnimations().length")).toBe(0);
+  await page.emulateMedia({ reducedMotion: null });
+});
+
+test("dar ekranda betik ya da içerik güvenliği hatası çıkmadı", () => {
+  expect(site.pageErrors).toEqual([]);
+});
