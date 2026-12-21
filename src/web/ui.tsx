@@ -35,6 +35,14 @@ export function Button({ secondary, className = "w-full", ...props }: ButtonProp
   );
 }
 
+/** Kare düğme: 48 px, köşe 14, kart renginde. Yalnızca simge taşır; adı `label`'dır ve ekran okuyucu onu okur. */
+export const squareClass =
+  "grid size-12 shrink-0 place-items-center rounded-control border-[1.5px] border-line bg-card text-ink";
+
+export function SquareButton({ label, ...props }: Omit<ComponentProps<"button">, "aria-label"> & { label: string }) {
+  return <button type="button" {...props} aria-label={label} className={squareClass} />;
+}
+
 export function ErrorText({ children }: { children: ReactNode }) {
   return (
     <p role="alert" className="rounded-field border-2 border-over bg-card px-4 py-3 font-semibold text-over">

@@ -4,7 +4,8 @@ import { addSampleDay } from "../../scripts/sample-data.ts";
 import { asClaude } from "./sample.ts";
 import { openSite, type Site } from "./site.ts";
 
-// Görünüşün ölçülebilir kuralları (docs/tasarim.md, "Değişmeyen kurallar"): klavye odağı görünür.
+// Görünüşün ölçülebilir kuralları (docs/tasarim.md, "Değişmeyen kurallar"): klavye odağı görünür,
+// simgeden ibaret düğmenin adı vardır ve dokunma alanı en az 48 px'tir.
 
 let site: Site;
 let page: Page;
@@ -30,9 +31,9 @@ const open = async (path: string) => {
 
 /**
  * Odaktaki öğe ya da onu saran iki üst öğeden biri mürekkep renginde en az 2 px'lik çerçeve ya da kenar
- * gösteriyor mu? Radyo düğmesi gizlidir; çerçeveyi onu saran kutucuk çizer.
+ * gösteriyor mu? Radyo düğmesi gizlidir; çerçeveyi onu saran kutucuk çizer. Sayfada çalışır; sunucu
+ * tsconfig'inde DOM tipleri olmadığı için metin olarak verilir.
  */
-// Sayfada çalışır; sunucu tsconfig'inde DOM tipleri olmadığı için metin olarak verilir.
 const FOCUS_RING = `(() => {
   const active = document.activeElement;
   if (!active || active === document.body) return null;
@@ -90,3 +91,29 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: "light" });
   });
 }
+
+/** Görünen ve yazısı olmayan her düğme ve bağlantı: adı ve boyutu. */
+const ICON_ONLY = `[...document.querySelectorAll("button, a, [role=button]")]
+  .filter((element) => element.getClientRects().length > 0 && element.innerText.trim() === "")
+  .map((element) => {
+    const { width, height } = element.getBoundingClientRect();
+    return { name: element.getAttribute("aria-label") ?? "", width, height };
+  })`;
+
+const iconOnly = () => page.evaluate<{ name: string; width: number; height: number }[]>(ICON_ONLY);
+
+test("simgeden ibaret her düğmenin adı vardır ve 48 px'ten küçük değildir", async () => {
+  const found = [];
+  await open("/");
+  found.push(...(await iconOnly()));
+  await open("/?gun=2026-12-18");
+  found.push(...(await iconOnly()));
+  await page.getByRole("button", { name: "Ekle", exact: true }).click();
+  await page.getByRole("dialog").waitFor();
+  found.push(...(await iconOnly()));
+  await page.keyboard.press("Escape");
+
+  expect(found.map(({ name }) => name)).toEqual(expect.arrayContaining(["Önceki gün", "Sonraki gün"]));
+  expect(found.filter(({ name }) => name.trim() === "")).toEqual([]);
+  expect(found.filter(({ width, height }) => width < 48 || height < 48)).toEqual([]);
+});

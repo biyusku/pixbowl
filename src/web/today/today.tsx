@@ -4,7 +4,8 @@ import { addDays, formatDay, formatPercent } from "../format.ts";
 import { leadOf } from "../labels.ts";
 import { Link, useAddress } from "../router.tsx";
 import { Shell } from "../shell.tsx";
-import { Button, cardClass, linkClass, titleClass } from "../ui.tsx";
+import { NextIcon, PreviousIcon } from "../icons.tsx";
+import { Button, cardClass, linkClass, squareClass, titleClass } from "../ui.tsx";
 import { AddDialog } from "./add.tsx";
 import { EditDialog } from "./edit.tsx";
 import { EntryList } from "./entries.tsx";
@@ -155,10 +156,10 @@ function DayHeader({ day: { date, meta, summary } }: { day: Day }) {
         </div>
         <div className="flex gap-2">
           <DayLink date={addDays(date, -1)} today={meta.today} label="Önceki gün">
-            <path d="m10 3-5 5 5 5" />
+            <PreviousIcon />
           </DayLink>
           <DayLink date={addDays(date, 1)} today={meta.today} label="Sonraki gün">
-            <path d="m6 3 5 5-5 5" />
+            <NextIcon />
           </DayLink>
         </div>
       </div>
@@ -169,14 +170,8 @@ function DayHeader({ day: { date, meta, summary } }: { day: Day }) {
 
 function DayLink({ date, today, label, children }: { date: string; today: string; label: string; children: ReactNode }) {
   return (
-    <Link
-      href={date === today ? "/" : `/?gun=${date}`}
-      aria-label={label}
-      className="grid size-12 place-items-center rounded-xl border border-line bg-card outline-offset-2 hover:bg-track "
-    >
-      <svg viewBox="0 0 16 16" aria-hidden className="size-5 fill-none stroke-current stroke-2">
-        {children}
-      </svg>
+    <Link href={date === today ? "/" : `/?gun=${date}`} aria-label={label} className={squareClass}>
+      {children}
     </Link>
   );
 }
