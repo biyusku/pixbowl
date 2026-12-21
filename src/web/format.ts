@@ -16,6 +16,31 @@ export function addDays(day: string, days: number): string {
 export const formatTime = (instant: string, timeZone: string) =>
   new Intl.DateTimeFormat("tr-TR", { timeZone, hour: "2-digit", minute: "2-digit" }).format(new Date(instant));
 
+/** Kaydın yendiği takvim tarihi, profilin saat diliminde: "2026-12-19". Kaydın günü değil; gün sınırını sunucu uygular. */
+export const formatDate = (instant: string, timeZone: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(instant));
+
+/** O anda saat diliminin UTC'den farkı: "+03:00". */
+function offsetAt(instant: number, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(instant);
+  const name = parts.find(({ type }) => type === "timeZoneName")?.value ?? "GMT";
+  return name === "GMT" ? "+00:00" : name.slice(3);
+}
+
+const offsetMinutes = (offset: string) => (offset.startsWith("-") ? -1 : 1) * (Number(offset.slice(1, 3)) * 60 + Number(offset.slice(4)));
+
+/**
+ * Formda yazılan tarih ve saati sunucunun beklediği yazıma çevirir: "2026-12-19", "13:30" → "2026-12-19T13:30:00+03:00".
+ * Hesap değil yazım: farkı saat dilimi verir, kaydın hangi güne düştüğünü yine sunucu bulur. Yaz saatine geçişte
+ * iki fark olabilir; saatin o anda geçerli olanı seçilir.
+ */
+export function zonedTime(date: string, time: string, timeZone: string): string {
+  const wall = Date.parse(`${date}T${time}:00Z`);
+  const guess = offsetAt(wall, timeZone);
+  const offset = offsetAt(wall - offsetMinutes(guess) * 60_000, timeZone);
+  return `${date}T${time}:00${offset}`;
+}
+
 // Yuvarlama sunucunundur. Buradaki basamak sınırı yalnızca varsayılan üç basamağın ikinci bir yuvarlama yapmasını önler.
 const numbers = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 10 });
 

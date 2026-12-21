@@ -14,7 +14,8 @@ async function freePort(): Promise<number> {
   return typeof address === "object" && address ? address.port : 0;
 }
 
-const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 } satisfies BrowserContextOptions;
+/** Türkçe telefon: tarih ve saat kutuları kullanıcının göreceği biçimde çıksın. */
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "tr-TR" } satisfies BrowserContextOptions;
 
 /** Derlenmiş sunucu, kendi veritabanı ve sanal passkey'i olan gerçek bir tarayıcı. `port` verilmezse boş olan bulunur. */
 export async function openSite(options: BrowserContextOptions = {}, port?: number) {
@@ -58,7 +59,11 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
     return exited;
   }
 
-  const browser: Browser = await chromium.launch({ channel: process.env.E2E_CHANNEL ?? "chrome" });
+  const browser: Browser = await chromium.launch({
+    channel: process.env.E2E_CHANNEL ?? "chrome",
+    // Tarih ve saat kutularının biçimi sayfanın değil tarayıcının dilinden gelir; Linux'ta ortam değişkeninden okunur.
+    env: { ...process.env, LANGUAGE: "tr" },
+  });
   const context = await browser.newContext({ ...PHONE, ...options });
   const page: Page = await context.newPage();
   page.on("pageerror", (error) => pageErrors.push(String(error)));

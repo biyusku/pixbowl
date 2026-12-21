@@ -1,8 +1,11 @@
 import { type SubmitEvent, useState } from "react";
 import { changeEntry, type Entry, type EntryPatch, type Meta, removeEntry } from "../api.ts";
 import { ambiguousFields, amountText, parseAmount } from "../amount.ts";
+import { formatAmount, formatDate, formatTime, zonedTime } from "../format.ts";
 import { AmountField, Check, Dialog, Field, GeneralProblems, problemsOf } from "../form.tsx";
-import { Button } from "../ui.tsx";
+import { TrashIcon } from "../icons.tsx";
+import { leadOf } from "../labels.ts";
+import { Button, cardClass } from "../ui.tsx";
 import { useSubmit } from "../use-submit.ts";
 import { confidenceOf } from "./defaults.ts";
 import { MealChoice } from "./meal-choice.tsx";
@@ -26,7 +29,9 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
     values: Object.fromEntries(Object.entries(entry.nutrients).map(([key, amount]) => [key, amountText(amount)])),
     quantity: entry.quantity_text ?? "",
     meal: entry.meal,
-    day: entry.day,
+    // Saati olan kaydın tarihi yendiği takvim günüdür; gün sınırından önce yenen kayıt bir önceki güne yazılmış olabilir.
+    day: entry.eaten_at === null ? entry.day : formatDate(entry.eaten_at, meta.time_zone),
+    time: entry.eaten_at === null ? "" : formatTime(entry.eaten_at, meta.time_zone),
     guessed: entry.confidence === "low",
   };
   const [form, setForm] = useState(initial);
@@ -58,7 +63,10 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
       ...(nutrients.length > 0 && { nutrients: Object.fromEntries(nutrients) }),
       ...(form.quantity !== initial.quantity && { quantity_text: form.quantity.trim() || null }),
       ...(form.meal !== initial.meal && { meal: form.meal }),
-      ...(form.day !== initial.day && { eaten_at: form.day }),
+      // Saat boşsa kayıt yalnızca güne yazılır; doluysa tarihle birlikte gider ve günü sunucu bulur.
+      ...((form.day !== initial.day || form.time !== initial.time) && {
+        eaten_at: form.time === "" ? form.day : zonedTime(form.day, form.time, meta.time_zone),
+      }),
       ...(form.guessed !== initial.guessed && { confidence: confidenceAfter(entry, form.guessed) }),
     };
     if (Object.keys(patch).length === 0) onClose();
@@ -66,9 +74,10 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
   }
 
   return (
-    <Dialog title={isFree ? "Kaydı düzelt" : entry.name} onClose={onClose}>
+    <Dialog title="Kaydı düzelt" onClose={onClose}>
       <form onSubmit={save} noValidate className="flex flex-col gap-5">
         <GeneralProblems problems={[...server.general, ...removalProblems]} />
+        <Current entry={entry} meta={meta} />
         {isFree && <Field label="Ad" value={form.name} onChange={(name) => set({ name })} error={at("name")} />}
         {entry.grams !== null && (
           <AmountField label="Gram" unit="g" value={form.grams} onChange={(grams) => set({ grams })} error={at("grams")} />
@@ -98,28 +107,55 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
             error={at("quantity_text")}
           />
         )}
-        <Field
-          label="Gün"
-          type="date"
-          value={form.day}
-          onChange={(day) => set({ day })}
-          error={at("eaten_at")}
-          hint={entry.eaten_at !== null && form.day !== initial.day ? "Gün değişince kaydın saati silinir" : undefined}
-        />
+        <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start gap-3">
+          <Field label="Gün" type="date" value={form.day} onChange={(day) => set({ day })} error={at("eaten_at")} />
+          <Field label="Saat" type="time" value={form.time} onChange={(time) => set({ time })} />
+        </div>
+        <p className="-mt-3 px-1 text-sm text-muted">
+          Saat boş kalırsa kayıt yalnızca güne yazılır. {meta.day_start !== "00:00" && `Gün başlangıcı ${meta.day_start}; bundan erken saat bir önceki güne yazılır.`}
+        </p>
         <Check label="Değerler tahmin" checked={form.guessed} onChange={(guessed) => set({ guessed })} />
-        {entry.note && (
-          <p className="break-words">
-            <span className="text-muted">Not:</span> {entry.note}
-          </p>
-        )}
         <Button type="submit" disabled={busy || removal.busy}>
           {busy ? "Kaydediliyor…" : "Kaydet"}
         </Button>
-        <Button secondary disabled={busy || removal.busy} onClick={() => removal.submit(null, () => null)}>
-          {removal.busy ? "Siliniyor…" : "Kaydı sil"}
-        </Button>
+        {/* Silme ana düğmeden çizgiyle ayrılır; geri alınabildiği için ayrıca sorulmaz. */}
+        <div className="-mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t-[1.5px] border-line px-5 pt-3">
+          <p className="text-sm text-muted">Silinen kayıt bildirimden geri alınır.</p>
+          <button
+            type="button"
+            disabled={busy || removal.busy}
+            onClick={() => removal.submit(null, () => null)}
+            className="-mr-2 inline-flex min-h-12 items-center gap-2 rounded-control px-2 font-semibold text-over disabled:opacity-60"
+          >
+            <TrashIcon />
+            {removal.busy ? "Siliniyor…" : "Kaydı sil"}
+          </button>
+        </div>
       </form>
     </Dialog>
+  );
+}
+
+/** Düzeltilen kaydın şimdiki hali: nereden geldiği, adı, kalorisi ve notu. Değerler sunucunun kaydettiğidir. */
+function Current({ entry, meta }: { entry: Entry; meta: Meta }) {
+  const lead = leadOf(meta.nutrients);
+  const value = lead && entry.nutrients[lead.key];
+  const facts = [
+    value !== undefined && lead && formatAmount(value, lead.unit),
+    entry.grams !== null && formatAmount(entry.grams, "g"),
+    entry.quantity_text,
+  ].filter(Boolean);
+  return (
+    <div className={`${cardClass} px-[18px] py-4`}>
+      <p className="type-label text-ember-text">{entry.food_id === null ? "Serbest kayıt" : "Kütüphaneden"}</p>
+      <p className="mt-1.5 text-lg font-bold break-words">{entry.name}</p>
+      {facts.length > 0 && <p className="mt-0.5 text-muted">Şimdi: {facts.join(" · ")}</p>}
+      {entry.note && (
+        <p className="mt-2 break-words">
+          <span className="text-muted">Not:</span> {entry.note}
+        </p>
+      )}
+    </div>
   );
 }
 

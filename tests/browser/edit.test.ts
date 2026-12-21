@@ -94,17 +94,48 @@ test("serbest kayıtta yalnızca değişen değer gider; silinen değer sıfır 
   expect(readEntries(claude.db, [soup])[0]?.nutrients).toEqual({ energy: 200.5, iron: 2 });
 });
 
-test("başka güne taşınan kayıt listeden ve toplamdan düşer, nerede olduğu söylenir", async () => {
+test("başka güne taşınan kayıt saatini korur, listeden ve toplamdan düşer, nerede olduğu söylenir", async () => {
   await open("Kabak çekirdeği");
+  expect(await field("Gün").inputValue()).toBe("2026-12-19");
+  expect(await field("Saat").inputValue()).toBe("10:00");
   await field("Gün").fill("2026-12-18");
-  await dialog().getByText("Gün değişince kaydın saati silinir").waitFor();
+  const sent = page.waitForRequest((request) => request.method() === "PATCH");
   await save();
+  expect((await sent).postDataJSON()).toEqual({ eaten_at: "2026-12-18T10:00:00+03:00" });
   expect(await entry("Kabak çekirdeği").count()).toBe(0);
   expect(await headline()).toContain("180");
   await page.getByRole("status").getByRole("link", { name: "18 Aralık Cuma" }).click();
   await page.getByRole("heading", { name: "Dün", level: 1, exact: true }).waitFor();
-  await entry("Kabak çekirdeği").waitFor();
-  expect(saved(seeds)).toMatchObject({ day: "2026-12-18", eaten_at: null });
+  expect(await entry("Kabak çekirdeği").textContent()).toContain("10:00");
+  expect(Date.parse(saved(seeds)?.eaten_at ?? "")).toBe(Date.parse("2026-12-18T07:00:00Z"));
+  expect(saved(seeds)?.day).toBe("2026-12-18");
+});
+
+test("saat düzelir; gün başlangıcından erken saat kaydı önceki güne, boş saat yalnızca güne yazar", async () => {
+  // Akşam yemeği ertesi sabah girilmiş: saat yazılır, kayıt yerinde kalır.
+  await open("Kabak çekirdeği");
+  await field("Saat").fill("21:30");
+  await save();
+  expect(await entry("Kabak çekirdeği").textContent()).toContain("21:30");
+  expect(Date.parse(saved(seeds)?.eaten_at ?? "")).toBe(Date.parse("2026-12-19T18:30:00Z"));
+
+  // Gece 01:30 gün başlangıcından (04:00) önce: kayıt 18 Aralık'a düşer, bildirim nerede olduğunu söyler.
+  await open("Kabak çekirdeği");
+  expect(await dialog().textContent()).toContain("Gün başlangıcı 04:00");
+  await field("Saat").fill("01:30");
+  await save();
+  expect(await entry("Kabak çekirdeği").count()).toBe(0);
+  await page.getByRole("status").getByRole("link", { name: "18 Aralık Cuma" }).click();
+  await page.getByRole("heading", { name: "Dün", level: 1, exact: true }).waitFor();
+  expect(saved(seeds)?.day).toBe("2026-12-18");
+
+  // Formdaki tarih yenen takvim günüdür (19), kaydın günü değil (18); saat boşaltılınca kayıt o güne saatsiz yazılır.
+  await open("Kabak çekirdeği");
+  expect(await field("Gün").inputValue()).toBe("2026-12-19");
+  expect(await field("Saat").inputValue()).toBe("01:30");
+  await field("Saat").fill("");
+  await save();
+  expect(saved(seeds)).toMatchObject({ day: "2026-12-19", eaten_at: null });
 });
 
 test("tahmin işareti konur ve kalkar, kaynağın izin verdiğinden fazla güven yazılmaz", async () => {

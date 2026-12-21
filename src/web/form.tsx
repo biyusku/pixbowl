@@ -270,12 +270,22 @@ export function Check({ label, hint, error, checked, onChange }: CheckProps) {
   return (
     <div>
       <label className="flex min-h-12 cursor-pointer items-center gap-3 px-1">
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(event) => onChange(event.target.checked)}
-          className="size-6 shrink-0 accent-ink"
-        />
+        {/* Kutu ve işaret üst üste; işaret yalnızca seçiliyken görünür, renksiz ekranda da çizgisi kalır. */}
+        <span className="grid size-6 shrink-0">
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={(event) => onChange(event.target.checked)}
+            className="peer col-start-1 row-start-1 size-6 cursor-pointer appearance-none rounded-[7px] border-2 border-ink bg-card checked:bg-ink"
+          />
+          <svg
+            viewBox="0 0 20 20"
+            aria-hidden
+            className="pointer-events-none col-start-1 row-start-1 m-auto hidden size-4 fill-none stroke-paper stroke-3 forced-colors:stroke-[CanvasText] [stroke-linecap:round] [stroke-linejoin:round] peer-checked:block"
+          >
+            <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+          </svg>
+        </span>
         <span className="font-semibold">
           {label}
           {hint && <span className="block text-sm font-medium text-muted">{hint}</span>}
