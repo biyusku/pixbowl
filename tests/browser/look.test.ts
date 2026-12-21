@@ -131,6 +131,20 @@ test("bölüm başlığının etiketi sunucunun sayılarını söyler; ekran oku
   expect(order).toEqual(["Ne yedin", `${entry_count} KAYIT, ${meals.length} ÖĞÜN`]);
 });
 
+test("etiketler kaynakta olağan yazılır, ekranda Türkçe büyük harfle görünür", async () => {
+  await open("/");
+  expect(await page.locator("html").getAttribute("lang")).toBe("tr");
+  const scene = page.getByRole("region", { name: "Günün özeti" });
+  // textContent kaynaktaki yazıdır, innerText ekranda görünen: büyütmeyi CSS yapar.
+  const label = scene.locator("dt").filter({ hasText: /^Protein$/ });
+  expect(await label.textContent()).toBe("Protein");
+  expect(await label.evaluate((element) => element.innerText)).toBe("PROTEİN");
+  const header = await page.locator("main header").evaluate((element) => element.innerText);
+  expect(header).toContain("CUMARTESİ");
+  const shown = await page.locator("main").evaluate((element) => element.innerText);
+  expect(shown).not.toMatch(/PROTEIN|KAYİT|CUMARTESI\b/);
+});
+
 test("bütün besinler kapalı gelir, klavyeyle açılır ve gruplarıyla görünür", async () => {
   await open("/");
   const all = page.getByRole("region", { name: "Bütün besinler" });
