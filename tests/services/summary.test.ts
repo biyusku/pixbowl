@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { openDatabase } from "../../src/server/db/client.ts";
-import { createEntries } from "../../src/server/services/entries.ts";
+import { createEntries, deleteEntry } from "../../src/server/services/entries.ts";
 import { createFood } from "../../src/server/services/foods.ts";
 import { periodRange } from "../../src/server/services/period.ts";
 import { getSummary, type Summary } from "../../src/server/services/summary.ts";
@@ -253,5 +253,31 @@ describe("bilinen sıfır", () => {
       expect(of(summary, key)).toMatchObject({ entries_with_data: 1 });
     }
     expect(summary.entry_count).toBe(2);
+  });
+});
+
+describe("öğün toplamları", () => {
+  test("kaydı olan öğünler sırasıyla, kalorinin toplamı ve verisi olan kayıt sayısıyla gelir", () => {
+    const db = logged(
+      ["2026-12-19", { energy: 300.4 }, { meal: "dinner" }],
+      ["2026-12-19", { energy: 200.4 }, { meal: "breakfast" }],
+      ["2026-12-19", { energy: 100.4 }, { meal: "breakfast" }],
+      ["2026-12-19", { protein: 3 }, { meal: "breakfast" }],
+      ["2026-12-19", { magnesium: 100 }, { meal: "supplement" }],
+      ["2026-12-18", { energy: 999 }, { meal: "lunch" }],
+    );
+    expect(getSummary(db, { date: "2026-12-19" }).meals).toEqual([
+      // 200,4 + 100,4 = 300,8 → 301: tam hassasiyetle toplanır, sonra yuvarlanır.
+      { meal: "breakfast", entry_count: 3, energy: 301, energy_entries_with_data: 2 },
+      { meal: "dinner", entry_count: 1, energy: 300, energy_entries_with_data: 1 },
+      { meal: "supplement", entry_count: 1, energy: null, energy_entries_with_data: 0 },
+    ]);
+  });
+
+  test("silinen kayıt öğün toplamına girmez; kaydı olmayan gün öğünsüzdür", () => {
+    const db = logged(["2026-12-19", { energy: 300 }, { meal: "dinner" }]);
+    expect(getSummary(db, { date: "2026-12-18" }).meals).toEqual([]);
+    deleteEntry(db, claude, { id: 1 });
+    expect(getSummary(db, { date: "2026-12-19" }).meals).toEqual([]);
   });
 });

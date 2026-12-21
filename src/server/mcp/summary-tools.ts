@@ -13,7 +13,10 @@ const summaryLine = nutrientLine.extend({
 });
 
 /** Tek günde ortalama toplamla aynıdır, yazılmaz. Hedefin başlangıcı yalnızca dönem içinde değiştiyse yazılır. */
-function toSummaryLine(nutrient: NutrientSummary, { period, date_from }: Summary): z.input<typeof summaryLine> {
+function toSummaryLine(
+  nutrient: NutrientSummary,
+  { period, date_from }: Pick<Summary, "period" | "date_from">,
+): z.input<typeof summaryLine> {
   const { target, ...line } = toNutrientLine(nutrient);
   const valid_from = nutrient.target?.valid_from;
   const changed = period !== "day" && valid_from !== undefined && valid_from > date_from;
@@ -49,11 +52,12 @@ export function registerSummaryTools(server: McpServer, db: Db) {
       no_data: z.array(z.string()),
     }),
     run: (input) => {
-      const { nutrients, ...summary } = getSummary(db, input);
+      // Öğün toplamları sitenin öğün başlıkları içindir; Claude öğünü list_entries'ten görür.
+      const { nutrients, meals: _meals, ...summary } = getSummary(db, input);
       const known = nutrients.filter((nutrient) => nutrient.total !== null);
       return {
         ...summary,
-        nutrients: known.map((nutrient) => toSummaryLine(nutrient, { ...summary, nutrients })),
+        nutrients: known.map((nutrient) => toSummaryLine(nutrient, summary)),
         no_data: nutrients.filter((nutrient) => nutrient.total === null).map(({ key }) => key),
       };
     },

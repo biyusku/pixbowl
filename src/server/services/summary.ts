@@ -1,7 +1,7 @@
 import { and, between, count, countDistinct, eq, isNull, max, sum } from "drizzle-orm";
 import * as z from "zod";
 import type { Reader } from "../db/client.ts";
-import { entries, entryNutrients } from "../db/nutrition-schema.ts";
+import { entries, entryNutrients, MEALS } from "../db/nutrition-schema.ts";
 import { dayOf } from "./day.ts";
 import { type Problem, ServiceError } from "./errors.ts";
 import { isoDate, oneOf, parseInput, strictObject } from "./input.ts";
@@ -59,6 +59,19 @@ export type Summary = {
    */
   low_confidence_energy: { amount: number | null; percent: number | null };
   nutrients: NutrientSummary[];
+  /**
+   * Kaydı olan öğünler, öğün sırasıyla, kalori toplamlarıyla. Site öğün başlığında bunu gösterir,
+   * kendisi toplamaz. Öğünde kalorisi bilinen kayıt yoksa `energy` null; `energy_entries_with_data`
+   * `entry_count`'tan küçükse toplam eksiktir.
+   */
+  meals: MealSummary[];
+};
+
+export type MealSummary = {
+  meal: (typeof MEALS)[number];
+  entry_count: number;
+  energy: number | null;
+  energy_entries_with_data: number;
 };
 
 export function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = {}, now = new Date()): Summary {
@@ -101,6 +114,21 @@ export function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = 
       .where(and(inPeriod, eq(entries.confidence, "low"), eq(entryNutrients.nutrient_key, "energy")))
       .get()?.energy ?? 0;
 
+  const mealCounts = new Map(
+    db.select({ meal: entries.meal, entry_count: count() }).from(entries).where(inPeriod).groupBy(entries.meal).all()
+      .map(({ meal, entry_count }) => [meal, entry_count]),
+  );
+  const mealEnergy = new Map(
+    db
+      .select({ meal: entries.meal, total: sum(entryNutrients.amount).mapWith(Number), known: count() })
+      .from(entryNutrients)
+      .innerJoin(entries, eq(entries.id, entryNutrients.entry_id))
+      .where(and(inPeriod, eq(entryNutrients.nutrient_key, "energy")))
+      .groupBy(entries.meal)
+      .all()
+      .map((row) => [row.meal, row]),
+  );
+
   const target_date = last_day ?? date;
   const targets = targetsOn(db, target_date);
   const round = nutrientRounder(all);
@@ -133,6 +161,12 @@ export function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = 
         status: comparison?.status ?? null,
         met_range: metRangeOf(target),
       };
+    }),
+    meals: MEALS.flatMap((meal) => {
+      const entry_count = mealCounts.get(meal);
+      if (entry_count === undefined) return [];
+      const energy = mealEnergy.get(meal);
+      return [{ meal, entry_count, energy: energy ? round("energy", energy.total) : null, energy_entries_with_data: energy?.known ?? 0 }];
     }),
   };
 }
