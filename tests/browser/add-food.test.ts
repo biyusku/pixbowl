@@ -59,7 +59,7 @@ test("kütüphaneden ekleme, açıldıktan sonra en çok üç dokunuştur", asyn
 
   expect(await dialog().count()).toBe(0);
   expect(await entry("Yoğurt").innerText()).toMatch(/15:0\d, 150 g[\s\S]*90 kcal/);
-  expect(await page.locator("main").innerText()).toContain("1 kayıt");
+  expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("1 kayıt");
   expect(saved()).toMatchObject([
     { grams: 150, meal: "dinner", day: "2026-12-19", source: "label", confidence: "high", created_by: "manual" },
   ]);
@@ -238,7 +238,7 @@ test("yazmadan önce başlamış okuma sonradan gelirse yeni kaydı ekrandan sil
   await (await (await stale).response())?.finished();
   await page.evaluate("new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))");
   expect(await entry("Zeytinyağı").count()).toBe(1);
-  expect(await page.locator("main header").innerText()).toContain("1 kayıt");
+  expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("1 kayıt");
 });
 
 test("geçmiş bir günde eklenen kayıt o güne, saatsiz yazılır", async () => {

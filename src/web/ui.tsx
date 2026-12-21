@@ -109,7 +109,7 @@ export function Bar({
   const look = BAR_LOOK[tone];
   const at = (value: number) => ({ left: `${value}%` });
   return (
-    <div aria-hidden className={`relative ${BAR_SIZE[size]}`} data-bar={overflow ? "taşıyor" : undefined}>
+    <div aria-hidden className={`relative ${BAR_SIZE[size]}`} data-bar={overflow ? "taşıyor" : "içinde"}>
       <div className={`absolute inset-0 overflow-hidden rounded-full ${look.track}`}>
         {band && <div className={`absolute inset-y-0 ${look.band}`} style={{ ...at(band.from), width: `${band.to - band.from}%` }} />}
         <div

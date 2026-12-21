@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { type Entry, restoreEntry } from "../api.ts";
 import { ErrorMessage } from "../form.tsx";
-import { addDays, formatDay, formatPercent } from "../format.ts";
+import { addDays, formatDay } from "../format.ts";
 import { leadOf } from "../labels.ts";
 import { Link, useAddress } from "../router.tsx";
 import { Shell } from "../shell.tsx";
@@ -10,7 +10,8 @@ import { Button, cardClass, labelClass, linkClass, squareClass, titleClass } fro
 import { AddDialog } from "./add.tsx";
 import { EditDialog } from "./edit.tsx";
 import { EntryList } from "./entries.tsx";
-import { AllNutrients, Attention, Headline } from "./nutrients.tsx";
+import { AllNutrients, Attention } from "./nutrients.tsx";
+import { Scene } from "./scene.tsx";
 import { Notice, type NoticeContent } from "./notice.tsx";
 import { type Day, useDay, type Written } from "./use-day.ts";
 
@@ -120,7 +121,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
           <p className="py-10 text-lg text-muted">Bu günde kayıt yok. Kayıt eklenince toplamlar ve eksikler burada görünür.</p>
         ) : (
           <>
-            <Headline summary={summary} />
+            <Scene summary={summary} />
             <Attention summary={summary} />
             {lead && (
               <EntryList
@@ -149,14 +150,9 @@ function DayPage({ wanted }: { wanted: string | null }) {
  * başka bir günde ad "Dün", "Yarın" ya da haftanın günüdür; tarihin tamamı etiketteki satırdadır, "Bugüne dön"
  * de onun altında. Uzun gün adları ("Cumartesi") 360 px'te kare düğmelerin yanına sığsın diye bir boy küçük yazılır.
  */
-function DayHeader({ day: { date, meta, summary } }: { day: Day }) {
+function DayHeader({ day: { date, meta } }: { day: Day }) {
   const isToday = date === meta.today;
   const name = dayName(date, meta.today);
-  const { percent } = summary.low_confidence_energy;
-  const status = [
-    summary.entry_count > 0 && `${summary.entry_count} kayıt`,
-    percent !== null && percent > 0 && `kalorinin ${formatPercent(percent)} kadarı tahmin`,
-  ].filter(Boolean);
   return (
     <header>
       <div className="-mx-4 flex items-end justify-between gap-3 border-b-[1.5px] border-line px-5 pb-4">
@@ -180,7 +176,6 @@ function DayHeader({ day: { date, meta, summary } }: { day: Day }) {
           </DayLink>
         </div>
       </div>
-      {status.length > 0 && <p className="mt-1">{status.join(", ")}</p>}
     </header>
   );
 }

@@ -48,6 +48,6 @@ test("sayfa açıkken 04:00 geçilirse kayıt yeni güne yazılır, sayfa da ora
   await page.getByRole("button", { name: "Kaydet" }).click();
   await page.getByText("19 Aralık Cumartesi").first().waitFor();
   expect(listEntries(claude.db).entries.map(({ day }) => day)).toEqual(["2026-12-19", "2026-12-18"]);
-  await expect.poll(() => page.locator("main").innerText()).toContain("1 kayıt");
+  await expect.poll(() => page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("1 kayıt");
   expect(site.pageErrors).toEqual([]);
 });

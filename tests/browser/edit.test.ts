@@ -21,7 +21,7 @@ const open = async (name: string) => {
   await entry(name).getByRole("button").click();
   await dialog().waitFor();
 };
-const headline = () => page.getByRole("region", { name: "Kalori ve makrolar" }).first().innerText();
+const headline = () => page.getByRole("region", { name: "Günün özeti" }).innerText();
 const saved = (id: number) => listEntries(claude.db, { include_deleted: true }).entries.find((item) => item.id === id);
 let seeds: number;
 let soup: number;

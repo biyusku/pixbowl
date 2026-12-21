@@ -1,42 +1,57 @@
 import type { NutrientSummary, Summary } from "../api.ts";
-import { formatAmount, formatNumber, formatPercent } from "../format.ts";
-import { GROUPS, leadOf, STATUSES } from "../labels.ts";
+import { formatAmount, formatPercent } from "../format.ts";
+import { GROUPS, STATUSES } from "../labels.ts";
 import { Bar, cardClass, SectionHeading } from "../ui.tsx";
 
 type Status = NonNullable<NutrientSummary["status"]>;
 
-const MARKS: Partial<Record<Status, { path: string; color: string }>> = {
-  over: { path: "M6 1 11.5 11h-11z", color: "fill-over" },
-  low: { path: "M.5 1h11L6 11z", color: "fill-low" },
-  met: { path: "m1 6.5 1.8-1.8L5 6.9l4.7-5L11.5 3.6 5 10.5z", color: "fill-met" },
+const MARKS: Partial<Record<Status, { path: string; day: string; night: string }>> = {
+  over: { path: "M6 1 11.5 11h-11z", day: "fill-over", night: "fill-night-over" },
+  low: { path: "M.5 1h11L6 11z", day: "fill-low", night: "fill-night-low" },
+  met: { path: "m1 6.5 1.8-1.8L5 6.9l4.7-5L11.5 3.6 5 10.5z", day: "fill-met", night: "fill-night-met" },
 };
 
 /** Durumun renk dışındaki işareti: yukarı üçgen aşıldı, aşağı üçgen eksik, onay tamam. Yanında hep yazısı durur. */
-function Mark({ status }: { status: Status }) {
+export function Mark({ status, tone = "day" }: { status: Status; tone?: "day" | "night" }) {
   const mark = MARKS[status];
   if (!mark) return null;
   return (
-    <svg viewBox="0 0 12 12" aria-hidden className={`inline size-3 shrink-0 ${mark.color}`}>
+    <svg viewBox="0 0 12 12" aria-hidden data-mark={status} className={`inline size-3 shrink-0 ${mark[tone]}`}>
       <path d={mark.path} />
     </svg>
   );
 }
 
-function StatusText({ status }: { status: Status }) {
+export function StatusText({ status, tone = "day" }: { status: Status; tone?: "day" | "night" }) {
   if (STATUSES[status] === null) return null;
   return (
-    <span className="inline-flex items-center gap-1 font-semibold text-ink">
-      <Mark status={status} />
+    <span className={`inline-flex items-center gap-1 font-semibold ${tone === "day" ? "text-ink" : "text-on-night"}`}>
+      <Mark status={status} tone={tone} />
       {STATUSES[status]}
     </span>
   );
 }
 
-const targetText = ({ target, unit }: NutrientSummary) =>
+/**
+ * "En az" işareti: toplamın bazı kayıtlarda verisi yok, gerçek değer daha yüksek olabilir. Sayının önünde küçük
+ * bir ≥ çizilir (yazı tiplerinde bu harf yok); ekran okuyucu "en az" okur.
+ */
+export function AtLeast() {
+  return (
+    <>
+      <svg viewBox="0 0 10 12" aria-hidden data-at-least className="mr-[0.15em] inline h-[0.6em] w-[0.5em] align-[0.05em]">
+        <path d="M1.5 1.5 8.5 4.5 1.5 7.5M1.5 10.5h7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span className="sr-only">en az </span>
+    </>
+  );
+}
+
+export const targetText = ({ target, unit }: NutrientSummary) =>
   target && `${target.type === "max" ? "sınır" : "hedef"} ${formatAmount(target.amount, unit)}`;
 
 /** Değeri bazı kayıtlarda bilinmiyor: toplam, gerçeğin alt sınırıdır. */
-const isPartial = (nutrient: NutrientSummary, summary: Summary) =>
+export const isPartial = (nutrient: NutrientSummary, summary: Summary) =>
   nutrient.total !== null && nutrient.entries_with_data < summary.entry_count;
 
 function Total({ nutrient, summary }: { nutrient: NutrientSummary; summary: Summary }) {
@@ -46,66 +61,6 @@ function Total({ nutrient, summary }: { nutrient: NutrientSummary; summary: Summ
       {isPartial(nutrient, summary) && <span className="font-normal text-muted">en az </span>}
       {formatAmount(nutrient.total, nutrient.unit)}
     </>
-  );
-}
-
-/** Günün kalorisi ve makroları. Hangi besinlerin öne çıkacağı gruptan ve sıradan gelir. */
-export function Headline({ summary }: { summary: Summary }) {
-  const lead = leadOf(summary.nutrients);
-  if (!lead) return null;
-  const macros = summary.nutrients.filter((nutrient) => nutrient.group === lead.group && nutrient !== lead);
-  const anyPartial = macros.some((nutrient) => isPartial(nutrient, summary));
-  return (
-    <section aria-label={GROUPS.macro} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <p className="flex flex-wrap items-baseline gap-x-2">
-          <span className="sr-only">{lead.name}</span>
-          {lead.total === null ? (
-            <span className="text-2xl text-muted">{lead.name} verisi yok</span>
-          ) : (
-            <>
-              {isPartial(lead, summary) && <span className="text-muted">en az</span>}
-              <strong className="text-6xl leading-none font-extrabold tracking-tighter">{formatNumber(lead.total)}</strong>
-              <span className="text-xl font-semibold">{lead.unit}</span>
-            </>
-          )}
-          {lead.target && (
-            <span className="text-muted">
-              {targetText(lead)}
-              {lead.target_percent !== null && `, ${formatPercent(lead.target_percent)}`}
-            </span>
-          )}
-          {lead.status && <StatusText status={lead.status} />}
-        </p>
-        <Bar nutrient={lead} size="thick" />
-      </div>
-      <dl className="flex flex-wrap gap-3">
-        {macros.map((nutrient) => (
-          <div key={nutrient.key} className="flex flex-1 flex-col gap-1 whitespace-nowrap">
-            <dt className="text-sm text-muted [font-stretch:80%]">{nutrient.name}</dt>
-            <dd className="flex flex-col gap-1.5 leading-tight">
-              {/* "en az" kendi satırında: dar sütunda birimi alt satıra düşürmez, sayılar da aynı hizada kalır. */}
-              <span className="flex flex-col text-lg font-bold [font-stretch:88%]">
-                {anyPartial && (
-                  <span className="min-h-5 text-sm font-normal text-muted">{isPartial(nutrient, summary) && "en az "}</span>
-                )}
-                {nutrient.total === null ? (
-                  <span className="text-base font-normal text-muted">veri yok</span>
-                ) : (
-                  <span>{formatAmount(nutrient.total, nutrient.unit)}</span>
-                )}
-              </span>
-              <Bar nutrient={nutrient} />
-              {nutrient.status && (
-                <span className="text-sm">
-                  <StatusText status={nutrient.status} />
-                </span>
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
   );
 }
 

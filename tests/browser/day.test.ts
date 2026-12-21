@@ -50,9 +50,9 @@ test("Claude'un yazdığı üç kayıt sayfa öne gelince görünür; sayılar �
   await page.getByRole("region", { name: "Kayıtlar" }).waitFor();
   await shot("gun");
 
-  const headline = await page.getByRole("region", { name: "Kalori ve makrolar" }).first().innerText();
+  const headline = (await page.getByRole("region", { name: "Günün özeti" }).textContent()) ?? "";
   expect(headline).toContain("1.095");
-  expect(headline).toMatch(/Protein\s+32 g/);
+  expect(headline).toMatch(/Protein\s*32 g/);
   expect(await nutrient("Sodyum").innerText()).toContain("2.460 mg");
 
   const format = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 10 });
@@ -78,9 +78,10 @@ test("durum yazıyla ve işaretle okunur: aşılan, tutan, eksik; hedefsiz besin
   expect(await nutrient("Kalori").innerText()).not.toContain("%");
 
   // Üstteki makrolar da yalnızca çubuğun rengine bırakılmaz.
-  const headline = page.getByRole("region", { name: "Kalori ve makrolar" }).first();
-  expect(await headline.innerText()).toMatch(/Lif\s+en az\s+10 g\s+eksik/);
-  expect(await headline.locator("svg").count()).toBe(1);
+  // Sahne kartı: ekran okuyucu "Lif, en az 10 g, eksik" okur; gözle ≥ işareti, çubuk ve ▼ eksik görünür.
+  const headline = page.getByRole("region", { name: "Günün özeti" });
+  expect(await headline.textContent()).toMatch(/Lif\s*en az\s*10 g\s*eksik/);
+  expect(await headline.locator("[data-mark]").count()).toBe(1);
 
   expect(await page.getByRole("region", { name: "Aşılan" }).innerText()).toContain("Sodyum");
   expect(await page.getByRole("region", { name: "Eksik" }).innerText()).toMatch(/Çinko/);
@@ -102,12 +103,12 @@ test("boş ile sıfır ayrıdır; verisi eksik besin bunu belli eder", async () 
   expect(await iron.innerText()).not.toContain("veri yok");
 });
 
-test("düşük güvenli kayıt işaretlidir, başlık kalorinin ne kadarının tahmin olduğunu söyler", async () => {
+test("düşük güvenli kayıt işaretlidir, sahne kartı kalorinin ne kadarının tahmin olduğunu söyler", async () => {
   const entry = (name: string) => page.getByRole("region", { name: "Kayıtlar" }).getByRole("listitem", { name, exact: true });
   expect(await entry("Kabak çekirdeği").innerText()).toMatch(/56 g[\s\S]*320 kcal[\s\S]*tahmin/);
   expect(await entry("Soslu makarna").innerText()).not.toContain("tahmin");
   expect(await entry("Takviye").innerText()).toContain("veri yok");
-  expect(await page.locator("main header").innerText()).toContain("5 kayıt, kalorinin %29 kadarı tahmin");
+  expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toMatch(/5 kayıt\s*kalorinin %29 kadarı tahmin/);
 });
 
 test("kayıtlar öğünlere göredir, saat profilin saat dilimindedir", async () => {
