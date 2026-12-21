@@ -62,3 +62,36 @@ test("biri geçersizse hiçbiri yazılmaz; aynı istek ikinci kez yazmaz", async
   expect((await call("set_targets", request)).data).toEqual(first.data);
   expect(listChanges(db).changes).toHaveLength(1);
 });
+
+test("set_targets around türünü yazar; get_summary üç türü ayırt eder", async () => {
+  const { call } = await startTools();
+  const around = { nutrient_key: "energy", amount: 2000, type: "around", valid_from: "2026-12-19" };
+  const { isError, data } = await call("set_targets", { ...newId(), targets: [around] });
+  expect(isError).toBe(false);
+  expect(targetOf(data, "energy")).toMatchObject({ amount: 2000, type: "around" });
+  expect(targetOf((await call("get_targets")).data, "energy").type).toBe("around");
+  // Beş katı yenmiş gün "tamam" değil "aşıldı"dır.
+  await call("log_entries", {
+    ...newId(),
+    entries: [{ eaten_at: "2026-12-19", meal: "lunch", name: "Ziyafet", nutrients: { energy: 10000 }, source: "general_estimate", confidence: "low" }],
+  });
+  const summary = (await call("get_summary")).data;
+  expect(summary.nutrients.find((line: any) => line.key === "energy")).toMatchObject({
+    target: { amount: 2000, type: "around" },
+    target_percent: 500,
+    status: "over",
+  });
+});
+
+test("açıklamalar üç hedef türünü ve durumların anlamını söyler", async () => {
+  const { client } = await startTools();
+  const { tools } = await client.listTools();
+  for (const name of ["get_summary", "get_targets", "set_targets"]) {
+    const description = tools.find((tool) => tool.name === name)?.description ?? "";
+    expect(description).toContain("around: yaklaşılacak değer (hedefin %90–110 arası tamam sayılır)");
+    expect(description).toMatch(/max: aşılmayacak/);
+  }
+  for (const name of ["get_summary", "set_targets"]) {
+    expect(tools.find((tool) => tool.name === name)?.description).toContain("around hedefin %110 üstü");
+  }
+});

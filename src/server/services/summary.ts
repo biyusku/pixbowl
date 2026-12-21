@@ -9,7 +9,7 @@ import { listNutrients, type Nutrient, nutrientKeyChecker } from "./nutrients.ts
 import { PERIODS, type Period, periodRange } from "./period.ts";
 import { getProfile } from "./profile.ts";
 import { nutrientRounder, roundPercent } from "./round.ts";
-import { compareToTarget, type Status } from "./status.ts";
+import { compareToTarget, metRangeOf, type Status } from "./status.ts";
 import { type Target, targetsOn } from "./targets.ts";
 
 const keyList = "1 ile 100 arasında besin anahtarı içeren liste olmalı";
@@ -37,6 +37,8 @@ export type NutrientSummary = Nutrient & {
   target_percent: number | null;
   /** Günlük ortalamanın hedefe göre durumu. Hedef ya da veri yoksa null. */
   status: Status | null;
+  /** `around` hedefte tamam sayılan aralık, hedefin yüzdesi olarak (uçlar dahil); öteki türlerde null. */
+  met_range: { from: number; to: number } | null;
 };
 
 export type Summary = {
@@ -129,6 +131,7 @@ export function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = 
         target,
         target_percent: comparison?.percent ?? null,
         status: comparison?.status ?? null,
+        met_range: metRangeOf(target),
       };
     }),
   };

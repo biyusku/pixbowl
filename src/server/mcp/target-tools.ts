@@ -3,6 +3,7 @@ import * as z from "zod";
 import type { Db } from "../db/client.ts";
 import { TARGET_TYPES } from "../db/nutrition-schema.ts";
 import { getTargets, getTargetsInput, setTargets, setTargetsInput, type TargetList } from "../services/targets.ts";
+import { STATUS_MEANING, TARGET_TYPE_MEANING } from "../services/status.ts";
 import { addTool } from "./tool.ts";
 
 const targetList = {
@@ -32,7 +33,7 @@ export function registerTargetTools(server: McpServer, db: Db) {
     scope: "nutrition:read",
     title: "Günlük hedefler",
     description:
-      "Verilen günde geçerli günlük hedefleri verir. type min ulaşılacak, max aşılmayacak miktardır; " +
+      `Verilen günde geçerli günlük hedefleri verir. type ${TARGET_TYPE_MEANING}; ` +
       "valid_from hedefin başladığı gündür. without_target hedefi olmayan besinlerdir. " +
       "Yenenlerin hedefe oranı için get_summary kullanılır.",
     input: getTargetsInput.shape,
@@ -47,6 +48,7 @@ export function registerTargetTools(server: McpServer, db: Db) {
     description: `Bir ya da birden çok günlük hedefi bir tarihten itibaren değiştirir; biri geçersizse hiçbiri yazılmaz. Verilmeyen besinlerin hedefi aynı kalır.
 
 - amount günlük miktardır, besinin get_meta'daki biriminde. amount: null hedefi kaldırır (type yine verilir).
+- type ${TARGET_TYPE_MEANING}. Kalori, karbonhidrat ve yağ çoğu zaman around, protein ve lif min, sodyum max'tır; kullanıcı başka türlü isterse onun dediği yazılır. Durumların anlamı: ${STATUS_MEANING}.
 - valid_from hedefin başladığı gündür, çoğu zaman bugün. Önceki günler eski hedefiyle kalır; geçmiş bir tarih verilirse o günden sonraki özetler de değişir. Aynı besin ve aynı tarih yeniden verilirse o hedef düzeltilir.
 - Profilden hesaplanan kalori ve makro önerisi get_profile'dadır; kullanıcı onaylarsa buradan yazılır.
 

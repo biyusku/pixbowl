@@ -180,7 +180,7 @@ Bir günün, haftanın (pazartesiden pazara) ya da takvim ayının besin toplaml
 - total: dönemin toplamı. daily_average: kayıtlı gün ortalaması (takvim günü değil, logged_days); yalnızca hafta ve ayda yazılır.
 - entries_with_data entry_count'tan küçükse bazı kayıtlarda o besin bilinmiyordur, gerçek toplam daha yüksek olabilir.
 - no_data: dönemde hiçbir kayıtta verisi olmayan besinler. Bilinmiyor demektir, sıfır değil.
-- target günlük hedeftir: min ulaşılacak, max aşılmayacak miktar. Yoksa hedef konmamıştır. target_percent ve status günlük ortalamaya göredir. status: met hedefe ulaştı, low hedefin yarısının altında, over üst sınırı aştı, neutral bunların hiçbiri.
+- target günlük hedeftir; type min: ulaşılacak hedef, max: aşılmayacak üst sınır, around: yaklaşılacak değer (hedefin %90–110 arası tamam sayılır). Yoksa hedef konmamıştır. target_percent ve status günlük ortalamaya göredir. Durumlar: met: min hedefe ulaştı ya da around hedefin %90–110 arasında; low: min ya da around hedefin yarısının altında; over: max sınırı ya da around hedefin %110 üstü aşıldı; neutral: bunların hiçbiri.
 - Hedefler target_date gününden okunur; target.valid_from yazılıysa hedef dönem içinde o gün değişmiştir.
 - low_confidence_energy: kalorinin düşük güvenli tahminlerden gelen kısmı.
 
@@ -194,7 +194,7 @@ Bir günün, haftanın (pazartesiden pazara) ya da takvim ayının besin toplaml
 
 **Günlük hedefler** · yalnızca okur
 
-Verilen günde geçerli günlük hedefleri verir. type min ulaşılacak, max aşılmayacak miktardır; valid_from hedefin başladığı gündür. without_target hedefi olmayan besinlerdir. Yenenlerin hedefe oranı için get_summary kullanılır.
+Verilen günde geçerli günlük hedefleri verir. type min: ulaşılacak hedef, max: aşılmayacak üst sınır, around: yaklaşılacak değer (hedefin %90–110 arası tamam sayılır); valid_from hedefin başladığı gündür. without_target hedefi olmayan besinlerdir. Yenenlerin hedefe oranı için get_summary kullanılır.
 
 | Alan | Tip | Zorunlu | Açıklama |
 |---|---|---|---|
@@ -207,6 +207,7 @@ Verilen günde geçerli günlük hedefleri verir. type min ulaşılacak, max aş
 Bir ya da birden çok günlük hedefi bir tarihten itibaren değiştirir; biri geçersizse hiçbiri yazılmaz. Verilmeyen besinlerin hedefi aynı kalır.
 
 - amount günlük miktardır, besinin get_meta'daki biriminde. amount: null hedefi kaldırır (type yine verilir).
+- type min: ulaşılacak hedef, max: aşılmayacak üst sınır, around: yaklaşılacak değer (hedefin %90–110 arası tamam sayılır). Kalori, karbonhidrat ve yağ çoğu zaman around, protein ve lif min, sodyum max'tır; kullanıcı başka türlü isterse onun dediği yazılır. Durumların anlamı: met: min hedefe ulaştı ya da around hedefin %90–110 arasında; low: min ya da around hedefin yarısının altında; over: max sınırı ya da around hedefin %110 üstü aşıldı; neutral: bunların hiçbiri.
 - valid_from hedefin başladığı gündür, çoğu zaman bugün. Önceki günler eski hedefiyle kalır; geçmiş bir tarih verilirse o günden sonraki özetler de değişir. Aynı besin ve aynı tarih yeniden verilirse o hedef düzeltilir.
 - Profilden hesaplanan kalori ve makro önerisi get_profile'dadır; kullanıcı onaylarsa buradan yazılır.
 
@@ -218,7 +219,7 @@ Yanıt: changed yazılanlar, targets bugün geçerli olan hedefler. İleri tarih
 | `targets` | liste | evet |  |
 | `targets[].nutrient_key` | metin | evet | Besinin get_meta'daki anahtarı, örnek: "protein" |
 | `targets[].amount` | sayı, null olabilir | evet | Günlük miktar, besinin kendi biriminde. null hedefi kaldırır |
-| `targets[].type` | min / max | evet | min: ulaşılacak hedef, max: aşılmayacak üst sınır |
+| `targets[].type` | min / max / around | evet | min: ulaşılacak hedef, max: aşılmayacak üst sınır, around: yaklaşılacak değer (hedefin %90–110 arası tamam sayılır) |
 | `targets[].valid_from` | gün | evet | Hedefin geçerli olduğu ilk gün |
 
 ## get_profile
@@ -227,7 +228,7 @@ Yanıt: changed yazılanlar, targets bugün geçerli olan hedefler. İleri tarih
 
 Beden bilgilerini, saat ayarlarını ve bunlardan hesaplanan günlük kalori ve makro önerisini verir.
 
-suggestion sunucunun hesabıdır (Mifflin-St Jeor, hareket ve amaç katsayısı): energy kcal, ötekiler gram. Hedef olarak yazılmış değildir; geçerli hedefler get_targets'tadır, öneri kullanıcı onaylarsa set_targets ile yazılır.
+suggestion sunucunun hesabıdır (Mifflin-St Jeor, hareket ve amaç katsayısı): energy kcal, ötekiler gram. Hedef olarak yazılmış değildir; geçerli hedefler get_targets'tadır, öneri kullanıcı onaylarsa set_targets ile yazılır: kalori, karbonhidrat ve yağ type around, protein type min.
 missing_fields boş değilse öneri hesaplanamamıştır (null); eksik bilgiler kullanıcıdan alınıp update_profile ile yazılır, tahmin edilmez.
 basis: yaş, bazal metabolizma ve amaç uygulanmadan önceki günlük harcama (kcal).
 

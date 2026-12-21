@@ -29,7 +29,7 @@ export function registerProfileTools(server: McpServer, db: Db) {
     title: "Profil ve kalori önerisi",
     description: `Beden bilgilerini, saat ayarlarını ve bunlardan hesaplanan günlük kalori ve makro önerisini verir.
 
-suggestion sunucunun hesabıdır (Mifflin-St Jeor, hareket ve amaç katsayısı): energy kcal, ötekiler gram. Hedef olarak yazılmış değildir; geçerli hedefler get_targets'tadır, öneri kullanıcı onaylarsa set_targets ile yazılır.
+suggestion sunucunun hesabıdır (Mifflin-St Jeor, hareket ve amaç katsayısı): energy kcal, ötekiler gram. Hedef olarak yazılmış değildir; geçerli hedefler get_targets'tadır, öneri kullanıcı onaylarsa set_targets ile yazılır: kalori, karbonhidrat ve yağ type around, protein type min.
 missing_fields boş değilse öneri hesaplanamamıştır (null); eksik bilgiler kullanıcıdan alınıp update_profile ile yazılır, tahmin edilmez.
 basis: yaş, bazal metabolizma ve amaç uygulanmadan önceki günlük harcama (kcal).`,
     input: {},

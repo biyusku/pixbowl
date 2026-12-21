@@ -1,8 +1,8 @@
 import type { Db } from "./client.ts";
-import { nutrients, profile, targets } from "./nutrition-schema.ts";
+import { nutrients, profile, type TARGET_TYPES, targets } from "./nutrition-schema.ts";
 
 type SeedNutrient = Pick<typeof nutrients.$inferInsert, "key" | "name" | "unit" | "group" | "decimals"> & {
-  target?: { amount: number; type: "min" | "max" };
+  target?: { amount: number; type: (typeof TARGET_TYPES)[number] };
 };
 
 /**

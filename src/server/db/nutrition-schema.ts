@@ -75,7 +75,8 @@ export const clientRequests = sqliteTable("client_requests", {
   created_at: text().notNull(),
 });
 
-export const TARGET_TYPES = ["min", "max"] as const;
+/** min: ulaşılacak, max: aşılmayacak, around: yaklaşılacak değer. */
+export const TARGET_TYPES = ["min", "max", "around"] as const;
 
 /** Günlük hedefler, geçmişiyle: bir gün için geçerli olan, başlangıcı o günden büyük olmayan en yeni satırdır. */
 export const targets = sqliteTable(

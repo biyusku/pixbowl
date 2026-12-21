@@ -164,6 +164,35 @@ describe("hedefle karşılaştırma", () => {
     });
   });
 
+  describe("around: yaklaşılacak değer", () => {
+    const withAround = (energy: number) => {
+      const db = logged(["2026-12-19", { energy }]);
+      setTargets(db, claude, { targets: [{ nutrient_key: "energy", amount: 2000, type: "around", valid_from: "2026-12-19" }] });
+      return of(getSummary(db, { date: "2026-12-19" }), "energy");
+    };
+
+    test.each([
+      [980, 49, "low"],
+      [1000, 50, "neutral"],
+      [1780, 89, "neutral"],
+      [1800, 90, "met"],
+      [2000, 100, "met"],
+      [2200, 110, "met"],
+      [2209, 110, "met"],
+      [2210, 111, "over"],
+      [2220, 111, "over"],
+      [10000, 500, "over"],
+    ])("%d kcal / 2000 → %%%d, %s", (energy, target_percent, status) => {
+      expect(withAround(energy)).toMatchObject({ target_percent, status, met_range: { from: 90, to: 110 } });
+    });
+
+    test("min ve max hedefin tamam aralığı yoktur; var olan hedefin türü değişmez", () => {
+      const summary = getSummary(logged(["2026-12-19", { magnesium: 400, sodium: 100 }]), { date: "2026-12-19" });
+      expect(of(summary, "magnesium")).toMatchObject({ target: { type: "min" }, met_range: null });
+      expect(of(summary, "sodium")).toMatchObject({ target: { type: "max" }, met_range: null });
+    });
+  });
+
   test("hedef değişince eski günün özeti eski hedefi kullanır", () => {
     const db = logged(["2026-12-18", { magnesium: 400 }], ["2026-12-19", { magnesium: 400 }]);
     const change = { nutrient_key: "magnesium", amount: 1000, type: "min" as const, valid_from: "2026-12-19" };

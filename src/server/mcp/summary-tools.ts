@@ -4,6 +4,7 @@ import type { Db } from "../db/client.ts";
 import { PERIODS } from "../services/period.ts";
 import { getSummary, getSummaryInput, type NutrientSummary, type Summary } from "../services/summary.ts";
 import { nutrientLine, toNutrientLine } from "./shape.ts";
+import { STATUS_MEANING, TARGET_TYPE_MEANING } from "../services/status.ts";
 import { addTool } from "./tool.ts";
 
 const summaryLine = nutrientLine.extend({
@@ -32,7 +33,7 @@ export function registerSummaryTools(server: McpServer, db: Db) {
 - total: dönemin toplamı. daily_average: kayıtlı gün ortalaması (takvim günü değil, logged_days); yalnızca hafta ve ayda yazılır.
 - entries_with_data entry_count'tan küçükse bazı kayıtlarda o besin bilinmiyordur, gerçek toplam daha yüksek olabilir.
 - no_data: dönemde hiçbir kayıtta verisi olmayan besinler. Bilinmiyor demektir, sıfır değil.
-- target günlük hedeftir: min ulaşılacak, max aşılmayacak miktar. Yoksa hedef konmamıştır. target_percent ve status günlük ortalamaya göredir. status: met hedefe ulaştı, low hedefin yarısının altında, over üst sınırı aştı, neutral bunların hiçbiri.
+- target günlük hedeftir; type ${TARGET_TYPE_MEANING}. Yoksa hedef konmamıştır. target_percent ve status günlük ortalamaya göredir. Durumlar: ${STATUS_MEANING}.
 - Hedefler target_date gününden okunur; target.valid_from yazılıysa hedef dönem içinde o gün değişmiştir.
 - low_confidence_energy: kalorinin düşük güvenli tahminlerden gelen kısmı.`,
     input: getSummaryInput.shape,

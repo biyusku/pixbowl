@@ -22,4 +22,4 @@ olarak iki kez gider. En kötü durumlarda adlar ve notlar, kaçışlanınca en 
 | `update_profile` | 800 (kilo) | 900 (dolu profil) |
 | `get_profile` | 800 (eksik profil) | 900 (dolu profil) |
 | Hata yanıtı | | 25.500 (100 kayıt, 200'den çok sorun) |
-| `tools/list` | 37.600 | aynı |
+| `tools/list` | 38.600 | aynı |

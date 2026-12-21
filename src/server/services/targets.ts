@@ -7,9 +7,10 @@ import { type Problem, problem, ServiceError } from "./errors.ts";
 import { isoDate, oneOf, parseInput, positiveNumber, strictObject } from "./input.ts";
 import { listNutrients, type Nutrient, nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
+import { TARGET_TYPE_MEANING } from "./status.ts";
 import { type WriteContext, write } from "./write.ts";
 
-export type Target = { amount: number; type: "min" | "max"; valid_from: string };
+export type Target = { amount: number; type: (typeof TARGET_TYPES)[number]; valid_from: string };
 
 /** Verilen günde geçerli hedefler, besin anahtarına göre. Hedefsiz besin listede yoktur. */
 export function targetsOn(db: Reader, day: string): Map<string, Target> {
@@ -40,7 +41,7 @@ export function getTargets(db: Reader, input: z.input<typeof getTargetsInput> = 
 const targetInput = strictObject({
   nutrient_key: z.string("besin anahtarı olmalı").describe('Besinin get_meta\'daki anahtarı, örnek: "protein"'),
   amount: positiveNumber.nullable().describe("Günlük miktar, besinin kendi biriminde. null hedefi kaldırır"),
-  type: oneOf(TARGET_TYPES).describe("min: ulaşılacak hedef, max: aşılmayacak üst sınır"),
+  type: oneOf(TARGET_TYPES).describe(TARGET_TYPE_MEANING),
   valid_from: isoDate.describe("Hedefin geçerli olduğu ilk gün"),
 });
 
