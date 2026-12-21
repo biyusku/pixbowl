@@ -26,7 +26,7 @@ test("varsayılan yanıt makroları taşır; bilinmeyen null, boş alan yazılma
     name: "Soslu makarna",
     source: "label",
     confidence: "high",
-    macros: { energy: 620, protein: 13.5, carbs: null, fat: null, fiber: null },
+    macros: { energy: 620, protein: 14, carbs: null, fat: null, fiber: null },
   });
   expect(data.entries[3]).toMatchObject({ day: "2026-12-18", eaten_at: "2026-12-18T20:00:00+03:00", note: "evde" });
 });
@@ -35,7 +35,7 @@ test("include_nutrients bilinen bütün besinleri verir", async () => {
   const { call } = await start();
   const { data } = await call("list_entries", { include_nutrients: true, query: "cekirdek" });
   expect(data.entries).toHaveLength(1);
-  expect(data.entries[0].nutrients).toEqual({ energy: 320, protein: 16.8, magnesium: 308 });
+  expect(data.entries[0].nutrients).toEqual({ energy: 320, protein: 17, magnesium: 308 });
   expect(data.entries[0]).not.toHaveProperty("macros");
 });
 

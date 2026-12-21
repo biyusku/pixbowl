@@ -1,6 +1,6 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { listEntries } from "../../src/server/services/entries.ts";
+import { listEntries, readEntries } from "../../src/server/services/entries.ts";
 import { asClaude } from "./sample.ts";
 import { openSite, type Site } from "./site.ts";
 
@@ -47,9 +47,10 @@ test("yalnızca doldurulan besin yazılır; boş bırakılan veri yok görünür
   await save();
 
   await entry("Mercimek çorbası").waitFor();
-  expect(await entry("Mercimek çorbası").innerText()).toMatch(/1 kâse[\s\S]*180,5 kcal[\s\S]*tahmin/);
+  expect(await entry("Mercimek çorbası").innerText()).toMatch(/1 kâse[\s\S]*181 kcal[\s\S]*tahmin/);
   expect(saved()).toMatchObject([{ source: "general_estimate", confidence: "low", created_by: "manual" }]);
-  expect(saved()[0]?.nutrients).toEqual({ energy: 180.5, protein: 9, fat: 0, iron: 3.2 });
+  // Saklanan değer yazıldığı gibidir; yanıt ve sayfa onu kalorinin ondalığıyla (0) gösterir.
+  expect(readEntries(claude.db, saved().map(({ id }) => id))[0]?.nutrients).toEqual({ energy: 180.5, protein: 9, fat: 0, iron: 3.2 });
   expect(await nutrient("Yağ").innerText()).toContain("0 g");
   expect(await nutrient("Karbonhidrat").innerText()).toContain("veri yok");
   expect(await nutrient("Demir").innerText()).toContain("3,2 mg");

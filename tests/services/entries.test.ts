@@ -185,7 +185,8 @@ describe("kütüphaneden kayıt", () => {
   };
 
   test("besinleri sunucu hesaplar, adı ve değerleri yiyecekten kopyalar", () => {
-    const { entries: created } = createEntries(withFood(), claude, { entries: [libraryEntry({ grams: 30 })] });
+    const db = withFood();
+    const { entries: created } = createEntries(db, claude, { entries: [libraryEntry({ grams: 30 })] });
     expect(created[0]).toMatchObject({
       food_id: 1,
       name: "Kabak çekirdeği",
@@ -193,8 +194,10 @@ describe("kütüphaneden kayıt", () => {
       grams_basis: "eaten",
       edible_grams: 30,
       edible_ratio: 0.7,
-      nutrients: { energy: 172.2, protein: 9, fat: 14.7, magnesium: 165, sodium: 5.4 },
+      // Yanıt besinin kendi ondalığıyla; saklanan değer tam hassasiyetle.
+      nutrients: { energy: 172, protein: 9, fat: 15, magnesium: 165, sodium: 5 },
     });
+    expect(readEntries(db, [1])[0]?.nutrients).toMatchObject({ energy: 172.2, fat: 14.7, sodium: 5.4 });
   });
 
   test("yiyecek güncellenince eski kayıt değişmez", () => {
@@ -234,8 +237,8 @@ describe("kabuklu tartım", () => {
       grams_basis: "with_shell",
       edible_grams: 56,
       edible_ratio: 0.7,
-      // 100 gramda 574 kcal ve 30 g protein; 56 gramda 321,44 ve 16,8.
-      nutrients: { energy: 321.44, protein: 16.8, magnesium: 308 },
+      // 100 gramda 574 kcal ve 30 g protein; 56 gramda 321,44 ve 16,8, gösterilirken 321 ve 17.
+      nutrients: { energy: 321, protein: 17, magnesium: 308 },
     });
   });
 

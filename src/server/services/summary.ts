@@ -8,8 +8,8 @@ import { isoDate, oneOf, parseInput, strictObject } from "./input.ts";
 import { listNutrients, type Nutrient, nutrientKeyChecker } from "./nutrients.ts";
 import { PERIODS, type Period, periodRange } from "./period.ts";
 import { getProfile } from "./profile.ts";
-import { roundAmount, roundPercent } from "./round.ts";
-import { type Status, statusOf } from "./status.ts";
+import { nutrientRounder, roundPercent } from "./round.ts";
+import { compareToTarget, type Status } from "./status.ts";
 import { type Target, targetsOn } from "./targets.ts";
 
 const keyList = "1 ile 100 arasında besin anahtarı içeren liste olmalı";
@@ -67,7 +67,8 @@ export function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = 
     return unknown ? [unknown] : [];
   });
   if (problems.length > 0) throw new ServiceError("invalid_input", problems);
-  const nutrients = listNutrients(db).filter(({ key }) => nutrient_keys === undefined || nutrient_keys.includes(key));
+  const all = listNutrients(db);
+  const nutrients = all.filter(({ key }) => nutrient_keys === undefined || nutrient_keys.includes(key));
   const { date_from, date_to } = periodRange(period, date);
   const inPeriod = and(between(entries.day, date_from, date_to), isNull(entries.deleted_at));
 
@@ -100,6 +101,7 @@ export function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = 
 
   const target_date = last_day ?? date;
   const targets = targetsOn(db, target_date);
+  const round = nutrientRounder(all);
 
   return {
     period,
@@ -109,22 +111,24 @@ export function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = 
     entry_count,
     target_date,
     low_confidence_energy: {
-      amount: energy === null ? null : roundAmount(uncertain),
+      amount: energy === null ? null : round("energy", uncertain),
       percent: energy ? roundPercent((uncertain / energy) * 100) : null,
     },
     nutrients: nutrients.map((nutrient) => {
       const data = totals.get(nutrient.key);
-      const daily_average = data ? roundAmount(data.total / logged_days) : null;
+      const total = data ? round(nutrient.key, data.total) : null;
+      // Tek günde ortalama toplamın kendisidir; ikinci bir yuvarlama farkı doğurmasın.
+      const daily_average = data ? round(nutrient.key, data.total / logged_days) : null;
       const target = targets.get(nutrient.key) ?? null;
-      const comparable = daily_average !== null && target !== null;
+      const comparison = daily_average !== null && target !== null ? compareToTarget(daily_average, target) : null;
       return {
         ...nutrient,
-        total: data ? roundAmount(data.total) : null,
+        total,
         daily_average,
         entries_with_data: data?.known ?? 0,
         target,
-        target_percent: comparable ? roundPercent((daily_average / target.amount) * 100) : null,
-        status: comparable ? statusOf(daily_average, target) : null,
+        target_percent: comparison?.percent ?? null,
+        status: comparison?.status ?? null,
       };
     }),
   };

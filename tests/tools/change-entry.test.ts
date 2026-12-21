@@ -21,7 +21,7 @@ describe("update_entry", () => {
     updateFood(db, manual, { id: 1, nutrients_per_100g: { energy: 1 } });
     const { isError, data } = await call("update_entry", { ...newId(), id: 1, grams: 50, grams_basis: "with_shell" });
     expect(isError).toBe(false);
-    // 50 g kabuklu × 0,70 = 35 g; 100 gramı 574 kcal → 200,9 kcal. Yiyeceğin yeni değeri karışmaz.
+    // 50 g kabuklu × 0,70 = 35 g; 100 gramı 574 kcal → 200,9 kcal, gösterilen 201. Yiyeceğin yeni değeri karışmaz.
     expect(data.entry).toEqual({
       id: 1,
       day: "2026-12-19",
@@ -34,9 +34,9 @@ describe("update_entry", () => {
       source: "weighed",
       confidence: "high",
       note: "akşam üstü",
-      nutrients: { energy: 200.9, protein: 10.5, fat: 17.15, magnesium: 192.5, sodium: 6.3 },
+      nutrients: { energy: 201, protein: 11, fat: 17, magnesium: 193, sodium: 6 },
     });
-    expect(data.day_summaries.map((day: any) => [day.date, energy(day)])).toEqual([["2026-12-19", 380.9]]);
+    expect(data.day_summaries.map((day: any) => [day.date, energy(day)])).toEqual([["2026-12-19", 381]]);
     expect(listChanges(db).changes[0]).toMatchObject({ action: "update", actor: "claude", entity_id: "1" });
   });
 
@@ -46,7 +46,7 @@ describe("update_entry", () => {
     expect(data.entry.eaten_at).toBe("2026-12-18T20:00:00+03:00");
     expect(data.day_summaries.map((day: any) => [day.date, energy(day)])).toEqual([
       ["2026-12-18", 180],
-      ["2026-12-19", 459.2],
+      ["2026-12-19", 459],
     ]);
   });
 
@@ -82,7 +82,7 @@ describe("delete_entry", () => {
       name: "Kabak çekirdeği",
       food_id: 1,
       grams: 80,
-      energy: 459.2,
+      energy: 459,
     });
     expect([data.day_summaries[0].entry_count, energy(data.day_summaries[0])]).toEqual([1, 180]);
     expect(listEntries(db).entries.map((entry) => entry.id)).toEqual([2]);
@@ -103,7 +103,7 @@ describe("restore_entry", () => {
     await call("delete_entry", { ...newId(), id: 1 });
     const { data } = await call("restore_entry", { ...newId(), id: 1 });
     expect(data.entry.id).toBe(1);
-    expect([data.day_summaries[0].entry_count, energy(data.day_summaries[0])]).toEqual([2, 639.2]);
+    expect([data.day_summaries[0].entry_count, energy(data.day_summaries[0])]).toEqual([2, 639]);
     expect(listChanges(db).changes[0]).toMatchObject({ action: "restore", actor: "claude" });
   });
 

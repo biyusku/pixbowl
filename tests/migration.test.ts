@@ -21,17 +21,22 @@ afterEach(() => {
   rmSync(folder, { recursive: true });
 });
 
-/** Yalnızca Parça 1'in göçü uygulanmış, içinde kullanıcı ve passkey olan bir veritabanı dosyası. */
-function createPartOneDatabase(path: string) {
+/** Göçleri verilen etikete kadar (o dahil) uygulanmış bir veritabanı. */
+function migratedUpTo(path: string, lastTag: string) {
   const migrations = join(folder, "drizzle");
   cpSync("drizzle", migrations, { recursive: true });
   const journalPath = join(migrations, "meta/_journal.json");
   const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: { tag: string }[] };
-  journal.entries = journal.entries.filter((entry) => entry.tag === "0000_auth");
+  journal.entries = journal.entries.filter((entry) => entry.tag <= lastTag);
   writeFileSync(journalPath, JSON.stringify(journal));
-
   const sqlite = new Database(path);
   migrate(drizzle(sqlite), { migrationsFolder: migrations });
+  return sqlite;
+}
+
+/** Yalnızca Parça 1'in göçü uygulanmış, içinde kullanıcı ve passkey olan bir veritabanı dosyası. */
+function createPartOneDatabase(path: string) {
+  const sqlite = migratedUpTo(path, "0000_auth");
   sqlite.exec(`
     insert into user (id, name, email) values ('owner', 'Sahip', 'owner@localhost');
     insert into passkey (id, public_key, user_id, credential_id, counter, device_type, backed_up)
@@ -83,4 +88,32 @@ test("ikinci açılışta tohum çoğalmaz; değiştirilmiş hedef, profil ve ka
   const amount = (key: string) => before.targets.targets.find((item) => item.key === key)?.target?.amount;
   expect([amount("iron"), amount("sodium")]).toEqual([18, 1500]);
   second.sqlite.close();
+});
+
+test("Parça 4a'nın veritabanında ondalık sayıları gelir, saklanan değerler tam hassasiyetle kalır", () => {
+  const path = join(folder, "app.db");
+  const old = migratedUpTo(path, "0007_entries");
+  old.exec(`
+    insert into nutrients (key, name, unit, "group", sort_order) values
+      ('energy', 'Kalori', 'kcal', 'macro', 10), ('vitamin_b6', 'B6', 'mg', 'brain', 200),
+      ('iodine', 'İyot', 'mcg', 'mineral', 300);
+    insert into entries (day, meal, name, source, confidence, created_by)
+      values ('2026-12-19', 'lunch', 'Çorba', 'general_estimate', 'low', 'claude');
+    insert into entry_nutrients (entry_id, nutrient_key, amount) values
+      (1, 'energy', 1982.44), (1, 'vitamin_b6', 0.4567), (1, 'iodine', 12.345);
+  `);
+  old.close();
+
+  const { db, sqlite } = openDatabase(path);
+  const decimals = Object.fromEntries(listNutrients(db).map(({ key, decimals }) => [key, decimals]));
+  // Tohumdaki besinler kendi değerini alır; elle eklenmiş besin varsayılanı (1) taşır.
+  expect(decimals).toMatchObject({ energy: 0, vitamin_b6: 2, iodine: 1, vitamin_b12: 1, protein: 0 });
+  expect(sqlite.prepare("select nutrient_key, amount from entry_nutrients order by nutrient_key").all()).toEqual([
+    { nutrient_key: "energy", amount: 1982.44 },
+    { nutrient_key: "iodine", amount: 12.345 },
+    { nutrient_key: "vitamin_b6", amount: 0.4567 },
+  ]);
+  const total = (key: string) => getSummary(db, { date: "2026-12-19" }).nutrients.find((item) => item.key === key)?.total;
+  expect([total("energy"), total("vitamin_b6"), total("iodine")]).toEqual([1982, 0.46, 12.3]);
+  sqlite.close();
 });

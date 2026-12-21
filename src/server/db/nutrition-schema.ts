@@ -14,6 +14,11 @@ export const nutrients = sqliteTable("nutrients", {
   /** Besinin tek birimi. Bütün miktarlar ve hedefler bu birimdedir. */
   unit: text().notNull(),
   group: text({ enum: NUTRIENT_GROUPS }).notNull(),
+  /**
+   * Gösterilen değerin ondalık sayısı. Servisin döndürdüğü toplam, ortalama ve kayıt değerleri buna göre
+   * yuvarlanır; saklanan değer ve ara hesaplar tam hassasiyettedir.
+   */
+  decimals: integer().notNull().default(1),
   sort_order: integer().notNull().default(1000),
   active: integer({ mode: "boolean" }).notNull().default(sql`1`),
 });

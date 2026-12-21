@@ -95,25 +95,25 @@ describe("gram değişince", () => {
     expect(updateEntry(db, claude, { id: 1, grams: 40 }).entry).toMatchObject({
       grams: 40,
       edible_grams: 40,
-      nutrients: { energy: 229.6, protein: 12, fat: 19.6, magnesium: 220, sodium: 7.2 },
+      nutrients: { energy: 230, protein: 12, fat: 20, magnesium: 220, sodium: 7 },
     });
     // Tartım biçimi düzeltilince de kayıt anındaki 0,70 oranı kullanılır, sonradan yazılan 0,50 değil.
     expect(updateEntry(db, claude, { id: 1, grams: 80, grams_basis: "with_shell" }).entry).toMatchObject({
       edible_grams: 56,
       edible_ratio: 0.7,
-      nutrients: { energy: 321.44, protein: 16.8 },
+      nutrients: { energy: 321, protein: 17 },
     });
     expect(updateEntry(db, claude, { id: 1, grams_basis: "eaten" }).entry).toMatchObject({
       grams: 80,
       edible_grams: 80,
-      nutrients: { energy: 459.2, protein: 24 },
+      nutrients: { energy: 459, protein: 24 },
     });
     expect(readEntries(db, [1])[0]?.nutrients).not.toHaveProperty("iron");
   });
 
   test("gramla birlikte verilen besin, yeni gramın değeri sayılır", () => {
     const { nutrients } = updateEntry(withLibrary({ grams: 80 }), claude, { id: 1, grams: 40, nutrients: { protein: 13 } }).entry;
-    expect(nutrients).toMatchObject({ energy: 229.6, protein: 13 });
+    expect(nutrients).toMatchObject({ energy: 230, protein: 13 });
   });
 
   test("oranı bilinmeyen yiyeceğin kaydı kabukluya çevrilemez", () => {

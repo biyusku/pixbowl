@@ -45,10 +45,10 @@ describe("resmî MCP istemcisi", () => {
       day_start: "04:00",
       today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       nutrients: expect.arrayContaining([
-        { key: "energy", name: "Kalori", unit: "kcal", group: "macro" },
-        { key: "sodium", name: "Sodyum", unit: "mg", group: "mineral" },
+        { key: "energy", name: "Kalori", unit: "kcal", group: "macro", decimals: 0 },
+        { key: "sodium", name: "Sodyum", unit: "mg", group: "mineral", decimals: 0 },
       ]),
-      schema_version: 2,
+      schema_version: 3,
     });
     // Talimatın andığı her araç gerçekten vardır.
     const named = instructions.match(/\b(?:get|list|log|search|set|update|upsert)_[a-z]+\b/g) ?? [];

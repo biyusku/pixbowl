@@ -74,8 +74,8 @@ test("eklenen yiyecek hemen aranır ve kabuklu gramla kaydedilir", async () => {
       { eaten_at: "2026-12-19", meal: "snack", food_id: found.data.foods[0].id, grams: 80, grams_basis: "with_shell", source: "weighed", confidence: "high" },
     ],
   });
-  // 80 g × 0,70 = 56 g; 574 × 0,56 = 321,44 kcal.
-  expect(logged.data.entries[0]).toMatchObject({ grams: 80, edible_grams: 56, energy: 321.44 });
+  // 80 g × 0,70 = 56 g; 574 × 0,56 = 321,44 kcal, tam sayıyla gösterilir.
+  expect(logged.data.entries[0]).toMatchObject({ grams: 80, edible_grams: 56, energy: 321 });
 });
 
 test("id varsa yalnızca verilen alanlar değişir", async () => {

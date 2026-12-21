@@ -58,12 +58,12 @@ describe("get_summary", () => {
       expect(isError).toBe(false);
       expectSameAs(data, getSummary(db, { period, date: "2026-12-19" }));
     }
-    // Elle: hafta 2 kayıtlı gün, (1095 + 2000) / 2; ay 3 gün, (1095 + 2000 + 900) / 3.
+    // Elle: hafta 2 kayıtlı gün, (1095 + 2000) / 2 = 1547,5; ay 3 gün, (1095 + 2000 + 900) / 3 = 1331,67.
     const week = await call("get_summary", { period: "week", date: "2026-12-16" });
     expect(week.data).toMatchObject({ date_from: "2026-12-14", date_to: "2026-12-20", logged_days: 2, entry_count: 4 });
-    expect(lineOf(week.data, "energy")).toMatchObject({ total: 3095, daily_average: 1547.5 });
+    expect(lineOf(week.data, "energy")).toMatchObject({ total: 3095, daily_average: 1548 });
     const month = await call("get_summary", { period: "month", date: "2026-12-16" });
-    expect(lineOf(month.data, "energy")).toMatchObject({ total: 3995, daily_average: 1331.67 });
+    expect(lineOf(month.data, "energy")).toMatchObject({ total: 3995, daily_average: 1332 });
   });
 
   test("verilmeyen dönem ve tarih bugünün özetidir; sıfır ile bilinmeyen karışmaz", async () => {

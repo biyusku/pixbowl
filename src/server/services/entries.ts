@@ -7,9 +7,9 @@ import { notFound, type Problem, problem, ServiceError, type Warning } from "./e
 import { type Food, readFoods } from "./foods.ts";
 import { FIRST_DAY, isoDate, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject, zonedTime } from "./input.ts";
 import { knownValues, nutrientValues, scaledValueProblems, unknownKeyProblems } from "./nutrient-values.ts";
-import { nutrientKeyChecker } from "./nutrients.ts";
+import { listNutrients, nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
-import { roundAmount } from "./round.ts";
+import { nutrientRounder, roundAmount } from "./round.ts";
 import { matchesWords, normalizeText } from "./text.ts";
 import { getSummary, type Summary } from "./summary.ts";
 import { unusualAmounts } from "./unusual.ts";
@@ -125,14 +125,15 @@ export function readEntries(db: Reader, ids: number[]): Entry[] {
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
-/** Dışarı verilen hali. */
-function roundEntry(entry: Entry): Entry {
-  return {
+/** Dışarı verilen hali: besinler kendi ondalık sayısıyla. */
+function entryRounder(db: Reader) {
+  const round = nutrientRounder(listNutrients(db));
+  return (entry: Entry): Entry => ({
     ...entry,
     grams: entry.grams && roundAmount(entry.grams),
     edible_grams: entry.edible_grams && roundAmount(entry.edible_grams),
-    nutrients: Object.fromEntries(Object.entries(entry.nutrients).map(([key, amount]) => [key, roundAmount(amount)])),
-  };
+    nutrients: Object.fromEntries(Object.entries(entry.nutrients).map(([key, amount]) => [key, round(key, amount)])),
+  });
 }
 
 type Basis = (typeof GRAMS_BASES)[number];
@@ -259,7 +260,7 @@ export function createEntries(
       record({ entity: "entry", entity_id: String(entry.id), action: "create", before: null, after: entry });
     }
     return {
-      entries: created.map(roundEntry),
+      entries: created.map(entryRounder(tx)),
       warnings: created.flatMap((entry, index) => entryWarnings(tx, entry, today, index + 1)),
       day_summaries: summarizeDays(
         tx,
@@ -339,7 +340,7 @@ export function updateEntry(db: Db, context: WriteContext, input: z.input<typeof
       const message = "gram değişti, besinler değişmedi: serbest kaydın değerleri gramdan hesaplanmaz";
       warnings.push({ code: "nutrients_unchanged", position: null, field: "grams", received: after.grams, message });
     }
-    return { entry: roundEntry(after), warnings, day_summaries: summarizeDays(tx, [before.day, after.day]) };
+    return { entry: entryRounder(tx)(after), warnings, day_summaries: summarizeDays(tx, [before.day, after.day]) };
   });
 }
 
@@ -353,7 +354,7 @@ export function deleteEntry(db: Db, context: WriteContext, input: z.input<typeof
     const after = { ...before, deleted_at: now.toISOString() };
     tx.update(entries).set({ deleted_at: after.deleted_at }).where(eq(entries.id, id)).run();
     record({ entity: "entry", entity_id: String(id), action: "delete", before, after });
-    return { entry: roundEntry(after), warnings: [], day_summaries: summarizeDays(tx, [after.day]) };
+    return { entry: entryRounder(tx)(after), warnings: [], day_summaries: summarizeDays(tx, [after.day]) };
   });
 }
 
@@ -368,7 +369,7 @@ export function restoreEntry(db: Db, context: WriteContext, input: z.input<typeo
     const after = { ...before, deleted_at: null };
     tx.update(entries).set({ deleted_at: null }).where(eq(entries.id, id)).run();
     record({ entity: "entry", entity_id: String(id), action: "restore", before, after });
-    return { entry: roundEntry(after), warnings: [], day_summaries: summarizeDays(tx, [after.day]) };
+    return { entry: entryRounder(tx)(after), warnings: [], day_summaries: summarizeDays(tx, [after.day]) };
   });
 }
 
@@ -413,5 +414,5 @@ export function listEntries(
         wanted === undefined || matchesWords(wanted, normalizeText([name, quantity_text, note].join(" "))),
     )
     .map(({ id }) => id);
-  return { entries: readEntries(db, ids.slice(offset, offset + limit)).map(roundEntry), total: ids.length };
+  return { entries: readEntries(db, ids.slice(offset, offset + limit)).map(entryRounder(db)), total: ids.length };
 }

@@ -1,6 +1,6 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { listEntries } from "../../src/server/services/entries.ts";
+import { listEntries, readEntries } from "../../src/server/services/entries.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { asClaude } from "./sample.ts";
@@ -77,7 +77,7 @@ test("tartım biçimi değişince kayıt yenen grama göre yeniden hesaplanır",
   await open("Kabak çekirdeği");
   await field("Kabuğuyla tarttım").check();
   await save();
-  expect(await entry("Kabak çekirdeği").innerText()).toMatch(/100 g kabuğuyla, yenen 70 g[\s\S]*401,8 kcal/);
+  expect(await entry("Kabak çekirdeği").innerText()).toMatch(/100 g kabuğuyla, yenen 70 g[\s\S]*402 kcal/);
 });
 
 test("serbest kayıtta yalnızca değişen değer gider; silinen değer sıfır değil veri yok olur", async () => {
@@ -90,8 +90,8 @@ test("serbest kayıtta yalnızca değişen değer gider; silinen değer sıfır 
   const sent = page.waitForRequest((request) => request.method() === "PATCH");
   await save();
   expect((await sent).postDataJSON()).toEqual({ name: "Ezogelin", nutrients: { energy: 200.5, protein: null } });
-  expect(await entry("Ezogelin").innerText()).toContain("200,5 kcal");
-  expect(saved(soup)?.nutrients).toEqual({ energy: 200.5, iron: 2 });
+  expect(await entry("Ezogelin").innerText()).toContain("201 kcal");
+  expect(readEntries(claude.db, [soup])[0]?.nutrients).toEqual({ energy: 200.5, iron: 2 });
 });
 
 test("başka güne taşınan kayıt listeden ve toplamdan düşer, nerede olduğu söylenir", async () => {

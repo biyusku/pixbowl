@@ -4,7 +4,7 @@ import { listNutrients, type Nutrient } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
 
 /** Araçların döndürdüğü veri biçiminin sürümü. Uyumsuz bir değişiklikte artırılır. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type Meta = DaySettings & { today: string; nutrients: Nutrient[]; schema_version: number };
 

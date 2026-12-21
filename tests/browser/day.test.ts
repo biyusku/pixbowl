@@ -61,13 +61,13 @@ test("Claude'un yazdığı üç kayıt sayfa öne gelince görünür; sayılar �
 });
 
 test("durum yazıyla ve işaretle okunur: aşılan, tutan, eksik; hedefsiz besinin çubuğu yoktur", async () => {
-  claude.addEntries({ ...THREE_ENTRIES[0], name: "Takviye", nutrients: { magnesium: 92, zinc: 5.49, calcium: 500, fiber: 10 } } as never);
+  claude.addEntries({ ...THREE_ENTRIES[0], name: "Takviye", nutrients: { magnesium: 92, zinc: 5.44, calcium: 500, fiber: 10 } } as never);
   await open("/");
   const sodium = await nutrient("Sodyum").innerText();
   expect(sodium).toContain("aşıldı");
   expect(sodium).toContain("sınır 2.300 mg");
   expect(await nutrient("Magnezyum").innerText()).toMatch(/400 mg[\s\S]*%100, hedef 400 mg[\s\S]*tamam/);
-  expect(await nutrient("Çinko").innerText()).toMatch(/%49,9[\s\S]*eksik/);
+  expect(await nutrient("Çinko").innerText()).toMatch(/%49[\s\S]*eksik/);
   expect(await nutrient("Kalsiyum").innerText()).not.toMatch(/eksik|tamam|aşıldı/);
   for (const name of ["Sodyum", "Magnezyum", "Çinko"]) {
     expect(await bars(name)).toBe(1);
@@ -106,7 +106,7 @@ test("düşük güvenli kayıt işaretlidir, başlık kalorinin ne kadarının t
   expect(await entry("Kabak çekirdeği").innerText()).toMatch(/56 g[\s\S]*320 kcal[\s\S]*tahmin/);
   expect(await entry("Soslu makarna").innerText()).not.toContain("tahmin");
   expect(await entry("Takviye").innerText()).toContain("veri yok");
-  expect(await page.locator("main header").innerText()).toContain("5 kayıt, kalorinin %29,2 kadarı tahmin");
+  expect(await page.locator("main header").innerText()).toContain("5 kayıt, kalorinin %29 kadarı tahmin");
 });
 
 test("kayıtlar öğünlere göredir, saat profilin saat dilimindedir", async () => {

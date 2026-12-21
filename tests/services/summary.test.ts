@@ -112,18 +112,30 @@ describe("özet", () => {
 describe("hedefle karşılaştırma", () => {
   const day = (nutrients: Record<string, number>) => getSummary(logged(["2026-12-19", nutrients]), { date: "2026-12-19" });
 
+  // Sodyum ve magnezyum tam sayıyla gösterilir; durum ve yüzde gösterilen değerden hesaplanır.
+  // Yuvarlanan yüzde durumla çelişmez: hedef tutmadıysa %100 yazmaz, üst sınır aşıldıysa %100'de kalmaz.
   test.each([
-    ["sodium", 2300.01, "over", 100],
-    ["sodium", 2300, "neutral", 100],
-    ["sodium", 100, "neutral", 4.3],
+    ["sodium", 2300.4, "neutral", 100],
+    ["sodium", 2300.5, "over", 101],
+    ["sodium", 2400, "over", 104],
+    ["sodium", 100, "neutral", 4],
     ["magnesium", 400, "met", 100],
+    ["magnesium", 399.6, "met", 100],
+    ["magnesium", 399.4, "neutral", 99],
     ["magnesium", 520, "met", 130],
-    ["magnesium", 399.9, "neutral", 100],
     ["magnesium", 200, "neutral", 50],
-    ["magnesium", 199.9, "low", 50],
+    ["magnesium", 199.5, "neutral", 50],
+    ["magnesium", 199.4, "low", 49],
     ["magnesium", 0, "low", 0],
   ])("%s %d → %s", (key, amount, status, target_percent) => {
     expect(of(day({ [key]: amount }), key)).toMatchObject({ status, target_percent });
+  });
+
+  test("küçük değerli besin kendi ondalığıyla karşılaştırılır", () => {
+    // B6: 1,3 mg hedef, iki ondalık. 1,295 → 1,30 tutar; 1,294 → 1,29 tutmaz.
+    expect(of(day({ vitamin_b6: 1.295 }), "vitamin_b6")).toMatchObject({ total: 1.3, status: "met", target_percent: 100 });
+    expect(of(day({ vitamin_b6: 1.294 }), "vitamin_b6")).toMatchObject({ total: 1.29, status: "neutral", target_percent: 99 });
+    expect(of(day({ vitamin_b12: 2.35 }), "vitamin_b12")).toMatchObject({ total: 2.4, status: "met" });
   });
 
   test("toplamdaki ikili sayı artığı tutan hedefi tutmamış göstermez", () => {

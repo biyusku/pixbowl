@@ -84,7 +84,7 @@ test("kabuğuyla tartılan yiyecek yenen gram üzerinden hesaplanır ve sayfa ik
   await tap("checkbox", /Kabuğuyla tarttım/);
   await tap("button", "Kaydet");
   await entry("Kabak çekirdeği").waitFor();
-  expect(await entry("Kabak çekirdeği").innerText()).toMatch(/80 g kabuğuyla, yenen 56 g[\s\S]*321,44 kcal[\s\S]*tahmin/);
+  expect(await entry("Kabak çekirdeği").innerText()).toMatch(/80 g kabuğuyla, yenen 56 g[\s\S]*321 kcal[\s\S]*tahmin/);
   expect(saved()).toMatchObject([{ edible_grams: 56, confidence: "low" }]);
 });
 

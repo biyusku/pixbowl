@@ -14,6 +14,7 @@ describe("log_entries", () => {
   test("biri kütüphaneden üç kayıt: kimlikler ve günün özeti, get_summary servisiyle aynı sayılarla", async () => {
     const { call, db } = await startTools();
     // 80 g kabuklu × 0,70 = 56 g; 100 gramı 574 kcal → 321,44 kcal, 30 g → 16,8 g, 18 mg → 10,08 mg.
+    // Toplam tam hassasiyetle alınır, sonra besinin ondalığıyla gösterilir.
     createFood(db, manual, PUMPKIN_SEEDS);
     const [makarna, juice] = THREE_ENTRIES;
     const seeds = libraryEntry({ grams_basis: "with_shell" });
@@ -23,7 +24,7 @@ describe("log_entries", () => {
     expect(data.entries).toEqual([
       { id: 1, day: "2026-12-19", meal: "lunch", name: "Soslu makarna", energy: 620 },
       { id: 2, day: "2026-12-19", meal: "snack", name: "Elma suyu ve ayran", energy: 155 },
-      { id: 3, day: "2026-12-19", meal: "snack", name: "Kabak çekirdeği", food_id: 1, grams: 80, edible_grams: 56, energy: 321.44 },
+      { id: 3, day: "2026-12-19", meal: "snack", name: "Kabak çekirdeği", food_id: 1, grams: 80, edible_grams: 56, energy: 321 },
     ]);
     expect(data.warnings).toEqual([]);
     expect(data.day_summaries).toEqual([
@@ -32,18 +33,18 @@ describe("log_entries", () => {
         entry_count: 3,
         low_confidence_energy_percent: 0,
         nutrients: [
-          { key: "energy", unit: "kcal", total: 1096.44, entries_with_data: 3 },
+          { key: "energy", unit: "kcal", total: 1096, entries_with_data: 3 },
           { key: "protein", unit: "g", total: 32, entries_with_data: 3 },
           { key: "carbs", unit: "g", total: null, entries_with_data: 0 },
-          { key: "fat", unit: "g", total: 27.44, entries_with_data: 1 },
+          { key: "fat", unit: "g", total: 27, entries_with_data: 1 },
           { key: "fiber", unit: "g", total: null, entries_with_data: 0, target: { amount: 38, type: "min" } },
           {
             key: "sodium",
             unit: "mg",
-            total: 2470.08,
+            total: 2470,
             entries_with_data: 3,
             target: { amount: 2300, type: "max" },
-            target_percent: 107.4,
+            target_percent: 107,
             status: "over",
           },
         ],
@@ -60,7 +61,7 @@ describe("log_entries", () => {
     const { call } = await startTools();
     const { data } = await call("log_entries", { ...newId(), entries: THREE_ENTRIES });
     expect(["energy", "protein", "sodium"].map((key) => line(data, key).total)).toEqual([1095, 32, 2460]);
-    expect(data.day_summaries[0].low_confidence_energy_percent).toBe(29.2);
+    expect(data.day_summaries[0].low_confidence_energy_percent).toBe(29);
   });
 
   test("sıfır sıfır, verisi olmayan null görünür", async () => {
@@ -141,6 +142,6 @@ describe("log_entries", () => {
     const { call, db } = await startTools();
     setTargets(db, manual, { targets: [{ nutrient_key: "energy", amount: 2000, type: "min", valid_from: "2026-01-01" }] });
     const { data } = await call("log_entries", { ...newId(), entries: THREE_ENTRIES });
-    expect(line(data, "energy")).toMatchObject({ target: { amount: 2000, type: "min" }, target_percent: 54.8, status: "neutral" });
+    expect(line(data, "energy")).toMatchObject({ target: { amount: 2000, type: "min" }, target_percent: 55, status: "neutral" });
   });
 });
