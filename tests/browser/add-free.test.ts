@@ -11,7 +11,7 @@ let claude: ReturnType<typeof asClaude>;
 const dialog = () => page.getByRole("dialog");
 const field = (label: string) => dialog().getByLabel(label, { exact: true });
 const save = () => dialog().getByRole("button", { name: "Kaydet" }).click();
-const entry = (name: string) => page.getByRole("region", { name: "Kayıtlar" }).getByRole("listitem", { name, exact: true });
+const entry = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name, exact: true });
 const nutrient = (name: string) =>
   page.getByRole("region", { name: "Bütün besinler" }).getByRole("listitem", { name, exact: true });
 const saved = () => listEntries(claude.db).entries;
@@ -49,7 +49,7 @@ test("yalnızca doldurulan besin yazılır; boş bırakılan veri yok görünür
   await save();
 
   await entry("Mercimek çorbası").waitFor();
-  expect(await entry("Mercimek çorbası").innerText()).toMatch(/1 kâse[\s\S]*181 kcal[\s\S]*tahmin/);
+  expect(await entry("Mercimek çorbası").textContent()).toMatch(/181 kcal[\s\S]*1 kâse[\s\S]*tahmin/);
   expect(saved()).toMatchObject([{ source: "general_estimate", confidence: "low", created_by: "manual" }]);
   // Saklanan değer yazıldığı gibidir; yanıt ve sayfa onu kalorinin ondalığıyla (0) gösterir.
   expect(readEntries(claude.db, saved().map(({ id }) => id))[0]?.nutrients).toEqual({ energy: 180.5, protein: 9, fat: 0, iron: 3.2 });
@@ -70,7 +70,7 @@ test("etiketten girilen değer tahmin sayılmaz", async () => {
   expect(await origin.getByRole("radio", { name: "Etiketten" }).isChecked()).toBe(true);
   await save();
   await entry("Ayran").waitFor();
-  expect(await entry("Ayran").innerText()).not.toContain("tahmin");
+  expect(await entry("Ayran").textContent()).not.toContain("tahmin");
   expect(saved().at(-1)).toMatchObject({ source: "label", confidence: "high", quantity_text: null });
 });
 

@@ -126,6 +126,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
             {lead && (
               <EntryList
                 entries={entries}
+                meals={summary.meals}
                 label={`${summary.entry_count} kayıt, ${summary.meals.length} öğün`}
                 lead={lead}
                 timeZone={meta.time_zone}

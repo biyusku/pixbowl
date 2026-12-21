@@ -122,13 +122,26 @@ test("simgeden ibaret her düğmenin adı vardır ve 48 px'ten küçük değildi
 test("bölüm başlığının etiketi sunucunun sayılarını söyler; ekran okuyucu önce başlığı okur", async () => {
   await open("/");
   const { entry_count, meals, nutrients } = getSummary(claude.db, { date: "2026-12-19" });
-  const entries = page.getByRole("region", { name: "Kayıtlar" });
+  const entries = page.getByRole("region", { name: "Ne yedin" });
   await expect(entries.getByText(`${entry_count} kayıt, ${meals.length} öğün`, { exact: true }).isVisible()).resolves.toBe(true);
   const all = page.getByRole("region", { name: "Bütün besinler" });
   expect(await all.getByText(`${nutrients.length} besin`, { exact: true }).isVisible()).toBe(true);
   // Etiket görünüşte başlığın üstünde, kaynakta altındadır. Büyük harfe CSS çevirir, sayfanın dili tr: "KAYIT".
   const order = await entries.evaluate((section) => section.innerText.split("\n").filter(Boolean).slice(0, 2));
-  expect(order).toEqual(["Kayıtlar", `${entry_count} KAYIT, ${meals.length} ÖĞÜN`]);
+  expect(order).toEqual(["Ne yedin", `${entry_count} KAYIT, ${meals.length} ÖĞÜN`]);
+});
+
+test("öğünün kalorisi sunucunun öğün toplamıdır; kayıt satırları 48 px'ten alçak değildir", async () => {
+  await open("/");
+  const { meals } = getSummary(claude.db, { date: "2026-12-19" });
+  const format = new Intl.NumberFormat("tr-TR");
+  for (const { meal, energy } of meals) {
+    const name = { breakfast: "Kahvaltı", lunch: "Öğle", dinner: "Akşam", snack: "Ara öğün", supplement: "Takviye" }[meal];
+    const card = page.getByRole("region", { name: "Ne yedin" }).getByRole("region", { name, exact: true });
+    expect(await card.textContent(), name).toContain(`${format.format(energy!)} kcal`);
+  }
+  const rows = await page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem").getByRole("button").all();
+  for (const row of rows) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(48);
 });
 
 test("öğün kutucukları 360 px'te de 48 px'ten küçük değildir; yalnızca seçilenin halkası vardır", async () => {
@@ -165,7 +178,7 @@ test("pencere açılınca odak içine girer, kapanınca açan düğmeye döner",
   await page.getByRole("dialog").waitFor({ state: "detached" });
   expect(await focused()).toBe("Ekle");
 
-  const row = page.getByRole("region", { name: "Kayıtlar" }).getByRole("button", { name: /Soslu makarna/ });
+  const row = page.getByRole("region", { name: "Ne yedin" }).getByRole("button", { name: /Soslu makarna/ });
   await row.focus();
   await page.keyboard.press("Enter");
   await page.getByRole("dialog").waitFor();

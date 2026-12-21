@@ -16,7 +16,7 @@ const save = async () => {
   await dialog().getByRole("button", { name: "Kaydet" }).click();
   await dialog().waitFor({ state: "detached" });
 };
-const entry = (name: string) => page.getByRole("region", { name: "Kayıtlar" }).getByRole("listitem", { name, exact: true });
+const entry = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name, exact: true });
 const open = async (name: string) => {
   await entry(name).getByRole("button").click();
   await dialog().waitFor();
@@ -66,7 +66,7 @@ test("gram ve öğün düzeltilir; sayfa yanıttaki özetle, yeniden okumadan g�
   await field("Gram").fill("50");
   await dialog().getByText("Kahvaltı").click();
   await save();
-  expect(await page.getByRole("region", { name: "Kahvaltı" }).innerText()).toMatch(/10:00, 50 g[\s\S]*287 kcal/);
+  expect(await page.getByRole("region", { name: "Kahvaltı" }).textContent()).toMatch(/287 kcal[\s\S]*50 g · 10:00/);
   expect(await headline()).toContain("467");
   expect(reads).toEqual([]);
   expect(saved(seeds)).toMatchObject({ grams: 50, meal: "breakfast", confidence: "high", created_by: "claude" });
@@ -77,7 +77,7 @@ test("tartım biçimi değişince kayıt yenen grama göre yeniden hesaplanır",
   await open("Kabak çekirdeği");
   await field("Kabuğuyla tarttım").check();
   await save();
-  expect(await entry("Kabak çekirdeği").innerText()).toMatch(/100 g kabuğuyla, yenen 70 g[\s\S]*402 kcal/);
+  expect(await entry("Kabak çekirdeği").textContent()).toMatch(/402 kcal[\s\S]*100 g kabuğuyla, yenen 70 g/);
 });
 
 test("serbest kayıtta yalnızca değişen değer gider; silinen değer sıfır değil veri yok olur", async () => {
@@ -90,7 +90,7 @@ test("serbest kayıtta yalnızca değişen değer gider; silinen değer sıfır 
   const sent = page.waitForRequest((request) => request.method() === "PATCH");
   await save();
   expect((await sent).postDataJSON()).toEqual({ name: "Ezogelin", nutrients: { energy: 200.5, protein: null } });
-  expect(await entry("Ezogelin").innerText()).toContain("201 kcal");
+  expect(await entry("Ezogelin").textContent()).toContain("201 kcal");
   expect(readEntries(claude.db, [soup])[0]?.nutrients).toEqual({ energy: 200.5, iron: 2 });
 });
 
@@ -111,7 +111,7 @@ test("tahmin işareti konur ve kalkar, kaynağın izin verdiğinden fazla güven
   await open("Mercimek çorbası");
   await field("Değerler tahmin").check();
   await save();
-  expect(await entry("Mercimek çorbası").innerText()).toContain("tahmin");
+  expect(await entry("Mercimek çorbası").textContent()).toContain("tahmin");
   await open("Mercimek çorbası");
   await field("Değerler tahmin").uncheck();
   await save();

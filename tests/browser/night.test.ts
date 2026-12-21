@@ -28,9 +28,9 @@ test("gece 03:30'da sayfa önceki günü gösterir, eklenen kayıt o güne ve su
   await page.getByRole("dialog").getByRole("button", { name: /Yoğurt/ }).click();
   expect(await page.getByRole("radio", { name: "Ara öğün" }).isChecked()).toBe(true);
   await page.getByRole("button", { name: "Kaydet" }).click();
-  const entry = page.getByRole("region", { name: "Kayıtlar" }).getByRole("listitem", { name: "Yoğurt" });
+  const entry = page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name: "Yoğurt" });
   await entry.waitFor();
-  expect(await entry.innerText()).toMatch(/03:3\d, 100 g/);
+  expect(await entry.textContent()).toMatch(/100 g · 03:3\d/);
   const [saved] = listEntries(claude.db).entries;
   expect(saved?.day).toBe("2026-12-18");
   expect(saved?.eaten_at).toMatch(/^2026-12-19T00:3\d:/);

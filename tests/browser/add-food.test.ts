@@ -18,7 +18,7 @@ const tap = async (role: "button" | "radio" | "checkbox", name: string | RegExp)
   taps++;
 };
 const dialog = () => page.getByRole("dialog");
-const entry = (name: string) => page.getByRole("region", { name: "Kayıtlar" }).getByRole("listitem", { name, exact: true });
+const entry = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name, exact: true });
 const saved = () => listEntries(claude.db).entries;
 const openAdd = () => page.getByRole("button", { name: "Ekle", exact: true }).click();
 
@@ -58,7 +58,7 @@ test("kütüphaneden ekleme, açıldıktan sonra en çok üç dokunuştur", asyn
   expect(taps).toBeLessThanOrEqual(3);
 
   expect(await dialog().count()).toBe(0);
-  expect(await entry("Yoğurt").innerText()).toMatch(/15:0\d, 150 g[\s\S]*90 kcal/);
+  expect(await entry("Yoğurt").textContent()).toMatch(/90 kcal[\s\S]*150 g · 15:0\d/);
   expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("1 kayıt");
   expect(saved()).toMatchObject([
     { grams: 150, meal: "dinner", day: "2026-12-19", source: "label", confidence: "high", created_by: "manual" },
@@ -84,7 +84,7 @@ test("kabuğuyla tartılan yiyecek yenen gram üzerinden hesaplanır ve sayfa ik
   await tap("checkbox", /Kabuğuyla tarttım/);
   await tap("button", "Kaydet");
   await entry("Kabak çekirdeği").waitFor();
-  expect(await entry("Kabak çekirdeği").innerText()).toMatch(/80 g kabuğuyla, yenen 56 g[\s\S]*321 kcal[\s\S]*tahmin/);
+  expect(await entry("Kabak çekirdeği").textContent()).toMatch(/321 kcal[\s\S]*80 g kabuğuyla, yenen 56 g[\s\S]*tahmin/);
   expect(saved()).toMatchObject([{ edible_grams: 56, confidence: "low" }]);
 });
 
@@ -96,7 +96,7 @@ test("kabuğu olmayan yiyecekte kabuk sorulmaz; tahmin edilen gram düşük güv
   await tap("checkbox", "Gramı tahmin ettim");
   await tap("button", "Kaydet");
   await entry("Yoğurt").waitFor();
-  expect(await entry("Yoğurt").innerText()).toContain("tahmin");
+  expect(await entry("Yoğurt").textContent()).toContain("tahmin");
   expect(saved()).toMatchObject([{ confidence: "low" }]);
 });
 
@@ -109,7 +109,7 @@ test("12,5 ve 12.5 aynı sayıdır", async () => {
     await dialog().waitFor({ state: "detached" });
   }
   expect(saved().map(({ grams }) => grams)).toEqual([12.5, 12.5]);
-  expect(await entry("Yoğurt").first().innerText()).toContain("12,5 g");
+  expect(await entry("Yoğurt").first().textContent()).toContain("12,5 g");
 });
 
 test("1.250 sunucuya gitmeden sorulur; iki okuma da gösterilir", async () => {

@@ -47,7 +47,7 @@ test("kaydı olmayan gün bunu söyler, sıfır göstermez", async () => {
 test("Claude'un yazdığı üç kayıt sayfa öne gelince görünür; sayılar özetle aynıdır", async () => {
   claude.addEntries(...THREE_ENTRIES);
   await page.evaluate("dispatchEvent(new Event('focus'))");
-  await page.getByRole("region", { name: "Kayıtlar" }).waitFor();
+  await page.getByRole("region", { name: "Ne yedin" }).waitFor();
   await shot("gun");
 
   const headline = (await page.getByRole("region", { name: "Günün özeti" }).textContent()) ?? "";
@@ -113,9 +113,9 @@ test("boş ile sıfır ayrıdır; verisi eksik besin bunu belli eder", async () 
 });
 
 test("düşük güvenli kayıt işaretlidir, sahne kartı kalorinin ne kadarının tahmin olduğunu söyler", async () => {
-  const entry = (name: string) => page.getByRole("region", { name: "Kayıtlar" }).getByRole("listitem", { name, exact: true });
-  expect(await entry("Kabak çekirdeği").innerText()).toMatch(/56 g[\s\S]*320 kcal[\s\S]*tahmin/);
-  expect(await entry("Soslu makarna").innerText()).not.toContain("tahmin");
+  const entry = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name, exact: true });
+  expect(await entry("Kabak çekirdeği").textContent()).toMatch(/320 kcal[\s\S]*56 g[\s\S]*tahmin/);
+  expect(await entry("Soslu makarna").textContent()).not.toContain("tahmin");
   expect(await entry("Takviye").innerText()).toContain("veri yok");
   expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toMatch(/5 kayıt\s*kalorinin %29 kadarı tahmin/);
 });
@@ -123,8 +123,8 @@ test("düşük güvenli kayıt işaretlidir, sahne kartı kalorinin ne kadarın�
 test("kayıtlar öğünlere göredir, saat profilin saat dilimindedir", async () => {
   claude.addEntries({ ...THREE_ENTRIES[0], name: "Menemen", meal: "breakfast", eaten_at: "2026-12-19T06:15:00Z" } as never);
   await open("/");
-  const section = (name: string) => page.getByRole("region", { name: "Kayıtlar" }).getByRole("region", { name });
-  expect(await section("Kahvaltı").innerText()).toMatch(/Menemen\s+09:15/);
+  const section = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("region", { name });
+  expect(await section("Kahvaltı").textContent()).toMatch(/Menemen[\s\S]*09:15/);
   expect(await section("Öğle").innerText()).toContain("Soslu makarna");
   expect(await section("Ara öğün").innerText()).toContain("Kabak çekirdeği");
   expect(await section("Akşam").count()).toBe(0);
@@ -162,7 +162,7 @@ test("geçersiz gün ve ulaşılamayan sunucu ne olduğunu söyler, sayfa boş k
   await open("/?gun=2026-02-30");
   expect(await text()).toMatch(/Gün açılamadı[\s\S]*2026-02-30/);
   await page.getByRole("link", { name: "Bugüne dön" }).click();
-  await page.getByRole("region", { name: "Kayıtlar" }).waitFor();
+  await page.getByRole("region", { name: "Ne yedin" }).waitFor();
 
   await page.route("**/api/summary*", (route) => route.abort());
   await page.evaluate("dispatchEvent(new Event('focus'))");
@@ -172,7 +172,7 @@ test("geçersiz gün ve ulaşılamayan sunucu ne olduğunu söyler, sayfa boş k
   await page.getByText("Sunucuya ulaşılamadı.").waitFor();
   await page.unroute("**/api/summary*");
   await page.getByRole("button", { name: "Yeniden dene" }).click();
-  await page.getByRole("region", { name: "Kayıtlar" }).waitFor();
+  await page.getByRole("region", { name: "Ne yedin" }).waitFor();
 });
 
 test("hedefi hiç olmayan kullanıcı toplamları görür, durum ve çubuk görmez", async () => {
