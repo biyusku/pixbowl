@@ -69,6 +69,17 @@
 
   --font-sans: "Archivo Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  /* Gösteri yazısının boyları: sayfa adı, pencere başlığı, bölüm başlığı, büyük sayı, miktar kutusu. */
+  --text-page: 2.625rem;
+  --text-page--line-height: 1;
+  --text-sheet: 1.875rem;
+  --text-sheet--line-height: 1;
+  --text-section: 1.6875rem;
+  --text-section--line-height: 1.05;
+  --text-hero: 4.25rem;
+  --text-hero--line-height: 1;
+  --text-amount: 2.75rem;
+  --text-amount--line-height: 1;
   --radius-card: 22px;
   --radius-field: 18px;
   --radius-control: 14px;
@@ -158,14 +169,17 @@
   text-transform: uppercase;
 }
 
-body {
-  @apply bg-paper font-sans font-medium text-ink antialiased;
-}
+/* Katmanda durur ki parçalar odak çerçevesinin yerini kendi sınıflarıyla değiştirebilsin. */
+@layer base {
+  body {
+    @apply bg-paper font-sans font-medium text-ink antialiased;
+  }
 
-/* Klavye odağı iki temada da görünür: mürekkep rengi, zeminden ayrık. */
-:focus-visible {
-  outline: 2.5px solid var(--color-ink);
-  outline-offset: 3px;
+  /* Klavye odağı iki temada da görünür: mürekkep rengi, zeminden ayrık. */
+  :focus-visible {
+    outline: 2.5px solid var(--color-ink);
+    outline-offset: 3px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

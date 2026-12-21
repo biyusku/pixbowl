@@ -1,6 +1,6 @@
 import { type ComponentProps, type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import type { ApiError } from "./api.ts";
-import { ErrorText, inputClass, linkClass } from "./ui.tsx";
+import { ErrorText, inputClass, labelClass, linkClass } from "./ui.tsx";
 
 /** Telefonda tam ekran, geniş ekranda ortada açılan pencere. Escape ve odak tuzağı tarayıcınındır. */
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -98,8 +98,8 @@ type FieldProps = Omit<ComponentProps<"input">, "value" | "onChange"> & {
 export function Field({ label, unit, hint, error, onChange, ...props }: FieldProps) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="font-semibold">
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className={`${labelClass} px-1`}>
         {label}
       </label>
       <div className="relative">
@@ -110,12 +110,14 @@ export function Field({ label, unit, hint, error, onChange, ...props }: FieldPro
           onChange={(event) => onChange(event.target.value)}
           aria-invalid={error !== undefined}
           aria-describedby={error || hint ? `${id}-not` : undefined}
-          className={`${inputClass} ${unit ? "pr-20" : ""} aria-invalid:border-2 aria-invalid:border-over`}
+          className={`${inputClass} ${unit ? "pr-20" : ""} aria-invalid:border-over`}
         />
-        {unit && <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-muted">{unit}</span>}
+        {unit && (
+          <span className={`pointer-events-none absolute inset-y-0 right-4 flex items-center ${labelClass}`}>{unit}</span>
+        )}
       </div>
       {(error || hint) && (
-        <p id={`${id}-not`} className={`text-sm ${error ? "font-semibold text-over" : "text-muted"}`}>
+        <p id={`${id}-not`} className={`px-1 text-sm ${error ? "font-semibold text-over" : "text-muted"}`}>
           {error ?? hint}
         </p>
       )}
@@ -138,12 +140,12 @@ export function Choice<Value extends string>({ label, options, value, error, onC
   const name = useId();
   return (
     <fieldset>
-      <legend className="mb-1.5 font-semibold">{label}</legend>
+      <legend className={`mb-2 px-1 ${labelClass}`}>{label}</legend>
       <div className="flex flex-wrap gap-2">
         {(Object.entries(options) as [Value, string][]).map(([option, text]) => (
           <label
             key={option}
-            className="flex min-h-11 cursor-pointer items-center rounded-xl border border-line bg-card px-3.5 outline-offset-2 has-checked:border-ink has-checked:bg-ink has-checked:font-semibold has-checked:text-paper has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid"
+            className="flex min-h-12 cursor-pointer items-center rounded-control border-[1.5px] border-line bg-card px-4 font-semibold outline-offset-3 has-checked:border-ink has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid"
           >
             <input
               type="radio"
@@ -156,7 +158,7 @@ export function Choice<Value extends string>({ label, options, value, error, onC
           </label>
         ))}
       </div>
-      {error && <p className="mt-1.5 text-sm font-semibold text-over">{error}</p>}
+      {error && <p className="mt-2 px-1 text-sm font-semibold text-over">{error}</p>}
     </fieldset>
   );
 }
@@ -166,19 +168,19 @@ type CheckProps = { label: string; hint?: string; error?: string; checked: boole
 export function Check({ label, hint, error, checked, onChange }: CheckProps) {
   return (
     <div>
-      <label className="flex min-h-11 cursor-pointer items-center gap-3">
+      <label className="flex min-h-12 cursor-pointer items-center gap-3 px-1">
         <input
           type="checkbox"
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
-          className="size-5 shrink-0 accent-ember outline-offset-2 "
+          className="size-6 shrink-0 accent-ink"
         />
-        <span>
+        <span className="font-semibold">
           {label}
-          {hint && <span className="block text-sm text-muted">{hint}</span>}
+          {hint && <span className="block text-sm font-medium text-muted">{hint}</span>}
         </span>
       </label>
-      {error && <p className="text-sm font-semibold text-over">{error}</p>}
+      {error && <p className="px-1 text-sm font-semibold text-over">{error}</p>}
     </div>
   );
 }
