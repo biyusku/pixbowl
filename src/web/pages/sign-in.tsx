@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { authClient } from "../auth-client.ts";
-import { Button, ErrorText, linkClass, Page } from "../ui.tsx";
+import { Button, cardClass, ErrorText, linkClass, Page } from "../ui.tsx";
 
 export function SignIn() {
   const [busy, setBusy] = useState(false);
@@ -30,14 +30,21 @@ export function SignIn() {
   }
 
   return (
-    <Page title="Giriş yap">
-      {inOAuthFlow && <p>Bir uygulama erişim istiyor. Giriş yaptıktan sonra ne istediğini görüp karar vereceksin.</p>}
+    <Page title="Giriş yap" label="Beslenme Takibi">
+      {inOAuthFlow ? (
+        <div className={`${cardClass} px-[18px] py-4`}>
+          <p className="type-label text-ember-text">Bağlantı isteği</p>
+          <p className="mt-1.5">Bir uygulama erişim istiyor. Giriş yaptıktan sonra ne istediğini görüp karar vereceksin.</p>
+        </div>
+      ) : (
+        <p className="px-1 text-muted">Parola yok: bu cihazın parmak izi, yüz tanıma ya da ekran kilidiyle girersin.</p>
+      )}
       {error && <ErrorText>{error}</ErrorText>}
       <Button onClick={signIn} disabled={busy}>
         {busy ? "Bekleniyor…" : "Passkey ile giriş yap"}
       </Button>
       {setupOpen && (
-        <a className={linkClass} href="/kurulum">
+        <a className={`${linkClass} self-center`} href="/kurulum">
           Yeni passkey ekle
         </a>
       )}
