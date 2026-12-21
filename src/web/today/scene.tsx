@@ -2,16 +2,10 @@ import type { NutrientSummary, Summary } from "../api.ts";
 import { formatAmount, formatNumber, percentOf } from "../format.ts";
 import { leadOf, shortName, STATUSES } from "../labels.ts";
 import scene from "../sahne-aksam.png";
-import { Bar, Button, SceneFrame, ThinBar } from "../ui.tsx";
-import { AtLeast, isPartial, Mark, StatusText } from "./nutrients.tsx";
-
-/**
- * Yazının sığacağı boy: en çok `max`, ama kabın genişliğinden (`reserve` düşülerek) taşmayacak kadar. `em` bir
- * rakamın yaklaşık genişliğidir; beş haneli kalori ve dört haneli makro dar ekranda küçülür, taşmaz.
- */
-const fit = (max: string, em: number, chars: number, reserve = 0) => ({
-  fontSize: `min(${max}, calc((100cqw - ${reserve}px) / ${(chars * em).toFixed(2)}))`,
-});
+import { fit, MainNumber, reachesSun, SceneFrame } from "../scene.tsx";
+import { AtLeast, Mark, StatusText } from "../status.tsx";
+import { Bar, Button, ThinBar } from "../ui.tsx";
+import { isPartial } from "./nutrients.tsx";
 
 /**
  * Sahne kartı: günün ana cevabı. Kalori, altında hedefini açıklayan tek cümle ve çubuk, sonra dört sade sütunda
@@ -22,7 +16,7 @@ export function Scene({ summary }: { summary: Summary }) {
   if (!lead) return null;
   const macros = summary.nutrients.filter((nutrient) => nutrient.group === lead.group && nutrient !== lead);
   return (
-    <SceneFrame label="Günün özeti" image={scene} dim={reachesSun(lead, summary)}>
+    <SceneFrame label="Günün özeti" image={scene} dim={lead.total !== null && reachesSun(lead.total, isPartial(lead, summary))}>
       <div>
         <Energy lead={lead} summary={summary} />
         {lead.target && (
@@ -45,13 +39,6 @@ export function Scene({ summary }: { summary: Summary }) {
     </SceneFrame>
   );
 }
-
-/** Ana sayının uzunluğu, "≥" dahil: "1.982" 5, "≥12.345" 7. */
-const mainLength = (lead: NutrientSummary, summary: Summary) =>
-  lead.total === null ? 0 : formatNumber(lead.total).length + (isPartial(lead, summary) ? 1 : 0);
-
-/** Altı ve daha çok karakterli sayının birimi güneşin üstüne düşer. */
-const reachesSun = (lead: NutrientSummary, summary: Summary) => mainLength(lead, summary) >= 6;
 
 /** "2.400 kcal hedefin %83’ü". Değeri bilinmeyen besinde yalnızca hedef: "Hedef 2.400 kcal". */
 function targetSentence({ target, target_percent: percent, unit }: NutrientSummary) {
@@ -82,19 +69,7 @@ function Energy({ lead, summary }: { lead: NutrientSummary; summary: Summary }) 
   if (lead.total === null) {
     return <p className="type-display text-section">{lead.name} verisi yok</p>;
   }
-  const number = formatNumber(lead.total);
-  const partial = isPartial(lead, summary);
-  return (
-    <p className="flex items-baseline gap-1.5 whitespace-nowrap">
-      <span className="sr-only">{lead.name} </span>
-      {/* 375 px'lik telefonda kartın içi 307 px'tir; ondan darda sayı bir boy küçüktür. */}
-      <strong className="type-display tabular-nums [--main:46px] @min-[307px]:[--main:50px]" style={fit("var(--main)", 0.72, mainLength(lead, summary), 60)}>
-        {partial && <AtLeast />}
-        {number}
-      </strong>
-      <span className="type-display text-lg leading-none">{lead.unit}</span>
-    </p>
-  );
+  return <MainNumber name={lead.name} value={lead.total} unit={lead.unit} partial={isPartial(lead, summary)} />;
 }
 
 const STATUS_TEXT: Record<NonNullable<NutrientSummary["status"]>, string> = {

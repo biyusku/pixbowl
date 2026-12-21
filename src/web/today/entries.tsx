@@ -3,7 +3,7 @@ import type { Entry, Nutrient, Summary } from "../api.ts";
 import { formatAmount, formatNumber, percentOf } from "../format.ts";
 import { MEALS } from "../labels.ts";
 import { cardClass, noteClass, SectionHeading } from "../ui.tsx";
-import { AtLeast } from "./nutrients.tsx";
+import { AtLeast } from "../status.tsx";
 
 type Props = {
   entries: Entry[];

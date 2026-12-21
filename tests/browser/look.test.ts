@@ -33,13 +33,13 @@ const open = async (path: string) => {
 
 /**
  * Odaktaki öğe ya da onu saran iki üst öğeden biri mürekkep renginde en az 2 px'lik çerçeve ya da kenar
- * gösteriyor mu? Radyo düğmesi gizlidir; çerçeveyi onu saran kutucuk çizer. Sayfada çalışır; sunucu
+ * gösteriyor mu? Gece zeminli sahne kartında çerçeve kartın yazı rengindedir. Radyo düğmesi gizlidir; çerçeveyi onu saran kutucuk çizer. Sayfada çalışır; sunucu
  * tsconfig'inde DOM tipleri olmadığı için metin olarak verilir.
  */
 const FOCUS_RING = `(() => {
   const active = document.activeElement;
   if (!active || active === document.body) return null;
-  const ink = getComputedStyle(document.body).color;
+  const ink = getComputedStyle(active.closest("section:has(> img[data-scene])") ?? document.body).color;
   const shows = (element) => {
     const style = getComputedStyle(element);
     const outline = style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2 && style.outlineColor === ink;
@@ -78,6 +78,10 @@ for (const colorScheme of ["light", "dark"] as const) {
     const day = await tabThrough(80);
     expect(day.missing).toEqual([]);
     expect(day.count).toBeGreaterThan(5);
+    // Boş günün sahne kartında düğme var.
+    await open("/?gun=2026-12-18");
+    expect((await tabThrough(30)).missing).toEqual([]);
+    await open("/");
 
     await page.getByRole("button", { name: "Ekle", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: /Muz/ }).click();
