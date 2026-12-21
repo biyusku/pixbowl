@@ -7,7 +7,8 @@ import { type Problem, problem, ServiceError } from "./errors.ts";
 import { isoDate, oneOf, parseInput, positiveNumber, strictObject } from "./input.ts";
 import { listNutrients, type Nutrient, nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
-import { TARGET_TYPE_MEANING } from "./status.ts";
+import { nutrientRounder } from "./round.ts";
+import { metRangeOf, TARGET_TYPE_MEANING } from "./status.ts";
 import { type WriteContext, write } from "./write.ts";
 
 export type Target = { amount: number; type: (typeof TARGET_TYPES)[number]; valid_from: string };
@@ -26,15 +27,29 @@ export function targetsOn(db: Reader, day: string): Map<string, Target> {
 
 export const getTargetsInput = strictObject({ date: isoDate.optional().describe("Verilmezse bugün") });
 
-export type TargetList = { date: string; targets: (Nutrient & { target: Target | null })[] };
+export type TargetList = {
+  date: string;
+  targets: (Nutrient & {
+    target: Target | null;
+    /** `around` hedefte tamam sayılan aralığın iki ucu, besinin biriminde; öteki türlerde null. */
+    met_amounts: { from: number; to: number } | null;
+  })[];
+};
 
 /** Bütün besinler, o günkü hedefleriyle. Hedefsiz besinde `target` null'dır. */
 export function getTargets(db: Reader, input: z.input<typeof getTargetsInput> = {}, now = new Date()): TargetList {
   const { date = dayOf(now, getProfile(db)) } = parseInput(getTargetsInput, input);
   const current = targetsOn(db, date);
+  const nutrients = listNutrients(db);
+  const round = nutrientRounder(nutrients);
   return {
     date,
-    targets: listNutrients(db).map((nutrient) => ({ ...nutrient, target: current.get(nutrient.key) ?? null })),
+    targets: nutrients.map((nutrient) => {
+      const target = current.get(nutrient.key) ?? null;
+      const range = metRangeOf(target);
+      const amountAt = (percent: number) => round(nutrient.key, ((target?.amount ?? 0) * percent) / 100);
+      return { ...nutrient, target, met_amounts: range && { from: amountAt(range.from), to: amountAt(range.to) } };
+    }),
   };
 }
 

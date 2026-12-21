@@ -65,6 +65,18 @@ describe("hedefleri okuma", () => {
     expect(getTargets(db, {}, new Date("2026-12-20T00:00:00Z")).date).toBe("2026-12-19");
   });
 
+  test("yaklaşık hedefin tamam sayılan aralığı besinin biriminde ve ondalığıyla gelir; öteki türlerde yoktur", () => {
+    const { db } = openDatabase(":memory:");
+    const around = (nutrient_key: string, amount: number) =>
+      ({ nutrient_key, amount, type: "around" as const, valid_from: "2026-12-19" });
+    setTargets(db, { actor: "manual" }, { targets: [around("energy", 2375), around("vitamin_b6", 1.3)] });
+    const { targets } = getTargets(db, { date: "2026-12-19" });
+    const rangeOf = (key: string) => targets.find((item) => item.key === key)?.met_amounts;
+    expect(rangeOf("energy")).toEqual({ from: 2138, to: 2613 });
+    expect(rangeOf("vitamin_b6")).toEqual({ from: 1.17, to: 1.43 });
+    expect([rangeOf("iron"), rangeOf("sodium"), rangeOf("water")]).toEqual([null, null, null]);
+  });
+
   test("tohum yeniden çalışınca hedef çoğalmaz ve değiştirilmiş hedef ezilmez", () => {
     const { db } = openDatabase(":memory:");
     db.update(targets).set({ amount: 10 }).where(eq(targets.nutrient_key, "iron")).run();
