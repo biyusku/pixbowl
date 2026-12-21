@@ -1,7 +1,7 @@
 import type { NutrientSummary, Summary } from "../api.ts";
 import { formatAmount, formatNumber, formatPercent } from "../format.ts";
 import { GROUPS, leadOf, STATUSES } from "../labels.ts";
-import { cardClass, SectionHeading } from "../ui.tsx";
+import { Bar, cardClass, SectionHeading } from "../ui.tsx";
 
 type Status = NonNullable<NutrientSummary["status"]>;
 
@@ -29,29 +29,6 @@ function StatusText({ status }: { status: Status }) {
       <Mark status={status} />
       {STATUSES[status]}
     </span>
-  );
-}
-
-const FILLS: Record<Status, string> = { low: "bg-low", neutral: "bg-rest", met: "bg-met", over: "bg-over" };
-
-/**
- * Hedefe ya da sınıra göre ilerleme. Hedef çubuğun dolmasıdır. Sınır ise çubuğun üstünde bir çizgidir:
- * altında kalınır, aşılınca dolgu çizgiyi geçer.
- */
-function Bar({ nutrient: { target, target_percent: percent, status } }: { nutrient: NutrientSummary }) {
-  if (!target || percent === null || !status) return null;
-  const isLimit = target.type === "max";
-  const end = isLimit ? Math.max(110, percent) : 100;
-  return (
-    <div aria-hidden className="relative h-1.5">
-      <div className="h-full overflow-hidden rounded-full bg-track">
-        <div
-          className={`h-full rounded-r-full transition-[width] duration-300 ${FILLS[status]}`}
-          style={{ width: `${Math.min(100, (percent / end) * 100)}%` }}
-        />
-      </div>
-      {isLimit && <div className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: `${(100 / end) * 100}%` }} />}
-    </div>
   );
 }
 
@@ -100,7 +77,7 @@ export function Headline({ summary }: { summary: Summary }) {
           )}
           {lead.status && <StatusText status={lead.status} />}
         </p>
-        <Bar nutrient={lead} />
+        <Bar nutrient={lead} size="thick" />
       </div>
       <dl className="flex flex-wrap gap-3">
         {macros.map((nutrient) => (

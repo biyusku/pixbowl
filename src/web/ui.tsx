@@ -1,4 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
+import type { NutrientSummary } from "./api.ts";
+import { barGeometry } from "./bar.ts";
 
 /*
  * Tasarım dilinin ortak parçaları (docs/tasarim.md, "Parçalar"). Sayfalar renk ve ölçü yazmaz, bunları kullanır.
@@ -72,3 +74,54 @@ export const linkClass = "font-semibold text-ink underline decoration-2 underlin
 /** Giriş kutusu: kart rengi, köşe 18; odakta 2 px mürekkep çerçeve. */
 export const inputClass =
   "min-h-14 w-full rounded-field border-2 border-line bg-card px-4 text-base font-medium focus:border-ink focus-visible:outline-none";
+
+type Status = NonNullable<NutrientSummary["status"]>;
+
+/** Durumun dolgu rengi; gece zemininde ayrı değerler. Durum yalnızca renkle söylenmez, yanında işaret ve yazı durur. */
+const FILLS: Record<"day" | "night", Record<Status, string>> = {
+  day: { low: "bg-low-fill", neutral: "bg-rest", met: "bg-met-fill", over: "bg-over-fill" },
+  night: { low: "bg-night-low", neutral: "bg-on-night", met: "bg-night-met", over: "bg-night-over" },
+};
+
+const BAR_LOOK = {
+  day: { track: "bg-track", band: "bg-line", cut: "bg-card", limit: "bg-ink" },
+  night: { track: "bg-night-track", band: "bg-night-band", cut: "bg-night", limit: "bg-on-night" },
+};
+
+const BAR_SIZE = { thin: "h-[5px]", medium: "h-2.5", thick: "h-3" };
+
+/**
+ * Hedefe göre ilerleme; kalın, tam yuvarlak uçlu. `around` hedefte tamam aralığı yolda açık bir bant ve iki
+ * kertiktir, `max` hedefte sınır bir çizgidir. Değer ölçeği aşarsa çubuk dolar ve ucu sivrilir, kartı
+ * taşırmaz. Hedefi olmayan besinde çubuk yoktur: boş çubuk "eksik" gibi okunur.
+ */
+export function Bar({
+  nutrient: { target, target_percent: percent, status, met_range },
+  tone = "day",
+  size = "medium",
+}: {
+  nutrient: Pick<NutrientSummary, "target" | "target_percent" | "status" | "met_range">;
+  tone?: "day" | "night";
+  size?: keyof typeof BAR_SIZE;
+}) {
+  if (!target || percent === null || !status) return null;
+  const { fill, overflow, band, limit } = barGeometry(percent, target.type, met_range);
+  const look = BAR_LOOK[tone];
+  const at = (value: number) => ({ left: `${value}%` });
+  return (
+    <div aria-hidden className={`relative ${BAR_SIZE[size]}`} data-bar={overflow ? "taşıyor" : undefined}>
+      <div className={`absolute inset-0 overflow-hidden rounded-full ${look.track}`}>
+        {band && <div className={`absolute inset-y-0 ${look.band}`} style={{ ...at(band.from), width: `${band.to - band.from}%` }} />}
+        <div
+          className={`relative h-full rounded-full transition-[width] duration-300 ${FILLS[tone][status]} ${overflow ? "rounded-r-none [clip-path:polygon(0_0,calc(100%-9px)_0,100%_50%,calc(100%-9px)_100%,0_100%)]" : ""}`}
+          style={{ width: `${fill}%` }}
+        />
+        {band &&
+          [band.from, band.to].map((edge) => (
+            <div key={edge} className={`absolute inset-y-0 w-[3px] -translate-x-1/2 ${look.cut}`} style={at(edge)} />
+          ))}
+      </div>
+      {limit !== null && <div className={`absolute -inset-y-1 w-0.5 -translate-x-1/2 ${look.limit}`} style={at(limit)} />}
+    </div>
+  );
+}
