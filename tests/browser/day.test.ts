@@ -39,7 +39,8 @@ async function shot(name: string) {
 
 test("kaydı olmayan gün bunu söyler, sıfır göstermez", async () => {
   await page.getByText("Bu günde kayıt yok.").waitFor();
-  expect(await text()).toContain("19 Aralık Cumartesi");
+  // Etiket CSS ile büyütülür; innerText büyük harfi döner, kaynaktaki metin olağandır.
+  expect(await page.locator("main header").textContent()).toContain("19 Aralık Cumartesi");
   expect(await text()).not.toMatch(/\b0\b/);
 });
 
@@ -119,24 +120,32 @@ test("kayıtlar öğünlere göredir, saat profilin saat dilimindedir", async ()
   expect(await section("Akşam").count()).toBe(0);
 });
 
-test("önceki ve sonraki güne geçilir, bugüne dönülür", async () => {
+test("önceki ve sonraki güne geçilir, bugüne dönülür; başlık günün adını, etiket tarihini söyler", async () => {
   claude.addEntries({ ...THREE_ENTRIES[0], name: "Dünkü çorba", eaten_at: "2026-12-18" } as never);
   const heading = (name: string) => page.getByRole("heading", { name, level: 1, exact: true }).waitFor();
+  const header = () => page.locator("main header").textContent();
   await page.getByRole("link", { name: "Önceki gün" }).click();
-  await heading("18 Aralık Cuma");
+  await heading("Dün");
+  expect(await header()).toContain("18 Aralık Cuma");
   expect(await text()).toContain("Dünkü çorba");
   expect(new URL(page.url()).search).toBe("?gun=2026-12-18");
   await page.reload();
-  await heading("18 Aralık Cuma");
+  await heading("Dün");
+  await page.getByRole("link", { name: "Önceki gün" }).click();
+  await heading("Perşembe");
+  expect(await header()).toContain("17 Aralık Perşembe");
+  await page.getByRole("link", { name: "Sonraki gün" }).click();
   await page.getByRole("link", { name: "Sonraki gün" }).click();
   await heading("Bugün");
   expect(new URL(page.url()).search).toBe("");
+  expect(await page.getByRole("link", { name: "Bugüne dön" }).count()).toBe(0);
   await page.getByRole("link", { name: "Sonraki gün" }).click();
-  await heading("20 Aralık Pazar");
+  await heading("Yarın");
+  expect(await header()).toContain("20 Aralık Pazar");
   await page.getByRole("link", { name: "Bugüne dön" }).click();
   await heading("Bugün");
   await page.goBack();
-  await heading("20 Aralık Pazar");
+  await heading("Yarın");
 });
 
 test("geçersiz gün ve ulaşılamayan sunucu ne olduğunu söyler, sayfa boş kalmaz", async () => {

@@ -42,7 +42,7 @@ test("sayfa açıkken 04:00 geçilirse kayıt yeni güne yazılır, sayfa da ora
   await site.startServer({ clock: "2026-12-19T01:00:30Z" });
   // Sayfa henüz tazelenmedi, eski günü gösteriyor; telefonun saati yarım saat ilerledi.
   await page.clock.fastForward("30:30");
-  expect(await page.locator("main header").innerText()).toContain("18 Aralık Cuma");
+  expect(await page.locator("main header").textContent()).toContain("18 Aralık Cuma");
   await page.getByRole("button", { name: "Ekle", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: /Yoğurt/ }).click();
   await page.getByRole("button", { name: "Kaydet" }).click();

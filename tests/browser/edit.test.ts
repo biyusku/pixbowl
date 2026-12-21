@@ -102,7 +102,7 @@ test("başka güne taşınan kayıt listeden ve toplamdan düşer, nerede olduğ
   expect(await entry("Kabak çekirdeği").count()).toBe(0);
   expect(await headline()).toContain("180");
   await page.getByRole("status").getByRole("link", { name: "18 Aralık Cuma" }).click();
-  await page.getByRole("heading", { name: "18 Aralık Cuma", level: 1 }).waitFor();
+  await page.getByRole("heading", { name: "Dün", level: 1, exact: true }).waitFor();
   await entry("Kabak çekirdeği").waitFor();
   expect(saved(seeds)).toMatchObject({ day: "2026-12-18", eaten_at: null });
 });

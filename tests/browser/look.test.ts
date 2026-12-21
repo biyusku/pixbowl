@@ -178,6 +178,26 @@ test("pencere açılınca odak içine girer, kapanınca açan düğmeye döner",
   expect(await focused()).toContain("Soslu makarna");
 });
 
+/** Sayfa yatay kayıyor mu? 360 px'te hiçbir sayfa ve durumda kaymamalı. */
+const overflows = () => page.evaluate<boolean>("document.documentElement.scrollWidth > document.documentElement.clientWidth");
+
+test("başlık 360 px'te en uzun gün adıyla da taşmaz; gün düğmeleri adın yanında kalır", async () => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  // Cumartesi, Pazartesi, Çarşamba, Perşembe: en geniş dört ad. Bugün 19 Aralık, 17'si artık "Dün" değil.
+  for (const [day, name] of [["2026-12-12", "Cumartesi"], ["2026-12-14", "Pazartesi"], ["2026-12-16", "Çarşamba"], ["2026-12-17", "Perşembe"]]) {
+    await open(`/?gun=${day}`);
+    const heading = page.getByRole("heading", { level: 1, name, exact: true });
+    const previous = page.getByRole("link", { name: "Önceki gün" });
+    const [title, button] = [await heading.boundingBox(), await previous.boundingBox()];
+    expect(await overflows(), name).toBe(false);
+    // Ad tek satırdadır (harf harf bölünmemiştir) ve düğmeler onun sağında, aynı sıradadır.
+    expect(title!.height, name).toBeLessThan(48);
+    expect(button!.x, name).toBeGreaterThan(title!.x + title!.width);
+    expect(button!.y, name).toBeLessThan(title!.y + title!.height + 48);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+});
+
 test("gezinme beş simgeye kadar 360 px'te bozulmadan büyür", async () => {
   await page.setViewportSize({ width: 360, height: 780 });
   await open("/");

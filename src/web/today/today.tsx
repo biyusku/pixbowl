@@ -6,7 +6,7 @@ import { leadOf } from "../labels.ts";
 import { Link, useAddress } from "../router.tsx";
 import { Shell } from "../shell.tsx";
 import { NextIcon, PreviousIcon } from "../icons.tsx";
-import { Button, cardClass, linkClass, squareClass, titleClass } from "../ui.tsx";
+import { Button, cardClass, labelClass, linkClass, squareClass, titleClass } from "../ui.tsx";
 import { AddDialog } from "./add.tsx";
 import { EditDialog } from "./edit.tsx";
 import { EntryList } from "./entries.tsx";
@@ -144,8 +144,14 @@ function DayPage({ wanted }: { wanted: string | null }) {
   );
 }
 
+/**
+ * Sayfa başlığı: gösteri yazısıyla günün adı, altında etiket rolüyle tarih; sağda önceki ve sonraki gün. Bugünden
+ * başka bir günde ad "Dün", "Yarın" ya da haftanın günüdür; tarihin tamamı etiketteki satırdadır, "Bugüne dön"
+ * de onun altında. Uzun gün adları ("Cumartesi") 360 px'te kare düğmelerin yanına sığsın diye bir boy küçük yazılır.
+ */
 function DayHeader({ day: { date, meta, summary } }: { day: Day }) {
   const isToday = date === meta.today;
+  const name = dayName(date, meta.today);
   const { percent } = summary.low_confidence_energy;
   const status = [
     summary.entry_count > 0 && `${summary.entry_count} kayıt`,
@@ -153,18 +159,19 @@ function DayHeader({ day: { date, meta, summary } }: { day: Day }) {
   ].filter(Boolean);
   return (
     <header>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h1 className={titleClass}>{isToday ? "Bugün" : formatDay(date, meta.today)}</h1>
-          {isToday ? (
-            <p className="text-muted">{formatDay(date, meta.today)}</p>
-          ) : (
-            <Link href="/" className={linkClass}>
-              Bugüne dön
-            </Link>
-          )}
+      <div className="-mx-4 flex items-end justify-between gap-3 border-b-[1.5px] border-line px-5 pb-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+          <h1 className={`type-display text-balance ${name.length > 5 ? "text-sheet" : "text-page"}`}>{name}</h1>
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className={labelClass}>{formatDay(date, meta.today)}</span>
+            {!isToday && (
+              <Link href="/" className="-my-4 inline-flex min-h-12 items-center type-label text-ember-text underline decoration-2 underline-offset-4">
+                Bugüne dön
+              </Link>
+            )}
+          </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           <DayLink date={addDays(date, -1)} today={meta.today} label="Önceki gün">
             <PreviousIcon />
           </DayLink>
@@ -176,6 +183,14 @@ function DayHeader({ day: { date, meta, summary } }: { day: Day }) {
       {status.length > 0 && <p className="mt-1">{status.join(", ")}</p>}
     </header>
   );
+}
+
+/** Başlıktaki ad: bugün, dün, yarın ya da haftanın günü. Hangi günün bugün olduğu sunucudan gelir. */
+function dayName(date: string, today: string): string {
+  if (date === today) return "Bugün";
+  if (date === addDays(today, -1)) return "Dün";
+  if (date === addDays(today, 1)) return "Yarın";
+  return new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", weekday: "long" }).format(new Date(`${date}T00:00:00Z`));
 }
 
 function DayLink({ date, today, label, children }: { date: string; today: string; label: string; children: ReactNode }) {
