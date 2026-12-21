@@ -170,7 +170,8 @@ async function unreadable(): Promise<string[]> {
   return failures;
 }
 
-const DAYS = ["2026-12-19", "2026-12-18", "2026-12-17", "2026-12-16", "2026-12-15", "2026-12-05"];
+// Son gün boş: davet de aynı kartta durur.
+const DAYS = ["2026-12-19", "2026-12-18", "2026-12-17", "2026-12-16", "2026-12-15", "2026-12-05", "2026-12-25"];
 
 for (const width of [390, 360]) {
   test(`${width} px: kartın her yazısı görselin en açık bölgesinde de okunur`, async () => {

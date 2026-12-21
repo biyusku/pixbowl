@@ -11,7 +11,7 @@ import { AddDialog } from "./add.tsx";
 import { EditDialog } from "./edit.tsx";
 import { EntryList } from "./entries.tsx";
 import { AllNutrients, Attention } from "./nutrients.tsx";
-import { Scene } from "./scene.tsx";
+import { EmptyScene, Scene } from "./scene.tsx";
 import { Notice, type NoticeContent } from "./notice.tsx";
 import { type Day, useDay, type Written } from "./use-day.ts";
 
@@ -36,19 +36,23 @@ function DayPage({ wanted }: { wanted: string | null }) {
     return (
       <Shell>
         {error ? (
-          <div role="alert" className="flex flex-col items-start gap-4 pt-2">
-            <h1 className={titleClass}>Gün açılamadı</h1>
-            <p>
-              {wanted !== null && `Adresteki gün: ${wanted}. `}
-              <ErrorMessage error={error} />
-            </p>
-            <div className="flex items-center gap-4">
-              {retry}
-              {wanted !== null && (
-                <Link href="/" className={linkClass}>
-                  Bugüne dön
-                </Link>
-              )}
+          <div role="alert" className="flex flex-col gap-6">
+            <header className="-mx-4 border-b-[1.5px] border-line px-5 pb-4">
+              <h1 className={titleClass}>Gün açılamadı</h1>
+            </header>
+            <div className={`${cardClass} flex flex-col items-start gap-4 px-[18px] py-5`}>
+              <p>
+                {wanted !== null && `Adresteki gün: ${wanted}. `}
+                <ErrorMessage error={error} />
+              </p>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                {retry}
+                {wanted !== null && (
+                  <Link href="/" className={linkClass}>
+                    Bugüne dön
+                  </Link>
+                )}
+              </div>
             </div>
           </div>
         ) : (
@@ -110,15 +114,15 @@ function DayPage({ wanted }: { wanted: string | null }) {
       <div className="flex flex-col gap-6">
         <DayHeader day={day} />
         {error && (
-          <div role="alert" className={`${cardClass} flex items-center justify-between gap-3 p-3`}>
-            <p>
+          <div role="alert" className={`${cardClass} flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-[18px] py-4`}>
+            <p className="min-w-0 flex-1 basis-56">
               Tazelenemedi, görünen veri eski olabilir. <ErrorMessage error={error} nutrients={meta.nutrients} />
             </p>
             {retry}
           </div>
         )}
         {summary.entry_count === 0 ? (
-          <p className="py-10 text-lg text-muted">Bu günde kayıt yok. Kayıt eklenince toplamlar ve eksikler burada görünür.</p>
+          <EmptyScene onAdd={() => setAdding(true)} />
         ) : (
           <>
             <Scene summary={summary} />
@@ -197,15 +201,19 @@ function DayLink({ date, today, label, children }: { date: string; today: string
   );
 }
 
+/** Yükleniyor: sayfanın iskeleti, aynı yerlerde aynı biçimler. Kendiliğinden oynayan hareket yoktur. */
 function Loading() {
   return (
-    <div aria-busy="true" className="flex flex-col gap-6 pt-2">
+    <div aria-busy="true" className="flex flex-col gap-6">
       <p className="sr-only" role="status">
         Yükleniyor
       </p>
-      {["h-9 w-40", "h-16 w-56", "h-28", "h-40"].map((size) => (
-        <div key={size} className={`rounded-xl bg-track ${size}`} />
-      ))}
+      <div aria-hidden className="-mx-4 flex flex-col gap-3 border-b-[1.5px] border-line px-5 pb-4">
+        <div className="h-[2.625rem] w-44 rounded-control bg-track" />
+        <div className="h-3 w-48 rounded-full bg-track" />
+      </div>
+      <div aria-hidden className="min-h-[23rem] rounded-card bg-track" />
+      <div aria-hidden className="h-44 rounded-card bg-track" />
     </div>
   );
 }

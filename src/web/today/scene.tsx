@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 import type { NutrientSummary, Summary } from "../api.ts";
 import { formatNumber, formatPercent } from "../format.ts";
 import { leadOf, shortName, STATUSES } from "../labels.ts";
 import scene from "../sahne-aksam.png";
-import { Bar } from "../ui.tsx";
+import { Bar, Button } from "../ui.tsx";
 import { AtLeast, isPartial, Mark, StatusText, targetText } from "./nutrients.tsx";
 
 /**
@@ -25,17 +26,7 @@ export function Scene({ summary }: { summary: Summary }) {
   const macros = summary.nutrients.filter((nutrient) => nutrient.group === lead.group && nutrient !== lead);
   const { percent } = summary.low_confidence_energy;
   return (
-    <section
-      aria-label="Günün özeti"
-      className="relative isolate flex min-h-[23rem] flex-col overflow-hidden rounded-card border-2 border-card bg-night px-[18px] pt-5 pb-4 text-on-night shadow-warm ring-1 ring-line @container"
-    >
-      <img
-        src={scene}
-        alt=""
-        data-scene
-        className="pointer-events-none absolute inset-0 -z-20 size-full object-cover object-bottom [image-rendering:pixelated]"
-      />
-      <div aria-hidden className="absolute inset-0 -z-10 scene-shade" />
+    <SceneFrame>
       <div className="flex min-h-8 items-center justify-between gap-2">
         <p className="type-label text-on-night-muted">{summary.entry_count} kayıt</p>
         {percent !== null && percent > 0 && (
@@ -67,7 +58,46 @@ export function Scene({ summary }: { summary: Summary }) {
           <Tile key={nutrient.key} nutrient={nutrient} partial={isPartial(nutrient, summary)} />
         ))}
       </dl>
+    </SceneFrame>
+  );
+}
+
+/**
+ * Kartın çerçevesi: gece zemini, piksel resim, üstten ve alttan koyulaşan geçiş. Her sayfada en fazla bir tane.
+ * Resim süstür (alt metni boş); yüklenmezse zemin gecedir.
+ */
+function SceneFrame({ children }: { children: ReactNode }) {
+  return (
+    <section
+      aria-label="Günün özeti"
+      className="relative isolate flex min-h-[23rem] flex-col overflow-hidden rounded-card border-2 border-card bg-night px-[18px] pt-5 pb-4 text-on-night shadow-warm ring-1 ring-line @container"
+    >
+      <img
+        src={scene}
+        alt=""
+        data-scene
+        className="pointer-events-none absolute inset-0 -z-20 size-full object-cover object-bottom [image-rendering:pixelated]"
+      />
+      <div aria-hidden className="absolute inset-0 -z-10 scene-shade" />
+      {children}
     </section>
+  );
+}
+
+/**
+ * Kaydı olmayan gün: boş ekran bir davettir. Ne olduğunu söyler, sıfır göstermez, eklemeye götürür. Aynı sahne
+ * kartında durur; sayfanın tek gösterişli yeri yine odur.
+ */
+export function EmptyScene({ onAdd }: { onAdd: () => void }) {
+  return (
+    <SceneFrame>
+      <p className="mt-2 type-display text-section text-balance">Bu günde kayıt yok.</p>
+      <p className="mt-3 max-w-[30ch] text-on-night-muted">
+        Yediğini eklediğinde kalori, makrolar, eksik ve aşılan besinler burada görünür.
+      </p>
+      <div className="min-h-6 grow" />
+      <Button onClick={onAdd}>İlk kaydı ekle</Button>
+    </SceneFrame>
   );
 }
 

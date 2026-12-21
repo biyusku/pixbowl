@@ -43,8 +43,12 @@ async function shot(name: string) {
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `${name}.png`), fullPage: true });
 }
 
-test("kaydı olmayan gün bunu söyler, sıfır göstermez", async () => {
+test("kaydı olmayan gün bunu söyler, sıfır göstermez ve eklemeye götürür", async () => {
   await page.getByText("Bu günde kayıt yok.").waitFor();
+  await page.getByRole("button", { name: "İlk kaydı ekle" }).click();
+  await page.getByRole("dialog").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
   // Etiket CSS ile büyütülür; innerText büyük harfi döner, kaynaktaki metin olağandır.
   expect(await page.locator("main header").textContent()).toContain("19 Aralık Cumartesi");
   expect(await text()).not.toMatch(/\b0\b/);
