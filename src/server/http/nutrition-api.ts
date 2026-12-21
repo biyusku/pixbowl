@@ -7,7 +7,9 @@ import { type ErrorCode, problem, ServiceError } from "../services/errors.ts";
 import { searchFoods, searchFoodsInput } from "../services/foods.ts";
 import { parseInput, strictObject } from "../services/input.ts";
 import { getMeta } from "../services/meta.ts";
+import { getProfile, updateProfile } from "../services/profile.ts";
 import { getSeries, getSeriesInput } from "../services/series.ts";
+import { withSuggestion } from "../services/suggestion.ts";
 import { getSummary, getSummaryInput } from "../services/summary.ts";
 import { getTargetHistory, getTargets, getTargetsInput, setTargets } from "../services/targets.ts";
 import { clientRequestId, type WriteContext } from "../services/write.ts";
@@ -47,7 +49,7 @@ export type MetaResponse = ReturnType<typeof readMeta>;
 const READS = new Set(["GET", "HEAD"]);
 
 /**
- * Sitenin uçları. Her uç tek bir servisi çağırır ve yanıtını olduğu gibi döndürür; girdiyi servis
+ * Sitenin uçları. Her uç bir servisin üstünde ince bir katmandır ve yanıtını olduğu gibi döndürür; girdiyi servis
  * denetler. Oturum ve köken denetiminin yapıldığı tek yer burasıdır: yeni uç `api`'ye eklenir.
  */
 export function createNutritionApi({ auth, config, db }: { auth: Auth; config: Config; db: Db }) {
@@ -96,6 +98,9 @@ export function createNutritionApi({ auth, config, db }: { auth: Auth; config: C
   api.get("/targets/:nutrient_key/history", (c) =>
     c.json(getTargetHistory(db, { nutrient_key: c.req.param("nutrient_key") })),
   );
+
+  api.get("/profile", (c) => c.json(withSuggestion(getProfile(db))));
+  api.patch("/profile", async (c) => c.json(withSuggestion(updateProfile(db, writeContext(c), await readBody(c)))));
 
   api.all("*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));
   api.onError((error, c: Context) => {
