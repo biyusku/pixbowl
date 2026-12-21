@@ -9,6 +9,7 @@ import { parseInput, strictObject } from "../services/input.ts";
 import { getMeta } from "../services/meta.ts";
 import { getSeries, getSeriesInput } from "../services/series.ts";
 import { getSummary, getSummaryInput } from "../services/summary.ts";
+import { getTargetHistory, getTargets, getTargetsInput, setTargets } from "../services/targets.ts";
 import { clientRequestId, type WriteContext } from "../services/write.ts";
 import { unexpectedError } from "../unexpected-error.ts";
 import { queryReader } from "./query.ts";
@@ -88,6 +89,13 @@ export function createNutritionApi({ auth, config, db }: { auth: Auth; config: C
 
   const foodsQuery = queryReader(searchFoodsInput);
   api.get("/foods", (c) => c.json(searchFoods(db, foodsQuery(c))));
+
+  const targetsQuery = queryReader(getTargetsInput);
+  api.get("/targets", (c) => c.json(getTargets(db, targetsQuery(c))));
+  api.put("/targets", async (c) => c.json(setTargets(db, writeContext(c), await readBody(c))));
+  api.get("/targets/:nutrient_key/history", (c) =>
+    c.json(getTargetHistory(db, { nutrient_key: c.req.param("nutrient_key") })),
+  );
 
   api.all("*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));
   api.onError((error, c: Context) => {
