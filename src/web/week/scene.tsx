@@ -21,7 +21,7 @@ export function WeekScene({ week: { meta, summary, series } }: { week: Week }) {
   const average = lead.daily_average;
   const partial = isPartial(lead, summary);
   return (
-    <SceneFrame label="Haftanın özeti" image={image} dim={average !== null && reachesSun(average, partial)}>
+    <SceneFrame label="Haftanın özeti" image={image} shrinks dim={average !== null && reachesSun(average, partial)}>
       {summary.entry_count === 0 ? (
         <>
           <p className="type-display text-section">{summary.date_from > meta.today ? "Bu hafta henüz gelmedi." : "Bu haftada kayıt yok."}</p>

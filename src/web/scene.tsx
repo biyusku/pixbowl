@@ -4,13 +4,16 @@ import { AtLeast } from "./status.tsx";
 
 /* Sahne kartının ortak parçaları: çerçevesi ve ana sayısı. Her sayfa kendi resmini ve içeriğini verir. */
 
+type SceneFrameProps = { label: string; image: string; dim?: boolean; shrinks?: boolean; children: ReactNode };
+
 /**
  * Sahne kartının çerçevesi: gece zemini, piksel resim, üstünde koyulaşan geçiş; kenarsız ve gölgesiz. Yüksekliği
  * içeriğinden gelir. Her sayfada en fazla bir tane. Resim süstür (alt metni boş); yüklenmezse zemin gecedir.
- * Dar ekranda da 390 px'teki boyunda kalır ki güneş yazının altına kaymasın. `dim`: yazı resmin açık yerine uzanıyor;
- * resim bütünüyle, her yerinde eşit kararır. Klavye odağı burada krem çizilir: mürekkep gecede görünmez.
+ * Dar ekranda da 390 px'teki boyunda kalır ki güneş yazının altına kaymasın; `shrinks` verilirse kartla küçülür (ay
+ * daha sağdadır, küçülmezse karttan çıkar). `dim`: yazı resmin açık yerine uzanıyor; resim bütünüyle, her yerinde
+ * eşit kararır. Klavye odağı burada krem çizilir: mürekkep gecede görünmez.
  */
-export function SceneFrame({ label, image, dim = false, children }: { label: string; image: string; dim?: boolean; children: ReactNode }) {
+export function SceneFrame({ label, image, dim = false, shrinks = false, children }: SceneFrameProps) {
   return (
     <section
       aria-label={label}
@@ -20,7 +23,7 @@ export function SceneFrame({ label, image, dim = false, children }: { label: str
         src={image}
         alt=""
         data-scene
-        className="pointer-events-none absolute top-[73%] left-0 -z-20 h-auto w-[max(120%,430px)] max-w-none -translate-y-[73%] [image-rendering:pixelated]"
+        className={`pointer-events-none absolute top-[73%] left-0 -z-20 h-auto max-w-none -translate-y-[73%] [image-rendering:pixelated] ${shrinks ? "w-[120%]" : "w-[max(120%,430px)]"}`}
       />
       {dim && <div aria-hidden className="absolute inset-0 -z-10 bg-night/65" />}
       <div aria-hidden className="absolute inset-0 -z-10 scene-shade" />

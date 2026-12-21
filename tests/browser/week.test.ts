@@ -240,6 +240,7 @@ for (const width of [390, 360]) {
     };
     await check("olağan");
     goals(claude, ["energy", 2000, "around", "2026-12-18"]);
+    await check("hedefi değişmiş, resim kararmamış", 11);
     eat(claude, "2026-12-15", { energy: 60000 });
     eat(claude, "2026-12-15", { protein: 1 });
     await check("beş haneli, aşılmış, hedefi değişmiş, eksik verili", 12);
