@@ -151,3 +151,28 @@ test("öğün kutucukları 360 px'te de 48 px'ten küçük değildir; yalnızca 
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
 });
+
+test("pencere açılınca odak içine girer, kapanınca açan düğmeye döner", async () => {
+  await open("/");
+  const inDialog = () => page.evaluate<boolean>("document.activeElement?.closest('dialog') !== null");
+  const focused = () => page.evaluate<string>("document.activeElement?.innerText ?? ''");
+
+  await page.getByRole("button", { name: "Ekle", exact: true }).click();
+  await page.getByRole("dialog").waitFor();
+  expect(await inDialog()).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  expect(await focused()).toBe("Ekle");
+
+  const row = page.getByRole("region", { name: "Kayıtlar" }).getByRole("button", { name: /Soslu makarna/ });
+  await row.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog").waitFor();
+  expect(await inDialog()).toBe(true);
+  // Tab pencerenin dışına çıkmaz.
+  for (let step = 0; step < 40; step++) await page.keyboard.press("Tab");
+  expect(await inDialog()).toBe(true);
+  await page.getByRole("dialog").getByRole("button", { name: "Kapat" }).click();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  expect(await focused()).toContain("Soslu makarna");
+});

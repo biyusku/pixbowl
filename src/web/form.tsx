@@ -1,8 +1,13 @@
 import { type ComponentProps, type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import type { ApiError } from "./api.ts";
-import { ErrorText, inputClass, labelClass, linkClass } from "./ui.tsx";
+import { CloseIcon } from "./icons.tsx";
+import { ErrorText, inputClass, labelClass, SquareButton } from "./ui.tsx";
 
-/** Telefonda tam ekran, geniş ekranda ortada açılan pencere. Escape ve odak tuzağı tarayıcınındır. */
+/**
+ * Alttan açılan pencere: zemin renginde, üst köşeleri 26, üstünde tutamak; arkadaki sayfa kararır. Başlığı
+ * gösteri yazısıyla, sağında kare kapatma düğmesi. Tarayıcının kipli penceresidir: odak içine girer, içeride
+ * kalır, Escape kapatır ve kapanınca odak açan düğmeye döner. Uzun içerik pencerenin içinde kayar.
+ */
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -17,16 +22,17 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       ref={dialog}
       aria-labelledby={titleId}
       onClose={(event) => event.target === dialog.current && !dialog.current.open && onClose()}
-      className="m-0 h-dvh max-h-none w-full max-w-none bg-paper text-ink backdrop:bg-scrim sm:m-auto sm:h-auto sm:max-h-[90dvh] sm:max-w-lg sm:rounded-2xl"
+      className="mx-auto mt-auto mb-0 max-h-[94dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-sheet bg-paper text-ink shadow-warm transition-[translate] duration-200 backdrop:bg-scrim starting:open:translate-y-10"
     >
-      <div className="flex min-h-full flex-col gap-5 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <div className="flex items-start justify-between gap-4">
-          <h2 id={titleId} className="pt-2 text-2xl font-extrabold tracking-tight text-balance">
+      <div className="flex flex-col gap-5 px-4 pt-2.5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div aria-hidden className="mx-auto h-[5px] w-11 rounded-full bg-line" />
+        <div className="flex items-center justify-between gap-4 px-1">
+          <h2 id={titleId} className="type-display text-sheet text-balance break-words">
             {title}
           </h2>
-          <button type="button" onClick={onClose} className={`min-h-12 px-2 ${linkClass}`}>
-            Kapat
-          </button>
+          <SquareButton label="Kapat" onClick={onClose}>
+            <CloseIcon />
+          </SquareButton>
         </div>
         {children}
       </div>
