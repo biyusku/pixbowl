@@ -7,11 +7,24 @@ import { barGeometry } from "./bar.ts";
  * Form parçaları ve alttan açılan pencere form.tsx'te.
  */
 
-/** Kabuğun dışındaki tek işlik sayfalar: giriş, kurulum, onay, hata. */
-export function Page({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * Sayfa başlığı: gösteri yazısıyla sayfa adı, altında etiket rolüyle tek satır bilgi, sayfa boyunca ince çizgi.
+ * Bugün sayfası kendi başlığını kurar (sağında gün düğmeleri var); öteki sayfalar bunu kullanır.
+ */
+export function PageHeader({ title, label }: { title: string; label?: ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-4 py-10">
+    <header className="-mx-4 flex flex-col gap-2.5 border-b-[1.5px] border-line px-5 pb-4">
       <h1 className={titleClass}>{title}</h1>
+      {label && <p className={labelClass}>{label}</p>}
+    </header>
+  );
+}
+
+/** Kabuğun dışındaki tek işlik sayfalar: giriş, kurulum, onay, hata. Gezinme yoktur; başlık kabuktakiyle aynı yerdedir. */
+export function Page({ title, label, children }: { title: string; label?: ReactNode; children: ReactNode }) {
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-10">
+      <PageHeader title={title} label={label} />
       {children}
     </main>
   );
@@ -22,6 +35,12 @@ export const titleClass = "type-display text-page text-balance break-words";
 /** Etiket rolünde kısa bilgi: tarih, sayaç, birim. Kaynakta olağan yazılır, büyütmeyi CSS yapar. */
 export const labelClass = "type-label text-muted";
 
+/** Düğme görünüşü; başka sayfaya götüren bağlantı da düğme gibi görünecekse bunlarla. */
+export const primaryClass =
+  "inline-flex min-h-14 items-center justify-center rounded-full bg-ember px-6 text-center type-display text-lg text-on-ember";
+export const secondaryClass =
+  "inline-flex min-h-12 items-center justify-center rounded-control border-[1.5px] border-line bg-card px-4 text-center font-semibold";
+
 type ButtonProps = ComponentProps<"button"> & { secondary?: boolean };
 
 /**
@@ -29,9 +48,7 @@ type ButtonProps = ComponentProps<"button"> & { secondary?: boolean };
  * İkincil düğme kart renginde, çizgili, köşesi 14.
  */
 export function Button({ secondary, className = "w-full", ...props }: ButtonProps) {
-  const look = secondary
-    ? "min-h-12 rounded-control border-[1.5px] border-line bg-card px-4 font-semibold"
-    : "min-h-14 rounded-full bg-ember px-6 type-display text-lg text-on-ember";
+  const look = secondary ? secondaryClass : primaryClass;
   return (
     <button type="button" {...props} className={`${look} disabled:opacity-60 ${className}`} />
   );
