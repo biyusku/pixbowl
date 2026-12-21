@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import { openDatabase } from "../../src/server/db/client.ts";
+import { ACTIVITY_LEVELS, GOALS } from "../../src/server/db/nutrition-schema.ts";
+import { ACTIVITY, GOAL } from "../../src/server/services/profile-options.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { roundAmount } from "../../src/server/services/round.ts";
 import { suggestTargets } from "../../src/server/services/suggestion.ts";
@@ -25,6 +27,19 @@ test("elle hesaplanmış erkek örneği", () => {
     missing_fields: [],
     suggestion: { energy: 2372, protein: 128, carbs: 287, fat: 79 },
     basis: { age: 26, basal_energy: 1800, maintenance_energy: 2790 },
+  });
+});
+
+test("parça belgesindeki örnek: haftada 1–3 gün hareket, kiloyu korumak", () => {
+  const { db } = openDatabase(":memory:");
+  const body = { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76 } as const;
+  updateProfile(db, manual, { ...body, activity_level: "light", goal: "maintain" });
+  // Bazal: 760 + 1112,5 − 150 + 5 = 1727,5. ×1,375 = 2375,31. Protein 121,6 g (486,4 kcal).
+  // Yağ: 712,59 kcal = 79,18 g. Karbonhidrat: (2375,31 − 486,4 − 712,59) / 4 = 294,08 g.
+  expect(suggestTargets(db, now)).toEqual({
+    missing_fields: [],
+    suggestion: { energy: 2375, protein: 122, carbs: 294, fat: 79 },
+    basis: { age: 30, basal_energy: 1728, maintenance_energy: 2375 },
   });
 });
 
@@ -72,4 +87,11 @@ test.each([
   [2.345, 2.35],
 ])("yuvarlama ikili sayı artıklarından etkilenmez: %d", (value, expected) => {
   expect(roundAmount(value)).toBe(expected);
+});
+
+test("hareket ve amaç açıklamaları azdan çoğa, veritabanındaki sırayla ve uygulanan katsayıyla yazar", () => {
+  expect(Object.keys(ACTIVITY)).toEqual([...ACTIVITY_LEVELS]);
+  expect(Object.keys(GOAL)).toEqual([...GOALS]);
+  expect(GOAL.lose.meaning).toBe("günlük harcamanın %15 altı");
+  expect(GOAL.gain.meaning).toBe("günlük harcamanın %10 üstü");
 });

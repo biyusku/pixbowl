@@ -11,9 +11,15 @@ export type Status = (typeof STATUSES)[number];
  */
 export const AROUND = { low_below: 50, met_from: 90, met_to: 110 } as const;
 
+/** Hedef türlerinin anlamı. Site seçim listesinde bunu gösterir; araçlar aşağıdaki tek cümleyi. */
+export const TARGET_TYPE_MEANINGS: Record<Target["type"], string> = {
+  min: "ulaşılacak hedef",
+  max: "aşılmayacak üst sınır",
+  around: `hedefin %${AROUND.met_from}–${AROUND.met_to} arası tamam sayılır`,
+};
 export const TARGET_TYPE_MEANING =
-  "min: ulaşılacak hedef, max: aşılmayacak üst sınır, " +
-  `around: yaklaşılacak değer (hedefin %${AROUND.met_from}–${AROUND.met_to} arası tamam sayılır)`;
+  `min: ${TARGET_TYPE_MEANINGS.min}, max: ${TARGET_TYPE_MEANINGS.max}, ` +
+  `around: yaklaşılacak değer (${TARGET_TYPE_MEANINGS.around})`;
 
 /** Durumların araç açıklamalarındaki anlamı; sayılar yukarıdaki sabitlerden gelir. */
 export const STATUS_MEANING =

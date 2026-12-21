@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { ACTIVITY, GOAL } from "../../src/server/services/profile-options.ts";
 import { getProfile, updateProfile } from "../../src/server/services/profile.ts";
 import { newId, startTools } from "./helpers.ts";
 
@@ -73,4 +74,13 @@ test("aynı istek yeniden gelince sonraki değişiklik geri alınmaz", async () 
   await call("update_profile", { ...newId(), weight_kg: 79 });
   expect((await call("update_profile", request)).data).toEqual(first.data);
   expect(getProfile(db).weight_kg).toBe(79);
+});
+
+test("update_profile hareket ve amaç açıklamalarını sitenin de kullandığı yerden alır", async () => {
+  const { client } = await startTools();
+  const { tools } = await client.listTools();
+  const description = tools.find(({ name }) => name === "update_profile")?.description ?? "";
+  for (const [key, { meaning }] of [...Object.entries(ACTIVITY), ...Object.entries(GOAL)]) {
+    expect(description).toMatch(new RegExp(`${key} [^,.]*${meaning}`));
+  }
 });

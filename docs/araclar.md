@@ -240,7 +240,7 @@ Girdisi yok.
 
 Beden bilgilerini ya da saat ayarlarını değiştirir; yalnızca verilen alanlar değişir, beden bilgileri null ile silinir. Yalnızca kullanıcının söylediği bilgiler yazılır. Hedefleri değiştirmez.
 
-activity_level: sedentary hareketsiz, light haftada 1-3 gün hareket, moderate 3-5 gün, active 6-7 gün, very_active her gün ağır çalışma. goal: lose kilo vermek, maintain korumak, gain almak.
+activity_level: sedentary düzenli hareket yok, light haftada 1–3 gün hareket, moderate haftada 3–5 gün hareket, active haftada 6–7 gün hareket, very_active her gün ağır çalışma. goal: lose kilo vermek (günlük harcamanın %15 altı), maintain kiloyu korumak (günlük harcama kadar), gain kilo almak (günlük harcamanın %10 üstü).
 day_start günün başladığı saattir: 04:00 ise gece 03:30'da yenen önceki güne yazılır. Bu ve time_zone değişince eski kayıtların günü değişmez.
 
 Yanıt get_profile ile aynıdır, öneri yeni bilgilerle hesaplanır.

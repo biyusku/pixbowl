@@ -1,18 +1,10 @@
-import type { ACTIVITY_LEVELS, GOALS } from "../db/nutrition-schema.ts";
 import type { Reader } from "../db/client.ts";
 import { dayOf } from "./day.ts";
 import { getProfile, type Profile } from "./profile.ts";
+import { ACTIVITY, GOAL } from "./profile-options.ts";
 import { roundSuggestion } from "./round.ts";
 
-/** Önerinin bütün varsayılanları (kararlar.md, veri modeli kararları 6. madde). Kullanıcı onayı bekliyor. */
-const ACTIVITY_FACTOR: Record<(typeof ACTIVITY_LEVELS)[number], number> = {
-  sedentary: 1.2,
-  light: 1.375,
-  moderate: 1.55,
-  active: 1.725,
-  very_active: 1.9,
-};
-const GOAL_FACTOR: Record<(typeof GOALS)[number], number> = { lose: 0.85, maintain: 1, gain: 1.1 };
+/** Önerinin öteki varsayılanları (kararlar.md, veri modeli kararları 6. madde). Kullanıcı onayı bekliyor. */
 const PROTEIN_G_PER_KG = 1.6;
 const FAT_ENERGY_SHARE = 0.3;
 
@@ -41,8 +33,8 @@ export function suggestFor(profile: Profile, now = new Date()): TargetSuggestion
   // Profilde doğum günü yok, yalnızca yıl var: yaş en fazla bir yıl, sonuç en fazla birkaç kcal sapar.
   const age = Number(dayOf(now, profile).slice(0, 4)) - birth_year;
   const basal = 10 * weight_kg + 6.25 * height_cm - 5 * age + (sex === "male" ? 5 : -161);
-  const maintenance = basal * ACTIVITY_FACTOR[activity_level];
-  const energy = maintenance * GOAL_FACTOR[goal];
+  const maintenance = basal * ACTIVITY[activity_level].factor;
+  const energy = maintenance * GOAL[goal].factor;
   const protein = weight_kg * PROTEIN_G_PER_KG;
   const fat = (energy * FAT_ENERGY_SHARE) / KCAL_PER_G.fat;
   const carbs = (energy - protein * KCAL_PER_G.protein - fat * KCAL_PER_G.fat) / KCAL_PER_G.carbs;
