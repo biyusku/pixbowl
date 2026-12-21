@@ -103,10 +103,10 @@
   --low: #8a5a00;
   /* Başlangıç değeri (#c98a12) çubuk yolunda 2,1:1 kalıyordu; dolgu yoldan 3:1 ayrılmalı. */
   --low-fill: #a06e08;
-  --met: #0b6e60;
+  --met: #046b5d;
   --met-fill: #17877c;
-  --over: #a3154e;
-  --over-fill: #b3265f;
+  --over: #bf1e5d;
+  --over-fill: #a51454;
   --scrim: rgb(21 17 12 / 0.45);
   --warm-shadow: 0 14px 28px -18px rgb(60 38 8 / 0.55);
 
@@ -114,8 +114,8 @@
   --on-night: #f7efdf;
   --on-night-muted: #b9c4cc;
   --night-low: #f2b84b;
-  --night-met: #6fd8c8;
-  --night-over: #ff9cc3;
+  --night-met: #72dbcb;
+  --night-over: #e786ad;
   --night-track: rgb(247 239 223 / 0.22);
   --night-band: rgb(247 239 223 / 0.5);
   --night-tile: rgb(8 14 24 / 0.62);
@@ -144,9 +144,9 @@
     --on-ember: #15110c;
     --low: #e0a63a;
     --low-fill: #c98a12;
-    --met: #4cc2b4;
-    --met-fill: #2fa39b;
-    --over: #f08ab0;
+    --met: #57ccbd;
+    --met-fill: #33a69e;
+    --over: #db779d;
     --over-fill: #c93a75;
     --scrim: rgb(0 0 0 / 0.6);
     --warm-shadow: 0 14px 28px -18px rgb(0 0 0 / 0.9);
