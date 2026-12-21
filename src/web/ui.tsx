@@ -35,6 +35,21 @@ export function Button({ secondary, className = "w-full", ...props }: ButtonProp
   );
 }
 
+/**
+ * Bölüm başlığı: üstte turuncu etiket, altında gösteri yazısıyla başlık. Etiket bilgi taşır ("6 besin");
+ * söyleyecek bilgi yoksa konmaz. Ekran okuyucu önce başlığı okusun diye etiket kaynakta başlıktan sonradır.
+ */
+export function SectionHeading({ id, label, children }: { id: string; label?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex flex-col-reverse gap-2 px-1">
+      <h2 id={id} className="type-display text-section text-balance">
+        {children}
+      </h2>
+      {label && <p className="type-label text-ember-text">{label}</p>}
+    </div>
+  );
+}
+
 /** Kare düğme: 48 px, köşe 14, kart renginde. Yalnızca simge taşır; adı `label`'dır ve ekran okuyucu onu okur. */
 export const squareClass =
   "grid size-12 shrink-0 place-items-center rounded-control border-[1.5px] border-line bg-card text-ink";

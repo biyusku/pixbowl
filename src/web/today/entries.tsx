@@ -1,7 +1,7 @@
 import type { Entry, Nutrient } from "../api.ts";
 import { formatAmount, formatTime } from "../format.ts";
 import { MEALS } from "../labels.ts";
-import { cardClass } from "../ui.tsx";
+import { cardClass, SectionHeading } from "../ui.tsx";
 
 /** "80 g kabuğuyla, yenen 56 g, 2 küçük paket". Miktarı yazılmamış kayıtta boş. */
 function quantityText({ grams, grams_basis, edible_grams, quantity_text }: Entry): string {
@@ -14,6 +14,8 @@ function quantityText({ grams, grams_basis, edible_grams, quantity_text }: Entry
 
 type Props = {
   entries: Entry[];
+  /** Bölüm etiketi: kayıt ve öğün sayısı, sunucunun özetinden. */
+  label: string;
   /** Kayıtta gösterilecek besin. */
   lead: Nutrient;
   timeZone: string;
@@ -21,12 +23,12 @@ type Props = {
 };
 
 /** Günün kayıtları, öğünlere göre. Öğün içindeki sıra sunucunundur: yenme saati, saati bilinmeyen sonda. */
-export function EntryList({ entries, lead, timeZone, onOpen }: Props) {
+export function EntryList({ entries, label, lead, timeZone, onOpen }: Props) {
   return (
     <section aria-labelledby="kayitlar" className="flex flex-col gap-3">
-      <h2 id="kayitlar" className="text-xl font-extrabold tracking-tight">
+      <SectionHeading id="kayitlar" label={label}>
         Kayıtlar
-      </h2>
+      </SectionHeading>
       {(Object.keys(MEALS) as Entry["meal"][]).map((meal) => {
         const list = entries.filter((entry) => entry.meal === meal);
         if (list.length === 0) return null;

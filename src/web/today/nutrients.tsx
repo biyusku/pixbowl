@@ -1,7 +1,7 @@
 import type { NutrientSummary, Summary } from "../api.ts";
 import { formatAmount, formatNumber, formatPercent } from "../format.ts";
 import { GROUPS, leadOf, STATUSES } from "../labels.ts";
-import { cardClass } from "../ui.tsx";
+import { cardClass, SectionHeading } from "../ui.tsx";
 
 type Status = NonNullable<NutrientSummary["status"]>;
 
@@ -191,9 +191,9 @@ export function Attention({ summary }: { summary: Summary }) {
 export function AllNutrients({ summary }: { summary: Summary }) {
   return (
     <section aria-labelledby="besinler" className="flex flex-col gap-3">
-      <h2 id="besinler" className="text-xl font-extrabold tracking-tight">
+      <SectionHeading id="besinler" label={`${summary.nutrients.length} besin`}>
         Bütün besinler
-      </h2>
+      </SectionHeading>
       {(Object.keys(GROUPS) as NutrientSummary["group"][]).map((group) => {
         const nutrients = summary.nutrients.filter((nutrient) => nutrient.group === group);
         if (nutrients.length === 0) return null;

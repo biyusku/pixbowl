@@ -120,7 +120,15 @@ function DayPage({ wanted }: { wanted: string | null }) {
           <>
             <Headline summary={summary} />
             <Attention summary={summary} />
-            {lead && <EntryList entries={entries} lead={lead} timeZone={meta.time_zone} onOpen={setEditing} />}
+            {lead && (
+              <EntryList
+                entries={entries}
+                label={`${summary.entry_count} kayıt, ${summary.meals.length} öğün`}
+                lead={lead}
+                timeZone={meta.time_zone}
+                onOpen={setEditing}
+              />
+            )}
             {entries.length < summary.entry_count && (
               <p className="text-sm text-muted">
                 {summary.entry_count} kaydın ilk {entries.length} tanesi gösteriliyor; toplamlar hepsini kapsar.

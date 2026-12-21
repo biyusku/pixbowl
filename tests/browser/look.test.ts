@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { addSampleDay } from "../../scripts/sample-data.ts";
+import { getSummary } from "../../src/server/services/summary.ts";
 import { asClaude } from "./sample.ts";
 import { openSite, type Site } from "./site.ts";
 
@@ -116,4 +117,16 @@ test("simgeden ibaret her düğmenin adı vardır ve 48 px'ten küçük değildi
   expect(found.map(({ name }) => name)).toEqual(expect.arrayContaining(["Önceki gün", "Sonraki gün"]));
   expect(found.filter(({ name }) => name.trim() === "")).toEqual([]);
   expect(found.filter(({ width, height }) => width < 48 || height < 48)).toEqual([]);
+});
+
+test("bölüm başlığının etiketi sunucunun sayılarını söyler; ekran okuyucu önce başlığı okur", async () => {
+  await open("/");
+  const { entry_count, meals, nutrients } = getSummary(claude.db, { date: "2026-12-19" });
+  const entries = page.getByRole("region", { name: "Kayıtlar" });
+  await expect(entries.getByText(`${entry_count} kayıt, ${meals.length} öğün`, { exact: true }).isVisible()).resolves.toBe(true);
+  const all = page.getByRole("region", { name: "Bütün besinler" });
+  expect(await all.getByText(`${nutrients.length} besin`, { exact: true }).isVisible()).toBe(true);
+  // Etiket görünüşte başlığın üstünde, kaynakta altındadır. Büyük harfe CSS çevirir, sayfanın dili tr: "KAYIT".
+  const order = await entries.evaluate((section) => section.innerText.split("\n").filter(Boolean).slice(0, 2));
+  expect(order).toEqual(["Kayıtlar", `${entry_count} KAYIT, ${meals.length} ÖĞÜN`]);
 });
