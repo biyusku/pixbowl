@@ -49,8 +49,7 @@ test("kaydı olmayan gün bunu söyler, sıfır göstermez ve eklemeye götürü
   await page.getByRole("dialog").waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached" });
-  // Etiket CSS ile büyütülür; innerText büyük harfi döner, kaynaktaki metin olağandır.
-  expect(await page.locator("main header").textContent()).toContain("19 Aralık Cumartesi");
+  expect(await page.locator("main header").innerText()).toContain("19 Aralık Cumartesi");
   expect(await text()).not.toMatch(/\b0\b/);
 });
 
@@ -97,10 +96,8 @@ test("durum yazıyla ve işaretle okunur: aşılan, tutan, eksik; hedefsiz besin
   expect(await page.getByRole("region", { name: "Aşılan" }).innerText()).toContain("Sodyum");
   expect(await page.getByRole("region", { name: "Eksik" }).innerText()).toMatch(/Çinko/);
 
-  // Dikkat çekenler tek kartta: etiketi gösterdiği besin sayısını söyler, eksikte en eksik başta gelir.
+  // Dikkat çekenler tek kartta; eksikte en eksik başta gelir.
   const attention = page.getByRole("region", { name: "Dikkat çekenler" });
-  const rows = attention.getByRole("listitem");
-  expect(await attention.textContent()).toContain(`${await rows.count()} besin`);
   const percents = (await attention.getByRole("region", { name: "Eksik" }).getByRole("listitem").allTextContents()).map(
     (row) => Number(row.match(/%(\d+)/)![1]),
   );
@@ -128,7 +125,7 @@ test("düşük güvenli kayıt işaretlidir, sahne kartı kalorinin ne kadarın�
   expect(await entry("Kabak çekirdeği").textContent()).toMatch(/320 kcal[\s\S]*56 g[\s\S]*tahmin/);
   expect(await entry("Soslu makarna").textContent()).not.toContain("tahmin");
   expect(await entry("Takviye").innerText()).toContain("veri yok");
-  expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toMatch(/5 kayıt\s*kalorinin %29 kadarı tahmin/);
+  expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toMatch(/^\s*kalorinin %29 kadarı tahmin/);
 });
 
 test("kayıtlar öğünlere göredir, saat profilin saat dilimindedir", async () => {
@@ -141,7 +138,7 @@ test("kayıtlar öğünlere göredir, saat profilin saat dilimindedir", async ()
   expect(await section("Akşam").count()).toBe(0);
 });
 
-test("önceki ve sonraki güne geçilir, bugüne dönülür; başlık günün adını, etiket tarihini söyler", async () => {
+test("önceki ve sonraki güne geçilir, bugüne dönülür; başlık günün adını, altı tarihini söyler", async () => {
   claude.addEntries({ ...THREE_ENTRIES[0], name: "Dünkü çorba", eaten_at: "2026-12-18" } as never);
   const heading = (name: string) => page.getByRole("heading", { name, level: 1, exact: true }).waitFor();
   const header = () => page.locator("main header").textContent();

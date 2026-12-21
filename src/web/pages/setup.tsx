@@ -54,7 +54,7 @@ export function Setup() {
   }
 
   return (
-    <Page title="Passkey ekle" label="İlk kurulum">
+    <Page title="Passkey ekle">
       <p className="px-1 text-muted">
         Bu cihazda parmak izi, yüz ya da ekran kilidiyle giriş yapabilmen için bir passkey oluşturulur.
       </p>
@@ -65,7 +65,11 @@ export function Setup() {
           type="password"
           value={token}
           onChange={setToken}
-          hint="Sunucudaki SETUP_TOKEN değişkeninin değeri."
+          hint={
+            <>
+              Sunucudaki <code className="font-mono">SETUP_TOKEN</code> değişkeninin değeri.
+            </>
+          }
         />
         {error && <ErrorText>{error}</ErrorText>}
         <Button type="submit" disabled={busy || !open}>

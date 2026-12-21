@@ -15,7 +15,7 @@ const fit = (max: number, chars: number, reserve = 0) => ({
 });
 
 /**
- * Sahne kartı: günün ana cevabı. Gece zemini, piksel resim; üstte kayıt sayısı ve tahmin payı, ortada kalori,
+ * Sahne kartı: günün ana cevabı. Gece zemini, piksel resim; üstte tahmin payı, ortada kalori,
  * hedef varsa hedef satırı ve çubuğu, altta dört makro kutucuğu. Görsel süstür: ekran okuyucuya okunmaz,
  * yüklenmezse yazılar gece zemininde okunur. Kart her durumda aynı en az yükseklikte durur ki resim aynı yere
  * düşsün: güneş hedef satırıyla çubuğun arasında kalır, yazının altına girmez.
@@ -27,10 +27,9 @@ export function Scene({ summary }: { summary: Summary }) {
   const { percent } = summary.low_confidence_energy;
   return (
     <SceneFrame>
-      <div className="flex min-h-8 items-center justify-between gap-2">
-        <p className="type-label text-on-night-muted">{summary.entry_count} kayıt</p>
+      <div className="flex min-h-8 items-center justify-end">
         {percent !== null && percent > 0 && (
-          <p className="rounded-full border-[1.5px] border-night-edge bg-night-tile px-3 py-1.5 type-label">
+          <p className="rounded-full border-[1.5px] border-night-edge bg-night-tile px-3 py-1 text-sm font-semibold">
             <span className="sr-only">kalorinin </span>
             {formatPercent(percent)}
             <span className="sr-only"> kadarı</span> tahmin
@@ -139,7 +138,7 @@ function Tile({ nutrient, partial }: { nutrient: NutrientSummary; partial: boole
     <div
       className={`flex min-w-0 flex-col items-center gap-1.5 rounded-xl border-[1.5px] bg-night-tile px-1.5 pt-2.5 pb-2 text-center @container ${TILE_EDGE[status ?? "neutral"]}`}
     >
-      <dt className="order-2 w-full truncate type-label text-[10px] text-on-night-muted">
+      <dt className="order-2 w-full truncate text-[13px] text-on-night-muted">
         {short === nutrient.name ? (
           nutrient.name
         ) : (

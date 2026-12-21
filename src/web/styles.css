@@ -2,29 +2,6 @@
 @import "@fontsource-variable/archivo/wdth.css";
 
 /*
- * Eş aralıklı etiket yazısı. Yalnızca Latin ve Latin genişletilmiş altkümeleri yüklenir; Türkçenin
- * bütün harfleri bu ikisindedir. Dosyalar siteden sunulur, dışarıya istek gitmez.
- */
-@font-face {
-  font-family: "JetBrains Mono Variable";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 800;
-  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2") format("woff2-variations");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
-    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "JetBrains Mono Variable";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 800;
-  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-/*
  * Renk adları görevi söyler; koyu tema aynı adlara başka değer verir. Tailwind'in kendi renkleri
  * kapalıdır: bileşende elle yazılmış renk olmaz. Değerler ve karşıtlık oranları docs/durum.md'de;
  * tests/web/contrast.test.ts bu dosyadan okuyup hesaplar.
@@ -68,7 +45,6 @@
   --color-on-meal: var(--on-meal);
 
   --font-sans: "Archivo Variable", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   /* Gösteri yazısının boyları: sayfa adı, pencere başlığı, bölüm başlığı, büyük sayı, miktar kutusu. */
   --text-page: 2.625rem;
   --text-page--line-height: 1;
@@ -153,20 +129,19 @@
   }
 }
 
-/* Üç yazı rolü. Gösteri: geniş ve çok kalın; etiket: eş aralıklı, küçük, büyük harf. Büyütmeyi CSS yapar, dil tr. */
+/*
+ * Tek aile, iki rol. Gösteri: geniş ve çok kalın; sayfa adı, başlıklar, ana sayı. Gerisi gövdedir; satır içindeki
+ * sayılar, öğün ve grup adları gövdenin vurgulu halidir. Büyük harfli, harfleri açılmış ya da eş aralıklı yazı yoktur.
+ */
 @utility type-display {
   font-stretch: 125%;
   font-weight: 900;
   letter-spacing: -0.025em;
   line-height: 1;
 }
-@utility type-label {
-  font-family: var(--font-mono);
-  font-weight: 600;
-  font-size: 11.5px;
-  line-height: 1.25;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+@utility type-strong {
+  font-stretch: 112%;
+  font-weight: 800;
 }
 
 /*

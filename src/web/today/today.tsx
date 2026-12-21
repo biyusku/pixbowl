@@ -6,7 +6,7 @@ import { leadOf } from "../labels.ts";
 import { Link, useAddress } from "../router.tsx";
 import { Shell } from "../shell.tsx";
 import { NextIcon, PreviousIcon } from "../icons.tsx";
-import { Button, cardClass, labelClass, linkClass, squareClass, titleClass } from "../ui.tsx";
+import { Button, cardClass, linkClass, squareClass, titleClass } from "../ui.tsx";
 import { AddDialog } from "./add.tsx";
 import { EditDialog } from "./edit.tsx";
 import { EntryList } from "./entries.tsx";
@@ -131,7 +131,6 @@ function DayPage({ wanted }: { wanted: string | null }) {
               <EntryList
                 entries={entries}
                 meals={summary.meals}
-                label={`${summary.entry_count} kayıt, ${summary.meals.length} öğün`}
                 lead={lead}
                 timeZone={meta.time_zone}
                 onOpen={setEditing}
@@ -151,8 +150,8 @@ function DayPage({ wanted }: { wanted: string | null }) {
 }
 
 /**
- * Sayfa başlığı: gösteri yazısıyla günün adı, altında etiket rolüyle tarih; sağda önceki ve sonraki gün. Bugünden
- * başka bir günde ad "Dün", "Yarın" ya da haftanın günüdür; tarihin tamamı etiketteki satırdadır, "Bugüne dön"
+ * Sayfa başlığı: gösteri yazısıyla günün adı, altında tarih; sağda önceki ve sonraki gün. Bugünden
+ * başka bir günde ad "Dün", "Yarın" ya da haftanın günüdür; tarihin tamamı alt satırdadır, "Bugüne dön"
  * de onun altında. Uzun gün adları ("Cumartesi") 360 px'te kare düğmelerin yanına sığsın diye bir boy küçük yazılır.
  */
 function DayHeader({ day: { date, meta } }: { day: Day }) {
@@ -164,9 +163,9 @@ function DayHeader({ day: { date, meta } }: { day: Day }) {
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
           <h1 className={`type-display text-balance ${name.length > 5 ? "text-sheet" : "text-page"}`}>{name}</h1>
           <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className={labelClass}>{formatDay(date, meta.today)}</span>
+            <span className="text-sm text-muted">{formatDay(date, meta.today)}</span>
             {!isToday && (
-              <Link href="/" className="-my-4 inline-flex min-h-12 items-center type-label text-ember-text underline decoration-2 underline-offset-4">
+              <Link href="/" className="-my-4 inline-flex min-h-12 items-center text-sm font-semibold text-ember-text underline decoration-2 underline-offset-4">
                 Bugüne dön
               </Link>
             )}

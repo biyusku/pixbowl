@@ -8,23 +8,22 @@ import { barGeometry } from "./bar.ts";
  */
 
 /**
- * Sayfa başlığı: gösteri yazısıyla sayfa adı, altında etiket rolüyle tek satır bilgi, sayfa boyunca ince çizgi.
+ * Sayfa başlığı: gösteri yazısıyla sayfa adı, sayfa boyunca ince çizgi. Yanına ya da üstüne etiket konmaz.
  * Bugün sayfası kendi başlığını kurar (sağında gün düğmeleri var); öteki sayfalar bunu kullanır.
  */
-export function PageHeader({ title, label }: { title: string; label?: ReactNode }) {
+export function PageHeader({ title }: { title: string }) {
   return (
-    <header className="-mx-4 flex flex-col gap-2.5 border-b-[1.5px] border-line px-5 pb-4">
+    <header className="-mx-4 border-b-[1.5px] border-line px-5 pb-4">
       <h1 className={titleClass}>{title}</h1>
-      {label && <p className={labelClass}>{label}</p>}
     </header>
   );
 }
 
 /** Kabuğun dışındaki tek işlik sayfalar: giriş, kurulum, onay, hata. Gezinme yoktur; başlık kabuktakiyle aynı yerdedir. */
-export function Page({ title, label, children }: { title: string; label?: ReactNode; children: ReactNode }) {
+export function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-10">
-      <PageHeader title={title} label={label} />
+      <PageHeader title={title} />
       {children}
     </main>
   );
@@ -32,8 +31,6 @@ export function Page({ title, label, children }: { title: string; label?: ReactN
 
 /** Sayfa adı: gösteri yazısı, 42 px. Uzun gün adı alt satıra iner, taşmaz. */
 export const titleClass = "type-display text-page text-balance break-words";
-/** Etiket rolünde kısa bilgi: tarih, sayaç, birim. Kaynakta olağan yazılır, büyütmeyi CSS yapar. */
-export const labelClass = "type-label text-muted";
 
 /** Düğme görünüşü; başka sayfaya götüren bağlantı da düğme gibi görünecekse bunlarla. */
 export const primaryClass =
@@ -54,18 +51,12 @@ export function Button({ secondary, className = "w-full", ...props }: ButtonProp
   );
 }
 
-/**
- * Bölüm başlığı: üstte turuncu etiket, altında gösteri yazısıyla başlık. Etiket bilgi taşır ("6 besin");
- * söyleyecek bilgi yoksa konmaz. Ekran okuyucu önce başlığı okusun diye etiket kaynakta başlıktan sonradır.
- */
-export function SectionHeading({ id, label, children }: { id: string; label?: ReactNode; children: ReactNode }) {
+/** Bölüm başlığı: yalnızca başlık. Üstünde ve yanında etiket ya da sayaç olmaz. */
+export function SectionHeading({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col-reverse gap-2 px-1">
-      <h2 id={id} className="type-display text-section text-balance">
-        {children}
-      </h2>
-      {label && <p className="type-label text-ember-text">{label}</p>}
-    </div>
+    <h2 id={id} className="px-1 type-display text-section text-balance">
+      {children}
+    </h2>
   );
 }
 

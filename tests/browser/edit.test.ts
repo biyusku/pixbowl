@@ -66,7 +66,7 @@ test("gram ve öğün düzeltilir; sayfa yanıttaki özetle, yeniden okumadan g�
   await field("Gram").fill("50");
   await dialog().getByText("Kahvaltı").click();
   await save();
-  expect(await page.getByRole("region", { name: "Kahvaltı" }).textContent()).toMatch(/287 kcal[\s\S]*50 g · 10:00/);
+  expect(await page.getByRole("region", { name: "Kahvaltı" }).textContent()).toMatch(/287 kcal[\s\S]*50 g, 10:00/);
   expect(await headline()).toContain("467");
   expect(reads).toEqual([]);
   expect(saved(seeds)).toMatchObject({ grams: 50, meal: "breakfast", confidence: "high", created_by: "claude" });

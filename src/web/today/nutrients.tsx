@@ -2,7 +2,7 @@ import type { NutrientSummary, Summary } from "../api.ts";
 import { formatAmount, formatPercent } from "../format.ts";
 import { GROUPS, STATUSES } from "../labels.ts";
 import { ChevronDownIcon } from "../icons.tsx";
-import { Bar, cardClass, labelClass, SectionHeading } from "../ui.tsx";
+import { Bar, cardClass, SectionHeading } from "../ui.tsx";
 
 type Status = NonNullable<NutrientSummary["status"]>;
 
@@ -92,13 +92,11 @@ export function Attention({ summary }: { summary: Summary }) {
   const anyPartial = shown.some((nutrient) => isPartial(nutrient, summary));
   return (
     <section aria-labelledby="dikkat" className="flex flex-col gap-3.5">
-      <SectionHeading id="dikkat" label={`${shown.length} besin`}>
-        Dikkat çekenler
-      </SectionHeading>
+      <SectionHeading id="dikkat">Dikkat çekenler</SectionHeading>
       <div className={`${cardClass} divide-y-[1.5px] divide-line`}>
         {groups.map(({ status, list }) => (
           <section key={status} aria-labelledby={`dikkat-${status}`} className="px-[18px] pt-4 pb-1.5">
-            <h3 id={`dikkat-${status}`} className={`flex items-center gap-2 type-label ${ATTENTION[status].text}`}>
+            <h3 id={`dikkat-${status}`} className={`flex items-center gap-2 text-[15px] type-strong ${ATTENTION[status].text}`}>
               <Mark status={status} />
               {ATTENTION[status].title}
             </h3>
@@ -158,7 +156,7 @@ export function AllNutrients({ summary }: { summary: Summary }) {
           if (nutrients.length === 0) return null;
           return (
             <section key={group} aria-labelledby={`grup-${group}`} className="border-t-[1.5px] border-line px-[18px] pt-4 pb-1">
-              <h3 id={`grup-${group}`} className={labelClass}>
+              <h3 id={`grup-${group}`} className="text-[15px] type-strong">
                 {GROUPS[group]}
               </h3>
               <ul className="divide-y divide-line">

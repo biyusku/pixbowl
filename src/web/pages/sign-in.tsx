@@ -30,14 +30,15 @@ export function SignIn() {
   }
 
   return (
-    <Page title="Giriş yap" label="Beslenme Takibi">
+    <Page title="Giriş yap">
       {inOAuthFlow ? (
         <div className={`${cardClass} px-[18px] py-4`}>
-          <p className="type-label text-ember-text">Bağlantı isteği</p>
-          <p className="mt-1.5">Bir uygulama erişim istiyor. Giriş yaptıktan sonra ne istediğini görüp karar vereceksin.</p>
+          <p>Bir uygulama erişim istiyor. Giriş yaptıktan sonra ne istediğini görüp karar vereceksin.</p>
         </div>
       ) : (
-        <p className="px-1 text-muted">Parola yok: bu cihazın parmak izi, yüz tanıma ya da ekran kilidiyle girersin.</p>
+        <p className="px-1 text-muted">
+          Beslenme Takibi’ne parola yerine bu cihazın parmak izi, yüz tanıma ya da ekran kilidiyle girersin.
+        </p>
       )}
       {error && <ErrorText>{error}</ErrorText>}
       <Button onClick={signIn} disabled={busy}>

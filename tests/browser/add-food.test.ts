@@ -54,7 +54,7 @@ test("kütüphaneden ekleme, açıldıktan sonra en çok üç dokunuştur", asyn
   await tap("button", /Yoğurt/);
   await page.keyboard.type("150");
   // Seçilen yiyecek kütüphanedeki 100 gramıyla görünür; site çarpmaz, 150 g'ın kalorisini önceden yazmaz.
-  expect(await dialog().textContent()).toMatch(/Seçilen yiyecek\s*Yoğurt\s*100 g: 60 kcal/);
+  expect(await dialog().textContent()).toMatch(/Yoğurt\s*100 g: 60 kcal/);
   expect(await dialog().textContent()).not.toContain("90 kcal");
   await tap("radio", "Akşam");
   await tap("button", "Kaydet");
@@ -62,8 +62,8 @@ test("kütüphaneden ekleme, açıldıktan sonra en çok üç dokunuştur", asyn
   expect(taps).toBeLessThanOrEqual(3);
 
   expect(await dialog().count()).toBe(0);
-  expect(await entry("Yoğurt").textContent()).toMatch(/90 kcal[\s\S]*150 g · 15:0\d/);
-  expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("1 kayıt");
+  expect(await entry("Yoğurt").textContent()).toMatch(/90 kcal[\s\S]*150 g, 15:0\d/);
+  expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("90");
   expect(saved()).toMatchObject([
     { grams: 150, meal: "dinner", day: "2026-12-19", source: "label", confidence: "high", created_by: "manual" },
   ]);
@@ -249,7 +249,7 @@ test("yazmadan önce başlamış okuma sonradan gelirse yeni kaydı ekrandan sil
   await (await (await stale).response())?.finished();
   await page.evaluate("new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))");
   expect(await entry("Zeytinyağı").count()).toBe(1);
-  expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("1 kayıt");
+  expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("88");
 });
 
 test("geçmiş bir günde eklenen kayıt o güne, saatsiz yazılır", async () => {

@@ -4,6 +4,7 @@ import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { ClaudeLikeProvider } from "../claude-client.ts";
 import { CLAUDE_CLIENT, CLAUDE_CODE_CLIENT } from "../helpers.ts";
+import { decorations } from "./plain.ts";
 import { openSite, type Site } from "./site.ts";
 
 let site: Site;
@@ -76,6 +77,7 @@ test("sunucu SETUP_TOKEN olmadan yeniden başlayınca kayıt kapanır, passkey �
 
   await page.goto(`${appUrl}/kurulum`);
   await heading("Kurulum kapalı");
+  expect(await decorations(page)).toEqual([]);
   await page.goto(`${appUrl}/giris`);
   await shot("giris");
   await click("Passkey ile giriş yap");
@@ -100,6 +102,7 @@ test.each([
   await click("Passkey ile giriş yap");
   await heading("Erişim izni isteniyor");
   const text = await page.locator("main").innerText();
+  expect(await decorations(page)).toEqual([]);
   expect(text).toContain(redirectHost);
   expect(text).toContain("nutrition:read");
   expect(text).toContain("nutrition:write");

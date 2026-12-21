@@ -17,8 +17,6 @@ type Props = {
   entries: Entry[];
   /** Öğün toplamları; sunucunun özetinden. Site toplama yapmaz. */
   meals: Summary["meals"];
-  /** Bölüm etiketi: kayıt ve öğün sayısı, sunucunun özetinden. */
-  label: string;
   /** Kayıtta gösterilecek besin. */
   lead: Nutrient;
   timeZone: string;
@@ -26,16 +24,14 @@ type Props = {
 };
 
 /**
- * Ne yedin: her öğün bir açık kart; başında öğün adı etiket rolüyle, sağında öğünün kalorisi. Satırda yiyecek
- * adı, altında etiketle miktar, saat ve tahminse "tahmin"; sağda kalori. Satıra dokununca düzeltme açılır.
+ * Ne yedin: her öğün bir açık kart; başında öğün adı, sağında öğünün kalorisi. Satırda yiyecek
+ * adı, altında miktar, saat ve tahminse "tahmin"; sağda kalori. Satıra dokununca düzeltme açılır.
  * Öğün içindeki sıra sunucunundur: yenme saati, saati bilinmeyen sonda.
  */
-export function EntryList({ entries, meals, label, lead, timeZone, onOpen }: Props) {
+export function EntryList({ entries, meals, lead, timeZone, onOpen }: Props) {
   return (
     <section aria-labelledby="kayitlar" className="flex flex-col gap-3.5">
-      <SectionHeading id="kayitlar" label={label}>
-        Ne yedin
-      </SectionHeading>
+      <SectionHeading id="kayitlar">Ne yedin</SectionHeading>
       {(Object.keys(MEALS) as Entry["meal"][]).map((meal) => {
         const list = entries.filter((entry) => entry.meal === meal);
         if (list.length === 0) return null;
@@ -43,7 +39,7 @@ export function EntryList({ entries, meals, label, lead, timeZone, onOpen }: Pro
         return (
           <section key={meal} aria-labelledby={`ogun-${meal}`} className={cardClass}>
             <div className="flex items-baseline justify-between gap-3 px-[18px] pt-4 pb-3">
-              <h3 id={`ogun-${meal}`} className="type-label text-ember-text">
+              <h3 id={`ogun-${meal}`} className="text-[15.5px] type-strong">
                 {MEALS[meal]}
               </h3>
               {total && <MealEnergy total={total} unit={lead.unit} />}
@@ -93,13 +89,13 @@ function EntryText({ entry, lead, timeZone }: { entry: Entry; lead: Nutrient; ti
         {energy === undefined ? (
           <span className="text-sm text-muted">veri yok</span>
         ) : (
-          <span className="text-[17px] leading-none font-extrabold tracking-tight tabular-nums [font-stretch:112%]">
+          <span className="text-[17px] leading-none type-strong tabular-nums">
             {formatNumber(energy)}
             <span className="sr-only"> {lead.unit}</span>
           </span>
         )}
       </span>
-      {details.length > 0 && <span className="mt-1 type-label text-[10.5px] break-words text-muted">{details.join(" · ")}</span>}
+      {details.length > 0 && <span className="mt-1 text-sm break-words text-muted">{details.join(", ")}</span>}
     </>
   );
 }

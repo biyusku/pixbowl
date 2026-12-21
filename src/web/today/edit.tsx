@@ -136,7 +136,7 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
   );
 }
 
-/** Düzeltilen kaydın şimdiki hali: nereden geldiği, adı, kalorisi ve notu. Değerler sunucunun kaydettiğidir. */
+/** Düzeltilen kaydın şimdiki hali: adı, kalorisi ve notu. Değerler sunucunun kaydettiğidir. */
 function Current({ entry, meta }: { entry: Entry; meta: Meta }) {
   const lead = leadOf(meta.nutrients);
   const value = lead && entry.nutrients[lead.key];
@@ -147,9 +147,8 @@ function Current({ entry, meta }: { entry: Entry; meta: Meta }) {
   ].filter(Boolean);
   return (
     <div className={`${cardClass} px-[18px] py-4`}>
-      <p className="type-label text-ember-text">{entry.food_id === null ? "Serbest kayıt" : "Kütüphaneden"}</p>
-      <p className="mt-1.5 text-lg font-bold break-words">{entry.name}</p>
-      {facts.length > 0 && <p className="mt-0.5 text-muted">Şimdi: {facts.join(" · ")}</p>}
+      <p className="text-lg font-bold break-words">{entry.name}</p>
+      {facts.length > 0 && <p className="mt-0.5 text-muted">Şimdi: {facts.join(", ")}</p>}
       {entry.note && (
         <p className="mt-2 break-words">
           <span className="text-muted">Not:</span> {entry.note}

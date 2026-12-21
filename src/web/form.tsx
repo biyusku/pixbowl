@@ -2,7 +2,7 @@ import { type ComponentProps, type ReactNode, useId, useLayoutEffect, useRef } f
 import type { ApiError } from "./api.ts";
 import { generalProblemText, problemText } from "./messages.ts";
 import { CloseIcon } from "./icons.tsx";
-import { ErrorText, inputClass, labelClass, SquareButton } from "./ui.tsx";
+import { ErrorText, inputClass, SquareButton } from "./ui.tsx";
 
 /**
  * Alttan açılan pencere: zemin renginde, üst köşeleri 26, üstünde tutamak; arkadaki sayfa kararır. Başlığı
@@ -40,6 +40,9 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     </dialog>
   );
 }
+
+/** Alanın adı: gövde yazısıyla, cümle düzeninde. */
+const nameClass = "text-[15px] font-semibold text-muted";
 
 type NutrientNames = Parameters<typeof generalProblemText>[1];
 
@@ -104,7 +107,7 @@ export function GeneralProblems({ problems }: { problems: ReactNode[] }) {
 type FieldProps = Omit<ComponentProps<"input">, "value" | "onChange"> & {
   label: string;
   unit?: string;
-  hint?: string;
+  hint?: ReactNode;
   error?: string;
   value: string;
   onChange: (value: string) => void;
@@ -115,7 +118,7 @@ export function Field({ label, unit, hint, error, onChange, ...props }: FieldPro
   const id = useId();
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className={`${labelClass} px-1`}>
+      <label htmlFor={id} className={`${nameClass} px-1`}>
         {label}
       </label>
       <div className="relative">
@@ -129,8 +132,7 @@ export function Field({ label, unit, hint, error, onChange, ...props }: FieldPro
           className={`${inputClass} ${unit ? "pr-20" : ""} aria-invalid:border-over`}
         />
         {unit && (
-          // Birim büyütülmez: "mg" ile "MG", "µg" ile "ΜG" aynı şey değildir.
-          <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center font-mono text-sm font-semibold text-muted">
+          <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-semibold text-muted">
             {unit}
           </span>
         )}
@@ -170,7 +172,7 @@ export function AmountField({ label, unit, hint, error, onChange, ...props }: Fi
           className="field-sizing-content min-w-[2ch] max-w-full bg-transparent type-display text-amount tabular-nums focus-visible:outline-none"
         />
         {unit && <span className="type-display text-lg">{unit}</span>}
-        <label htmlFor={id} className={`ml-auto cursor-text self-center ${labelClass}`}>
+        <label htmlFor={id} className={`ml-auto cursor-text self-center ${nameClass}`}>
           {label}
         </label>
       </div>
@@ -205,7 +207,7 @@ export function Segmented<Value extends string>({ label, hideLabel, options, val
   const entries = Object.entries(options) as [Value, string][];
   return (
     <fieldset>
-      <legend className={hideLabel ? "sr-only" : `mb-2 px-1 ${labelClass}`}>{label}</legend>
+      <legend className={hideLabel ? "sr-only" : `mb-2 px-1 ${nameClass}`}>{label}</legend>
       <div
         className="grid gap-1 rounded-control border-[1.5px] border-line bg-card p-1"
         style={{ gridTemplateColumns: `repeat(${entries.length}, minmax(0, 1fr))` }}
@@ -213,7 +215,7 @@ export function Segmented<Value extends string>({ label, hideLabel, options, val
         {entries.map(([option, text]) => (
           <label
             key={option}
-            className="flex min-h-12 cursor-pointer items-center justify-center rounded-[10px] px-2 text-center font-extrabold [font-stretch:112%] text-muted outline-offset-2 has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid"
+            className="flex min-h-12 cursor-pointer items-center justify-center rounded-[10px] px-2 text-center type-strong text-muted outline-offset-2 has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid"
           >
             <input
               type="radio"
@@ -244,7 +246,7 @@ export function TileChoice<Value extends string>({ label, options, value, error,
   const entries = Object.entries(options) as [Value, Tile][];
   return (
     <fieldset>
-      <legend className={`mb-2 px-1 ${labelClass}`}>{label}</legend>
+      <legend className={`mb-2 px-1 ${nameClass}`}>{label}</legend>
       <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${entries.length}, minmax(0, 1fr))` }}>
         {entries.map(([option, { text, icon, color }]) => (
           <label

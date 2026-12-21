@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { authClient } from "../auth-client.ts";
 import { Shell } from "../shell.tsx";
-import { Button, cardClass, labelClass, PageHeader, SectionHeading } from "../ui.tsx";
+import { Button, cardClass, PageHeader, SectionHeading } from "../ui.tsx";
 
 export function Account() {
   const address = `${location.origin}/mcp`;
@@ -28,9 +28,8 @@ export function Account() {
         <section aria-labelledby="claude" className="flex flex-col gap-3.5">
           <SectionHeading id="claude">Claude bağlantısı</SectionHeading>
           <div className={`${cardClass} flex flex-col gap-3 px-[18px] py-5`}>
-            <p className={labelClass}>Bağlayıcı adresi</p>
+            <p>Claude’a özel bağlayıcı olarak bu adres eklenir; ilk bağlanışta izin sorulur.</p>
             <code className="font-mono text-lg font-semibold break-all select-all">{address}</code>
-            <p className="text-sm text-muted">Claude’a özel bağlayıcı olarak bu adres eklenir; ilk bağlanışta izin sorulur.</p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Button secondary className="" onClick={copy}>
                 Adresi kopyala

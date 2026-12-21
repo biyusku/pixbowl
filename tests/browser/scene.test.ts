@@ -206,17 +206,18 @@ test("kalori hedefinin altı, aralığın içi ve üstü ayırt edilir; beş kat
     const line = card().locator("p", { hasText: "Hedef 2.400 kcal" });
     return {
       line: (await line.textContent()) ?? "",
-      mark: await line.locator("[data-mark]").getAttribute("data-mark").catch(() => null),
+      // İşaret yoksa beklenmez, boş liste döner.
+      mark: await line.locator("[data-mark]").evaluateAll((marks) => marks.map((mark) => mark.getAttribute("data-mark"))),
       bar: await card().locator(":scope > div > [data-bar]").getAttribute("data-bar"),
     };
   };
-  expect(await energy("2026-12-17")).toEqual({ line: "Hedef 2.400 kcal, %42eksik", mark: "low", bar: "içinde" });
-  expect(await energy("2026-12-19")).toEqual({ line: "Hedef 2.400 kcal, %83", mark: null, bar: "içinde" });
-  expect(await energy("2026-12-16")).toEqual({ line: "Hedef 2.400 kcal, %100tamam", mark: "met", bar: "içinde" });
+  expect(await energy("2026-12-17")).toEqual({ line: "Hedef 2.400 kcal, %42eksik", mark: ["low"], bar: "içinde" });
+  expect(await energy("2026-12-19")).toEqual({ line: "Hedef 2.400 kcal, %83", mark: [], bar: "içinde" });
+  expect(await energy("2026-12-16")).toEqual({ line: "Hedef 2.400 kcal, %100tamam", mark: ["met"], bar: "içinde" });
   // %113, 120'lik ölçeğin içinde: çubuk dolmaz, aralığın üstünde biter.
-  expect(await energy("2026-12-15")).toEqual({ line: "Hedef 2.400 kcal, %113aşıldı", mark: "over", bar: "içinde" });
+  expect(await energy("2026-12-15")).toEqual({ line: "Hedef 2.400 kcal, %113aşıldı", mark: ["over"], bar: "içinde" });
   const five = await energy("2026-12-18");
-  expect(five).toMatchObject({ mark: "over", bar: "taşıyor" });
+  expect(five).toMatchObject({ mark: ["over"], bar: "taşıyor" });
   expect(five.line).toContain("aşıldı");
   expect(await card().evaluate((section) => section.scrollWidth <= section.clientWidth)).toBe(true);
 });
@@ -229,7 +230,7 @@ test("hedef yokken ne hedef satırı ne çubuk vardır", async () => {
 
 test("tahmin payı hap içinde yazılır, ekran okuyucu ne olduğunu duyar", async () => {
   await open("2026-12-19");
-  expect(await card().textContent()).toMatch(/7 kayıt\s*kalorinin %24 kadarı tahmin/);
+  expect(await card().textContent()).toMatch(/^\s*kalorinin %24 kadarı tahmin/);
   await open("2026-12-16");
   expect(await card().textContent()).not.toContain("tahmin");
 });

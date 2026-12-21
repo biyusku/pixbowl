@@ -100,7 +100,7 @@ function Library({ meta, query, onQuery, onPick }: LibraryProps) {
           {result.foods.map((food) => {
             const energy = lead && food.nutrients_per_100g[lead.key];
             const portion = food.default_portion_g && `porsiyon ${formatAmount(food.default_portion_g, "g")}`;
-            const details = [food.brand, portion].filter(Boolean).join(" · ");
+            const details = [food.brand, portion].filter(Boolean).join(", ");
             return (
               <li key={food.id}>
                 <button
@@ -114,7 +114,7 @@ function Library({ meta, query, onQuery, onPick }: LibraryProps) {
                   </span>
                   {lead && energy !== undefined && (
                     <span className="text-right whitespace-nowrap">
-                      <span className="block text-[17px] leading-none font-extrabold tracking-tight tabular-nums [font-stretch:112%]">
+                      <span className="block text-[17px] leading-none type-strong tabular-nums">
                         {formatAmount(energy, lead.unit)}
                       </span>
                       <span className="text-xs text-muted">100 g’da</span>
@@ -209,8 +209,7 @@ function Picked({ food, meta, onBack }: { food: Food; meta: Meta; onBack: () => 
   return (
     <div className={`${cardClass} flex items-start justify-between gap-3 px-[18px] py-4`}>
       <div className="min-w-0">
-        <p className="type-label text-ember-text">Seçilen yiyecek</p>
-        <p className="mt-1.5 text-lg font-bold break-words">{food.name}</p>
+        <p className="text-lg font-bold break-words">{food.name}</p>
         {shown.length > 0 && <p className="mt-0.5 text-muted">100 g: {shown.join(", ")}</p>}
       </div>
       <button type="button" onClick={onBack} className={`-my-1 min-h-12 shrink-0 ${linkClass}`}>

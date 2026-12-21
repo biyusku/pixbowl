@@ -2,6 +2,7 @@ import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { addSampleDay } from "../../scripts/sample-data.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
+import { decorations } from "./plain.ts";
 import { asClaude } from "./sample.ts";
 import { openSite, type Site } from "./site.ts";
 
@@ -119,30 +120,34 @@ test("simgeden ibaret her düğmenin adı vardır ve 48 px'ten küçük değildi
   expect(found.filter(({ width, height }) => width < 48 || height < 48)).toEqual([]);
 });
 
-test("bölüm başlığının etiketi sunucunun sayılarını söyler; ekran okuyucu önce başlığı okur", async () => {
+test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aralıklı yazı yoktur", async () => {
+  const found: Record<string, string[]> = {};
+  const look = async (name: string) => {
+    expect(await page.evaluate<number>("document.querySelectorAll('h1, h2').length"), name).toBeGreaterThan(0);
+    found[name] = await decorations(page);
+  };
   await open("/");
-  const { entry_count, meals, nutrients } = getSummary(claude.db, { date: "2026-12-19" });
-  const entries = page.getByRole("region", { name: "Ne yedin" });
-  await expect(entries.getByText(`${entry_count} kayıt, ${meals.length} öğün`, { exact: true }).isVisible()).resolves.toBe(true);
-  const all = page.getByRole("region", { name: "Bütün besinler" });
-  expect(await all.getByText(`${nutrients.length} besinin hepsi`, { exact: true }).isVisible()).toBe(true);
-  // Etiket görünüşte başlığın üstünde, kaynakta altındadır. Büyük harfe CSS çevirir, sayfanın dili tr: "KAYIT".
-  const order = await entries.evaluate((section) => section.innerText.split("\n").filter(Boolean).slice(0, 2));
-  expect(order).toEqual(["Ne yedin", `${entry_count} KAYIT, ${meals.length} ÖĞÜN`]);
-});
-
-test("etiketler kaynakta olağan yazılır, ekranda Türkçe büyük harfle görünür", async () => {
-  await open("/");
-  expect(await page.locator("html").getAttribute("lang")).toBe("tr");
-  const scene = page.getByRole("region", { name: "Günün özeti" });
-  // textContent kaynaktaki yazıdır, innerText ekranda görünen: büyütmeyi CSS yapar.
-  const label = scene.locator("dt").filter({ hasText: /^Protein$/ });
-  expect(await label.textContent()).toBe("Protein");
-  expect(await label.evaluate((element) => element.innerText)).toBe("PROTEİN");
-  const header = await page.locator("main header").evaluate((element) => element.innerText);
-  expect(header).toContain("CUMARTESİ");
-  const shown = await page.locator("main").evaluate((element) => element.innerText);
-  expect(shown).not.toMatch(/PROTEIN|KAYİT|CUMARTESI\b/);
+  await look("Bugün");
+  await page.getByRole("button", { name: "Ekle", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Yoğurt/ }).waitFor();
+  await look("ekleme listesi");
+  await page.getByRole("dialog").getByRole("button", { name: /Yoğurt/ }).click();
+  await look("miktar");
+  await page.getByRole("dialog").getByText("Serbest kayıt", { exact: true }).click();
+  await page.getByRole("dialog").getByText("Öteki besinler").click();
+  await look("serbest kayıt");
+  await page.keyboard.press("Escape");
+  await page.getByRole("region", { name: "Ne yedin" }).getByRole("button", { name: /Soslu makarna/ }).click();
+  await look("düzeltme");
+  await page.keyboard.press("Escape");
+  await open("/?gun=2026-12-25");
+  await look("boş gün");
+  for (const path of ["/hesap", "/hata?error=access_denied", "/kurulum", "/giris", "/giris?sig=x"]) {
+    await page.goto(`${site.appUrl}${path}`);
+    await page.locator("h1").first().waitFor();
+    await look(path);
+  }
+  expect(found).toEqual(Object.fromEntries(Object.keys(found).map((name) => [name, []])));
 });
 
 test("bütün besinler kapalı gelir, klavyeyle açılır ve gruplarıyla görünür", async () => {
@@ -287,6 +292,7 @@ test("hiçbir sayfa başka bir kökene istek atmaz; yazı tipleri sitenin kendis
   const origin = new URL(site.appUrl).origin;
   expect(urls.filter((url) => !url.startsWith("data:") && new URL(url).origin !== origin)).toEqual([]);
   const fonts = urls.filter((url) => url.endsWith(".woff2")).map((url) => new URL(url).pathname);
-  expect(fonts.some((path) => path.includes("archivo"))).toBe(true);
-  expect(fonts.some((path) => path.includes("jetbrains-mono"))).toBe(true);
+  expect(fonts.length).toBeGreaterThan(0);
+  // Tek yazı ailesi var; kopyalanacak adres ve kod aygıtın kendi eş aralıklı yazısıyla görünür.
+  expect(fonts.filter((path) => !path.includes("archivo"))).toEqual([]);
 });

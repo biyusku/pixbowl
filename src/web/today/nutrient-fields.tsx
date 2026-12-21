@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Nutrient } from "../api.ts";
 import { Field } from "../form.tsx";
 import { ChevronDownIcon } from "../icons.tsx";
-import { cardClass, labelClass } from "../ui.tsx";
+import { cardClass } from "../ui.tsx";
 import { GROUPS, leadOf } from "../labels.ts";
 
 type Props = {
@@ -59,7 +59,7 @@ export function NutrientFields({ nutrients, values, onChange, errorAt }: Props) 
             return (
               list.length > 0 && (
                 <fieldset key={group}>
-                  <legend className={`mb-3 ${labelClass}`}>{GROUPS[group]}</legend>
+                  <legend className="mb-3 text-[15px] type-strong">{GROUPS[group]}</legend>
                   {fields(list)}
                 </fieldset>
               )

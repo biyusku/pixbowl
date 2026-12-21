@@ -30,7 +30,7 @@ test("gece 03:30'da sayfa önceki günü gösterir, eklenen kayıt o güne ve su
   await page.getByRole("button", { name: "Kaydet" }).click();
   const entry = page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name: "Yoğurt" });
   await entry.waitFor();
-  expect(await entry.textContent()).toMatch(/100 g · 03:3\d/);
+  expect(await entry.textContent()).toMatch(/100 g, 03:3\d/);
   const [saved] = listEntries(claude.db).entries;
   expect(saved?.day).toBe("2026-12-18");
   expect(saved?.eaten_at).toMatch(/^2026-12-19T00:3\d:/);
@@ -48,6 +48,6 @@ test("sayfa açıkken 04:00 geçilirse kayıt yeni güne yazılır, sayfa da ora
   await page.getByRole("button", { name: "Kaydet" }).click();
   await page.getByText("19 Aralık Cumartesi").first().waitFor();
   expect(listEntries(claude.db).entries.map(({ day }) => day)).toEqual(["2026-12-19", "2026-12-18"]);
-  await expect.poll(() => page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("1 kayıt");
+  await expect.poll(() => page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("60");
   expect(site.pageErrors).toEqual([]);
 });
