@@ -9,6 +9,7 @@ import type {
 import type { ErrorCode, Problem } from "../server/services/errors.ts";
 import type { searchFoods } from "../server/services/foods.ts";
 import type { getSummary } from "../server/services/summary.ts";
+import type { getTargetHistory, getTargets, setTargets } from "../server/services/targets.ts";
 
 /** Yanıt tipleri servislerden gelir, burada yeniden yazılmaz: servisteki bir alan değişirse site derlenmez. */
 export type Meta = MetaResponse;
@@ -20,6 +21,12 @@ export type NewEntry = Parameters<typeof createEntries>[2]["entries"][number];
 export type EntryPatch = Omit<Parameters<typeof updateEntry>[2], "id">;
 export type Warning = ReturnType<typeof createEntries>["warnings"][number];
 export type Entry = ReturnType<typeof listEntries>["entries"][number];
+export type TargetList = ReturnType<typeof getTargets>;
+/** Besin, bugünkü hedefiyle; hedefi yoksa `target` null. */
+export type NutrientTarget = TargetList["targets"][number];
+export type Target = NonNullable<NutrientTarget["target"]>;
+export type TargetHistory = ReturnType<typeof getTargetHistory>;
+export type NewTarget = Parameters<typeof setTargets>[2]["targets"][number];
 
 /** Başarısız istek. `problems` doluysa iletiler servisindir ve olduğu gibi gösterilir. */
 export class ApiError extends Error {
@@ -85,3 +92,9 @@ export const removeEntry = (id: number, key: string) =>
   request<ReturnType<typeof deleteEntry>>("DELETE", `/entries/${id}`, { key });
 export const restoreEntry = (id: number, key: string) =>
   request<ReturnType<typeof restoreEntryService>>("POST", `/entries/${id}/restore`, { key });
+
+export const getTargetList = () => request<TargetList>("GET", "/targets");
+export const getHistory = (nutrientKey: string) => request<TargetHistory>("GET", `/targets/${encodeURIComponent(nutrientKey)}/history`);
+/** Hepsi tek işlemle yazılır: biri geçersizse hiçbiri yazılmaz. */
+export const writeTargets = (targets: NewTarget[], key: string) =>
+  request<ReturnType<typeof setTargets>>("PUT", "/targets", { body: { targets }, key });

@@ -271,6 +271,78 @@ export function TileChoice<Value extends string>({ label, options, value, error,
   );
 }
 
+type DescribedChoiceProps<Value extends string> = Omit<ChoiceProps<Value>, "options" | "value"> & {
+  options: Record<Value, { name: string; meaning: string }>;
+  /** Henüz seçilmediyse yok: anlamı okunmadan seçilmemesi gereken yerde ilk seçenek kendiliğinden seçilmez. */
+  value: Value | undefined;
+  hideLabel?: boolean;
+};
+
+/**
+ * Açıklamalı seçim listesi: ne demek olduğu okunmadan seçilmemesi gereken seçenekler (hedef türü, hareket, amaç) alt
+ * alta. Solda seçim işareti, adı kalın, altında açıklaması. Radyo düğmeleridir, ok tuşlarıyla gezilir.
+ */
+export function DescribedChoice<Value extends string>({ label, hideLabel, options, value, error, onChange }: DescribedChoiceProps<Value>) {
+  const name = useId();
+  const entries = Object.entries(options) as [Value, { name: string; meaning: string }][];
+  return (
+    <fieldset aria-describedby={error ? `${name}-not` : undefined}>
+      <legend className={hideLabel ? "sr-only" : `mb-2 px-1 ${nameClass}`}>{label}</legend>
+      <div className="grid gap-2">
+        {entries.map(([option, { name: text, meaning }]) => (
+          <label
+            key={option}
+            // Seçilenin çerçevesi kalınlaşır; içi kaymasın diye boşluğu o kadar azalır.
+            className="group flex min-h-16 cursor-pointer items-center gap-3 rounded-control border-[1.5px] border-line bg-card px-4 py-2.5 outline-offset-2 has-checked:border-2 has-checked:border-ink has-checked:px-[15.5px] has-checked:py-[9.5px] has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid"
+          >
+            <input type="radio" name={name} checked={option === value} onChange={() => onChange(option)} className="sr-only" />
+            <span
+              aria-hidden
+              className="size-5 shrink-0 rounded-full border-2 border-rest group-has-checked:border-[6px] group-has-checked:border-ember"
+            />
+            <span className="min-w-0">
+              <span className="block leading-snug font-bold">{text}</span>
+              <span className="block text-sm text-muted first-letter:uppercase">{meaning}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {error && (
+        <p id={`${name}-not`} className="mt-2 px-1 text-sm font-semibold text-over">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+/** Gün kutusu: etiketi solda, günü sağda, tek satırda. Biçimi tarayıcınındır; değeri "2026-12-19". */
+export function DayField({ label, error, value, onChange }: Pick<FieldProps, "label" | "error" | "value" | "onChange">) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <label
+        className={`flex min-h-14 cursor-text items-center justify-between gap-3 rounded-field border-[1.5px] bg-card px-[18px] outline-offset-2 has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid ${error ? "border-over" : "border-line"}`}
+      >
+        <span className="text-muted">{label}</span>
+        <input
+          type="date"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          aria-invalid={error !== undefined}
+          aria-describedby={error ? id : undefined}
+          className="min-h-12 bg-transparent text-right text-lg font-bold tabular-nums focus-visible:outline-none"
+        />
+      </label>
+      {error && (
+        <p id={id} className="px-1 text-sm font-semibold text-over">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 type CheckProps = { label: string; hint?: string; error?: string; checked: boolean; onChange: (checked: boolean) => void };
 
 export function Check({ label, hint, error, checked, onChange }: CheckProps) {

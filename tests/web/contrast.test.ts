@@ -20,6 +20,8 @@ const PAIRS: [string, string, number][] = [
     // Etkin olmayan gezinme simgesi ve odak çerçevesi.
     ["rest", bg, GRAPHIC],
   ]),
+  // Açıklamalı seçimin turuncu işareti.
+  ["ember", "card", GRAPHIC],
   // Ana düğmenin yazısı ve Ekle düğmesinin simgesi.
   ["on-ember", "ember", TEXT],
   // Seçili ikili seçim parçası: mürekkep dolgunun üstünde zemin renginde yazı.

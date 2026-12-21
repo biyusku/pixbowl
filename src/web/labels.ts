@@ -1,4 +1,4 @@
-import type { Entry, Nutrient, NutrientSummary } from "./api.ts";
+import type { Entry, Nutrient, NutrientSummary, Target } from "./api.ts";
 
 /** Sabit seçeneklerin ekrandaki adları ve sırası. Sunucuda yeni bir seçenek eklenirse burası derlenmez. */
 export const MEALS: Record<Entry["meal"], string> = {
@@ -42,3 +42,8 @@ export const STATUSES: Record<NonNullable<NutrientSummary["status"]>, string | n
   met: "tamam",
   over: "aşıldı",
 };
+
+/** Hedef türleri: seçerken ve satırda. Ne demek oldukları sunucunun `TARGET_TYPE_MEANINGS`'indedir. */
+export const TARGET_TYPES: Record<Target["type"], string> = { min: "En az", max: "En çok", around: "Yaklaşık" };
+/** Cümle içinde: "en az". */
+export const targetTypeText = (type: Target["type"]) => TARGET_TYPES[type].toLocaleLowerCase("tr");

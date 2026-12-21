@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { formatDate, formatTime, zonedTime } from "../../src/web/format.ts";
+import { dayInSentence, formatDate, formatTime, zonedTime } from "../../src/web/format.ts";
 
 test.each([
   ["2026-12-19", "13:30", "Europe/Istanbul", "2026-12-19T13:30:00+03:00"],
@@ -20,4 +20,16 @@ test("yaz saatine geçişin iki yanında o anın farkı seçilir", () => {
   // Berlin 29 Mart 2026'da 02:00'de 03:00'e geçer.
   expect(zonedTime("2026-03-29", "01:30", "Europe/Berlin")).toBe("2026-03-29T01:30:00+01:00");
   expect(zonedTime("2026-03-29", "04:00", "Europe/Berlin")).toBe("2026-03-29T04:00:00+02:00");
+});
+
+test.each([
+  ["2026-01-05", "5 Ocak’tan", "5 Ocak’ta", "5 Ocak’a"],
+  ["2026-04-01", "1 Nisan’dan", "1 Nisan’da", "1 Nisan’a"],
+  ["2026-08-30", "30 Ağustos’tan", "30 Ağustos’ta", "30 Ağustos’a"],
+  ["2026-09-09", "9 Eylül’den", "9 Eylül’de", "9 Eylül’e"],
+  ["2026-10-29", "29 Ekim’den", "29 Ekim’de", "29 Ekim’e"],
+  ["2026-12-15", "15 Aralık’tan", "15 Aralık’ta", "15 Aralık’a"],
+  ["2025-12-15", "15 Aralık 2025 gününden", "15 Aralık 2025 gününde", "15 Aralık 2025 gününe"],
+])("cümlede gün: %s", (day, from, at, to) => {
+  expect((["from", "at", "to"] as const).map((role) => dayInSentence(day, "2026-12-19", role))).toEqual([from, at, to]);
 });

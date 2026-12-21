@@ -58,7 +58,8 @@ export function MainNumber({ name, value, unit, partial = false, children }: Mai
         {partial && <AtLeast />}
         {formatNumber(value)}
       </strong>
-      <span className="type-display text-lg leading-none">{unit}</span>
+      {/* 19 px kalın yazı "büyük"tür: resmin açık yerine yaklaşınca da okunur kalır. */}
+      <span className="type-display text-[19px] leading-none">{unit}</span>
       {children}
     </span>
   );

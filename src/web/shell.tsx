@@ -1,14 +1,17 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import type { PagePath } from "../server/http/pages.ts";
 import { authClient } from "./auth-client.ts";
-import { AccountIcon, PlusIcon, TodayIcon } from "./icons.tsx";
+import { AccountIcon, PlusIcon, TargetsIcon, TodayIcon } from "./icons.tsx";
 import { Link, navigate, takeState, useAddress } from "./router.tsx";
 
 type Tab = { href: PagePath; label: string; icon: (props: { className?: string }) => ReactNode };
 
 /** Alt gezinme: yalnızca simge, ortada Ekle. Yeni sayfa buraya ve main.tsx'e eklenir; var olmayan sayfaya bağlantı konmaz. */
 const BEFORE_ADD: Tab[] = [{ href: "/", label: "Bugün", icon: TodayIcon }];
-const AFTER_ADD: Tab[] = [{ href: "/hesap", label: "Hesap", icon: AccountIcon }];
+const AFTER_ADD: Tab[] = [
+  { href: "/hedefler", label: "Hedefler", icon: TargetsIcon },
+  { href: "/hesap", label: "Hesap", icon: AccountIcon },
+];
 
 /** Başka sayfadan Ekle'ye basılınca Bugün'e taşınan istek. Adreste değil geçmiş kaydındadır ve okununca silinir. */
 const ADD = "ekle";
@@ -49,7 +52,7 @@ export function Shell({ children, onAdd = openAddToday, notice }: Props) {
       <div className="pointer-events-none sticky bottom-0 z-10 flex flex-col">
         {notice && <div className="pointer-events-auto mx-auto w-full max-w-md">{notice}</div>}
         <nav aria-label="Sayfalar" className="pointer-events-auto border-t-[1.5px] border-line bg-paper">
-          <div className="mx-auto grid max-w-md auto-cols-fr grid-flow-col items-center px-3 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <div className="mx-auto grid max-w-md grid-cols-5 items-center px-3 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             {BEFORE_ADD.map((tab) => (
               <TabLink key={tab.href} {...tab} />
             ))}
@@ -58,7 +61,7 @@ export function Shell({ children, onAdd = openAddToday, notice }: Props) {
               type="button"
               aria-label="Ekle"
               onClick={onAdd}
-              className="grid size-13 place-items-center justify-self-center rounded-full bg-ember text-on-ember"
+              className="col-start-3 grid size-13 place-items-center justify-self-center rounded-full bg-ember text-on-ember"
             >
               <PlusIcon />
             </button>

@@ -115,6 +115,16 @@ test("360 px'te Bugün sayfası, pencereler ve bildirim yatay kaymaz", async () 
   }
 });
 
+test("360 px'te Hedefler ve hedef penceresi yatay kaymaz; en uzun ad ve beş haneli miktar sığar", async () => {
+  setTargets(claude.db, { actor: "claude" }, { targets: [{ nutrient_key: "omega3_epa_dha", amount: 12345, type: "around", valid_from: "2026-12-19" }] });
+  await page.goto(`${site.appUrl}/hedefler`);
+  await page.getByRole("button", { name: /^Omega/ }).waitFor();
+  expect(await overflow(), "Hedefler").toBeNull();
+  await page.getByRole("button", { name: /^Omega/ }).click();
+  await dialog().getByLabel("Günde kaç mg").fill("123456,75");
+  expect(await overflow(), "hedef penceresi").toBeNull();
+});
+
 test("360 px'te Hesap, giriş, kurulum ve hata sayfaları yatay kaymaz", async () => {
   for (const path of ["/hesap", "/giris", "/kurulum", "/hata?error=invalid_request"]) {
     await page.goto(`${site.appUrl}${path}`);

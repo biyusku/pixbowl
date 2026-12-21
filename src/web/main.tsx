@@ -6,12 +6,14 @@ import { Consent } from "./pages/consent.tsx";
 import { ErrorPage } from "./pages/error.tsx";
 import { Setup } from "./pages/setup.tsx";
 import { SignIn } from "./pages/sign-in.tsx";
+import { Targets } from "./targets/targets.tsx";
 import { Today } from "./today/today.tsx";
 import { useAddress } from "./router.tsx";
 import "./styles.css";
 
 const pages: Record<PagePath, ComponentType> = {
   "/": Today,
+  "/hedefler": Targets,
   "/hesap": Account,
   "/giris": SignIn,
   "/kurulum": Setup,

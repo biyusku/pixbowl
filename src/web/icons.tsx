@@ -34,7 +34,11 @@ export const PlusIcon = () => (
   </Line>
 );
 /** Satırın başka bir şey açtığını söyleyen küçük ok. */
-export const ChevronRightIcon = () => <Line className="size-4 text-rest">{<path d="m7.5 4 6 6-6 6" />}</Line>;
+export const ChevronRightIcon = ({ className = "size-4 text-rest" }: { className?: string }) => (
+  <Line className={`shrink-0 ${className}`}>
+    <path d="m7.5 4 6 6-6 6" />
+  </Line>
+);
 export const ChevronDownIcon = () => <Line>{<path d="m5 7.5 5 5 5-5" />}</Line>;
 export const TrashIcon = () => (
   <Line className="size-[18px]">
@@ -46,6 +50,16 @@ export const TrashIcon = () => (
 export const TodayIcon = ({ className }: { className?: string }) => (
   <Solid className={className}>
     <path d="M3 15h26a13 13 0 0 1-9 12.4V29h-8v-1.6A13 13 0 0 1 3 15Zm8.5-11.5c2 2 2 3.5 0 5.5s-2 3.5 0 4h3c-2-1.5-2-2.5 0-4.5s2-3.5 0-5h-3Zm7 0c2 2 2 3.5 0 5.5s-2 3.5 0 4h3c-2-1.5-2-2.5 0-4.5s2-3.5 0-5h-3Z" />
+  </Solid>
+);
+
+/** Gezinme: Hedefler, iç içe iki halka. */
+export const TargetsIcon = ({ className }: { className?: string }) => (
+  <Solid className={className}>
+    <path
+      fillRule="evenodd"
+      d="M16 3a13 13 0 1 1 0 26 13 13 0 0 1 0-26Zm0 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z"
+    />
   </Solid>
 );
 

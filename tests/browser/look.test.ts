@@ -94,6 +94,14 @@ for (const colorScheme of ["light", "dark"] as const) {
     const free = await tabThrough(60);
     expect(free.missing).toEqual([]);
     await page.keyboard.press("Escape");
+
+    await open("/hedefler");
+    const targets = await tabThrough(60);
+    expect(targets.missing).toEqual([]);
+    expect(targets.count).toBeGreaterThan(24);
+    await page.getByRole("button", { name: /^Sodyum/ }).click();
+    expect((await tabThrough(30)).missing).toEqual([]);
+    await page.keyboard.press("Escape");
     await page.emulateMedia({ colorScheme: "light" });
   });
 }
@@ -148,6 +156,10 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
   await page.keyboard.press("Escape");
   await open("/?gun=2026-12-25");
   await look("boş gün");
+  await open("/hedefler");
+  await look("Hedefler");
+  await page.getByRole("button", { name: /^Sodyum/ }).click();
+  await look("hedef penceresi");
   for (const path of ["/hesap", "/hata?error=access_denied", "/kurulum", "/giris", "/giris?sig=x"]) {
     await page.goto(`${site.appUrl}${path}`);
     await page.locator("h1").first().waitFor();
@@ -249,13 +261,13 @@ test("gezinme beş yere kadar 360 px'te bozulmadan büyür", async () => {
   await page.setViewportSize({ width: 360, height: 780 });
   await open("/");
   const nav = page.getByRole("navigation", { name: "Sayfalar" });
-  expect(await nav.getByRole("link").count()).toBe(2);
+  expect(await nav.getByRole("link").count()).toBe(3);
   expect(await nav.getByRole("link", { name: "Bugün" }).getAttribute("aria-current")).toBe("page");
-  // Hafta ve Hedefler gelene kadar yerlerine var olan simgenin kopyaları konur; ortadaki Ekle yerinde kalır.
+  // Hafta gelene kadar yerine var olan simgenin kopyası konur; ortadaki Ekle yerinde kalır.
   const fits = await nav.evaluate((element) => {
     const row = element.querySelector("a")!.parentElement!;
     const add = row.querySelector("button")!;
-    for (const place of ["before", "after"] as const) add[place](row.querySelector("a")!.cloneNode(true));
+    add.before(row.querySelector("a")!.cloneNode(true));
     const links = [...row.children].map((link) => link.getBoundingClientRect());
     return {
       count: links.length,
@@ -277,6 +289,7 @@ test("hiçbir sayfa başka bir kökene istek atmaz; yazı tipleri sitenin kendis
   await page.getByRole("button", { name: "Ekle", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: /Muz/ }).click();
   await page.keyboard.press("Escape");
+  await open("/hedefler");
   await open("/hesap");
   for (const path of ["/giris", "/kurulum", "/hata"]) {
     await page.goto(`${site.appUrl}${path}`);

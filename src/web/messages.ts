@@ -25,6 +25,9 @@ const FIELDS: Record<string, string> = {
   food_id: "Yiyecek",
   confidence: "Tahmin işareti",
   note: "Not",
+  amount: "Miktar",
+  type: "Tür",
+  valid_from: "Başlangıç",
 };
 
 /** Bilinen beklentiler ve düz Türkçeleri. Sıra önemlidir: ilk eşleşen kullanılır. */

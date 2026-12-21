@@ -1,0 +1,214 @@
+import type { Page } from "playwright";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { addSampleDay } from "../../scripts/sample-data.ts";
+import { listChanges } from "../../src/server/services/history.ts";
+import { getSummary } from "../../src/server/services/summary.ts";
+import { getTargets, setTargets } from "../../src/server/services/targets.ts";
+import { inkOf } from "./ink.ts";
+import { asClaude } from "./sample.ts";
+import { openSite, type Site } from "./site.ts";
+
+// Hedefler sayfası ve hedef penceresi (docs/parca-4c.md, "Hedefler ve profil sayfası"; ölçüt 5, 6, 9, 14, 20, 23).
+
+let site: Site;
+let page: Page;
+let claude: ReturnType<typeof asClaude>;
+
+const NOW = new Date("2026-12-19T17:30:00Z");
+const TODAY = "2026-12-19";
+
+const dialog = () => page.getByRole("dialog");
+const row = (name: string) => page.locator("main").getByRole("button", { name: new RegExp(`^${name.replace(/[()+]/g, "\\$&")}`) });
+const scene = () => page.getByRole("region", { name: "Günlük hedefler" });
+const targetOf = (key: string) => getTargets(claude.db, {}, NOW).targets.find((item) => item.key === key)?.target;
+const open = async (path = "/hedefler") => {
+  await page.goto(`${site.appUrl}${path}`);
+  await page.locator("main h1").waitFor();
+};
+const save = () => dialog().getByRole("button", { name: "Kaydet" }).click();
+const closed = () => dialog().waitFor({ state: "detached" });
+
+const seed = (...targets: Parameters<typeof setTargets>[2]["targets"]) => setTargets(claude.db, { actor: "claude" }, { targets });
+
+beforeAll(async () => {
+  site = await openSite();
+  page = site.page;
+  await site.start({ clock: NOW.toISOString() });
+  claude = asClaude(site.databasePath);
+  addSampleDay(claude, TODAY);
+  addSampleDay(claude, "2026-12-18");
+});
+
+afterAll(async () => {
+  claude?.close();
+  await site?.close();
+});
+
+// Tohum hedefler kalır, testlerin koydukları silinir.
+beforeEach(() => {
+  claude.db.$client.exec("delete from targets where valid_from <> '2000-01-01'");
+  seed({ nutrient_key: "energy", amount: 2400, type: "around", valid_from: "2026-12-10" }, { nutrient_key: "carbs", amount: 290, type: "around", valid_from: "2026-12-10" });
+});
+
+test("sayfa kalori hedefini ve tamam aralığını, makroları ve öteki hedefleri sunucudan geldiği gibi gösterir", async () => {
+  await open();
+  const text = await scene().innerText();
+  expect(text).toMatch(/2\.400\s*kcal/);
+  expect(text).toContain("2.160 ile 2.640 arası tamam sayılır");
+  expect(text).toMatch(/Karb\.\s*Karbonhidrat\s*290 g\s*yaklaşık/);
+  const format = new Intl.NumberFormat("tr-TR");
+  const others = getTargets(claude.db, {}, NOW).targets.filter(({ group }) => group !== "macro");
+  const rows = page.getByRole("region", { name: "Diğer hedefler" }).getByRole("listitem");
+  expect(await rows.count()).toBe(others.length);
+  for (const { name, unit, target } of others) {
+    const type = target && { min: "en az", max: "en çok", around: "yaklaşık" }[target.type];
+    const expected = target ? `${name}${type}${format.format(target.amount)} ${unit}` : `${name}Hedef koy`;
+    expect(await row(name).textContent()).toBe(expected);
+  }
+  // Bu üçü hedefsiz gelir ve sayfa değer önermez.
+  for (const name of ["Su", "Eklenmiş şeker", "Doymuş yağ"]) expect(await row(name).textContent(), name).toContain("Hedef koy");
+});
+
+test("kalori hedefi yoksa kart bunu söyler, sayı uydurmaz; oradan hedef konur", async () => {
+  claude.db.$client.exec("delete from targets where nutrient_key in ('energy', 'carbs')");
+  await open();
+  expect(await scene().innerText()).toContain("Kalori hedefi yok");
+  expect(await scene().innerText()).not.toMatch(/kcal|tamam sayılır/);
+  await scene().getByRole("button", { name: /Kalori hedefi yok/ }).click();
+  expect(await dialog().getByLabel("Günde kaç kcal").inputValue()).toBe("");
+  expect(await dialog().getByRole("radio", { checked: true }).count()).toBe(0);
+  await dialog().getByLabel("Günde kaç kcal").fill("2000");
+  await dialog().getByText("Yaklaşık", { exact: true }).click();
+  await save();
+  await closed();
+  expect(await scene().innerText()).toContain("1.800 ile 2.200 arası tamam sayılır");
+});
+
+test("bugünden başlayan değişiklik dünü değiştirmez; Bugün sayfası yenilenmeden yeni hedefi gösterir", async () => {
+  await open("/");
+  await page.getByRole("region", { name: "Günün özeti" }).getByText("2.400 kcal hedefin").waitFor();
+  await page.getByRole("navigation").getByRole("link", { name: "Hedefler" }).click();
+  await scene().getByRole("button", { name: /^Kalori hedefi/ }).click();
+  expect(await dialog().getByLabel("Günde kaç kcal").inputValue()).toBe("2400");
+  expect(await dialog().getByLabel("Başlangıç").inputValue()).toBe(TODAY);
+  await dialog().getByLabel("Günde kaç kcal").fill("1800");
+  await save();
+  await page.getByRole("status").getByText("Kalori: yaklaşık 1.800 kcal, bugünden itibaren").waitFor();
+  expect(await scene().innerText()).toMatch(/1\.800\s*kcal/);
+
+  await page.getByRole("navigation").getByRole("link", { name: "Bugün" }).click();
+  await page.getByRole("region", { name: "Günün özeti" }).getByText("1.800 kcal hedefin").waitFor();
+  await page.getByRole("link", { name: "Önceki gün" }).click();
+  await page.getByRole("region", { name: "Günün özeti" }).getByText("2.400 kcal hedefin").waitFor();
+  expect(getSummary(claude.db, { date: "2026-12-18" }).nutrients.find(({ key }) => key === "energy")?.target?.amount).toBe(2400);
+
+  // Yazan kullanıcının kendisidir; Claude'un okuduğu yerden hemen görünür.
+  expect(targetOf("energy")).toEqual({ amount: 1800, type: "around", valid_from: TODAY });
+  expect(listChanges(claude.db, { limit: 1 }).changes[0]).toMatchObject({ actor: "manual", entity: "target", entity_id: "energy" });
+});
+
+test("türlerin ne demek olduğu seçerken okunur; hiç hedefi olmamış besinde tür seçilmeden yazılmaz", async () => {
+  await open();
+  await row("Su").click();
+  const text = await dialog().innerText();
+  for (const meaning of ["Ulaşılacak hedef", "Aşılmayacak üst sınır", "Hedefin %90–110 arası tamam sayılır"]) {
+    expect(text.toLocaleLowerCase("tr")).toContain(meaning.toLocaleLowerCase("tr"));
+  }
+  await dialog().getByLabel("Günde kaç ml").fill("2500");
+  await save();
+  await dialog().getByText("Seçeneklerden birini seç.").waitFor();
+  expect(targetOf("water")).toBeNull();
+  await dialog().getByText("En az", { exact: true }).click();
+  await save();
+  await closed();
+  expect(await row("Su").textContent()).toBe("Suen az2.500 ml");
+  // Odak, pencereyi açan satıra döner.
+  expect(await page.evaluate("document.activeElement.textContent")).toBe("Suen az2.500 ml");
+});
+
+test("boş kutu hedefi kaldırmaz, 1.250 sorulur, virgül ondalıktır; girilenler hatada kaybolmaz", async () => {
+  await open();
+  await row("Demir").click();
+  const amount = dialog().getByLabel("Günde kaç mg");
+  await amount.fill("");
+  await save();
+  await dialog().getByText("Boş bırakılamaz.").waitFor();
+  await amount.fill("1.250");
+  await save();
+  await dialog().getByText(/iki türlü okunabilir/).waitFor();
+  await amount.fill("0");
+  await save();
+  await dialog().getByText("Sıfırdan büyük bir sayı yaz.").waitFor();
+  expect(await amount.inputValue()).toBe("0");
+  expect(targetOf("iron")?.valid_from).toBe("2000-01-01");
+  await amount.fill("12,5");
+  await save();
+  await closed();
+  expect(targetOf("iron")).toMatchObject({ amount: 12.5, valid_from: TODAY });
+});
+
+test("çift dokunma ve kopan bağlantıdan sonra yeniden deneme tek işlem yazar", async () => {
+  const count = () => listChanges(claude.db, { entity: "target", entity_id: "zinc" }).changes.length;
+  const before = count();
+  await open();
+  await row("Çinko").click();
+  await dialog().getByLabel("Günde kaç mg").fill("13");
+  // Yazılır ama yanıtı gelmez.
+  await page.route("**/api/targets", async (route) => {
+    await route.fetch();
+    await route.abort();
+  }, { times: 1 });
+  await save();
+  await dialog().getByText(/Sunucuya ulaşılamadı/).waitFor();
+  await dialog().getByRole("button", { name: "Kaydet" }).dblclick();
+  await closed();
+  expect(count() - before).toBe(1);
+});
+
+for (const width of [390, 360]) {
+  test(`${width} px: sahnenin her yazısı görselin en açık bölgesinde okunur, koyuluğun kenarı yoktur, beş haneli hedef sığar`, async () => {
+    await page.setViewportSize({ width, height: 844 });
+    const ink = inkOf(page, "Günlük hedefler");
+    const check = async (state: string, least = 13) => {
+      await open();
+      await page.evaluate("document.fonts.ready");
+      expect(await ink.unreadable(least), state).toEqual([]);
+      expect(await ink.overflowing(), state).toEqual([]);
+      expect(await ink.shadeEdges(), state).toEqual([]);
+    };
+    await check("olağan");
+    seed(
+      { nutrient_key: "energy", amount: 12345, type: "min", valid_from: TODAY },
+      { nutrient_key: "protein", amount: 1234, type: "max", valid_from: TODAY },
+    );
+    await check("beş haneli");
+    claude.db.$client.exec("delete from targets where nutrient_key in ('energy', 'carbs')");
+    await check("hedefsiz", 10);
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
+}
+
+test("görsel yüklenmezse yazı gece zemininde okunur; kartın beş düğmesi 48 px'ten alçak değildir", async () => {
+  await page.route("**/sahne-safak*.png", (route) => route.abort());
+  await open();
+  expect(await inkOf(page, "Günlük hedefler").unreadable(13)).toEqual([]);
+  await page.unroute("**/sahne-safak*.png");
+  const buttons = await scene().getByRole("button").all();
+  expect(buttons).toHaveLength(5);
+  for (const button of [...buttons, ...(await page.getByRole("region", { name: "Diğer hedefler" }).getByRole("button").all())]) {
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  }
+});
+
+test("sayfa açılamazsa söyler ve yeniden dener", async () => {
+  await page.route("**/api/targets", (route) => route.abort());
+  await open();
+  await page.getByRole("heading", { name: "Hedefler açılamadı" }).waitFor();
+  await page.unroute("**/api/targets");
+  await page.getByRole("button", { name: "Yeniden dene" }).click();
+  await scene().waitFor();
+});
+
+test("hedefler sayfasında betik ya da içerik güvenliği hatası çıkmadı", () => {
+  expect(site.pageErrors).toEqual([]);
+});

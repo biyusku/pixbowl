@@ -5,6 +5,27 @@ export function formatDay(day: string, today: string): string {
   return format.format(new Date(`${day}T00:00:00Z`));
 }
 
+/** "15 Aralık"; yılı bugünkünden farklıysa "15 Aralık 2025". Haftanın günü yazmaz. */
+export function shortDay(day: string, today: string): string {
+  const year = day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric";
+  return new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "numeric", month: "long", year }).format(new Date(`${day}T00:00:00Z`));
+}
+
+// Ayların ekleri okunuşlarından gelir: "Ocak’tan", "Nisan’dan", "Eylül’den".
+const MONTH_FROM = ["tan", "tan", "tan", "dan", "tan", "dan", "dan", "tan", "den", "den", "dan", "tan"];
+const MONTH_TO = ["a", "a", "a", "a", "a", "a", "a", "a", "e", "e", "a", "a"];
+
+/**
+ * Cümlenin içinde ekiyle gün: from "15 Aralık’tan", at "15 Aralık’ta", to "15 Aralık’a". Yıl yazılınca ek yıla
+ * düşer ve okunuşa göre değişir; onun yerine "15 Aralık 2025 gününden" denir.
+ */
+export function dayInSentence(day: string, today: string, role: "from" | "at" | "to"): string {
+  const date = shortDay(day, today);
+  if (day.slice(0, 4) !== today.slice(0, 4)) return `${date} ${{ from: "gününden", at: "gününde", to: "gününe" }[role]}`;
+  const month = Number(day.slice(5, 7)) - 1;
+  return `${date}’${role === "to" ? MONTH_TO[month] : role === "from" ? MONTH_FROM[month] : MONTH_FROM[month]!.slice(0, 2)}`;
+}
+
 /** Takvimde `days` gün sonrası; yalnızca önceki ve sonraki güne gitmek için. "Bugün" buradan değil sunucudan gelir. */
 export function addDays(day: string, days: number): string {
   const date = new Date(`${day}T00:00:00Z`);
