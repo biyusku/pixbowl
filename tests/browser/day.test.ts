@@ -85,6 +85,15 @@ test("durum yazıyla ve işaretle okunur: aşılan, tutan, eksik; hedefsiz besin
 
   expect(await page.getByRole("region", { name: "Aşılan" }).innerText()).toContain("Sodyum");
   expect(await page.getByRole("region", { name: "Eksik" }).innerText()).toMatch(/Çinko/);
+
+  // Dikkat çekenler tek kartta: etiketi gösterdiği besin sayısını söyler, eksikte en eksik başta gelir.
+  const attention = page.getByRole("region", { name: "Dikkat çekenler" });
+  const rows = attention.getByRole("listitem");
+  expect(await attention.textContent()).toContain(`${await rows.count()} besin`);
+  const percents = (await attention.getByRole("region", { name: "Eksik" }).getByRole("listitem").allTextContents()).map(
+    (row) => Number(row.match(/%(\d+)/)![1]),
+  );
+  expect(percents).toEqual([...percents].sort((a, b) => a - b));
 });
 
 test("boş ile sıfır ayrıdır; verisi eksik besin bunu belli eder", async () => {
@@ -175,6 +184,7 @@ test("hedefi hiç olmayan kullanıcı toplamları görür, durum ve çubuk görm
   expect(await nutrient("Sodyum").innerText()).toContain("2.400 mg");
   expect(await text()).not.toMatch(/eksik|tamam|aşıldı|hedef|sınır|%/i);
   expect(await page.locator("main [style*=width]").count()).toBe(0);
+  expect(await page.getByRole("region", { name: "Dikkat çekenler" }).count()).toBe(0);
 });
 
 test("gün sayfasında betik ya da içerik güvenliği hatası çıkmadı", () => {

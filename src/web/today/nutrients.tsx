@@ -36,13 +36,13 @@ export function StatusText({ status, tone = "day" }: { status: Status; tone?: "d
  * "En az" işareti: toplamın bazı kayıtlarda verisi yok, gerçek değer daha yüksek olabilir. Sayının önünde küçük
  * bir ≥ çizilir (yazı tiplerinde bu harf yok); ekran okuyucu "en az" okur.
  */
-export function AtLeast() {
+export function AtLeast({ spoken = true }: { spoken?: boolean }) {
   return (
     <>
       <svg viewBox="0 0 10 12" aria-hidden data-at-least className="mr-[0.15em] inline h-[0.6em] w-[0.5em] align-[0.05em]">
         <path d="M1.5 1.5 8.5 4.5 1.5 7.5M1.5 10.5h7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <span className="sr-only">en az </span>
+      {spoken && <span className="sr-only">en az </span>}
     </>
   );
 }
@@ -64,58 +64,77 @@ function Total({ nutrient, summary }: { nutrient: NutrientSummary; summary: Summ
   );
 }
 
-const TILES = {
-  over: { title: "Aşılan", track: "bg-card border-2 border-over", fill: "bg-over-fill", border: "border-over" },
-  low: { title: "Eksik", track: "bg-card", fill: "bg-low-fill", border: "border-low" },
+const ATTENTION = {
+  over: { title: "Aşılan", text: "text-over" },
+  low: { title: "Eksik", text: "text-low" },
 } as const;
 
-/** Aşılan ve eksik besinler, kendi doluluğu kadar boyanmış kutularda: kaydırmadan ve okumadan görülsün. */
+/**
+ * Dikkat çekenler: aşılan ve eksik besinler tek açık kartta, iki grup halinde; her satırda ad, yüzde ve kalın
+ * çubuk. Verisi hiç olmayan hedefli besinler kartın altında tek satırdadır. Aşılan da eksik de yoksa bölüm yoktur.
+ */
 export function Attention({ summary }: { summary: Summary }) {
   const rest = summary.nutrients.filter(({ group }) => group !== "macro");
   const unknown = rest.filter(({ target, total }) => target && total === null);
-  const tiles = (["over", "low"] as const).map((status) => ({ status, list: rest.filter((n) => n.status === status) }));
+  // Sıra yalnızca gösterimdir: aşılanda en çok aşılan, eksikte en eksik başta. Yüzdeler sunucudan gelir.
+  const percent = (nutrient: NutrientSummary) => nutrient.target_percent ?? 0;
+  const groups = (["over", "low"] as const)
+    .map((status) => ({
+      status,
+      list: rest
+        .filter((nutrient) => nutrient.status === status)
+        .sort((a, b) => (status === "over" ? percent(b) - percent(a) : percent(a) - percent(b))),
+    }))
+    .filter(({ list }) => list.length > 0);
+  if (groups.length === 0) return null;
+  const shown = groups.flatMap(({ list }) => list);
+  const anyPartial = shown.some((nutrient) => isPartial(nutrient, summary));
   return (
-    <div className="flex flex-col gap-4">
-      {tiles.map(({ status, list }) => {
-        if (list.length === 0) return null;
-        const { title, track, fill, border } = TILES[status];
-        return (
-          <section key={status} aria-labelledby={`dikkat-${status}`}>
-            <h2 id={`dikkat-${status}`} className="mb-2 flex items-center gap-1.5 font-bold">
+    <section aria-labelledby="dikkat" className="flex flex-col gap-3.5">
+      <SectionHeading id="dikkat" label={`${shown.length} besin`}>
+        Dikkat çekenler
+      </SectionHeading>
+      <div className={`${cardClass} divide-y-[1.5px] divide-line`}>
+        {groups.map(({ status, list }) => (
+          <section key={status} aria-labelledby={`dikkat-${status}`} className="px-[18px] pt-4 pb-1.5">
+            <h3 id={`dikkat-${status}`} className={`flex items-center gap-2 type-label ${ATTENTION[status].text}`}>
               <Mark status={status} />
-              {title}
-            </h2>
-            <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+              {ATTENTION[status].title}
+            </h3>
+            <ul className="divide-y divide-line">
               {list.map((nutrient) => (
-                <li
-                  key={nutrient.key}
-                  className={`relative isolate overflow-hidden rounded-lg border px-2 py-1 leading-tight ${track} ${border} ${isPartial(nutrient, summary) ? "border-dashed" : ""}`}
-                >
-                  <div
-                    aria-hidden
-                    className={`absolute inset-y-0 left-0 -z-10 transition-[width] duration-300 ${fill}`}
-                    style={{ width: `${Math.min(100, nutrient.target_percent ?? 0)}%` }}
-                  />
-                  <span className="block truncate text-sm [font-stretch:80%]">{nutrient.name}</span>
-                  <span className="block font-bold">
-                    {isPartial(nutrient, summary) && <span className="sr-only">en az </span>}
-                    {formatPercent(nutrient.target_percent ?? 0)}
+                <li key={nutrient.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3">
+                  <span className="min-w-0 font-semibold break-words">{nutrient.name}</span>
+                  <span className="row-span-2 min-w-[5.5rem] text-right type-display text-xl whitespace-nowrap tabular-nums">
+                    {isPartial(nutrient, summary) && <AtLeast />}
+                    {formatPercent(percent(nutrient))}
                   </span>
+                  <div className="mt-2">
+                    <Bar nutrient={nutrient} />
+                  </div>
                 </li>
               ))}
             </ul>
           </section>
-        );
-      })}
-      {tiles.some(({ list }) => list.some((nutrient) => isPartial(nutrient, summary))) && (
-        <p className="text-sm text-muted">Kesik çerçeve: bazı kayıtlarda verisi yok, gerçek değer daha yüksek olabilir.</p>
-      )}
-      {unknown.length > 0 && (
-        <p className="text-sm">
-          <span className="text-muted">Veri yok:</span> {unknown.map(({ name }) => name).join(", ")}
-        </p>
-      )}
-    </div>
+        ))}
+        {(anyPartial || unknown.length > 0) && (
+          <div className="flex flex-col gap-1 px-[18px] pt-3 pb-4 text-sm text-muted">
+            {anyPartial && (
+              <p>
+                <AtLeast spoken={false} />
+                <span className="sr-only">"En az" </span>
+                işaretli değerin bazı kayıtlarda verisi yok; gerçek değer daha yüksek olabilir.
+              </p>
+            )}
+            {unknown.length > 0 && (
+              <p>
+                Veri yok: <span className="text-ink">{unknown.map(({ name }) => name).join(", ")}</span>
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
