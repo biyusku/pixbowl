@@ -151,8 +151,10 @@ export function ThinBar({ target_percent: percent, status }: Pick<NutrientSummar
 /**
  * Sahne kartının çerçevesi: gece zemini, piksel resim, üstünde koyulaşan geçiş; kenarsız ve gölgesiz. Yüksekliği
  * içeriğinden gelir. Her sayfada en fazla bir tane. Resim süstür (alt metni boş); yüklenmezse zemin gecedir.
+ * Dar ekranda da 390 px'teki boyunda kalır ki güneş yazının altına kaymasın. `dim`: yazı resmin açık yerine uzanıyor;
+ * resim bütünüyle, her yerinde eşit kararır.
  */
-export function SceneFrame({ label, image, children }: { label: string; image: string; children: ReactNode }) {
+export function SceneFrame({ label, image, dim = false, children }: { label: string; image: string; dim?: boolean; children: ReactNode }) {
   return (
     <section
       aria-label={label}
@@ -162,8 +164,9 @@ export function SceneFrame({ label, image, children }: { label: string; image: s
         src={image}
         alt=""
         data-scene
-        className="pointer-events-none absolute top-[73%] left-0 -z-20 h-auto w-[120%] max-w-none -translate-y-[73%] [image-rendering:pixelated]"
+        className="pointer-events-none absolute top-[73%] left-0 -z-20 h-auto w-[max(120%,430px)] max-w-none -translate-y-[73%] [image-rendering:pixelated]"
       />
+      {dim && <div aria-hidden className="absolute inset-0 -z-10 bg-night/65" />}
       <div aria-hidden className="absolute inset-0 -z-10 scene-shade" />
       {children}
     </section>

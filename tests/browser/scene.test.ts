@@ -174,6 +174,30 @@ async function unreadable(least = 6): Promise<string[]> {
 const EMPTY = "2026-12-25";
 const DAYS = ["2026-12-19", "2026-12-18", "2026-12-17", "2026-12-16", "2026-12-15", "2026-12-05", EMPTY];
 
+/**
+ * Resmin üstündeki koyuluğun dikey kenarı var mı? Resim bembeyaz yapılır, geriye yalnızca geçişler kalır; çubuğun
+ * üstünde kalan her satırda koyuluk soldan sağa hiç artmamalı ve komşu sütunlar arasında sıçramamalı.
+ */
+async function shadeEdges(): Promise<string[]> {
+  await page.evaluate(inkVisible(false));
+  // Yuvarlak köşeler ve düğme ölçüme girmesin.
+  await card().evaluate((section) => {
+    for (const element of section.querySelectorAll("img[data-scene]")) (element as unknown as { style: { filter: string } }).style.filter = "brightness(0) invert(1)";
+  });
+  const { width, height, channels, data } = decodePng(await card().screenshot({ animations: "disabled" }));
+  const level = (x: number, y: number) => luminance(data[(y * width + x) * channels]!, data[(y * width + x) * channels + 1]!, data[(y * width + x) * channels + 2]!);
+  const edges: string[] = [];
+  const step = Math.round(width / 90);
+  for (const row of [0.12, 0.25, 0.4]) {
+    const y = Math.round(height * row);
+    for (let x = 20; x + step < width - 20; x += step) {
+      const change = level(x + step, y) - level(x, y);
+      if (change < -0.004 || change > 0.09) edges.push(`${Math.round((x / width) * 100)}% ${change.toFixed(3)}`);
+    }
+  }
+  return edges;
+}
+
 /** Kartın iç kenarını aşan ya da kendi kutusuna sığmayan öğeler. Resim bilerek karttan geniştir, sayılmaz. */
 const overflowing = () =>
   card().evaluate((section) => {
@@ -193,6 +217,16 @@ for (const width of [390, 360]) {
       failures.push(...(await unreadable(day === EMPTY ? 4 : 6)).map((failure) => `${day}: ${failure}`));
     }
     expect(failures).toEqual([]);
+  });
+}
+
+for (const width of [390, 360]) {
+  test(`${width} px: resmin üstündeki koyuluğun dikey kenarı yoktur; güneşe uzanan sayıda resim eşit kararır`, async () => {
+    await page.setViewportSize({ width, height: 844 });
+    for (const day of DAYS) {
+      await open(day);
+      expect(await shadeEdges(), day).toEqual([]);
+    }
   });
 }
 

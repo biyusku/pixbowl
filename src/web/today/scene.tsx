@@ -22,8 +22,8 @@ export function Scene({ summary }: { summary: Summary }) {
   if (!lead) return null;
   const macros = summary.nutrients.filter((nutrient) => nutrient.group === lead.group && nutrient !== lead);
   return (
-    <SceneFrame label="Günün özeti" image={scene}>
-      <div className="scene-text">
+    <SceneFrame label="Günün özeti" image={scene} dim={reachesSun(lead, summary)}>
+      <div>
         <Energy lead={lead} summary={summary} />
         {lead.target && (
           <p className="mt-[5px] flex flex-wrap items-center gap-x-2.5 text-[15px] leading-snug">
@@ -46,6 +46,13 @@ export function Scene({ summary }: { summary: Summary }) {
   );
 }
 
+/** Ana sayının uzunluğu, "≥" dahil: "1.982" 5, "≥12.345" 7. */
+const mainLength = (lead: NutrientSummary, summary: Summary) =>
+  lead.total === null ? 0 : formatNumber(lead.total).length + (isPartial(lead, summary) ? 1 : 0);
+
+/** Altı ve daha çok karakterli sayının birimi güneşin üstüne düşer. */
+const reachesSun = (lead: NutrientSummary, summary: Summary) => mainLength(lead, summary) >= 6;
+
 /** "2.400 kcal hedefin %83’ü". Değeri bilinmeyen besinde yalnızca hedef: "Hedef 2.400 kcal". */
 function targetSentence({ target, target_percent: percent, unit }: NutrientSummary) {
   if (!target) return null;
@@ -62,9 +69,9 @@ function targetSentence({ target, target_percent: percent, unit }: NutrientSumma
 export function EmptyScene({ onAdd }: { onAdd: () => void }) {
   return (
     <SceneFrame label="Günün özeti" image={scene}>
-      <div className="mb-5 scene-text">
+      <div className="mb-5">
         <p className="type-display text-section">Bu günde kayıt yok.</p>
-        <p className="mt-2 max-w-[32ch] text-[15px] leading-snug">Yediğini eklediğinde kalori, makrolar ve eksik kalan besinler burada görünür.</p>
+        <p className="mt-2 max-w-[calc(70cqw-18px)] text-[15px] leading-snug">Yediğini eklediğinde kalori, makrolar ve eksik kalan besinler burada görünür.</p>
       </div>
       <Button onClick={onAdd}>İlk kaydı ekle</Button>
     </SceneFrame>
@@ -81,7 +88,7 @@ function Energy({ lead, summary }: { lead: NutrientSummary; summary: Summary }) 
     <p className="flex items-baseline gap-1.5 whitespace-nowrap">
       <span className="sr-only">{lead.name} </span>
       {/* 375 px'lik telefonda kartın içi 307 px'tir; ondan darda sayı bir boy küçüktür. */}
-      <strong className="type-display tabular-nums [--main:46px] @min-[307px]:[--main:50px]" style={fit("var(--main)", 0.72, number.length + (partial ? 1 : 0), 60)}>
+      <strong className="type-display tabular-nums [--main:46px] @min-[307px]:[--main:50px]" style={fit("var(--main)", 0.72, mainLength(lead, summary), 60)}>
         {partial && <AtLeast />}
         {number}
       </strong>

@@ -140,10 +140,9 @@
 }
 
 /*
- * Sahne görselinin üstündeki geçişler. `scene-shade` bütün karttadır: soldan sağa açılan koyuluk yazıyı okutur ve
- * resmin ayrıntısını sağda açık bırakır; alttaki, çubuğun ve sütunların zeminidir. `scene-text` ana sayı ile
- * cümlenin arkasındadır ve onların genişliğini izler: yalnızca yazı güneşin üstüne uzanınca (beş haneli kalori)
- * orayı koyulaştırır. Karşıtlığı tests/browser/scene.test.ts ölçer.
+ * Sahne görselinin üstündeki geçiş, bütün karttadır: soldan sağa açılan koyuluk yazıyı okutur ve resmin ayrıntısını
+ * sağda açık bırakır; alttaki, çubuğun ve sütunların zeminidir. Sağa doğru hiç koyulaşmaz, kenarı görünmez. Yazı
+ * güneşin üstüne uzanıyorsa (beş haneli kalori) resim bütünüyle ve eşit kararır (ui.tsx, SceneFrame).
  */
 @utility scene-shade {
   background-image:
@@ -155,23 +154,6 @@
     ),
     linear-gradient(180deg, transparent 48%, color-mix(in srgb, var(--night) 82%, transparent) 72%);
 }
-@utility scene-text {
-  position: relative;
-  width: fit-content;
-  &::before {
-    content: "";
-    position: absolute;
-    z-index: -10;
-    /*
-     * Kartın üst ve sol kenarından başlar, altından taşanı kart keser. Sağdaki yumuşak ucu yazı kartın dörtte üçünü
-     * geçince uzar; kısa yazıda hiç yoktur, yoksa güneşin yanında koyu bir leke gibi durur.
-     */
-    inset: -17px calc(-1 * clamp(0px, (100% + 18px - 75cqw) * 4, 48px)) -300px -18px;
-    background-image: linear-gradient(90deg, color-mix(in srgb, var(--night) 68%, transparent) calc(100% - 48px), transparent);
-    mask-image: linear-gradient(90deg, transparent 72cqw, black 82cqw);
-  }
-}
-
 /* Katmanda durur ki parçalar odak çerçevesinin yerini kendi sınıflarıyla değiştirebilsin. */
 @layer base {
   body {
