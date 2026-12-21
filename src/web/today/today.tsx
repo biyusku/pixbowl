@@ -43,7 +43,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
             <div className={`${cardClass} flex flex-col items-start gap-4 px-[18px] py-5`}>
               <p>
                 {wanted !== null && `Adresteki gün: ${wanted}. `}
-                <ErrorMessage error={error} />
+                <ErrorMessage error={error} reading />
               </p>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                 {retry}
@@ -116,7 +116,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
         {error && (
           <div role="alert" className={`${cardClass} flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-[18px] py-4`}>
             <p className="min-w-0 flex-1 basis-56">
-              Tazelenemedi, görünen veri eski olabilir. <ErrorMessage error={error} nutrients={meta.nutrients} />
+              Tazelenemedi, görünen veri eski olabilir. <ErrorMessage error={error} nutrients={meta.nutrients} reading />
             </p>
             {retry}
           </div>

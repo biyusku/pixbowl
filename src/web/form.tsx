@@ -57,9 +57,12 @@ export function problemsOf(error: ApiError | undefined, fields: string[], nutrie
   return { at, general: error && problems.length === 0 ? [failureText(error)] : others };
 }
 
-/** Formu olmayan yerde (gün açılamadı, arama, geri al) hatanın okunur hali. */
-export function ErrorMessage({ error, nutrients = [] }: { error: ApiError; nutrients?: NutrientNames }) {
-  const { general } = problemsOf(error, [], nutrients);
+/**
+ * Formu olmayan yerde (gün açılamadı, arama, geri al) hatanın okunur hali. `reading`: yalnızca okuyan istek;
+ * kullanıcının yazdığı bir şey yoktur, "yazdıkların duruyor" denmez.
+ */
+export function ErrorMessage({ error, nutrients = [], reading = false }: { error: ApiError; nutrients?: NutrientNames; reading?: boolean }) {
+  const { general } = reading && error.status === 0 ? { general: [error.message] } : problemsOf(error, [], nutrients);
   return (
     <>
       {general.map((text, index) => (

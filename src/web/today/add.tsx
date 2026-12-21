@@ -92,7 +92,7 @@ function Library({ meta, query, onQuery, onPick }: LibraryProps) {
       </div>
       {error && (
         <ErrorText>
-          <ErrorMessage error={error} />
+          <ErrorMessage error={error} reading />
         </ErrorText>
       )}
       {result && result.foods.length > 0 && (

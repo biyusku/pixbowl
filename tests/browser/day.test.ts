@@ -189,6 +189,9 @@ test("geçersiz gün ve ulaşılamayan sunucu ne olduğunu söyler, sayfa boş k
   await page.route("**/api/**", (route) => route.abort());
   await page.reload();
   await page.getByRole("heading", { name: "Gün açılamadı", level: 1 }).waitFor();
+  // Okuma isteğinde kullanıcının yazdığı bir şey yoktur; formun "yazdıkların duruyor" iletisi çıkmaz.
+  expect(await text()).toContain("Sunucuya ulaşılamadı.");
+  expect(await text()).not.toContain("Yazdıkların");
   await page.waitForTimeout(300);
   expect(new URL(page.url()).pathname).toBe("/");
   expect(site.pageErrors).toEqual([]);
