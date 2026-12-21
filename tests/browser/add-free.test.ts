@@ -13,7 +13,7 @@ const field = (label: string) => dialog().getByLabel(label, { exact: true });
 const save = () => dialog().getByRole("button", { name: "Kaydet" }).click();
 const entry = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name, exact: true });
 const nutrient = (name: string) =>
-  page.getByRole("region", { name: "Bütün besinler" }).getByRole("listitem", { name, exact: true });
+  page.getByRole("region", { name: "Tüm besinler" }).getByRole("listitem", { name, exact: true });
 const saved = () => listEntries(claude.db).entries;
 
 beforeAll(async () => {
@@ -53,10 +53,9 @@ test("yalnızca doldurulan besin yazılır; boş bırakılan veri yok görünür
   expect(saved()).toMatchObject([{ source: "general_estimate", confidence: "low", created_by: "manual" }]);
   // Saklanan değer yazıldığı gibidir; yanıt ve sayfa onu kalorinin ondalığıyla (0) gösterir.
   expect(readEntries(claude.db, saved().map(({ id }) => id))[0]?.nutrients).toEqual({ energy: 180.5, protein: 9, fat: 0, iron: 3.2 });
-  // "Bütün besinler" kapalı gelir.
-  await page.getByRole("region", { name: "Bütün besinler" }).locator("summary").click();
-  expect(await nutrient("Yağ").innerText()).toContain("0 g");
-  expect(await nutrient("Karbonhidrat").innerText()).toContain("veri yok");
+  await page.getByRole("button", { name: /^Tüm besinler/ }).click();
+  expect(await nutrient("Yağ").innerText()).toMatch(/^Yağ\s+0( \/ [\d.]+)? g/);
+  expect(await nutrient("Karbonhidrat").innerText()).toContain("verisi yok");
   expect(await nutrient("Demir").innerText()).toContain("3,2 mg");
 });
 

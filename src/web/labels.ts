@@ -30,10 +30,10 @@ export const GROUPS: Record<Nutrient["group"], string> = {
 export const leadOf = <T extends Pick<Nutrient, "group">>(nutrients: T[]) => nutrients.find(({ group }) => group === "macro");
 
 /**
- * Dar yerdeki (sahne kartının kutucukları) kısa adlar. Anahtar sunucunun besin anahtarıdır; listede olmayan besin
+ * Dar yerdeki (sahne kartının sütunları, dikkat listesi) kısa adlar. Anahtar sunucunun besin anahtarıdır; listede olmayan besin
  * kendi adıyla yazılır. Ekran okuyucu her zaman adın tamamını okur.
  */
-const SHORT_NAMES: Partial<Record<string, string>> = { carbs: "Karb." };
+const SHORT_NAMES: Partial<Record<string, string>> = { carbs: "Karb.", omega3_epa_dha: "Omega-3" };
 export const shortName = ({ key, name }: Pick<Nutrient, "key" | "name">) => SHORT_NAMES[key] ?? name;
 
 export const STATUSES: Record<NonNullable<NutrientSummary["status"]>, string | null> = {

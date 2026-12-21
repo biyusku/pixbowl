@@ -72,7 +72,7 @@ test("360 px'te Bugün sayfası, pencereler ve bildirim yatay kaymaz", async () 
   await page.getByRole("heading", { name: "Bugün", level: 1 }).waitFor();
   await page.evaluate("document.fonts.ready");
   // En uzun besin adı da görünsün: bütün besinler açılır.
-  await page.getByText(/besinin hepsi/).click();
+  await page.getByRole("button", { name: /^Tüm besinler/ }).click();
   expect(await overflow(), "Bugün").toBeNull();
 
   await page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name: LONG }).getByRole("button").click();

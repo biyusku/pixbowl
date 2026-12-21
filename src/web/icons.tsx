@@ -33,6 +33,8 @@ export const PlusIcon = () => (
     <path d="M10 3.5v13M3.5 10h13" />
   </Line>
 );
+/** Satırın başka bir şey açtığını söyleyen küçük ok. */
+export const ChevronRightIcon = () => <Line className="size-4 text-rest">{<path d="m7.5 4 6 6-6 6" />}</Line>;
 export const ChevronDownIcon = () => <Line>{<path d="m5 7.5 5 5 5-5" />}</Line>;
 export const TrashIcon = () => (
   <Line className="size-[18px]">

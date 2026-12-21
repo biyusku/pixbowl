@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 import type { NutrientSummary } from "./api.ts";
 import { barGeometry } from "./bar.ts";
 
@@ -54,9 +54,15 @@ export function Button({ secondary, className = "w-full", ...props }: ButtonProp
 }
 
 /** Bölüm başlığı: yalnızca başlık. Üstünde ve yanında etiket ya da sayaç olmaz. */
-export function SectionHeading({ id, children }: { id: string; children: ReactNode }) {
+export function SectionHeading({ id, ref, children }: { id: string; ref?: Ref<HTMLHeadingElement>; children: ReactNode }) {
   return (
-    <h2 id={id} className="px-1 type-display text-section text-balance">
+    <h2
+      id={id}
+      ref={ref}
+      // `ref` verilen başlık odak alabilir: açılan liste kapanınca kullanıcı başına döner.
+      tabIndex={ref ? -1 : undefined}
+      className="scroll-mt-4 rounded-sm px-1 type-display text-section text-balance"
+    >
       {children}
     </h2>
   );

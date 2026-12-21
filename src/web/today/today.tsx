@@ -10,7 +10,7 @@ import { Button, cardClass, headerClass, iconButtonClass, linkClass, noteClass, 
 import { AddDialog } from "./add.tsx";
 import { EditDialog } from "./edit.tsx";
 import { EntryList } from "./entries.tsx";
-import { AllNutrients, Attention } from "./nutrients.tsx";
+import { Nutrients } from "./nutrients.tsx";
 import { EmptyScene, Scene } from "./scene.tsx";
 import { Notice, type NoticeContent } from "./notice.tsx";
 import { type Day, useDay, type Written } from "./use-day.ts";
@@ -125,7 +125,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
         ) : (
           <>
             <Scene summary={summary} />
-            <Attention summary={summary} />
+            <Nutrients summary={summary} />
             {lead && (
               <EntryList
                 entries={entries}
@@ -141,7 +141,6 @@ function DayPage({ wanted }: { wanted: string | null }) {
               </p>
             )}
             {estimated !== null && estimated > 0 && <p className={`-mt-4 ${noteClass}`}>Kalorinin {percentOf(estimated)} tahmin.</p>}
-            <AllNutrients summary={summary} />
           </>
         )}
       </div>

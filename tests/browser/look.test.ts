@@ -128,6 +128,8 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
   };
   await open("/");
   await look("Bugün");
+  await page.getByRole("button", { name: /^Tüm besinler/ }).click();
+  await look("Tüm besinler");
   await page.getByRole("button", { name: "Ekle", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: /Yoğurt/ }).waitFor();
   await look("ekleme listesi");
@@ -148,17 +150,6 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
     await look(path);
   }
   expect(found).toEqual(Object.fromEntries(Object.keys(found).map((name) => [name, []])));
-});
-
-test("bütün besinler kapalı gelir, klavyeyle açılır ve gruplarıyla görünür", async () => {
-  await open("/");
-  const all = page.getByRole("region", { name: "Bütün besinler" });
-  expect(await all.getByRole("listitem").count()).toBe(0);
-  await all.locator("summary").focus();
-  await page.keyboard.press("Enter");
-  const { nutrients } = getSummary(claude.db, { date: "2026-12-19" });
-  expect(await all.getByRole("listitem").count()).toBe(nutrients.length);
-  expect(await all.getByRole("heading", { level: 3 }).allTextContents()).toEqual(["Kalori ve makrolar", "Vitamin", "Mineral", "Beyin", "Diğer"]);
 });
 
 test("öğünün kalorisi sunucunun öğün toplamıdır; kayıt satırları 48 px'ten alçak değildir", async () => {

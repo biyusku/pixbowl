@@ -1,8 +1,9 @@
+import { useEffect, useRef, useState } from "react";
 import type { NutrientSummary, Summary } from "../api.ts";
-import { formatAmount, formatPercent } from "../format.ts";
-import { GROUPS, STATUSES } from "../labels.ts";
-import { ChevronDownIcon } from "../icons.tsx";
-import { Bar, cardClass, SectionHeading } from "../ui.tsx";
+import { formatAmount, formatNumber, formatPercent } from "../format.ts";
+import { GROUPS, shortName, STATUSES } from "../labels.ts";
+import { ChevronRightIcon } from "../icons.tsx";
+import { Bar, cardClass, noteClass, SectionHeading } from "../ui.tsx";
 
 type Status = NonNullable<NutrientSummary["status"]>;
 
@@ -48,154 +49,187 @@ export function AtLeast({ spoken = true }: { spoken?: boolean }) {
   );
 }
 
-export const targetText = ({ target, unit }: NutrientSummary) =>
-  target && `${target.type === "max" ? "sınır" : "hedef"} ${formatAmount(target.amount, unit)}`;
-
 /** Değeri bazı kayıtlarda bilinmiyor: toplam, gerçeğin alt sınırıdır. */
 export const isPartial = (nutrient: NutrientSummary, summary: Summary) =>
   nutrient.total !== null && nutrient.entries_with_data < summary.entry_count;
 
-function Total({ nutrient, summary }: { nutrient: NutrientSummary; summary: Summary }) {
-  if (nutrient.total === null) return <span className="font-normal text-muted">veri yok</span>;
+/** Kapalı listede en çok bu kadar besin görünür; gerisi "Tüm besinler"in arkasındadır. */
+const SHOWN = 4;
+
+// Yalnızca gösterim sırası için; yüzdeler sunucudan gelir.
+const percentOrZero = ({ target_percent }: NutrientSummary) => target_percent ?? 0;
+
+/** Dikkat isteyen besinler: önce aşılanlar (en çok aşan başta), sonra eksikler (en düşük başta). Makrolar sahne kartındadır. */
+function attentionOf(nutrients: NutrientSummary[]) {
+  const over = nutrients.filter(({ status }) => status === "over").sort((a, b) => percentOrZero(b) - percentOrZero(a));
+  const low = nutrients.filter(({ status }) => status === "low").sort((a, b) => percentOrZero(a) - percentOrZero(b));
+  return [...over, ...low];
+}
+
+/** Kapalı satırın sağında gizli kalanı söyler: "1 aşılan, 5 eksik daha"; o da yoksa verisi bilinmeyen hedefli besinleri. */
+function restText(hidden: NutrientSummary[], unknown: number): string | null {
+  const count = (status: Status) => hidden.filter((nutrient) => nutrient.status === status).length;
+  const parts = [count("over") > 0 && `${count("over")} aşılan`, count("low") > 0 && `${count("low")} eksik`].filter(Boolean);
+  if (parts.length > 0) return `${parts.join(", ")} daha`;
+  return unknown > 0 ? `${unknown} besinin verisi yok` : null;
+}
+
+/**
+ * Besinler, tek yerde. Kapalıyken dikkat isteyen en çok dört besin; "Tüm besinler" aynı kartta hepsini gruplarıyla
+ * açar, başlık da onunla değişir. Açınca ve kapatınca odak başlığa gider: basılan satır yerinden kalkar, kullanıcı
+ * listenin başında kalır.
+ */
+export function Nutrients({ summary }: { summary: Summary }) {
+  const [open, setOpen] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const toggled = useRef(false);
+
+  useEffect(() => {
+    if (!toggled.current) return;
+    toggled.current = false;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
+
+  const toggle = () => {
+    toggled.current = true;
+    setOpen(!open);
+  };
+  const macros = summary.nutrients.filter(({ group }) => group === "macro");
+  const rest = summary.nutrients.filter(({ group }) => group !== "macro");
+  const targeted = rest.filter(({ target }) => target);
+  const attention = attentionOf(rest);
+  const shown = attention.slice(0, SHOWN);
+  const more = restText(attention.slice(SHOWN), targeted.filter(({ total }) => total === null).length);
+  // İşaretin anlamı, sayfada işaret varken bir kez yazar. Sahne kartındaki makrolar da sayılır.
+  const marked = (open ? summary.nutrients : [...macros, ...shown]).some((nutrient) => isPartial(nutrient, summary));
+
+  return (
+    <section aria-labelledby="besinler" className="flex flex-col">
+      <SectionHeading id="besinler" ref={heading}>
+        {open ? "Tüm besinler" : targeted.length > 0 ? "Dikkat çekenler" : "Besinler"}
+      </SectionHeading>
+      <div id="besin-listesi" className={`${cardClass} mt-[11px] px-4 py-1`}>
+        {open ? (
+          <AllRows summary={summary} />
+        ) : shown.length > 0 ? (
+          <ul className="divide-y divide-line">
+            {shown.map((nutrient) => (
+              <AttentionRow key={nutrient.key} nutrient={nutrient} partial={isPartial(nutrient, summary)} />
+            ))}
+          </ul>
+        ) : (
+          targeted.length > 0 && <p className="py-3">Kalori ve makrolar dışında eksik ya da aşılan besin yok.</p>
+        )}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="besin-listesi"
+          onClick={toggle}
+          className={`flex min-h-12 w-full items-center justify-between gap-2 text-left font-semibold ${open || targeted.length > 0 ? "border-t border-line" : ""}`}
+        >
+          {open ? "Daha az göster" : "Tüm besinler"}
+          {!open && (
+            <span className="flex items-center gap-2 text-sm font-medium text-muted">
+              {more}
+              <ChevronRightIcon />
+            </span>
+          )}
+        </button>
+      </div>
+      {marked && (
+        <p className={`mt-[9px] ${noteClass}`}>
+          <AtLeast spoken={false} />
+          <span className="sr-only">"En az" </span>
+          işaretli değerin bazı kayıtlarda verisi yok, gerçeği daha yüksek olabilir.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Dikkat satırı: işaret, ad, çubuk, yüzde. Durumu ekran okuyucu yazıyla duyar. */
+function AttentionRow({ nutrient, partial }: { nutrient: NutrientSummary; partial: boolean }) {
+  const { name, status } = nutrient;
+  if (!status) return null;
+  const short = shortName(nutrient);
+  return (
+    <li
+      aria-label={name}
+      className="grid min-h-11 grid-cols-[11px_104px_1fr_minmax(62px,max-content)] items-center gap-x-2 py-1.5 max-[375px]:grid-cols-[11px_96px_1fr_minmax(62px,max-content)]"
+    >
+      <Mark status={status} />
+      <span className="leading-tight font-semibold break-words">
+        <span aria-hidden={short !== name || undefined}>{short}</span>
+        {short !== name && <span className="sr-only">{name}</span>}
+        <span className="sr-only"> {STATUSES[status]}</span>
+      </span>
+      <Bar nutrient={nutrient} />
+      <span className="text-right type-strong whitespace-nowrap tabular-nums">
+        {partial && <AtLeast />}
+        {formatPercent(percentOrZero(nutrient))}
+      </span>
+    </li>
+  );
+}
+
+const STATUS_TEXT: Record<Status, string> = { low: "text-low", met: "text-met", over: "text-over", neutral: "text-ink" };
+
+/** Bütün besinler, gruplarıyla: ad, miktar ve hedefi, yüzde. Çubuk yoktur; verisi olmayan besin 0 değil "verisi yok" der. */
+function AllRows({ summary }: { summary: Summary }) {
+  return (Object.keys(GROUPS) as NutrientSummary["group"][]).map((group) => {
+    const nutrients = summary.nutrients.filter((nutrient) => nutrient.group === group);
+    if (nutrients.length === 0) return null;
+    return (
+      <section key={group} aria-labelledby={`grup-${group}`} className="not-first:border-t not-first:border-line">
+        <h3 id={`grup-${group}`} className="pt-[18px] pb-1.5 text-[15px] type-strong">
+          {GROUPS[group]}
+        </h3>
+        <ul className="divide-y divide-line">
+          {nutrients.map((nutrient) => (
+            <li
+              key={nutrient.key}
+              aria-label={nutrient.name}
+              className="grid min-h-11 grid-cols-[1fr_auto_minmax(62px,auto)] items-center gap-x-2.5 py-1.5"
+            >
+              <span className="min-w-0 leading-tight font-semibold break-words">{nutrient.name}</span>
+              <span className="text-right text-sm text-muted tabular-nums">
+                <AmountText nutrient={nutrient} partial={isPartial(nutrient, summary)} />
+              </span>
+              <PercentText nutrient={nutrient} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  });
+}
+
+/** "≥ 97 / 120 g". Ekran okuyucu işaret ve çizgi yerine "en az 97 g, hedef 120 g" duyar. */
+function AmountText({ nutrient: { total, target, unit }, partial }: { nutrient: NutrientSummary; partial: boolean }) {
+  if (total === null) return "verisi yok";
+  const goal = target && formatAmount(target.amount, unit);
   return (
     <>
-      {isPartial(nutrient, summary) && <AtLeast />}
-      {formatAmount(nutrient.total, nutrient.unit)}
+      <span aria-hidden className="whitespace-nowrap">
+        {partial && <AtLeast spoken={false} />}
+        {goal ? `${formatNumber(total)} / ${goal}` : formatAmount(total, unit)}
+      </span>
+      <span className="sr-only">
+        {`${partial ? "en az " : ""}${formatAmount(total, unit)}`}
+        {goal && `, ${target.type === "max" ? "sınır" : "hedef"} ${goal}`}
+      </span>
     </>
   );
 }
 
-const ATTENTION = {
-  over: { title: "Aşılan", text: "text-over" },
-  low: { title: "Eksik", text: "text-low" },
-} as const;
-
-/**
- * Dikkat çekenler: aşılan ve eksik besinler tek açık kartta, iki grup halinde; her satırda ad, yüzde ve kalın
- * çubuk. Verisi hiç olmayan hedefli besinler kartın altında tek satırdadır. Aşılan da eksik de yoksa bölüm yoktur.
- */
-export function Attention({ summary }: { summary: Summary }) {
-  const rest = summary.nutrients.filter(({ group }) => group !== "macro");
-  const unknown = rest.filter(({ target, total }) => target && total === null);
-  // Sıra yalnızca gösterimdir: aşılanda en çok aşılan, eksikte en eksik başta. Yüzdeler sunucudan gelir.
-  const percent = (nutrient: NutrientSummary) => nutrient.target_percent ?? 0;
-  const groups = (["over", "low"] as const)
-    .map((status) => ({
-      status,
-      list: rest
-        .filter((nutrient) => nutrient.status === status)
-        .sort((a, b) => (status === "over" ? percent(b) - percent(a) : percent(a) - percent(b))),
-    }))
-    .filter(({ list }) => list.length > 0);
-  if (groups.length === 0) return null;
-  const shown = groups.flatMap(({ list }) => list);
-  const anyPartial = shown.some((nutrient) => isPartial(nutrient, summary));
+function PercentText({ nutrient: { target_percent: percent, status } }: { nutrient: NutrientSummary }) {
+  if (percent === null || !status) return <span />;
   return (
-    <section aria-labelledby="dikkat" className="flex flex-col gap-[11px]">
-      <SectionHeading id="dikkat">Dikkat çekenler</SectionHeading>
-      <div className={`${cardClass} divide-y-[1.5px] divide-line`}>
-        {groups.map(({ status, list }) => (
-          <section key={status} aria-labelledby={`dikkat-${status}`} className="px-[18px] pt-4 pb-1.5">
-            <h3 id={`dikkat-${status}`} className={`flex items-center gap-2 text-[15px] type-strong ${ATTENTION[status].text}`}>
-              <Mark status={status} />
-              {ATTENTION[status].title}
-            </h3>
-            <ul className="divide-y divide-line">
-              {list.map((nutrient) => (
-                <li key={nutrient.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3">
-                  <span className="min-w-0 font-semibold break-words">{nutrient.name}</span>
-                  <span className="row-span-2 min-w-[5.5rem] text-right type-display text-xl whitespace-nowrap tabular-nums">
-                    {isPartial(nutrient, summary) && <AtLeast />}
-                    {formatPercent(percent(nutrient))}
-                  </span>
-                  <div className="mt-2">
-                    <Bar nutrient={nutrient} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-        {(anyPartial || unknown.length > 0) && (
-          <div className="flex flex-col gap-1 px-[18px] pt-3 pb-4 text-sm text-muted">
-            {anyPartial && (
-              <p>
-                <AtLeast spoken={false} />
-                <span className="sr-only">"En az" </span>
-                işaretli değerin bazı kayıtlarda verisi yok; gerçek değer daha yüksek olabilir.
-              </p>
-            )}
-            {unknown.length > 0 && (
-              <p>
-                Veri yok: <span className="text-ink">{unknown.map(({ name }) => name).join(", ")}</span>
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-/**
- * Bütün besinler: kapalı gelen tek kart. Açılınca besinler gruplarıyla; her satırda miktar, hedefe göre çubuk,
- * yüzde, hedef ve durum, verisi eksikse kaç kayıtta bilindiği.
- */
-export function AllNutrients({ summary }: { summary: Summary }) {
-  return (
-    <section aria-label="Bütün besinler">
-      <details className={`group ${cardClass}`}>
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-[18px] py-4 font-semibold -outline-offset-2 [&::-webkit-details-marker]:hidden">
-          {summary.nutrients.length} besinin hepsi
-          <span className="transition-transform duration-200 group-open:rotate-180">
-            <ChevronDownIcon />
-          </span>
-        </summary>
-        {(Object.keys(GROUPS) as NutrientSummary["group"][]).map((group) => {
-          const nutrients = summary.nutrients.filter((nutrient) => nutrient.group === group);
-          if (nutrients.length === 0) return null;
-          return (
-            <section key={group} aria-labelledby={`grup-${group}`} className="border-t-[1.5px] border-line px-[18px] pt-4 pb-1">
-              <h3 id={`grup-${group}`} className="text-[15px] type-strong">
-                {GROUPS[group]}
-              </h3>
-              <ul className="divide-y divide-line">
-                {nutrients.map((nutrient) => (
-                  <li key={nutrient.key} aria-label={nutrient.name} className="flex flex-col gap-2 py-3">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="min-w-0 font-semibold break-words">
-                        {nutrient.name}
-                        {/* Verisi olmayan besin tek satırda kalır, dolu olanların önüne geçmez. */}
-                        {nutrient.total === null && nutrient.target && (
-                          <span className="ml-2 text-sm font-medium text-muted">{targetText(nutrient)}</span>
-                        )}
-                      </span>
-                      <span className="shrink-0 text-right font-bold whitespace-nowrap tabular-nums">
-                        <Total nutrient={nutrient} summary={summary} />
-                      </span>
-                    </div>
-                    <Bar nutrient={nutrient} />
-                    {nutrient.total !== null && (nutrient.target || isPartial(nutrient, summary)) && (
-                      <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-sm text-muted">
-                        <span>
-                          {nutrient.target_percent !== null && `${formatPercent(nutrient.target_percent)}, `}
-                          {targetText(nutrient)}
-                          {isPartial(nutrient, summary) && (
-                            <span className="block">
-                              {summary.entry_count} kayıttan {nutrient.entries_with_data} tanesinde verisi var
-                            </span>
-                          )}
-                        </span>
-                        {nutrient.status && <StatusText status={nutrient.status} />}
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-      </details>
-    </section>
+    <span className={`flex items-center justify-end gap-[5px] text-[15px] type-strong whitespace-nowrap tabular-nums ${STATUS_TEXT[status]}`}>
+      <Mark status={status} />
+      {formatPercent(percent)}
+      {STATUSES[status] && <span className="sr-only"> {STATUSES[status]}</span>}
+    </span>
   );
 }

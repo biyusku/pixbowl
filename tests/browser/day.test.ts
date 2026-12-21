@@ -12,19 +12,18 @@ let page: Page;
 let claude: ReturnType<typeof asClaude>;
 
 const text = () => page.locator("main").innerText();
-/** "Bütün besinler" bölümündeki satır. */
+/** Açık "Tüm besinler" listesindeki satır. */
 const nutrient = (name: string) =>
-  page.getByRole("region", { name: "Bütün besinler" }).getByRole("listitem", { name, exact: true });
-const bars = (name: string) => nutrient(name).locator("[style*=width]").count();
-/** "Bütün besinler" kapalı gelir; satırlar açılınca görünür. */
+  page.getByRole("region", { name: "Tüm besinler" }).getByRole("listitem", { name, exact: true });
+/** Liste kapalı gelir; bütün satırlar açılınca görünür. */
+const opener = () => page.getByRole("button", { name: /^Tüm besinler/ });
 const showAll = async () => {
-  const details = page.getByRole("region", { name: "Bütün besinler" }).locator("details");
-  if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
+  if ((await opener().count()) > 0) await opener().click();
 };
 const open = async (path: string) => {
   await page.goto(`${site.appUrl}${path}`);
   await page.locator("main h1").waitFor();
-  if ((await page.getByRole("region", { name: "Bütün besinler" }).count()) > 0) await showAll();
+  await showAll();
 };
 
 beforeAll(async () => {
@@ -67,57 +66,47 @@ test("Claude'un yazdığı üç kayıt sayfa öne gelince görünür; sayılar �
 
   const format = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 10 });
   for (const { name, unit, total } of getSummary(claude.db, { date: "2026-12-19" }).nutrients) {
-    expect(await nutrient(name).textContent()).toContain(total === null ? "veri yok" : `${format.format(total)} ${unit}`);
+    expect(await nutrient(name).textContent()).toContain(total === null ? "verisi yok" : `${format.format(total)} ${unit}`);
   }
 });
 
-test("durum yazıyla ve işaretle okunur: aşılan, tutan, eksik; hedefsiz besinin çubuğu yoktur", async () => {
+test("durum yazıyla ve işaretle okunur: aşılan, tutan, eksik; hedefsiz besinin yüzdesi yoktur", async () => {
   claude.addEntries({ ...THREE_ENTRIES[0], name: "Takviye", nutrients: { magnesium: 92, zinc: 5.44, calcium: 500, fiber: 10 } } as never);
   await open("/");
   const sodium = await nutrient("Sodyum").textContent();
-  expect(sodium).toContain("aşıldı");
+  expect(sodium).toMatch(/%\d+ aşıldı/);
   expect(sodium).toContain("sınır 2.300 mg");
-  expect(await nutrient("Magnezyum").textContent()).toMatch(/400 mg[\s\S]*%100, hedef 400 mg[\s\S]*tamam/);
-  expect(await nutrient("Çinko").textContent()).toMatch(/%49[\s\S]*eksik/);
+  expect(await nutrient("Magnezyum").textContent()).toMatch(/400 mg, hedef 400 mg[\s\S]*%100 tamam/);
+  expect(await nutrient("Çinko").textContent()).toMatch(/%49 eksik/);
   expect(await nutrient("Kalsiyum").textContent()).not.toMatch(/eksik|tamam|aşıldı/);
-  for (const name of ["Sodyum", "Magnezyum", "Çinko"]) {
-    expect(await bars(name)).toBe(1);
-    expect(await nutrient(name).locator("[data-mark]").count()).toBe(1);
+  for (const [name, mark] of [["Sodyum", "over"], ["Magnezyum", "met"], ["Çinko", "low"]] as const) {
+    expect(await nutrient(name).locator("[data-mark]").getAttribute("data-mark")).toBe(mark);
   }
-  expect(await bars("Kalori")).toBe(0);
   expect(await nutrient("Kalori").textContent()).not.toContain("%");
+  // Açık listede çubuk yoktur.
+  expect(await page.getByRole("region", { name: "Tüm besinler" }).locator("[data-bar]").count()).toBe(0);
 
-  // Üstteki makrolar da yalnızca çubuğun rengine bırakılmaz.
-  // Sahne kartı: ekran okuyucu "Lif, en az 10 g, eksik" okur; gözle ≥ işareti, çubuk ve ▼ görünür.
+  // Üstteki makrolar da yalnızca çubuğun rengine bırakılmaz: ekran okuyucu "Lif, en az 10 g, eksik" okur; gözle ≥
+  // işareti, çubuk ve ▼ görünür.
   const headline = page.getByRole("region", { name: "Günün özeti" });
   expect(await headline.textContent()).toMatch(/Lif\s*en az\s*10 g\s*eksik/);
   expect(await headline.locator("[data-mark]").count()).toBe(1);
-
-  expect(await page.getByRole("region", { name: "Aşılan" }).innerText()).toContain("Sodyum");
-  expect(await page.getByRole("region", { name: "Eksik" }).innerText()).toMatch(/Çinko/);
-
-  // Dikkat çekenler tek kartta; eksikte en eksik başta gelir.
-  const attention = page.getByRole("region", { name: "Dikkat çekenler" });
-  const percents = (await attention.getByRole("region", { name: "Eksik" }).getByRole("listitem").allTextContents()).map(
-    (row) => Number(row.match(/%(\d+)/)![1]),
-  );
-  expect(percents).toEqual([...percents].sort((a, b) => a - b));
 });
 
-test("boş ile sıfır ayrıdır; verisi eksik besin bunu belli eder", async () => {
+test("boş ile sıfır ayrıdır; verisi eksik besin bunu belli eder, işaretin anlamı bir kez yazar", async () => {
   const iron = nutrient("Demir");
-  expect(await iron.textContent()).toContain("veri yok");
-  expect(await bars("Demir")).toBe(0);
-  expect(await text()).toMatch(/Veri yok: [^\n]*Demir/);
-
-  const magnesium = await nutrient("Magnezyum").textContent();
-  expect(magnesium).toContain("en az 400 mg");
-  expect(magnesium).toContain("4 kayıttan 2 tanesinde verisi var");
+  expect(await iron.textContent()).toContain("verisi yok");
+  expect(await iron.textContent()).not.toMatch(/%|\b0\b/);
+  expect(await nutrient("Magnezyum").textContent()).toContain("en az 400 mg");
+  expect(await nutrient("Magnezyum").locator("[data-at-least]").count()).toBe(1);
+  // Kaç kayıtta bilindiği satırlarda yinelenmez; işaretin ne dediği listenin altında bir kez yazar.
+  expect(await text()).not.toMatch(/kayıttan/);
+  expect(await page.getByText(/işaretli değerin bazı kayıtlarda verisi yok/).count()).toBe(1);
 
   claude.addEntries({ ...THREE_ENTRIES[0], name: "Su", nutrients: { iron: 0 } } as never);
   await open("/");
   expect(await iron.textContent()).toMatch(/en az 0 mg[\s\S]*%0/);
-  expect(await iron.textContent()).not.toContain("veri yok");
+  expect(await iron.textContent()).not.toContain("verisi yok");
 });
 
 test("düşük güvenli kayıt işaretlidir, kalorinin ne kadarının tahmin olduğu bir kez yazar", async () => {
@@ -203,8 +192,11 @@ test("hedefi hiç olmayan kullanıcı toplamları görür, durum ve çubuk görm
   await open("/?gun=2026-12-18");
   expect(await nutrient("Sodyum").textContent()).toContain("2.400 mg");
   expect(await text()).not.toMatch(/eksik|tamam|aşıldı|hedef|sınır|%/i);
-  expect(await page.locator("main [style*=width]").count()).toBe(0);
-  expect(await page.getByRole("region", { name: "Dikkat çekenler" }).count()).toBe(0);
+  expect(await page.locator("main [data-bar], main [data-mark]").count()).toBe(0);
+  // Kapalıyken de ne "Dikkat çekenler" ne "eksik besin yok" cümlesi vardır: hedef yoksa ikisi de bir şey söylemez.
+  await page.getByRole("button", { name: "Daha az göster" }).click();
+  await page.getByRole("region", { name: "Besinler", exact: true }).waitFor();
+  expect(await page.getByRole("region", { name: "Besinler", exact: true }).innerText()).toMatch(/^Besinler\s+Tüm besinler$/);
 });
 
 test("gün sayfasında betik ya da içerik güvenliği hatası çıkmadı", () => {

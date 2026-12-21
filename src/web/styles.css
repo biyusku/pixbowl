@@ -165,7 +165,7 @@
     /* Kartın üst ve sol kenarından başlar, altından taşanı kart keser. */
     inset: -17px -48px -300px -18px;
     background-image: linear-gradient(90deg, color-mix(in srgb, var(--night) 68%, transparent) calc(100% - 48px), transparent);
-    mask-image: linear-gradient(90deg, transparent 48cqw, black 70cqw);
+    mask-image: linear-gradient(90deg, transparent 58cqw, black 76cqw);
   }
 }
 

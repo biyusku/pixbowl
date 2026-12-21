@@ -89,7 +89,7 @@ try {
   await shot("02-bugun-koyu", { dark: true });
   await shot("03-bugun-360", { narrow: true });
   await shot("04-bugun-360-koyu", { narrow: true, dark: true });
-  await page.getByText(/besinin hepsi/).click();
+  await page.getByRole("button", { name: /^Tüm besinler/ }).click();
   await shot("05-bugun-tamami-acik", { whole: true });
   await shot("06-bugun-tamami-koyu", { whole: true, dark: true });
 
