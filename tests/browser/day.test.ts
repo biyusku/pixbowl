@@ -130,6 +130,23 @@ test("bütün öğünler tek karttadır; kalorisi hiç bilinmeyen öğün 0 değ
   await open("/");
 });
 
+test("bir kaydının kalorisi bilinmeyen öğünün toplamı ≥ ile yazar; hepsi bilinen öğünde işaret yoktur", async () => {
+  const add = (meal: string, name: string, nutrients: object) =>
+    claude.addEntries({ ...THREE_ENTRIES[0], meal, name, eaten_at: "2026-12-14", nutrients } as never);
+  add("breakfast", "Simit", { energy: 300 });
+  add("breakfast", "Peynir", { energy: 100 });
+  add("dinner", "Çorba", { energy: 180 });
+  add("dinner", "Turşu", { sodium: 900 });
+  await open("/?gun=2026-12-14");
+  const total = (name: string) =>
+    page.getByRole("region", { name: "Ne yedin" }).getByRole("region", { name }).locator("div", { has: page.getByRole("heading", { level: 3 }) });
+  expect(await total("Akşam").textContent()).toMatch(/^Akşam\D*en az\D*180 kcal$/);
+  expect(await total("Akşam").locator("[data-at-least]").count()).toBe(1);
+  expect(await total("Kahvaltı").textContent()).toBe("Kahvaltı400 kcal");
+  expect(await total("Kahvaltı").locator("[data-at-least]").count()).toBe(0);
+  await open("/");
+});
+
 test("kayıtlar öğünlere göredir, saat profilin saat dilimindedir", async () => {
   claude.addEntries({ ...THREE_ENTRIES[0], name: "Menemen", meal: "breakfast", eaten_at: "2026-12-19T06:15:00Z" } as never);
   await open("/");
