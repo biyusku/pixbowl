@@ -18,8 +18,13 @@ const server = serve({ fetch: app.fetch, port: config.port }, ({ port }) => {
   console.log(JSON.stringify({ event: "start", port, appUrl: config.appUrl, setupOpen: config.setupToken !== undefined }));
 });
 
+const GRACE_MS = 3_000;
+
 // Railway yeniden yayınlarken SIGTERM gönderir; açık istekler bitsin, WAL dosyası düzgün kapansın.
+// Tarayıcının önceden açıp hiç istek göndermediği bağlantıyı Node boşta saymaz ve bir dakikadan uzun
+// bekler; süre dolunca kalan bağlantılar kesilir.
 function shutdown() {
+  setTimeout(() => "closeAllConnections" in server && server.closeAllConnections(), GRACE_MS).unref();
   server.close(() => {
     sqlite.close();
     process.exit(0);
