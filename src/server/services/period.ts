@@ -15,7 +15,7 @@ export function periodRange(period: Period, date: string): { date_from: string; 
 
 const DAY_MS = 86_400_000;
 /** Aralıktaki her gün, iki uç da dahil. */
-export function daysBetween(date_from: string, date_to: string): string[] {
+export function daysInRange(date_from: string, date_to: string): string[] {
   const days: string[] = [];
   for (let at = Date.parse(`${date_from}T00:00:00Z`); at <= Date.parse(`${date_to}T00:00:00Z`); at += DAY_MS) {
     days.push(new Date(at).toISOString().slice(0, 10));

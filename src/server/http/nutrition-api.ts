@@ -2,23 +2,22 @@ import { type Context, Hono } from "hono";
 import type { Auth } from "../auth/auth.ts";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
-import { createEntries, deleteEntry, listEntries, restoreEntry, updateEntry } from "../services/entries.ts";
+import { createEntries, deleteEntry, listEntries, listEntriesInput, restoreEntry, updateEntry } from "../services/entries.ts";
 import { type ErrorCode, problem, ServiceError } from "../services/errors.ts";
-import { searchFoods } from "../services/foods.ts";
+import { searchFoods, searchFoodsInput } from "../services/foods.ts";
 import { parseInput, strictObject } from "../services/input.ts";
 import { getMeta } from "../services/meta.ts";
-import { getSummary } from "../services/summary.ts";
+import { getSummary, getSummaryInput } from "../services/summary.ts";
 import { clientRequestId, type WriteContext } from "../services/write.ts";
 import { unexpectedError } from "../unexpected-error.ts";
+import { queryReader } from "./query.ts";
 
 const STATUS = { invalid_input: 400, not_found: 404, conflict: 409 } as const satisfies Record<ErrorCode, number>;
-/** Adreste her değer metindir; sayı olması gerekenler çevrilir, sayı olmayan olduğu gibi servise gider. */
-const toNumber = (text: string) => (/^\d+$/.test(text) ? Number(text) : text) as number;
-
-function fromQuery(c: Context) {
-  const { limit, offset, ...rest } = c.req.query();
-  return { ...rest, ...(limit && { limit: toNumber(limit) }), ...(offset && { offset: toNumber(offset) }) };
-}
+/** Adresteki satır numarası. Sayı değilse olduğu gibi gider, servis reddeder. */
+const rowId = (c: Context) => {
+  const id = c.req.param("id") ?? "";
+  return (/^\d+$/.test(id) ? Number(id) : id) as number;
+};
 
 /** Tipi yalnızca servisin beklediğidir; gövdenin gerçekten öyle olduğunu servis denetler. */
 async function readBody<Input>(c: Context): Promise<Input> {
@@ -69,19 +68,23 @@ export function createNutritionApi({ auth, config, db }: { auth: Auth; config: C
 
   api.get("/meta", (c) => c.json(readMeta(db)));
 
-  api.get("/summary", (c) => c.json(getSummary(db, c.req.query())));
+  const summaryQuery = queryReader(getSummaryInput);
+  api.get("/summary", (c) => c.json(getSummary(db, summaryQuery(c))));
 
-  api.get("/entries", (c) => c.json(listEntries(db, fromQuery(c))));
+  const entriesQuery = queryReader(listEntriesInput);
+  api.get("/entries", (c) => c.json(listEntries(db, entriesQuery(c))));
   api.post("/entries", async (c) => c.json(createEntries(db, writeContext(c), await readBody(c))));
   api.patch("/entries/:id", async (c) => {
     const patch = await readBody<object>(c);
-    return c.json(updateEntry(db, writeContext(c), { ...patch, id: toNumber(c.req.param("id")) }));
+    return c.json(updateEntry(db, writeContext(c), { ...patch, id: rowId(c) }));
   });
-  api.delete("/entries/:id", (c) => c.json(deleteEntry(db, writeContext(c), { id: toNumber(c.req.param("id")) })));
+  api.delete("/entries/:id", (c) => c.json(deleteEntry(db, writeContext(c), { id: rowId(c) })));
   api.post("/entries/:id/restore", (c) =>
-    c.json(restoreEntry(db, writeContext(c), { id: toNumber(c.req.param("id")) })),
+    c.json(restoreEntry(db, writeContext(c), { id: rowId(c) })),
   );
-  api.get("/foods", (c) => c.json(searchFoods(db, fromQuery(c))));
+
+  const foodsQuery = queryReader(searchFoodsInput);
+  api.get("/foods", (c) => c.json(searchFoods(db, foodsQuery(c))));
 
   api.all("*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));
   api.onError((error, c: Context) => {

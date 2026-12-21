@@ -3,7 +3,7 @@ import type { Reader } from "../db/client.ts";
 import { problem, ServiceError } from "./errors.ts";
 import { isoDate, notBefore, parseInput, strictObject } from "./input.ts";
 import { listNutrients, type Nutrient, nutrientKeys, pickNutrients } from "./nutrients.ts";
-import { daysBetween } from "./period.ts";
+import { daysInRange } from "./period.ts";
 import { nutrientRounder } from "./round.ts";
 import { targetsOn } from "./targets.ts";
 import { type NutrientSummary, summarizeNutrient, totalsByDay } from "./totals.ts";
@@ -38,7 +38,7 @@ export type Series = {
  */
 export function getSeries(db: Reader, input: z.input<typeof getSeriesInput>): Series {
   const { date_from, date_to, nutrient_keys } = parseInput(getSeriesInput, input);
-  const dates = daysBetween(date_from, date_to);
+  const dates = daysInRange(date_from, date_to);
   if (dates.length > MAX_SERIES_DAYS) {
     const expected = `ile date_from arası en fazla ${MAX_SERIES_DAYS} gün olmalı, istenen ${dates.length} gün`;
     throw new ServiceError("invalid_input", [problem({ field: "date_to", received: date_to, expected })]);
