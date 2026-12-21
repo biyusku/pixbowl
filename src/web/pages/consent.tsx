@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ConsentRequest } from "../../server/auth/consent.ts";
 import { authClient } from "../auth-client.ts";
-import { Button, cardClass, ErrorText, linkClass, Page } from "../ui.tsx";
+import { Button, cardClass, ErrorText, labelClass, Page, primaryClass } from "../ui.tsx";
 
 const SCOPE_LABELS: Record<string, string> = {
   "nutrition:read": "Beslenme kayıtlarını okuma",
@@ -38,7 +38,8 @@ export function Consent() {
   if (problem === "session") {
     return (
       <Page title="Önce giriş yap">
-        <a className={linkClass} href={`/giris${location.search}`}>
+        <p className="px-1 text-muted">İzin isteğini görmek için bu sitede oturum açık olmalı.</p>
+        <a className={primaryClass} href={`/giris${location.search}`}>
           Girişe git ve devam et
         </a>
       </Page>
@@ -47,36 +48,35 @@ export function Consent() {
   if (problem === "invalid") {
     return (
       <Page title="İstek geçersiz">
-        <p>Bu izin isteğinin süresi dolmuş ya da adresi değiştirilmiş. Uygulamadan yeniden bağlanmayı dene.</p>
+        <div className={`${cardClass} px-[18px] py-5`}>
+          <p>Bu izin isteğinin süresi dolmuş ya da adresi değiştirilmiş. Uygulamadan yeniden bağlanmayı dene.</p>
+        </div>
       </Page>
     );
   }
   if (!request) return null;
 
+  const row = "flex flex-col gap-1.5 px-[18px] py-4";
   return (
     <Page title="Erişim izni isteniyor">
-      <dl className={`divide-y divide-line ${cardClass}`}>
-        <div className="p-4">
-          <dt className="text-sm text-muted">İsteyen uygulama</dt>
-          <dd className="text-lg font-semibold break-all">{request.clientHost ?? "Bilinmiyor"}</dd>
-          {request.clientName && (
-            <dd className="text-sm text-muted">
-              Kendini “{request.clientName}” olarak tanıtıyor
-            </dd>
-          )}
+      <dl className={`${cardClass} divide-y-[1.5px] divide-line`}>
+        <div className={row}>
+          <dt className={labelClass}>İsteyen uygulama</dt>
+          <dd className="text-lg font-bold break-all">{request.clientHost ?? "Bilinmiyor"}</dd>
+          {request.clientName && <dd className="text-sm text-muted">Kendini “{request.clientName}” olarak tanıtıyor</dd>}
         </div>
-        <div className="p-4">
-          <dt className="text-sm text-muted">İzin verirsen erişim şu adrese gönderilir</dt>
-          <dd className="text-lg font-semibold break-all">{request.redirectHost}</dd>
+        <div className={row}>
+          <dt className={labelClass}>İzin verirsen erişim şu adrese gönderilir</dt>
+          <dd className="text-lg font-bold break-all">{request.redirectHost}</dd>
         </div>
-        <div className="p-4">
-          <dt className="text-sm text-muted">İstenen izinler</dt>
+        <div className={row}>
+          <dt className={labelClass}>İstenen izinler</dt>
           <dd>
-            <ul className="mt-2 flex flex-col gap-3">
+            <ul className="mt-1 flex flex-col gap-3">
               {request.scopes.map((scope) => (
                 <li key={scope}>
-                  <span className="block font-medium">{SCOPE_LABELS[scope] ?? "Tanınmayan izin"}</span>
-                  <code className="text-sm text-muted">{scope}</code>
+                  <span className="block font-semibold">{SCOPE_LABELS[scope] ?? "Tanınmayan izin"}</span>
+                  <code className="font-mono text-sm text-muted">{scope}</code>
                 </li>
               ))}
             </ul>
