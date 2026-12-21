@@ -5,9 +5,11 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { updateProfile } from "../src/server/services/profile.ts";
 import { setTargets } from "../src/server/services/targets.ts";
 import { asClaude } from "../tests/browser/sample.ts";
 import { openSite } from "../tests/browser/site.ts";
+import { eat, goals } from "../tests/browser/week-sample.ts";
 import { addSampleDay } from "./sample-data.ts";
 
 const FOLDER = fileURLToPath(new URL("../docs/ekran", import.meta.url));
@@ -20,13 +22,15 @@ const PORT = 3210;
 const site = await openSite({ viewport: PHONE, deviceScaleFactor: 2, colorScheme: "light", reducedMotion: "reduce" }, PORT);
 const { page } = site;
 
-/** `whole`: pencere sayfa boyu kadar uzar, alt çubuk en altta kalır. `narrow`: 360 px. */
+/** `whole`: ekran sayfanın ya da açık pencerenin boyu kadar uzar, alt çubuk en altta kalır. `narrow`: 360 px. */
 async function shot(name: string, { whole = false, dark = false, narrow = false } = {}) {
   const size = narrow ? NARROW : PHONE;
   await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });
   await page.setViewportSize(size);
   if (whole) {
-    const height = Number(await page.evaluate("document.documentElement.scrollHeight"));
+    // Pencere ekranın en çok %94'üdür; içinin tamamı sığacak kadar uzatılır, üstünde arkasındaki sayfadan bir şerit kalır.
+    const inside = await page.evaluate("document.querySelector('dialog[open]')?.scrollHeight");
+    const height = Math.max(size.height, inside ? Math.ceil(Number(inside) / 0.93) : Number(await page.evaluate("document.documentElement.scrollHeight")));
     await page.setViewportSize({ ...size, height });
   }
   await page.evaluate("document.fonts.ready");
@@ -173,16 +177,127 @@ try {
   await page.getByText("Silindi: Kabak çekirdeği").waitFor();
   await shot("28-silindi-geri-al");
 
+  // Hafta. Günler toptan yazılır: her besinin değeri kaloriyle orantılıdır, `extra` ondan ayrılanları söyler.
+  claude.db.$client.exec("delete from entry_nutrients; delete from entries; delete from targets where valid_from = '2026-12-10'");
+  const fullDay = (day: string, energy: number, extra: Record<string, number> = {}) =>
+    eat(claude, day, {
+      energy, protein: energy / 20, carbs: energy / 8.5, fat: energy / 30, fiber: energy / 90, vitamin_c: energy / 20, vitamin_a: energy / 3,
+      vitamin_d: energy / 900, calcium: energy / 5, iron: energy / 150, magnesium: energy / 9, zinc: energy / 200, potassium: energy / 1.1,
+      sodium: energy * 1.05, vitamin_b12: energy / 900, choline: energy / 6, vitamin_b6: energy / 1500, folate: energy / 9, ...extra,
+    });
+  goals(claude, ["energy", 2000, "around", "2026-11-01"], ["energy", 2400, "around", "2026-12-03"], ["protein", 120, "min", "2026-11-01"], ["carbs", 290, "around", "2026-11-01"], ["fat", 80, "around", "2026-11-01"]);
+  // Bu hafta: çarşamba kayıt yok, perşembe yarım, bugün cumartesi.
+  fullDay("2026-12-14", 2310, { vitamin_e: 6 });
+  fullDay("2026-12-15", 2580, { omega3_epa_dha: 300 });
+  fullDay("2026-12-17", 1100);
+  fullDay("2026-12-18", 2490, { vitamin_e: 12, sodium: 4000, vitamin_d: 16 });
+  eat(claude, "2026-12-19", { energy: 1450, protein: 70, carbs: 160, fat: 52, fiber: 14, sodium: 1700, calcium: 420 }, { confidence: "low", source: "photo_estimate" });
+  // Yedi günü de dolu hafta.
+  for (const [index, energy] of [2350, 2450, 2280, 2520, 2400, 3050, 2190].entries()) fullDay(`2026-12-${String(7 + index).padStart(2, "0")}`, energy);
+  // Hedefin perşembe günü 2.000'den 2.400'e çıktığı hafta.
+  for (const [day, energy] of [["2026-11-30", 2050], ["2026-12-01", 2150], ["2026-12-02", 2420], ["2026-12-03", 2380], ["2026-12-04", 2300], ["2026-12-05", 1750]] as const) fullDay(day, energy);
+  // Eksik verili hafta: günün ikinci kaydında yalnızca kalori var, bir günün kalorisi hiç bilinmiyor.
+  for (const [day, energy] of [["2026-11-23", 1500], ["2026-11-24", 1700], ["2026-11-26", 1300]] as const) {
+    fullDay(day, energy);
+    eat(claude, day, { energy: 420 });
+  }
+  eat(claude, "2026-11-25", { protein: 40, sodium: 900 });
+  fullDay("2026-11-27", 1900);
+  eat(claude, "2026-11-27", { protein: 12 });
+
+  const allNutrients = () => page.getByRole("button", { name: /^Tüm besinler/ });
+  const openWeek = async (day = "") => {
+    await open(`/hafta${day && `?gun=${day}`}`);
+    await page.getByRole("region", { name: "Haftanın özeti" }).waitFor();
+  };
+  await openWeek();
+  await shot("29-hafta-bugun-dahil");
+  await shot("30-hafta-koyu", { dark: true });
+  await shot("31-hafta-360", { narrow: true });
+  await shot("32-hafta-360-koyu", { narrow: true, dark: true });
+  await shot("33-hafta-tamami", { whole: true });
+  await allNutrients().click();
+  await shot("34-hafta-tum-besinler", { whole: true });
+  await page.getByRole("button", { name: /^Kalsiyum/ }).click();
+  await shot("35-hafta-acilmis-satir", { whole: true });
+  await shot("36-hafta-acilmis-satir-koyu", { whole: true, dark: true });
+  await shot("37-hafta-acilmis-satir-360", { whole: true, narrow: true });
+  await openWeek("2026-12-07");
+  await shot("38-hafta-dolu", { whole: true });
+  await openWeek("2026-12-03");
+  await shot("39-hafta-hedefi-degismis", { whole: true });
+  await openWeek("2026-11-23");
+  await shot("40-hafta-eksik-verili", { whole: true });
+  await openWeek("2026-11-09");
+  await shot("41-hafta-bos");
+
+  // Hedefler. Önce boş profil, sonra dolusu; kalori hedefi en son kaldırılır.
+  const openTargets = async () => {
+    await open("/hedefler");
+    await page.getByRole("region", { name: "Günlük hedefler" }).waitFor();
+  };
+  const row = (name: string) => page.locator("main").getByRole("button", { name: new RegExp(`^${name}`) });
+  await openTargets();
+  await shot("42-hedefler-profili-eksik");
+  await row("Profil ").click();
+  await shot("43-profil-bos", { whole: true });
+  updateProfile(claude.db, { actor: "claude" }, { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "maintain" });
+  await openTargets();
+  await shot("44-hedefler");
+  await shot("45-hedefler-koyu", { dark: true });
+  await shot("46-hedefler-360", { narrow: true });
+  await shot("47-hedefler-360-koyu", { narrow: true, dark: true });
+  await shot("48-hedefler-tamami", { whole: true });
+  await row("Profil ").click();
+  await shot("49-profil", { whole: true });
+  await shot("50-profil-koyu", { whole: true, dark: true });
+  await inDialog("Kapat").click();
+  await row("Profiline göre öneri").click();
+  // Geçmiş okunup etkisi yazılmadan düğme açılmaz.
+  await dialog().locator("button[type=submit]:enabled").waitFor();
+  await shot("51-oneri", { whole: true });
+  await shot("52-oneri-koyu", { whole: true, dark: true });
+  await shot("53-oneri-360", { whole: true, narrow: true });
+  await inDialog("Kapat").click();
+
+  const past = () => dialog().getByRole("heading", { name: "Geçmiş" }).waitFor();
+  await row("Sodyum").click();
+  await past();
+  await shot("54-hedef-penceresi");
+  await shot("55-hedef-penceresi-koyu", { dark: true });
+  await dialog().getByLabel("Günde kaç mg").fill("2000");
+  await dialog().getByLabel("Başlangıç").fill("2026-12-15");
+  await dialog().getByText(/özeti de bu hedefe göre değişir/).waitFor();
+  await shot("56-hedef-gecmis-tarih");
+  await shot("57-hedef-gecmis-tarih-360", { narrow: true });
+  await inDialog("Hedefi kaldır").click();
+  await shot("58-hedef-kaldirma");
+  await inDialog("Kapat").click();
+  // Eski, bugünkü ve henüz başlamamış hedefler bir arada.
+  goals(claude, ["energy", 2500, "around", "2026-12-28"]);
+  await openTargets();
+  await row("Kalori").first().click();
+  await past();
+  await shot("59-hedef-gecmisiyle", { whole: true });
+  await inDialog("Kapat").click();
+  await row("Su").click();
+  await inDialog("Kaydet").click();
+  await dialog().getByText("Boş bırakılamaz.").waitFor();
+  await shot("60-hedef-hatali");
+  claude.db.$client.exec("delete from targets where nutrient_key = 'energy'");
+  await openTargets();
+  await shot("61-hedefler-kalori-hedefsiz");
+
   await open("/hesap");
-  await shot("29-hesap");
-  await shot("30-hesap-koyu", { dark: true });
+  await shot("62-hesap");
+  await shot("63-hesap-koyu", { dark: true });
   await page.getByRole("button", { name: "Çıkış yap" }).click();
   await page.getByRole("button", { name: "Passkey ile giriş yap" }).waitFor();
-  await shot("31-giris");
+  await shot("64-giris");
   await open("/kurulum");
-  await shot("32-kurulum");
+  await shot("65-kurulum");
   await open("/hata?error=access_denied");
-  await shot("33-hata");
+  await shot("66-hata");
 
   claude.close();
   if (site.pageErrors.length > 0) throw new Error(site.pageErrors.join("\n"));
