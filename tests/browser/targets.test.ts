@@ -147,6 +147,94 @@ test("boş kutu hedefi kaldırmaz, 1.250 sorulur, virgül ondalıktır; girilenl
   expect(targetOf("iron")).toMatchObject({ amount: 12.5, valid_from: TODAY });
 });
 
+test("geçmiş gün seçilince etkisi kaydetmeden önce yazar ve yazılan gerçekleşenle aynıdır", async () => {
+  seed({ nutrient_key: "sodium", amount: 2100, type: "max", valid_from: "2026-12-17" });
+  const sodium = (date: string) => getSummary(claude.db, { date }, NOW).nutrients.find(({ key }) => key === "sodium")?.target?.amount;
+  await open();
+  await row("Sodyum").click();
+  await dialog().getByText("Geçmiş", { exact: true }).waitFor();
+  expect(await dialog().innerText()).not.toMatch(/değişir|başlar|yerine geçer/);
+  await dialog().getByLabel("Günde kaç mg").fill("2000");
+  // Sonraki satır (17 Aralık) olduğu için yalnızca aradaki günler değişir.
+  await dialog().getByLabel("Başlangıç").fill("2026-12-14");
+  await dialog().getByText("Yalnızca 14 Aralık’tan 16 Aralık’a kadar (o gün dahil) günlerin özeti bu hedefe göre değişir.").waitFor();
+  expect(await dialog().innerText()).toContain("17 Aralık’ta başlayan hedef (en çok 2.100 mg) yerinde kalır.");
+  await save();
+  await page.getByRole("status").getByText("Sodyum: en çok 2.000 mg, 14 Aralık’tan itibaren").waitFor();
+  expect(["2026-12-13", "2026-12-14", "2026-12-16", "2026-12-17", TODAY].map(sodium)).toEqual([2300, 2000, 2000, 2100, 2100]);
+
+  // Sonrasında başka satır olmayan besinde bugüne kadarki günlerin hepsi.
+  await row("Kafein").click();
+  await dialog().getByLabel("Günde kaç mg").fill("300");
+  await dialog().getByLabel("Başlangıç").fill("2026-12-15");
+  await dialog().getByText("15 Aralık’tan bugüne kadarki günlerin özeti de bu hedefe göre değişir.").waitFor();
+  await page.keyboard.press("Escape");
+  await closed();
+});
+
+test("ileri tarihli hedef bugünkünü değiştirmez, pencerede \"henüz başlamadı\" diye görünür", async () => {
+  await open();
+  await row("Kalsiyum").click();
+  await dialog().getByLabel("Günde kaç mg").fill("1200");
+  await dialog().getByLabel("Başlangıç").fill("2026-12-25");
+  await dialog().getByText("Bu hedef 25 Aralık’ta başlar; o güne kadar bir şey değişmez.").waitFor();
+  await save();
+  await page.getByRole("status").getByText("Kalsiyum: en az 1.200 mg, 25 Aralık’tan itibaren").waitFor();
+  expect(await row("Kalsiyum").textContent()).toContain("1.000 mg");
+  await row("Kalsiyum").click();
+  const past = dialog().getByRole("region", { name: "Geçmiş" }).getByRole("listitem");
+  expect(await past.allTextContents()).toEqual(["25 Aralık’tan itibaren, henüz başlamadıen az 1.200 mg", "başlangıçtan berien az 1.000 mg"]);
+});
+
+test("kaldırılan hedef listede hedefsizdir, Bugün'de çubuğu kalmaz, geçmişte durur", async () => {
+  await open("/");
+  await page.getByRole("button", { name: /^Tüm besinler/ }).click();
+  const sodium = page.getByRole("region", { name: "Tüm besinler" }).getByRole("listitem", { name: "Sodyum" });
+  expect(await sodium.textContent()).toContain("sınır 2.300 mg");
+  await page.getByRole("navigation").getByRole("link", { name: "Hedefler" }).click();
+  await row("Sodyum").click();
+  // Kaldırmak ayrı bir adımdır; vazgeçilince form olduğu gibi durur.
+  await dialog().getByLabel("Günde kaç mg").fill("2000");
+  await dialog().getByRole("button", { name: "Hedefi kaldır" }).click();
+  await dialog().getByText("Seçtiğin günden başlayarak Sodyum için hedef olmaz. Önceki günler ve geçmiş kalır.").waitFor();
+  await dialog().getByRole("button", { name: "Vazgeç" }).click();
+  expect(await dialog().getByLabel("Günde kaç mg").inputValue()).toBe("2000");
+  expect(await page.evaluate("document.activeElement.textContent")).toBe("Hedefi kaldır");
+  await page.keyboard.press("Enter");
+  await dialog().getByRole("button", { name: "Hedefi kaldır" }).click();
+  await page.getByRole("status").getByText("Sodyum: hedef kaldırıldı, bugünden itibaren").waitFor();
+  expect(await row("Sodyum").textContent()).toBe("SodyumHedef koy");
+  expect(targetOf("sodium")).toBeNull();
+  expect(getSummary(claude.db, { date: "2026-12-18" }, NOW).nutrients.find(({ key }) => key === "sodium")?.target?.amount).toBe(2300);
+
+  await row("Sodyum").click();
+  const past = dialog().getByRole("region", { name: "Geçmiş" }).getByRole("listitem");
+  await past.first().waitFor();
+  expect(await past.allTextContents()).toEqual(["19 Aralık’tan berihedefsiz", "18 Aralık’a kadaren çok 2.300 mg"]);
+  // Kaldırılmış hedef yeniden kaldırılmaz.
+  expect(await dialog().getByRole("button", { name: "Hedefi kaldır" }).count()).toBe(0);
+  await page.keyboard.press("Escape");
+  await closed();
+
+  await page.getByRole("navigation").getByRole("link", { name: "Bugün" }).click();
+  await page.getByRole("button", { name: /^Tüm besinler/ }).click();
+  expect(await sodium.textContent()).not.toMatch(/sınır|%/);
+});
+
+test("geçmiş okunamazsa kaydedilmez, nedeni yazar; yeniden denenince yazılanlar durur", async () => {
+  await page.route("**/history", (route) => route.abort());
+  await open();
+  await row("Demir").click();
+  await dialog().getByLabel("Günde kaç mg").fill("12");
+  await dialog().getByText(/neyin değişeceği bilinmeden kaydedilmez/).waitFor();
+  expect(await dialog().getByRole("button", { name: "Kaydet" }).isDisabled()).toBe(true);
+  await page.unroute("**/history");
+  await dialog().getByRole("button", { name: "Yeniden dene" }).click();
+  await save();
+  await closed();
+  expect(targetOf("iron")?.amount).toBe(12);
+});
+
 test("çift dokunma ve kopan bağlantıdan sonra yeniden deneme tek işlem yazar", async () => {
   const count = () => listChanges(claude.db, { entity: "target", entity_id: "zinc" }).changes.length;
   const before = count();
