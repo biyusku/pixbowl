@@ -167,6 +167,9 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
   await look("boş gün");
   await open("/hafta");
   await look("Hafta");
+  await page.getByRole("button", { name: /^Tüm besinler/ }).click();
+  await page.getByRole("button", { name: /^Sodyum,/ }).click();
+  await look("Hafta, tüm besinler");
   await open("/hafta?gun=2026-12-01");
   await look("boş hafta");
   await open("/hedefler");

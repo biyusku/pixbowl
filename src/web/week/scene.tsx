@@ -8,7 +8,7 @@ import { MainNumber, reachesSun, SceneFrame } from "../scene.tsx";
 import { StatusText } from "../status.tsx";
 import { FILLS, POINTED_TOP } from "../ui.tsx";
 import { columnsOf } from "./columns.ts";
-import { daysOf, targetChanged, type Week, type WeekDay } from "./use-week.ts";
+import { changedText, daysOf, targetChanged, type Week, type WeekDay } from "./use-week.ts";
 
 /**
  * Sahne kartı: günlük ortalama kalori, hedefin yüzdesi ve yedi gün. Kaydı olmayan haftada ortalama yoktur, sıfır da
@@ -49,12 +49,6 @@ function averageSentence({ target, target_percent: percent }: NutrientSummary) {
   if (!target || percent === null) return "günlük ortalama, hedef yok";
   return `günlük ortalama, ${target.type === "max" ? "sınırın" : "hedefin"} ${percentOf(percent)}`;
 }
-
-/** Günler ile ortalamanın neden farklı hedefe baktığı; yalnızca hafta içinde hedef değiştiyse yazılır. */
-export const changedText = ({ target }: Pick<NutrientSummary, "target">) =>
-  target
-    ? "Hedef hafta içinde değişti: her gün kendi hedefine, ortalama son hedefe göre."
-    : "Hedef hafta içinde kaldırıldı: günler kendi hedefine göre, ortalamanın hedefi yok.";
 
 type DayColumnsProps = { days: WeekDay[]; lead: NutrientSummary; today: string; summary: Summary };
 

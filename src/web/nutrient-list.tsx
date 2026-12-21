@@ -8,6 +8,8 @@ type Props = {
   heading: string;
   /** Kapalı satırın sağında gizli kalanlar. */
   more: string | null;
+  /** Kartın iç boşluğu. */
+  padding?: string;
   children: (open: boolean) => ReactNode;
   /** Kartın altı: lejant ve notlar. */
   below: (open: boolean) => ReactNode;
@@ -18,7 +20,7 @@ type Props = {
  * onunla değişir. Açınca ve kapatınca odak başlığa gider: basılan satır yerinden kalkar, kullanıcı listenin
  * başında kalır.
  */
-export function NutrientList({ heading: closedHeading, more, children, below }: Props) {
+export function NutrientList({ heading: closedHeading, more, padding = "px-4 py-1", children, below }: Props) {
   const [open, setOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const toggled = useRef(false);
@@ -36,7 +38,7 @@ export function NutrientList({ heading: closedHeading, more, children, below }: 
       <SectionHeading id="besinler" ref={heading}>
         {open ? "Tüm besinler" : closedHeading}
       </SectionHeading>
-      <div id="besin-listesi" className={`${cardClass} mt-[11px] px-4 py-1`}>
+      <div id="besin-listesi" className={`${cardClass} mt-[11px] ${padding}`}>
         {content}
         <button
           type="button"

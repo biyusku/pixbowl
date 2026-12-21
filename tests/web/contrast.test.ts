@@ -17,7 +17,7 @@ const PAIRS: [string, string, number][] = [
     ["low", bg, TEXT],
     ["met", bg, TEXT],
     ["over", bg, TEXT],
-    // Etkin olmayan gezinme simgesi ve odak çerçevesi.
+    // Etkin olmayan gezinme simgesi; haritada "arada" ve "verisi yok" hücrelerinin çerçevesi, "kayıt yok" noktası.
     ["rest", bg, GRAPHIC],
   ]),
   // Açıklamalı seçimin turuncu işareti.
@@ -29,6 +29,7 @@ const PAIRS: [string, string, number][] = [
   // Çubuk dolgusu yolundan ve kartın kendisinden ayrılır.
   ...["low-fill", "met-fill", "over-fill"].flatMap((fill): [string, string, number][] => [
     [fill, "track", GRAPHIC],
+    // Isı haritasının dolu hücresi kartın, içindeki üçgen (kart renginde) dolgunun üstündedir.
     [fill, "card", GRAPHIC],
   ]),
   // Öğün kutucukları: krem simge renkli zeminde. Kutucuğu sayfadan ayıran mürekkep çerçevedir (ink / paper).
@@ -44,6 +45,9 @@ const PAIRS: [string, string, number][] = [
     "night-track/night",
     GRAPHIC,
   ]),
+  // Hafta sütunları bandın üstünde de görünür; bant ve hedef çizgisi geceden ayrılır.
+  ["night-track/night", "night", 1.5],
+  ["night-band/night", "night", GRAPHIC],
   // Tamam aralığının bandı yoldan ayrılır; durum dolgusu da banttan.
   ["night-band/night", "night-track/night", 1.5],
 ];

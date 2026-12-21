@@ -6,14 +6,14 @@ export type Status = NonNullable<NutrientSummary["status"]>;
 /** Durumun yazı rengi, kart ve sayfa zemininde. */
 export const STATUS_TEXT: Record<Status, string> = { low: "text-low", met: "text-met", over: "text-over", neutral: "text-ink" };
 
-const MARKS: Partial<Record<Status, { path: string; day: string; night: string }>> = {
-  over: { path: "M6 1 11.5 11h-11z", day: "fill-over", night: "fill-night-over" },
-  low: { path: "M.5 1h11L6 11z", day: "fill-low", night: "fill-night-low" },
-  met: { path: "m1 6.5 1.8-1.8L5 6.9l4.7-5L11.5 3.6 5 10.5z", day: "fill-met", night: "fill-night-met" },
+const MARKS: Partial<Record<Status, { path: string; day: string; night: string; cell: string }>> = {
+  over: { path: "M6 1 11.5 11h-11z", day: "fill-over", night: "fill-night-over", cell: "fill-card" },
+  low: { path: "M.5 1h11L6 11z", day: "fill-low", night: "fill-night-low", cell: "fill-card" },
+  met: { path: "m1 6.5 1.8-1.8L5 6.9l4.7-5L11.5 3.6 5 10.5z", day: "fill-met", night: "fill-night-met", cell: "fill-card" },
 };
 
-/** Durumun renk dışındaki işareti: yukarı üçgen aşıldı, aşağı üçgen eksik, onay tamam. Yanında hep yazısı durur. */
-export function Mark({ status, tone = "day" }: { status: Status; tone?: "day" | "night" }) {
+/** Durumun renk dışındaki işareti: yukarı üçgen aşıldı, aşağı üçgen eksik, onay tamam. Yanında hep yazısı durur. `cell`: ısı haritasının dolu hücresinde. */
+export function Mark({ status, tone = "day" }: { status: Status; tone?: "day" | "night" | "cell" }) {
   const mark = MARKS[status];
   if (!mark) return null;
   return (

@@ -25,3 +25,9 @@ export type WeekDay = ReturnType<typeof daysOf>[number];
  */
 export const targetChanged = ({ target }: Pick<NutrientSummary, "target">, days: WeekDay[]) =>
   days.some(({ entry_count, value }) => entry_count > 0 && (value.target?.amount !== target?.amount || value.target?.type !== target?.type));
+
+/** Günler ile ortalamanın neden farklı hedefe baktığı; yalnızca hafta içinde hedef değiştiyse yazılır. */
+export const changedText = ({ target }: Pick<NutrientSummary, "target">) =>
+  target
+    ? "Hedef hafta içinde değişti: her gün kendi hedefine, ortalama son hedefe göre."
+    : "Hedef hafta içinde kaldırıldı: günler kendi hedefine göre, ortalamanın hedefi yok.";

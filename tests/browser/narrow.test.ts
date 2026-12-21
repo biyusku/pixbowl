@@ -116,6 +116,20 @@ test("360 px'te Bugün sayfası, pencereler ve bildirim yatay kaymaz", async () 
   }
 });
 
+test("360 px'te Hafta yatay kaymaz: dolu, bütün besinler açık, boş ve hedefsiz hafta", async () => {
+  await page.goto(`${site.appUrl}/hafta`);
+  await page.getByRole("region", { name: "Haftanın özeti" }).waitFor();
+  expect(await overflow(), "Hafta").toBeNull();
+  await page.getByRole("button", { name: /^Tüm besinler/ }).click();
+  for (const name of [/^Kalori,/, /^Omega/]) await page.getByRole("button", { name }).click();
+  expect(await overflow(), "tüm besinler").toBeNull();
+  for (const day of ["2026-12-01", "2025-12-01", "2027-01-01"]) {
+    await page.goto(`${site.appUrl}/hafta?gun=${day}`);
+    await page.getByRole("region", { name: "Haftanın özeti" }).waitFor();
+    expect(await overflow(), day).toBeNull();
+  }
+});
+
 test("360 px'te Hedefler ve hedef penceresi yatay kaymaz; en uzun ad ve beş haneli miktar sığar", async () => {
   setTargets(claude.db, { actor: "claude" }, { targets: [{ nutrient_key: "omega3_epa_dha", amount: 12345, type: "around", valid_from: "2026-12-19" }] });
   await page.goto(`${site.appUrl}/hedefler`);
