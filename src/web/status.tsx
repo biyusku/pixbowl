@@ -3,6 +3,9 @@ import { STATUSES } from "./labels.ts";
 
 export type Status = NonNullable<NutrientSummary["status"]>;
 
+/** Durumun yazı rengi, kart ve sayfa zemininde. */
+export const STATUS_TEXT: Record<Status, string> = { low: "text-low", met: "text-met", over: "text-over", neutral: "text-ink" };
+
 const MARKS: Partial<Record<Status, { path: string; day: string; night: string }>> = {
   over: { path: "M6 1 11.5 11h-11z", day: "fill-over", night: "fill-night-over" },
   low: { path: "M.5 1h11L6 11z", day: "fill-low", night: "fill-night-low" },

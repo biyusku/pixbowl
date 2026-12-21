@@ -9,8 +9,9 @@ import { ApiError } from "./api.ts";
  * @param load Değişmediği sürece aynı fonksiyon olmalı (`useCallback` ya da bileşenin dışında).
  */
 export function useLoaded<Data>(load: () => Promise<Data>) {
-  const [data, setData] = useState<Data>();
-  const [error, setError] = useState<ApiError>();
+  // Neyin okunduğu yanında durur: başka haftanın verisi ya da hatası bu haftanınmış gibi görünmesin.
+  const [loaded, setLoaded] = useState<{ load: () => Promise<Data>; data: Data }>();
+  const [failed, setFailed] = useState<{ load: () => Promise<Data>; error: ApiError }>();
   const latest = useRef(0);
   const loading = useRef(false);
 
@@ -18,16 +19,16 @@ export function useLoaded<Data>(load: () => Promise<Data>) {
     const request = ++latest.current;
     loading.current = true;
     try {
-      const loaded = await load();
+      const data = await load();
       if (request !== latest.current) return;
-      setData(loaded);
-      setError(undefined);
+      setLoaded({ load, data });
+      setFailed(undefined);
     } catch (failure) {
       if (!(failure instanceof ApiError)) throw failure;
       if (request !== latest.current) return;
       if (failure.status === 401) location.replace("/giris");
       // Eldeki veri silinmez; tazelenemediği ayrıca söylenir.
-      else setError(failure);
+      else setFailed({ load, error: failure });
     } finally {
       if (request === latest.current) loading.current = false;
     }
@@ -36,7 +37,7 @@ export function useLoaded<Data>(load: () => Promise<Data>) {
   /** Yazmanın yanıtını eldeki veriye işler; ikinci bir okuma gerekmez. */
   const apply = useCallback(
     (change: (current: Data) => Data) => {
-      setData((current) => current && change(current));
+      setLoaded((current) => current && { ...current, data: change(current.data) });
       // Yazmadan önce başlamış bir okuma eski veriyi getirir; onun yerine yeniden okunur.
       if (loading.current) void reload();
     },
@@ -61,5 +62,12 @@ export function useLoaded<Data>(load: () => Promise<Data>) {
     };
   }, [reload]);
 
-  return { data, error, reload, apply };
+  return {
+    data: loaded?.load === load ? loaded.data : undefined,
+    /** En son gelen veri; yenisi beklenirken önceki gün ya da haftanınki olabilir. */
+    last: loaded?.data,
+    error: failed?.load === load ? failed.error : undefined,
+    reload,
+    apply,
+  };
 }

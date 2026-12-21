@@ -1,120 +1,48 @@
-import { useEffect, useRef, useState } from "react";
 import type { NutrientSummary, Summary } from "../api.ts";
+import { attentionOf, isPartial, nothingText, percentOrZero, restText } from "../attention.ts";
 import { formatAmount, formatNumber, formatPercent } from "../format.ts";
 import { Groups } from "../groups.tsx";
-import { ChevronRightIcon } from "../icons.tsx";
 import { shortName, STATUSES } from "../labels.ts";
-import { AtLeast, Mark, type Status } from "../status.tsx";
-import { Bar, cardClass, noteClass, SectionHeading } from "../ui.tsx";
-
-/** Değeri bazı kayıtlarda bilinmiyor: toplam, gerçeğin alt sınırıdır. */
-export const isPartial = (nutrient: NutrientSummary, summary: Summary) =>
-  nutrient.total !== null && nutrient.entries_with_data < summary.entry_count;
+import { AtLeastNote, NutrientList } from "../nutrient-list.tsx";
+import { AtLeast, Mark, STATUS_TEXT } from "../status.tsx";
+import { Bar } from "../ui.tsx";
 
 /** Kapalı listede en çok bu kadar besin görünür; gerisi "Tüm besinler"in arkasındadır. */
 const SHOWN = 4;
 
-// Yalnızca gösterim sırası için; yüzdeler sunucudan gelir.
-const percentOrZero = ({ target_percent }: NutrientSummary) => target_percent ?? 0;
-
-/** Dikkat isteyen besinler: önce aşılanlar (en çok aşan başta), sonra eksikler (en düşük başta). Makrolar sahne kartındadır. */
-function attentionOf(nutrients: NutrientSummary[]) {
-  const over = nutrients.filter(({ status }) => status === "over").sort((a, b) => percentOrZero(b) - percentOrZero(a));
-  const low = nutrients.filter(({ status }) => status === "low").sort((a, b) => percentOrZero(a) - percentOrZero(b));
-  return [...over, ...low];
-}
-
-/**
- * Kapalı satırın sağında gizli kalanı söyler: "1 aşılan, 5 eksik daha"; o da yoksa verisi bilinmeyen hedefli besinleri.
- * Hiçbirinin verisi yoksa bunu listedeki cümle söylüyordur, burada yinelenmez.
- */
-function restText(hidden: NutrientSummary[], targeted: NutrientSummary[]): string | null {
-  const count = (status: Status) => hidden.filter((nutrient) => nutrient.status === status).length;
-  const parts = [count("over") > 0 && `${count("over")} aşılan`, count("low") > 0 && `${count("low")} eksik`].filter(Boolean);
-  if (parts.length > 0) return `${parts.join(", ")} daha`;
-  const unknown = targeted.filter(({ total }) => total === null).length;
-  return unknown > 0 && unknown < targeted.length ? `${unknown} besinin verisi yok` : null;
-}
-
-/** Eksik ya da aşılan besin yokken ne söylenir. Verisi bilinmeyen besin için "eksik değil" denemez. */
-function nothingText(targeted: NutrientSummary[]): string {
-  const known = targeted.filter(({ total }) => total !== null).length;
-  if (known === 0) return "Kalori ve makrolar dışındaki besinlerin verisi yok.";
-  if (known < targeted.length) return "Kalori ve makrolar dışında, verisi olan besinlerde eksik ya da aşılan yok.";
-  return "Kalori ve makrolar dışında eksik ya da aşılan besin yok.";
-}
-
-/**
- * Besinler, tek yerde. Kapalıyken dikkat isteyen en çok dört besin; "Tüm besinler" aynı kartta hepsini gruplarıyla
- * açar, başlık da onunla değişir. Açınca ve kapatınca odak başlığa gider: basılan satır yerinden kalkar, kullanıcı
- * listenin başında kalır.
- */
+/** Günün besinleri. Kapalıyken dikkat isteyen en çok dört besin; makrolar sahne kartında olduğu için girmez. */
 export function Nutrients({ summary }: { summary: Summary }) {
-  const [open, setOpen] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const toggled = useRef(false);
-
-  useEffect(() => {
-    if (!toggled.current) return;
-    toggled.current = false;
-    heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView({ block: "nearest" });
-  }, [open]);
-
-  const toggle = () => {
-    toggled.current = true;
-    setOpen(!open);
-  };
   const macros = summary.nutrients.filter(({ group }) => group === "macro");
   const rest = summary.nutrients.filter(({ group }) => group !== "macro");
   const targeted = rest.filter(({ target }) => target);
   const attention = attentionOf(rest);
   const shown = attention.slice(0, SHOWN);
-  const more = restText(attention.slice(SHOWN), targeted);
-  // İşaretin anlamı, sayfada işaret varken bir kez yazar. Sahne kartındaki makrolar da sayılır.
-  const marked = (open ? summary.nutrients : [...macros, ...shown]).some((nutrient) => isPartial(nutrient, summary));
 
   return (
-    <section aria-labelledby="besinler" className="flex flex-col">
-      <SectionHeading id="besinler" ref={heading}>
-        {open ? "Tüm besinler" : targeted.length > 0 ? "Dikkat çekenler" : "Besinler"}
-      </SectionHeading>
-      <div id="besin-listesi" className={`${cardClass} mt-[11px] px-4 py-1`}>
-        {open ? (
-          <AllRows summary={summary} />
-        ) : shown.length > 0 ? (
+    <NutrientList
+      heading={targeted.length > 0 ? "Dikkat çekenler" : "Besinler"}
+      more={restText(attention.slice(SHOWN), targeted)}
+      below={(open) =>
+        // Sahne kartındaki makroların işareti de sayılır.
+        (open ? summary.nutrients : [...macros, ...shown]).some((nutrient) => isPartial(nutrient, summary)) && (
+          <div className="mt-[9px]">
+            <AtLeastNote />
+          </div>
+        )
+      }
+    >
+      {(open) => {
+        if (open) return <AllRows summary={summary} />;
+        if (shown.length === 0) return targeted.length > 0 && <p className="py-3">{nothingText(targeted, true)}</p>;
+        return (
           <ul className="divide-y divide-line">
             {shown.map((nutrient) => (
               <AttentionRow key={nutrient.key} nutrient={nutrient} partial={isPartial(nutrient, summary)} />
             ))}
           </ul>
-        ) : (
-          targeted.length > 0 && <p className="py-3">{nothingText(targeted)}</p>
-        )}
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls="besin-listesi"
-          onClick={toggle}
-          className={`flex min-h-12 w-full items-center justify-between gap-2 text-left font-semibold ${open || targeted.length > 0 ? "border-t border-line" : ""}`}
-        >
-          {open ? "Daha az göster" : "Tüm besinler"}
-          {!open && (
-            <span className="flex items-center gap-2 text-sm font-medium text-muted">
-              {more}
-              <ChevronRightIcon />
-            </span>
-          )}
-        </button>
-      </div>
-      {marked && (
-        <p className={`mt-[9px] ${noteClass}`}>
-          <AtLeast spoken={false} />
-          <span className="sr-only">"En az" </span>
-          işaretli değerin bazı kayıtlarda verisi yok, gerçeği daha yüksek olabilir.
-        </p>
-      )}
-    </section>
+        );
+      }}
+    </NutrientList>
   );
 }
 
@@ -142,8 +70,6 @@ function AttentionRow({ nutrient, partial }: { nutrient: NutrientSummary; partia
     </li>
   );
 }
-
-const STATUS_TEXT: Record<Status, string> = { low: "text-low", met: "text-met", over: "text-over", neutral: "text-ink" };
 
 /** Bütün besinler, gruplarıyla: ad, miktar ve hedefi, yüzde. Çubuk yoktur; verisi olmayan besin 0 değil "verisi yok" der. */
 function AllRows({ summary }: { summary: Summary }) {

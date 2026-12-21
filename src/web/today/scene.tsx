@@ -1,11 +1,11 @@
 import type { NutrientSummary, Summary } from "../api.ts";
+import { isPartial } from "../attention.ts";
 import { formatAmount, formatNumber, percentOf } from "../format.ts";
 import { leadOf, shortName, STATUSES } from "../labels.ts";
 import scene from "../sahne-aksam.png";
 import { fit, MainNumber, reachesSun, SceneFrame } from "../scene.tsx";
 import { AtLeast, Mark, StatusText } from "../status.tsx";
 import { Bar, Button, ThinBar } from "../ui.tsx";
-import { isPartial } from "./nutrients.tsx";
 
 /**
  * Sahne kartı: günün ana cevabı. Kalori, altında hedefini açıklayan tek cümle ve çubuk, sonra dört sade sütunda
