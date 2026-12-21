@@ -4,7 +4,7 @@ import { openDatabase } from "../../src/server/db/client.ts";
 import { targets } from "../../src/server/db/nutrition-schema.ts";
 import { seedDatabase } from "../../src/server/db/seed.ts";
 import { listChanges } from "../../src/server/services/history.ts";
-import { getTargets, setTargets } from "../../src/server/services/targets.ts";
+import { getTargetHistory, getTargets, setTargets } from "../../src/server/services/targets.ts";
 import { problemsOf } from "./helpers.ts";
 
 const targetOf = (list: ReturnType<typeof getTargets>, key: string) =>
@@ -137,5 +137,49 @@ describe("hedef değiştirme", () => {
     expect(set(change(), change())[0]).toMatchObject({ position: 2, field: "nutrient_key" });
     expect(targetOf(getTargets(db, { date: "2026-12-19" }), "energy")).toBeNull();
     expect(listChanges(db).changes).toEqual([]);
+  });
+});
+
+describe("hedef geçmişi", () => {
+  const now = new Date("2026-12-19T12:00:00Z");
+  const manual = { actor: "manual" as const, now };
+  const iron = (amount: number | null, valid_from: string) => ({ nutrient_key: "iron", amount, type: "min" as const, valid_from });
+
+  test("önceki değerler, kaldırma ve ileri tarihli satır en yeniden eskiye gelir", () => {
+    const { db } = openDatabase(":memory:");
+    setTargets(db, manual, {
+      targets: [
+        iron(10, "2026-12-01"),
+        iron(null, "2026-12-10"),
+        iron(12, "2026-12-19"),
+        iron(14, "2026-12-20"),
+        { ...iron(99, "2026-12-19"), nutrient_key: "zinc" },
+      ],
+    });
+    const { today, history } = getTargetHistory(db, { nutrient_key: "iron" }, now);
+    expect(today).toBe("2026-12-19");
+    expect(history.map(({ amount, valid_from, state }) => [amount, valid_from, state])).toEqual([
+      [14, "2026-12-20", "upcoming"],
+      [12, "2026-12-19", "current"],
+      [null, "2026-12-10", "past"],
+      [10, "2026-12-01", "past"],
+      [8, "2000-01-01", "past"],
+    ]);
+  });
+
+  test("bugün kaldırılmış hedef geçerli satırdır; gece 03:00'te bugün hâlâ önceki gündür", () => {
+    const { db } = openDatabase(":memory:");
+    setTargets(db, manual, { targets: [iron(null, "2026-12-19")] });
+    const states = (at: Date) => getTargetHistory(db, { nutrient_key: "iron" }, at).history.map(({ state }) => state);
+    expect(states(now)).toEqual(["current", "past"]);
+    expect(states(new Date("2026-12-19T00:00:00Z"))).toEqual(["upcoming", "current"]);
+  });
+
+  test("hiç hedefi olmamış besinin geçmişi boştur; bilinmeyen besin hata verir", () => {
+    const { db } = openDatabase(":memory:");
+    expect(getTargetHistory(db, { nutrient_key: "water" }, now).history).toEqual([]);
+    expect(problemsOf(() => getTargetHistory(db, { nutrient_key: "su" }, now))).toMatchObject([
+      { field: "nutrient_key", received: "su", expected: expect.stringContaining("geçerli anahtarlar") },
+    ]);
   });
 });

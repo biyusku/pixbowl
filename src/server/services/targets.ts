@@ -1,4 +1,4 @@
-import { and, asc, eq, lte } from "drizzle-orm";
+import { and, asc, desc, eq, lte } from "drizzle-orm";
 import * as z from "zod";
 import type { Db, Reader } from "../db/client.ts";
 import { TARGET_TYPES, targets } from "../db/nutrition-schema.ts";
@@ -35,6 +35,44 @@ export function getTargets(db: Reader, input: z.input<typeof getTargetsInput> = 
   return {
     date,
     targets: listNutrients(db).map((nutrient) => ({ ...nutrient, target: current.get(nutrient.key) ?? null })),
+  };
+}
+
+export const getTargetHistoryInput = strictObject({ nutrient_key: z.string("besin anahtarı olmalı") });
+
+export type TargetHistory = {
+  /** Hedeflerin karşılaştırıldığı gün. */
+  today: string;
+  /**
+   * Besinin bütün hedef satırları, en yenisi başta. `amount` null ise hedef o gün kaldırılmıştır.
+   * current: bugün geçerli olan (en çok bir tane). upcoming: henüz başlamadı. past: yerine yenisi geçti.
+   */
+  history: { amount: number | null; type: Target["type"]; valid_from: string; state: "upcoming" | "current" | "past" }[];
+};
+
+/** Bir besinin hedef geçmişi. İleri tarihli hedef yalnızca burada görünür, `getTargets` onu bugün vermez. */
+export function getTargetHistory(
+  db: Reader,
+  input: z.input<typeof getTargetHistoryInput>,
+  now = new Date(),
+): TargetHistory {
+  const { nutrient_key } = parseInput(getTargetHistoryInput, input);
+  const unknown = nutrientKeyChecker(db)(nutrient_key, { field: "nutrient_key", received: nutrient_key });
+  if (unknown) throw new ServiceError("invalid_input", [unknown]);
+  const today = dayOf(now, getProfile(db));
+  const rows = db
+    .select({ amount: targets.amount, type: targets.type, valid_from: targets.valid_from })
+    .from(targets)
+    .where(eq(targets.nutrient_key, nutrient_key))
+    .orderBy(desc(targets.valid_from))
+    .all();
+  const current = rows.find(({ valid_from }) => valid_from <= today);
+  return {
+    today,
+    history: rows.map((row) => ({
+      ...row,
+      state: row === current ? "current" : row.valid_from > today ? "upcoming" : "past",
+    })),
   };
 }
 
