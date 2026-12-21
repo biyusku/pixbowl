@@ -43,6 +43,7 @@ test.each([
   ["/api/entries?limit=1e3", "limit", "1e3"],
   ["/api/entries?limit=5&limit=6", "limit", ["5", "6"]],
   ["/api/foods?constructor=1", "constructor", "1"],
+  ["/api/series?date_from=2026-12-14", "date_to", null],
 ])("bozuk sorgu 500 değil, alanını söyleyen 400 verir: %s", async (path, field, received) => {
   const { call } = await startSite();
   const { status, data } = await call("GET", path);

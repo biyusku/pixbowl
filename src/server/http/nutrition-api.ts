@@ -7,6 +7,7 @@ import { type ErrorCode, problem, ServiceError } from "../services/errors.ts";
 import { searchFoods, searchFoodsInput } from "../services/foods.ts";
 import { parseInput, strictObject } from "../services/input.ts";
 import { getMeta } from "../services/meta.ts";
+import { getSeries, getSeriesInput } from "../services/series.ts";
 import { getSummary, getSummaryInput } from "../services/summary.ts";
 import { clientRequestId, type WriteContext } from "../services/write.ts";
 import { unexpectedError } from "../unexpected-error.ts";
@@ -70,6 +71,8 @@ export function createNutritionApi({ auth, config, db }: { auth: Auth; config: C
 
   const summaryQuery = queryReader(getSummaryInput);
   api.get("/summary", (c) => c.json(getSummary(db, summaryQuery(c))));
+  const seriesQuery = queryReader(getSeriesInput);
+  api.get("/series", (c) => c.json(getSeries(db, seriesQuery(c))));
 
   const entriesQuery = queryReader(listEntriesInput);
   api.get("/entries", (c) => c.json(listEntries(db, entriesQuery(c))));
