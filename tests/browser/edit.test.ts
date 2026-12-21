@@ -188,6 +188,10 @@ test("silinen kayıt listeden ve toplamdan düşer, geri al onu geri getirir", a
   expect(await entry("Kabak çekirdeği").count()).toBe(0);
   expect(await headline()).toContain("180");
   expect(saved(seeds)?.deleted_at).not.toBeNull();
+  // Bildirimin iki düğmesi de başparmakla rahat dokunulur boyda.
+  for (const name of ["Geri al", "Kapat"]) {
+    expect((await page.getByRole("status").getByRole("button", { name }).boundingBox())?.height).toBeGreaterThanOrEqual(48);
+  }
 
   // Geri alma başarısız olursa düğme durur, aynı istek yinelenir.
   await page.route("**/restore", (route) => route.abort(), { times: 1 });

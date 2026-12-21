@@ -1,9 +1,9 @@
 import type { Meta, Warning } from "../api.ts";
 import { ErrorMessage } from "../form.tsx";
 import { formatDay } from "../format.ts";
+import { CloseIcon } from "../icons.tsx";
 import { warningText } from "../messages.ts";
 import { Link } from "../router.tsx";
-import { linkClass } from "../ui.tsx";
 import { useSubmit } from "../use-submit.ts";
 
 export type NoticeContent = {
@@ -20,24 +20,29 @@ type Props = NoticeContent & { today: string; nutrients: Meta["nutrients"]; onCl
 
 export function Notice({ text, warnings = [], movedTo, undo, today, nutrients, onClose }: Props) {
   const { submit, busy, error } = useSubmit(async (_body: null, key) => undo?.(key));
+  // Koyu çubukta odak çerçevesi mürekkep olursa görünmez; zemin renginde çizilir.
+  const control = "min-h-12 rounded-control font-semibold focus-visible:outline-paper";
   return (
-    <div role="status" className="mx-3 mb-3 flex items-start gap-3 rounded-2xl bg-ink px-4 py-2 text-paper shadow-lg">
-      <div className="grow py-2">
-        <p className="font-semibold">{text}</p>
+    <div role="status" className="mx-3 mb-3 flex items-start gap-2 rounded-card bg-ink py-1.5 pr-1.5 pl-[18px] text-paper shadow-warm">
+      <div className="min-w-0 grow py-2.5">
+        <p className="font-bold break-words">{text}</p>
         {warnings.map((warning) => (
-          <p key={warning.message} className="mt-1">
+          <p key={warning.message} className="mt-1.5 text-sm">
             {warningText(warning, nutrients)}
           </p>
         ))}
         {error && (
-          <p className="mt-1">
+          <p className="mt-1.5 text-sm">
             <ErrorMessage error={error} nutrients={nutrients} />
           </p>
         )}
         {movedTo && (
-          <p className="mt-1">
+          <p className="mt-1.5 text-sm">
             Kayıt şu günde:{" "}
-            <Link href={movedTo === today ? "/" : `/?gun=${movedTo}`} className="font-semibold underline underline-offset-4">
+            <Link
+              href={movedTo === today ? "/" : `/?gun=${movedTo}`}
+              className="font-semibold underline decoration-2 underline-offset-4 focus-visible:outline-paper"
+            >
               {formatDay(movedTo, today)}
             </Link>
           </p>
@@ -48,13 +53,13 @@ export function Notice({ text, warnings = [], movedTo, undo, today, nutrients, o
           type="button"
           disabled={busy}
           onClick={() => submit(null, () => null)}
-          className={`min-h-10 ${linkClass} text-paper!`}
+          className={`${control} shrink-0 border-[1.5px] border-paper px-4 disabled:opacity-60`}
         >
           Geri al
         </button>
       )}
-      <button type="button" onClick={onClose} className={`min-h-10 ${linkClass} text-paper!`}>
-        Kapat
+      <button type="button" aria-label="Kapat" onClick={onClose} className={`${control} grid w-12 shrink-0 place-items-center`}>
+        <CloseIcon />
       </button>
     </div>
   );
