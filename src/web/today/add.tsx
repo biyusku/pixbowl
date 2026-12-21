@@ -1,6 +1,17 @@
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { addEntry, type ApiError, type Entry, type Food, type Meta, type NewEntry, searchLibrary, type Warning } from "../api.ts";
-import { AmountField, amountText, Check, Choice, Dialog, Field, GeneralProblems, parseAmount, problemsOf } from "../form.tsx";
+import {
+  AmountField,
+  amountText,
+  Check,
+  Choice,
+  Dialog,
+  Field,
+  GeneralProblems,
+  parseAmount,
+  problemsOf,
+  Segmented,
+} from "../form.tsx";
 import { formatAmount, formatPercent } from "../format.ts";
 import { leadOf, MEALS } from "../labels.ts";
 import { Button, cardClass, ErrorText, linkClass } from "../ui.tsx";
@@ -208,7 +219,7 @@ function FreeForm({ name: initialName, date, meta, onAdded, onBack }: Props & { 
       <Field label="Ad" value={name} onChange={setName} error={at("name")} />
       <NutrientFields nutrients={meta.nutrients} values={values} onChange={setValues} errorAt={at} />
       <p className="-mt-2 text-sm text-muted">Yenen miktarın toplam değerleri. Bilmediğini boş bırak; olmadığını bildiğine 0 yaz (kahvede protein, takviyede kalori), yoksa gün eksik veri gösterir.</p>
-      <Choice
+      <Segmented
         label="Değerler nereden?"
         options={{ guess: ORIGINS.guess.label, label: ORIGINS.label.label }}
         value={origin}

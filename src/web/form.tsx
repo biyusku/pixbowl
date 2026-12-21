@@ -113,7 +113,10 @@ export function Field({ label, unit, hint, error, onChange, ...props }: FieldPro
           className={`${inputClass} ${unit ? "pr-20" : ""} aria-invalid:border-over`}
         />
         {unit && (
-          <span className={`pointer-events-none absolute inset-y-0 right-4 flex items-center ${labelClass}`}>{unit}</span>
+          // Birim büyütülmez: "mg" ile "MG", "µg" ile "ΜG" aynı şey değildir.
+          <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center font-mono text-sm font-semibold text-muted">
+            {unit}
+          </span>
         )}
       </div>
       {(error || hint) && (
@@ -159,6 +162,45 @@ export function Choice<Value extends string>({ label, options, value, error, onC
         ))}
       </div>
       {error && <p className="mt-2 px-1 text-sm font-semibold text-over">{error}</p>}
+    </fieldset>
+  );
+}
+
+type SegmentedProps<Value extends string> = Omit<ChoiceProps<Value>, "error"> & {
+  /** Seçimin adı görünmesin, yalnızca ekran okuyucuya söylensin: pencerenin üstündeki kip seçimi gibi. */
+  hideLabel?: boolean;
+};
+
+/**
+ * İkili seçim: çizgili kutunun içinde eşit parçalar, seçili olan mürekkep dolgulu. Radyo düğmeleridir;
+ * ok tuşlarıyla gezilir, ekran okuyucu kaçıncı seçenek olduğunu söyler.
+ */
+export function Segmented<Value extends string>({ label, hideLabel, options, value, onChange }: SegmentedProps<Value>) {
+  const name = useId();
+  const entries = Object.entries(options) as [Value, string][];
+  return (
+    <fieldset>
+      <legend className={hideLabel ? "sr-only" : `mb-2 px-1 ${labelClass}`}>{label}</legend>
+      <div
+        className="grid gap-1 rounded-control border-[1.5px] border-line bg-card p-1"
+        style={{ gridTemplateColumns: `repeat(${entries.length}, minmax(0, 1fr))` }}
+      >
+        {entries.map(([option, text]) => (
+          <label
+            key={option}
+            className="flex min-h-12 cursor-pointer items-center justify-center rounded-[10px] px-2 text-center font-extrabold [font-stretch:112%] text-muted outline-offset-2 has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid"
+          >
+            <input
+              type="radio"
+              name={name}
+              checked={option === value}
+              onChange={() => onChange(option)}
+              className="sr-only"
+            />
+            {text}
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }

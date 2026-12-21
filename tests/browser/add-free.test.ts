@@ -62,7 +62,12 @@ test("etiketten girilen değer tahmin sayılmaz", async () => {
   await openFree();
   await page.keyboard.type("Ayran");
   await field("Kalori").fill("70");
-  await dialog().getByText("Etiketten").click();
+  // İkili seçim radyo düğmeleridir: ok tuşuyla seçilir, ekran okuyucu hangisinin seçili olduğunu söyler.
+  const origin = dialog().getByRole("group", { name: "Değerler nereden?" });
+  expect(await origin.getByRole("radio", { name: "Tahmin" }).isChecked()).toBe(true);
+  await origin.getByRole("radio", { name: "Tahmin" }).focus();
+  await page.keyboard.press("ArrowRight");
+  expect(await origin.getByRole("radio", { name: "Etiketten" }).isChecked()).toBe(true);
   await save();
   await entry("Ayran").waitFor();
   expect(await entry("Ayran").innerText()).not.toContain("tahmin");
