@@ -56,6 +56,11 @@ test("kabuk: sayfalar arasında gezilir, hesap sayfası bağlayıcı adresini g�
   await heading("Hesap");
   await shot("hesap");
 
+  // Adres tek dokunuşla panoya kopyalanır; olmazsa ne yapılacağı söylenir.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: appUrl });
+  await click("Adresi kopyala");
+  await page.getByRole("status").getByText("Kopyalandı.").waitFor();
+  expect(await page.evaluate("navigator.clipboard.readText()")).toBe(`${appUrl}/mcp`);
 });
 
 test("sunucu SETUP_TOKEN olmadan yeniden başlayınca kayıt kapanır, passkey çalışmaya devam eder", async () => {
