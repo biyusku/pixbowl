@@ -53,6 +53,8 @@ test("yalnızca doldurulan besin yazılır; boş bırakılan veri yok görünür
   expect(saved()).toMatchObject([{ source: "general_estimate", confidence: "low", created_by: "manual" }]);
   // Saklanan değer yazıldığı gibidir; yanıt ve sayfa onu kalorinin ondalığıyla (0) gösterir.
   expect(readEntries(claude.db, saved().map(({ id }) => id))[0]?.nutrients).toEqual({ energy: 180.5, protein: 9, fat: 0, iron: 3.2 });
+  // "Bütün besinler" kapalı gelir.
+  await page.getByRole("region", { name: "Bütün besinler" }).locator("summary").click();
   expect(await nutrient("Yağ").innerText()).toContain("0 g");
   expect(await nutrient("Karbonhidrat").innerText()).toContain("veri yok");
   expect(await nutrient("Demir").innerText()).toContain("3,2 mg");

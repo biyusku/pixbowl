@@ -16,9 +16,15 @@ const text = () => page.locator("main").innerText();
 const nutrient = (name: string) =>
   page.getByRole("region", { name: "Bütün besinler" }).getByRole("listitem", { name, exact: true });
 const bars = (name: string) => nutrient(name).locator("[style*=width]").count();
+/** "Bütün besinler" kapalı gelir; satırlar açılınca görünür. */
+const showAll = async () => {
+  const details = page.getByRole("region", { name: "Bütün besinler" }).locator("details");
+  if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
+};
 const open = async (path: string) => {
   await page.goto(`${site.appUrl}${path}`);
   await page.locator("main h1").waitFor();
+  if ((await page.getByRole("region", { name: "Bütün besinler" }).count()) > 0) await showAll();
 };
 
 beforeAll(async () => {
@@ -48,34 +54,35 @@ test("Claude'un yazdığı üç kayıt sayfa öne gelince görünür; sayılar �
   claude.addEntries(...THREE_ENTRIES);
   await page.evaluate("dispatchEvent(new Event('focus'))");
   await page.getByRole("region", { name: "Ne yedin" }).waitFor();
+  await showAll();
   await shot("gun");
 
   const headline = (await page.getByRole("region", { name: "Günün özeti" }).textContent()) ?? "";
   expect(headline).toContain("1.095");
   expect(headline).toMatch(/Protein\s*32 g/);
-  expect(await nutrient("Sodyum").innerText()).toContain("2.460 mg");
+  expect(await nutrient("Sodyum").textContent()).toContain("2.460 mg");
 
   const format = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 10 });
   for (const { name, unit, total } of getSummary(claude.db, { date: "2026-12-19" }).nutrients) {
-    expect(await nutrient(name).innerText()).toContain(total === null ? "veri yok" : `${format.format(total)} ${unit}`);
+    expect(await nutrient(name).textContent()).toContain(total === null ? "veri yok" : `${format.format(total)} ${unit}`);
   }
 });
 
 test("durum yazıyla ve işaretle okunur: aşılan, tutan, eksik; hedefsiz besinin çubuğu yoktur", async () => {
   claude.addEntries({ ...THREE_ENTRIES[0], name: "Takviye", nutrients: { magnesium: 92, zinc: 5.44, calcium: 500, fiber: 10 } } as never);
   await open("/");
-  const sodium = await nutrient("Sodyum").innerText();
+  const sodium = await nutrient("Sodyum").textContent();
   expect(sodium).toContain("aşıldı");
   expect(sodium).toContain("sınır 2.300 mg");
-  expect(await nutrient("Magnezyum").innerText()).toMatch(/400 mg[\s\S]*%100, hedef 400 mg[\s\S]*tamam/);
-  expect(await nutrient("Çinko").innerText()).toMatch(/%49[\s\S]*eksik/);
-  expect(await nutrient("Kalsiyum").innerText()).not.toMatch(/eksik|tamam|aşıldı/);
+  expect(await nutrient("Magnezyum").textContent()).toMatch(/400 mg[\s\S]*%100, hedef 400 mg[\s\S]*tamam/);
+  expect(await nutrient("Çinko").textContent()).toMatch(/%49[\s\S]*eksik/);
+  expect(await nutrient("Kalsiyum").textContent()).not.toMatch(/eksik|tamam|aşıldı/);
   for (const name of ["Sodyum", "Magnezyum", "Çinko"]) {
     expect(await bars(name)).toBe(1);
-    expect(await nutrient(name).locator("svg").count()).toBe(1);
+    expect(await nutrient(name).locator("[data-mark]").count()).toBe(1);
   }
   expect(await bars("Kalori")).toBe(0);
-  expect(await nutrient("Kalori").innerText()).not.toContain("%");
+  expect(await nutrient("Kalori").textContent()).not.toContain("%");
 
   // Üstteki makrolar da yalnızca çubuğun rengine bırakılmaz.
   // Sahne kartı: ekran okuyucu "Lif, en az 10 g, eksik" okur; gözle ≥ işareti, çubuk ve ▼ eksik görünür.
@@ -98,18 +105,18 @@ test("durum yazıyla ve işaretle okunur: aşılan, tutan, eksik; hedefsiz besin
 
 test("boş ile sıfır ayrıdır; verisi eksik besin bunu belli eder", async () => {
   const iron = nutrient("Demir");
-  expect(await iron.innerText()).toContain("veri yok");
+  expect(await iron.textContent()).toContain("veri yok");
   expect(await bars("Demir")).toBe(0);
   expect(await text()).toMatch(/Veri yok: [^\n]*Demir/);
 
-  const magnesium = await nutrient("Magnezyum").innerText();
+  const magnesium = await nutrient("Magnezyum").textContent();
   expect(magnesium).toContain("en az 400 mg");
   expect(magnesium).toContain("4 kayıttan 2 tanesinde verisi var");
 
   claude.addEntries({ ...THREE_ENTRIES[0], name: "Su", nutrients: { iron: 0 } } as never);
   await open("/");
-  expect(await iron.innerText()).toMatch(/en az 0 mg[\s\S]*%0/);
-  expect(await iron.innerText()).not.toContain("veri yok");
+  expect(await iron.textContent()).toMatch(/en az 0 mg[\s\S]*%0/);
+  expect(await iron.textContent()).not.toContain("veri yok");
 });
 
 test("düşük güvenli kayıt işaretlidir, sahne kartı kalorinin ne kadarının tahmin olduğunu söyler", async () => {
@@ -181,7 +188,7 @@ test("hedefi hiç olmayan kullanıcı toplamları görür, durum ve çubuk görm
     targets: keys.map((nutrient_key) => ({ nutrient_key, amount: null, type: "min" as const, valid_from: "2026-12-18" })),
   });
   await open("/?gun=2026-12-18");
-  expect(await nutrient("Sodyum").innerText()).toContain("2.400 mg");
+  expect(await nutrient("Sodyum").textContent()).toContain("2.400 mg");
   expect(await text()).not.toMatch(/eksik|tamam|aşıldı|hedef|sınır|%/i);
   expect(await page.locator("main [style*=width]").count()).toBe(0);
   expect(await page.getByRole("region", { name: "Dikkat çekenler" }).count()).toBe(0);

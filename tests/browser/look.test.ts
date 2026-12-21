@@ -125,10 +125,21 @@ test("bölüm başlığının etiketi sunucunun sayılarını söyler; ekran oku
   const entries = page.getByRole("region", { name: "Ne yedin" });
   await expect(entries.getByText(`${entry_count} kayıt, ${meals.length} öğün`, { exact: true }).isVisible()).resolves.toBe(true);
   const all = page.getByRole("region", { name: "Bütün besinler" });
-  expect(await all.getByText(`${nutrients.length} besin`, { exact: true }).isVisible()).toBe(true);
+  expect(await all.getByText(`${nutrients.length} besinin hepsi`, { exact: true }).isVisible()).toBe(true);
   // Etiket görünüşte başlığın üstünde, kaynakta altındadır. Büyük harfe CSS çevirir, sayfanın dili tr: "KAYIT".
   const order = await entries.evaluate((section) => section.innerText.split("\n").filter(Boolean).slice(0, 2));
   expect(order).toEqual(["Ne yedin", `${entry_count} KAYIT, ${meals.length} ÖĞÜN`]);
+});
+
+test("bütün besinler kapalı gelir, klavyeyle açılır ve gruplarıyla görünür", async () => {
+  await open("/");
+  const all = page.getByRole("region", { name: "Bütün besinler" });
+  expect(await all.getByRole("listitem").count()).toBe(0);
+  await all.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  const { nutrients } = getSummary(claude.db, { date: "2026-12-19" });
+  expect(await all.getByRole("listitem").count()).toBe(nutrients.length);
+  expect(await all.getByRole("heading", { level: 3 }).allTextContents()).toEqual(["Kalori ve makrolar", "Vitamin", "Mineral", "Beyin", "Diğer"]);
 });
 
 test("öğünün kalorisi sunucunun öğün toplamıdır; kayıt satırları 48 px'ten alçak değildir", async () => {

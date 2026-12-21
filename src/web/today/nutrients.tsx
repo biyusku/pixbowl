@@ -1,7 +1,8 @@
 import type { NutrientSummary, Summary } from "../api.ts";
 import { formatAmount, formatPercent } from "../format.ts";
 import { GROUPS, STATUSES } from "../labels.ts";
-import { Bar, cardClass, SectionHeading } from "../ui.tsx";
+import { ChevronDownIcon } from "../icons.tsx";
+import { Bar, cardClass, labelClass, SectionHeading } from "../ui.tsx";
 
 type Status = NonNullable<NutrientSummary["status"]>;
 
@@ -58,7 +59,7 @@ function Total({ nutrient, summary }: { nutrient: NutrientSummary; summary: Summ
   if (nutrient.total === null) return <span className="font-normal text-muted">veri yok</span>;
   return (
     <>
-      {isPartial(nutrient, summary) && <span className="font-normal text-muted">en az </span>}
+      {isPartial(nutrient, summary) && <AtLeast />}
       {formatAmount(nutrient.total, nutrient.unit)}
     </>
   );
@@ -138,57 +139,65 @@ export function Attention({ summary }: { summary: Summary }) {
   );
 }
 
-/** Bütün besinler, gruplarıyla: miktar, hedef ve verinin ne kadarının bilindiği. */
+/**
+ * Bütün besinler: kapalı gelen tek kart. Açılınca besinler gruplarıyla; her satırda miktar, hedefe göre çubuk,
+ * yüzde, hedef ve durum, verisi eksikse kaç kayıtta bilindiği.
+ */
 export function AllNutrients({ summary }: { summary: Summary }) {
   return (
-    <section aria-labelledby="besinler" className="flex flex-col gap-3">
-      <SectionHeading id="besinler" label={`${summary.nutrients.length} besin`}>
-        Bütün besinler
-      </SectionHeading>
-      {(Object.keys(GROUPS) as NutrientSummary["group"][]).map((group) => {
-        const nutrients = summary.nutrients.filter((nutrient) => nutrient.group === group);
-        if (nutrients.length === 0) return null;
-        return (
-          <section key={group} aria-labelledby={`grup-${group}`} className={cardClass}>
-            <h3 id={`grup-${group}`} className="px-4 pt-3 font-bold">
-              {GROUPS[group]}
-            </h3>
-            <ul className="divide-y divide-line">
-              {nutrients.map((nutrient) => (
-                <li key={nutrient.key} aria-label={nutrient.name} className="flex flex-col gap-1.5 px-4 py-2.5">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span>
-                      {nutrient.name}
-                      {/* Verisi olmayan besin tek satırda kalır, dolu olanların önüne geçmez. */}
-                      {nutrient.total === null && nutrient.target && (
-                        <span className="ml-2 text-sm text-muted">{targetText(nutrient)}</span>
-                      )}
-                    </span>
-                    <span className="text-right font-semibold">
-                      <Total nutrient={nutrient} summary={summary} />
-                    </span>
-                  </div>
-                  <Bar nutrient={nutrient} />
-                  {nutrient.total !== null && (nutrient.target || isPartial(nutrient, summary)) && (
-                    <div className="flex flex-wrap justify-between gap-x-3 text-sm text-muted">
-                      <span>
-                        {nutrient.target_percent !== null && `${formatPercent(nutrient.target_percent)}, `}
-                        {targetText(nutrient)}
-                        {isPartial(nutrient, summary) && (
-                          <span className="block">
-                            {summary.entry_count} kayıttan {nutrient.entries_with_data} tanesinde verisi var
-                          </span>
+    <section aria-label="Bütün besinler">
+      <details className={`group ${cardClass}`}>
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-[18px] py-4 font-semibold -outline-offset-2 [&::-webkit-details-marker]:hidden">
+          {summary.nutrients.length} besinin hepsi
+          <span className="transition-transform duration-200 group-open:rotate-180">
+            <ChevronDownIcon />
+          </span>
+        </summary>
+        {(Object.keys(GROUPS) as NutrientSummary["group"][]).map((group) => {
+          const nutrients = summary.nutrients.filter((nutrient) => nutrient.group === group);
+          if (nutrients.length === 0) return null;
+          return (
+            <section key={group} aria-labelledby={`grup-${group}`} className="border-t-[1.5px] border-line px-[18px] pt-4 pb-1">
+              <h3 id={`grup-${group}`} className={labelClass}>
+                {GROUPS[group]}
+              </h3>
+              <ul className="divide-y divide-line">
+                {nutrients.map((nutrient) => (
+                  <li key={nutrient.key} aria-label={nutrient.name} className="flex flex-col gap-2 py-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 font-semibold break-words">
+                        {nutrient.name}
+                        {/* Verisi olmayan besin tek satırda kalır, dolu olanların önüne geçmez. */}
+                        {nutrient.total === null && nutrient.target && (
+                          <span className="ml-2 text-sm font-medium text-muted">{targetText(nutrient)}</span>
                         )}
                       </span>
-                      {nutrient.status && <StatusText status={nutrient.status} />}
+                      <span className="shrink-0 text-right font-bold whitespace-nowrap tabular-nums">
+                        <Total nutrient={nutrient} summary={summary} />
+                      </span>
                     </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+                    <Bar nutrient={nutrient} />
+                    {nutrient.total !== null && (nutrient.target || isPartial(nutrient, summary)) && (
+                      <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-sm text-muted">
+                        <span>
+                          {nutrient.target_percent !== null && `${formatPercent(nutrient.target_percent)}, `}
+                          {targetText(nutrient)}
+                          {isPartial(nutrient, summary) && (
+                            <span className="block">
+                              {summary.entry_count} kayıttan {nutrient.entries_with_data} tanesinde verisi var
+                            </span>
+                          )}
+                        </span>
+                        {nutrient.status && <StatusText status={nutrient.status} />}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </details>
     </section>
   );
 }
