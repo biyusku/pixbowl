@@ -12,10 +12,10 @@ export function Page({ title, children }: { title: string; children: ReactNode }
 
 export const titleClass = "text-3xl font-extrabold tracking-tight text-balance";
 
-const focusClass = "outline-offset-2 focus-visible:outline-2 focus-visible:outline-link";
+const focusClass = "outline-offset-2 ";
 
 export function Button({ secondary, className = "w-full", ...props }: ComponentProps<"button"> & { secondary?: boolean }) {
-  const colors = secondary ? "border border-line bg-card hover:bg-track" : "bg-leaf text-on-leaf hover:bg-leaf-press";
+  const colors = secondary ? "border border-line bg-card hover:bg-track" : "bg-ember text-on-ember hover:bg-ember";
   return (
     <button
       type="button"
@@ -27,7 +27,7 @@ export function Button({ secondary, className = "w-full", ...props }: ComponentP
 
 export function ErrorText({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="rounded-xl bg-over-track px-4 py-3 text-over-ink">
+    <p role="alert" className="rounded-xl bg-card border-2 border-over px-4 py-3 text-over">
       {children}
     </p>
   );
@@ -35,5 +35,5 @@ export function ErrorText({ children }: { children: ReactNode }) {
 
 /** Bir değeri ya da kısa listeyi sayfadan ayıran yüzey. */
 export const cardClass = "rounded-2xl border border-line bg-card";
-export const linkClass = `font-semibold text-link underline underline-offset-4 ${focusClass}`;
+export const linkClass = `font-semibold text-ink underline underline-offset-4 ${focusClass}`;
 export const inputClass = `min-h-12 w-full rounded-xl border border-line bg-card px-4 text-base font-normal ${focusClass}`;

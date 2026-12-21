@@ -17,7 +17,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       ref={dialog}
       aria-labelledby={titleId}
       onClose={(event) => event.target === dialog.current && !dialog.current.open && onClose()}
-      className="m-0 h-dvh max-h-none w-full max-w-none bg-paper text-ink backdrop:bg-ink/40 sm:m-auto sm:h-auto sm:max-h-[90dvh] sm:max-w-lg sm:rounded-2xl"
+      className="m-0 h-dvh max-h-none w-full max-w-none bg-paper text-ink backdrop:bg-scrim sm:m-auto sm:h-auto sm:max-h-[90dvh] sm:max-w-lg sm:rounded-2xl"
     >
       <div className="flex min-h-full flex-col gap-5 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex items-start justify-between gap-4">
@@ -115,7 +115,7 @@ export function Field({ label, unit, hint, error, onChange, ...props }: FieldPro
         {unit && <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-muted">{unit}</span>}
       </div>
       {(error || hint) && (
-        <p id={`${id}-not`} className={`text-sm ${error ? "font-semibold text-over-ink" : "text-muted"}`}>
+        <p id={`${id}-not`} className={`text-sm ${error ? "font-semibold text-over" : "text-muted"}`}>
           {error ?? hint}
         </p>
       )}
@@ -143,7 +143,7 @@ export function Choice<Value extends string>({ label, options, value, error, onC
         {(Object.entries(options) as [Value, string][]).map(([option, text]) => (
           <label
             key={option}
-            className="flex min-h-11 cursor-pointer items-center rounded-xl border border-line bg-card px-3.5 outline-offset-2 has-checked:border-ink has-checked:bg-ink has-checked:font-semibold has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:outline-link"
+            className="flex min-h-11 cursor-pointer items-center rounded-xl border border-line bg-card px-3.5 outline-offset-2 has-checked:border-ink has-checked:bg-ink has-checked:font-semibold has-checked:text-paper has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid"
           >
             <input
               type="radio"
@@ -156,7 +156,7 @@ export function Choice<Value extends string>({ label, options, value, error, onC
           </label>
         ))}
       </div>
-      {error && <p className="mt-1.5 text-sm font-semibold text-over-ink">{error}</p>}
+      {error && <p className="mt-1.5 text-sm font-semibold text-over">{error}</p>}
     </fieldset>
   );
 }
@@ -171,14 +171,14 @@ export function Check({ label, hint, error, checked, onChange }: CheckProps) {
           type="checkbox"
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
-          className="size-5 shrink-0 accent-leaf outline-offset-2 focus-visible:outline-2 focus-visible:outline-link"
+          className="size-5 shrink-0 accent-ember outline-offset-2 "
         />
         <span>
           {label}
           {hint && <span className="block text-sm text-muted">{hint}</span>}
         </span>
       </label>
-      {error && <p className="text-sm font-semibold text-over-ink">{error}</p>}
+      {error && <p className="text-sm font-semibold text-over">{error}</p>}
     </div>
   );
 }

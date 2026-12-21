@@ -41,7 +41,7 @@ export function EntryList({ entries, lead, timeZone, onOpen }: Props) {
                   <button
                     type="button"
                     onClick={() => onOpen(entry)}
-                    className="flex w-full items-baseline justify-between gap-3 px-4 py-3 text-left -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link"
+                    className="flex w-full items-baseline justify-between gap-3 px-4 py-3 text-left -outline-offset-2 "
                   >
                     <EntryText entry={entry} lead={lead} timeZone={timeZone} />
                   </button>

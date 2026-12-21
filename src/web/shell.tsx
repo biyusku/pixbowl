@@ -42,7 +42,7 @@ export function Shell({ children, action, notice }: Props) {
               key={href}
               href={href}
               aria-current={pathname === href ? "page" : undefined}
-              className="flex min-h-12 items-center rounded-xl px-4 font-semibold text-muted outline-offset-2 focus-visible:outline-2 focus-visible:outline-link aria-[current=page]:bg-track aria-[current=page]:text-ink"
+              className="flex min-h-12 items-center rounded-xl px-4 font-semibold text-muted outline-offset-2  aria-[current=page]:bg-track aria-[current=page]:text-ink"
             >
               {label}
             </Link>

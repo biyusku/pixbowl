@@ -133,8 +133,8 @@ export function Headline({ summary }: { summary: Summary }) {
 }
 
 const TILES = {
-  over: { title: "Aşılan", track: "bg-over-track", fill: "bg-over-fill", border: "border-over" },
-  low: { title: "Eksik", track: "bg-low-track", fill: "bg-low-fill", border: "border-low" },
+  over: { title: "Aşılan", track: "bg-card border-2 border-over", fill: "bg-over-fill", border: "border-over" },
+  low: { title: "Eksik", track: "bg-card", fill: "bg-low-fill", border: "border-low" },
 } as const;
 
 /** Aşılan ve eksik besinler, kendi doluluğu kadar boyanmış kutularda: kaydırmadan ve okumadan görülsün. */

@@ -44,7 +44,7 @@ export function NutrientFields({ nutrients, values, onChange, errorAt }: Props) 
     <>
       {fields(nutrients.filter(isOpen))}
       <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)} className="group rounded-xl border border-line">
-        <summary className="flex min-h-12 cursor-pointer items-center justify-between px-4 font-semibold -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link">
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between px-4 font-semibold -outline-offset-2 ">
           Öteki besinler
           <svg viewBox="0 0 12 12" aria-hidden className="size-3.5 fill-none stroke-current stroke-2 group-open:rotate-180">
             <path d="m2 4 4 4 4-4" />

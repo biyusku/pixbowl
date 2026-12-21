@@ -79,7 +79,7 @@ function Library({ meta, query, onQuery, onPick }: LibraryProps) {
                 <button
                   type="button"
                   onClick={() => onPick(food)}
-                  className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2 text-left -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link"
+                  className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2 text-left -outline-offset-2 "
                 >
                   <span>
                     <span className="block font-semibold">{food.name}</span>

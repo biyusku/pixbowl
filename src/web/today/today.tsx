@@ -172,7 +172,7 @@ function DayLink({ date, today, label, children }: { date: string; today: string
     <Link
       href={date === today ? "/" : `/?gun=${date}`}
       aria-label={label}
-      className="grid size-12 place-items-center rounded-xl border border-line bg-card outline-offset-2 hover:bg-track focus-visible:outline-2 focus-visible:outline-link"
+      className="grid size-12 place-items-center rounded-xl border border-line bg-card outline-offset-2 hover:bg-track "
     >
       <svg viewBox="0 0 16 16" aria-hidden className="size-5 fill-none stroke-current stroke-2">
         {children}
