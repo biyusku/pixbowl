@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { authClient } from "../auth-client.ts";
 import { ChevronRightIcon } from "../icons.tsx";
+import { install, useWayToInstall } from "../install.ts";
 import { Link } from "../router.tsx";
 import { Shell } from "../shell.tsx";
 import { Button, cardClass, PageHeader, SectionHeading } from "../ui.tsx";
@@ -36,6 +37,7 @@ export function Account() {
             </Link>
           </div>
         </div>
+        <InstallSection />
         <section aria-labelledby="claude" className="flex flex-col gap-[11px]">
           <SectionHeading id="claude">Claude bağlantısı</SectionHeading>
           <div className={`${cardClass} flex flex-col gap-3 px-[18px] py-5`}>
@@ -63,5 +65,28 @@ export function Account() {
         </section>
       </div>
     </Shell>
+  );
+}
+
+/** Telefona ekle: tarayıcı sunuyorsa düğme, iPhone'da yolu söyleyen cümle. Eklenmişse ya da yolu yoksa bölüm yoktur. */
+function InstallSection() {
+  const way = useWayToInstall();
+  if (!way) return null;
+  return (
+    <section aria-labelledby="telefon" className="flex flex-col gap-[11px]">
+      <SectionHeading id="telefon">Telefona ekle</SectionHeading>
+      <div className={`${cardClass} flex flex-col items-start gap-3 px-[18px] py-5`}>
+        {way === "offer" ? (
+          <>
+            <p>Ana ekrana eklenince adres çubuğu olmadan, uygulama gibi açılır.</p>
+            <Button secondary className="" onClick={install}>
+              Ana ekrana ekle
+            </Button>
+          </>
+        ) : (
+          <p>Paylaş’a, sonra “Ana Ekrana Ekle”ye dokun; adres çubuğu olmadan, uygulama gibi açılır.</p>
+        )}
+      </div>
+    </section>
   );
 }

@@ -2,6 +2,7 @@ import { type ComponentType, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import type { PagePath } from "../server/http/pages.ts";
 import { HistoryPage } from "./history/history.tsx";
+import { watchInstallOffer } from "./install.ts";
 import { Account } from "./pages/account.tsx";
 import { Consent } from "./pages/consent.tsx";
 import { ErrorPage } from "./pages/error.tsx";
@@ -29,6 +30,8 @@ function App() {
   const Current = pages[useAddress().pathname as PagePath] ?? ErrorPage;
   return <Current />;
 }
+
+watchInstallOffer();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root bulunamadı");

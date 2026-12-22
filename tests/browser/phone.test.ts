@@ -54,6 +54,72 @@ test("Chrome manifesti hatasız okur ve siteyi eklenebilir bulur", async () => {
   expect(installabilityErrors.map(({ errorId }) => errorId)).toEqual(["in-incognito"]);
 });
 
+const section = () => page.getByRole("region", { name: "Telefona ekle" });
+/** Chrome'un ekleme teklifi. Testin tarayıcısında kendiliğinden gelmez (gizli pencere), aynı adla ve biçimde gönderilir. */
+const offerInstall = () =>
+  page.evaluate(`(() => {
+    const event = new Event("beforeinstallprompt", { cancelable: true });
+    event.prompt = async () => { window.prompted = (window.prompted ?? 0) + 1; };
+    dispatchEvent(event);
+    return event.defaultPrevented;
+  })()`);
+
+test("Hesap'taki bölüm: tarayıcı teklif etmedikçe yoktur; teklif Hesap açılmadan gelse de düğme pencereyi açar", async () => {
+  await page.goto(site.appUrl);
+  await page.locator("main h1").waitFor();
+  expect(await offerInstall()).toBe(true);
+  await page.getByRole("link", { name: "Hesap", exact: true }).click();
+  await section().waitFor();
+  expect(await section().innerText()).toContain("Ana ekrana eklenince adres çubuğu olmadan, uygulama gibi açılır.");
+  await section().getByRole("button", { name: "Ana ekrana ekle" }).click();
+  expect(await page.evaluate("window.prompted")).toBe(1);
+  // Teklif tek kullanımlıktır: çalışmayacak düğme durmaz, Chrome yenisini gönderince geri gelir.
+  await section().waitFor({ state: "detached" });
+  await offerInstall();
+  await section().waitFor();
+  await page.evaluate("dispatchEvent(new Event('appinstalled'))");
+  await section().waitFor({ state: "detached" });
+
+  await page.reload();
+  await page.getByRole("region", { name: "Oturum" }).waitFor();
+  expect(await section().count()).toBe(0);
+});
+
+/** Aynı oturumla ayrı bir sekme; `script` sayfanın kendi betiğinden önce çalışır. */
+async function anotherPage(options: { userAgent?: string; script?: string }) {
+  const { script, ...rest } = options;
+  const context = await page.context().browser()!.newContext({ ...rest, storageState: await page.context().storageState(), locale: "tr-TR" });
+  if (script) await context.addInitScript(script);
+  const opened = await context.newPage();
+  await opened.goto(`${site.appUrl}/hesap`);
+  await opened.getByRole("region", { name: "Oturum" }).waitFor();
+  return opened;
+}
+
+test("ana ekrandan açılınca bölüm yoktur, teklif gelse de", async () => {
+  // Chrome'un öykünme araçları display-mode'u değiştiremiyor; yalnızca o sorgunun yanıtı değiştirilir.
+  const script = `const real = matchMedia.bind(window);
+    window.matchMedia = (query) => (query === "(display-mode: standalone)" ? { matches: true } : real(query));`;
+  const app = await anotherPage({ script });
+  await app.evaluate("dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }))");
+  await app.waitForTimeout(100);
+  expect(await app.getByRole("region", { name: "Telefona ekle" }).count()).toBe(0);
+  await app.context().close();
+});
+
+test("iPhone'da düğme yerine tek cümle vardır; oradan eklenmişse o da yoktur", async () => {
+  const userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+  const safari = await anotherPage({ userAgent });
+  const inSafari = safari.getByRole("region", { name: "Telefona ekle" });
+  expect(await inSafari.innerText()).toMatch(/^Telefona ekle\s+Paylaş’a, sonra “Ana Ekrana Ekle”ye dokun; [^.]+\.$/);
+  expect(await inSafari.getByRole("button").count()).toBe(0);
+  await safari.context().close();
+
+  const added = await anotherPage({ userAgent, script: "Object.defineProperty(navigator, 'standalone', { value: true })" });
+  expect(await added.getByRole("region", { name: "Telefona ekle" }).count()).toBe(0);
+  await added.context().close();
+});
+
 test("çentikli telefonda sayfanın başı ve alt çubuk güvenli alanın dışına çıkmaz", async () => {
   await page.goto(site.appUrl);
   await page.locator("main h1").waitFor();
