@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { ApiError, Meta } from "./api.ts";
 import { ErrorMessage } from "./form.tsx";
-import { Button, cardClass, PageHeader } from "./ui.tsx";
+import { type Back, Button, cardClass, PageHeader } from "./ui.tsx";
 
 /** Sayfanın verisi gelmeden ya da gelmeyince ne göründüğü; bütün sayfalarda aynıdır. */
 
@@ -29,15 +29,16 @@ type FailedProps = {
   onRetry: () => void;
   /** Hatadan önce söylenecek: "Adresteki gün: 2026-02-30. " */
   lead?: string | false;
+  back?: Back;
   /** Yeniden denemenin yanındaki çıkış yolu. */
   children?: ReactNode;
 };
 
 /** Sayfa hiç açılamadı: adres geçersiz ya da sunucuya ulaşılamıyor. */
-export function Failed({ title, error, onRetry, lead, children }: FailedProps) {
+export function Failed({ title, error, onRetry, lead, back, children }: FailedProps) {
   return (
     <div role="alert" className="flex flex-col gap-2.5">
-      <PageHeader title={title} />
+      <PageHeader title={title} back={back} />
       <div className={`${cardClass} flex flex-col items-start gap-4 px-[18px] py-5`}>
         <p>
           {lead}

@@ -27,6 +27,8 @@ afterAll(async () => {
   await site?.close();
 });
 
+/** Geçmiş'in satırlarından biri; örnek günün kayıtları oradadır. */
+const changeRow = () => page.locator("main").getByRole("button", { name: /^Soslu makarna/ });
 const open = async (path: string) => {
   await page.goto(`${site.appUrl}${path}`);
   await page.locator("main h1").waitFor();
@@ -111,6 +113,14 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: /^Profil / }).click();
     expect((await tabThrough(40)).missing).toEqual([]);
     await page.keyboard.press("Escape");
+    await open("/gecmis");
+    await changeRow().waitFor();
+    const past = await tabThrough(30);
+    expect(past.missing).toEqual([]);
+    expect(past.count).toBeGreaterThan(10);
+    await changeRow().click();
+    expect((await tabThrough(10)).missing).toEqual([]);
+    await page.keyboard.press("Escape");
     await page.emulateMedia({ colorScheme: "light" });
   });
 }
@@ -135,8 +145,11 @@ test("simgeden ibaret her düğmenin adı vardır ve 48 px'ten küçük değildi
   await page.getByRole("dialog").waitFor();
   found.push(...(await iconOnly()));
   await page.keyboard.press("Escape");
+  await open("/gecmis");
+  await changeRow().waitFor();
+  found.push(...(await iconOnly()));
 
-  expect(found.map(({ name }) => name)).toEqual(expect.arrayContaining(["Önceki gün", "Sonraki gün"]));
+  expect(found.map(({ name }) => name)).toEqual(expect.arrayContaining(["Önceki gün", "Sonraki gün", "Hesap’a dön"]));
   expect(found.filter(({ name }) => name.trim() === "")).toEqual([]);
   expect(found.filter(({ width, height }) => width < 48 || height < 48)).toEqual([]);
 });
@@ -183,6 +196,11 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
   await open("/hedefler");
   await page.getByRole("button", { name: /^Profiline göre öneri/ }).click();
   await look("öneri penceresi");
+  await open("/gecmis");
+  await changeRow().click();
+  await look("değişikliğin ayrıntısı");
+  await page.keyboard.press("Escape");
+  await look("Geçmiş");
   for (const path of ["/hesap", "/hata?error=access_denied", "/kurulum", "/giris", "/giris?sig=x"]) {
     await page.goto(`${site.appUrl}${path}`);
     await page.locator("h1").first().waitFor();
@@ -313,6 +331,7 @@ test("hiçbir sayfa başka bir kökene istek atmaz; yazı tipleri sitenin kendis
   await open("/hafta");
   await open("/hedefler");
   await open("/hesap");
+  await open("/gecmis");
   for (const path of ["/giris", "/kurulum", "/hata"]) {
     await page.goto(`${site.appUrl}${path}`);
     await page.locator("h1").first().waitFor();

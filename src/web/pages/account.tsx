@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { authClient } from "../auth-client.ts";
+import { ChevronRightIcon } from "../icons.tsx";
+import { Link } from "../router.tsx";
 import { Shell } from "../shell.tsx";
 import { Button, cardClass, PageHeader, SectionHeading } from "../ui.tsx";
 
@@ -24,7 +26,16 @@ export function Account() {
   return (
     <Shell>
       <div className="flex flex-col gap-7">
-        <PageHeader title="Hesap" />
+        <div className="flex flex-col gap-2.5">
+          <PageHeader title="Hesap" />
+          <div className={`${cardClass} px-4 py-1`}>
+            <Link href="/gecmis" className="flex min-h-12 items-center gap-2 py-1.5">
+              <span className="mr-auto leading-tight font-semibold">Geçmiş</span>
+              <span className="text-right text-sm text-muted">Ne değişti, kim yaptı</span>
+              <ChevronRightIcon />
+            </Link>
+          </div>
+        </div>
         <section aria-labelledby="claude" className="flex flex-col gap-[11px]">
           <SectionHeading id="claude">Claude bağlantısı</SectionHeading>
           <div className={`${cardClass} flex flex-col gap-3 px-[18px] py-5`}>

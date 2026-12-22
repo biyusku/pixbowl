@@ -7,6 +7,7 @@ import type {
   updateEntry,
 } from "../server/services/entries.ts";
 import type { ErrorCode, Problem } from "../server/services/errors.ts";
+import type { getHistory as getHistoryService } from "../server/services/history.ts";
 import type { searchFoods } from "../server/services/foods.ts";
 import type { updateProfile } from "../server/services/profile.ts";
 import type { getSeries as getSeriesService } from "../server/services/series.ts";
@@ -33,6 +34,9 @@ export type NutrientTarget = TargetList["targets"][number];
 export type Target = NonNullable<NutrientTarget["target"]>;
 export type TargetHistory = ReturnType<typeof getTargetHistory>;
 export type NewTarget = Parameters<typeof setTargets>[2]["targets"][number];
+/** Neyin değiştiği, en yenisi başta. */
+export type History = ReturnType<typeof getHistoryService>;
+export type Change = History["changes"][number];
 /** Profil, eksik alanları ve ondan hesaplanan öneri. */
 export type ProfileAnswer = ReturnType<typeof withSuggestion>;
 export type Profile = ProfileAnswer["profile"];
@@ -108,7 +112,7 @@ export const restoreEntry = (id: number, key: string) =>
   request<ReturnType<typeof restoreEntryService>>("POST", `/entries/${id}/restore`, { key });
 
 export const getTargetList = () => request<TargetList>("GET", "/targets");
-export const getHistory = (nutrientKey: string) => request<TargetHistory>("GET", `/targets/${encodeURIComponent(nutrientKey)}/history`);
+export const getTargetPast = (nutrientKey: string) => request<TargetHistory>("GET", `/targets/${encodeURIComponent(nutrientKey)}/history`);
 /** Hepsi tek işlemle yazılır: biri geçersizse hiçbiri yazılmaz. */
 export const writeTargets = (targets: NewTarget[], key: string) =>
   request<ReturnType<typeof setTargets>>("PUT", "/targets", { body: { targets }, key });
@@ -116,3 +120,7 @@ export const writeTargets = (targets: NewTarget[], key: string) =>
 export const readProfile = () => request<ProfileAnswer>("GET", "/profile");
 /** Yalnızca verilen alanlar değişir; `null` alanı boşaltır. Yanıt yenilenmiş öneriyi de taşır. */
 export const changeProfile = (patch: ProfilePatch, key: string) => request<ProfileAnswer>("PATCH", "/profile", { body: patch, key });
+
+/** Sonraki sayfa: `before`, önceki yanıtın `next_before_id`'si. En çok 200 satır istenebilir. */
+export const getChanges = (limit: number, before?: number) =>
+  request<History>("GET", "/changes", { query: { limit: String(limit), ...(before !== undefined && { before_id: String(before) }) } });

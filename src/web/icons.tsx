@@ -46,6 +46,30 @@ export const TrashIcon = () => (
   </Line>
 );
 
+/** Geçmiş satırlarının işlem simgeleri; ne olduğunu yanındaki cümle de söyler. */
+export const ACTION_ICONS = {
+  add: (
+    <Line>
+      <path d="M10 4v12M4 10h12" />
+    </Line>
+  ),
+  edit: (
+    <Line>
+      <path d="m4 16 .8-3.6L13 4.2l2.8 2.8-8.2 8.2L4 16Z" />
+    </Line>
+  ),
+  remove: (
+    <Line>
+      <path d="M4 6h12M8 6V4h4v2M5.5 6l.8 10.5h7.4L14.5 6" />
+    </Line>
+  ),
+  back: (
+    <Line>
+      <path d="M7.5 4 4 7.5 7.5 11M4.5 7.5H12a4 4 0 0 1 0 8H8" />
+    </Line>
+  ),
+} as const;
+
 /** Gezinme: Bugün sayfası, buharı tüten kâse. */
 export const TodayIcon = ({ className }: { className?: string }) => (
   <Solid className={className}>

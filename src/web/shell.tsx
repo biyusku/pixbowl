@@ -4,7 +4,7 @@ import { authClient } from "./auth-client.ts";
 import { AccountIcon, PlusIcon, TargetsIcon, TodayIcon, WeekIcon } from "./icons.tsx";
 import { Link, navigate, takeState, useAddress } from "./router.tsx";
 
-type Tab = { href: PagePath; label: string; icon: (props: { className?: string }) => ReactNode };
+type Tab = { href: PagePath; /** Bu sayfadan girilen, gezinmede yeri olmayan sayfa; orada da bu simge etkindir. */ child?: PagePath; label: string; icon: (props: { className?: string }) => ReactNode };
 
 /** Alt gezinme: yalnızca simge, ortada Ekle. Yeni sayfa buraya ve main.tsx'e eklenir; var olmayan sayfaya bağlantı konmaz. */
 const BEFORE_ADD: Tab[] = [
@@ -13,7 +13,7 @@ const BEFORE_ADD: Tab[] = [
 ];
 const AFTER_ADD: Tab[] = [
   { href: "/hedefler", label: "Hedefler", icon: TargetsIcon },
-  { href: "/hesap", label: "Hesap", icon: AccountIcon },
+  { href: "/hesap", child: "/gecmis", label: "Hesap", icon: AccountIcon },
 ];
 
 /** Başka sayfadan Ekle'ye basılınca Bugün'e taşınan istek. Adreste değil geçmiş kaydındadır ve okununca silinir. */
@@ -82,14 +82,14 @@ function openAddToday() {
   navigate("/", ADD);
 }
 
-function TabLink({ href, label, icon: Icon }: Tab) {
+function TabLink({ href, child, label, icon: Icon }: Tab) {
   const { pathname } = useAddress();
   return (
     <Link
       href={href}
       aria-label={label}
-      aria-current={pathname === href ? "page" : undefined}
-      className="grid h-13 place-items-center rounded-control text-rest aria-[current=page]:text-ink"
+      aria-current={pathname === href ? "page" : pathname === child ? "true" : undefined}
+      className="grid h-13 place-items-center rounded-control text-rest aria-[current]:text-ink"
     >
       <Icon className="size-[27px]" />
     </Link>

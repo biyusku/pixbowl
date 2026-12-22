@@ -28,7 +28,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       <div className="flex flex-col gap-3.5 px-4 pt-2.5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div aria-hidden className="mx-auto h-[5px] w-11 rounded-full bg-line" />
         <div className="flex items-center justify-between gap-4 pl-1">
-          <h2 id={titleId} className="type-display text-sheet text-balance break-words">
+          <h2 id={titleId} className="min-w-0 type-display text-sheet text-balance break-words">
             {title}
           </h2>
           <div className="-mr-2">

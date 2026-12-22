@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { addSampleDay } from "../../scripts/sample-data.ts";
+import { updateEntry } from "../../src/server/services/entries.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
@@ -146,6 +147,37 @@ test("360 px'te Hedefler ve hedef penceresi yatay kaymaz; en uzun ad ve beş han
   await page.getByRole("button", { name: /^Profiline göre öneri/ }).click();
   for (const name of ["Kalori, kcal", "Karbonhidrat, g"]) await dialog().getByLabel(name).fill("123456,75");
   expect(await overflow(), "öneri penceresi").toBeNull();
+});
+
+test("360 px'te Geçmiş ve ayrıntı penceresi yatay kaymaz: uzun ad, uzun not, beş haneli kalori, en uzun besin adı", async () => {
+  const plain = { eaten_at: "2026-12-19T20:00:00+03:00", meal: "dinner", source: "photo_estimate", confidence: "low" };
+  const nutrients = { energy: 12345, omega3_epa_dha: 12345, potassium: 23456, saturated_fat: 1234 };
+  const [entry] = claude.addEntries({ ...plain, name: `${LONG.slice(0, 105)} 2`, note: LONG.repeat(3), quantity_text: LONG, grams: 12345.67, nutrients } as never);
+  updateEntry(claude.db, { actor: "manual" }, { id: entry!.id, name: LONG, note: LONG, grams: 23456.78, nutrients: { energy: 23456, omega3_epa_dha: 23456, potassium: null } });
+  updateEntry(claude.db, { actor: "manual" }, { id: entry!.id, nutrients: { omega3_epa_dha: 34567 } });
+  for (const amount of [12345, 23456]) {
+    setTargets(claude.db, { actor: "manual" }, { targets: [{ nutrient_key: "omega3_epa_dha", amount, type: "around", valid_from: "2027-01-01" }] });
+  }
+  await page.goto(`${site.appUrl}/gecmis`);
+  const rows = page.locator("main [data-change]");
+  await rows.first().waitFor();
+  expect(await overflow(), "Geçmiş").toBeNull();
+  for (const row of await rows.all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  // Son beş satır: hedef düzeltmesi, hedef, iki düzeltme ve ekleme.
+  for (const index of [0, 1, 2, 3, 4]) {
+    await rows.nth(index).click();
+    await dialog().waitFor();
+    expect(await overflow(), `ayrıntı ${index}`).toBeNull();
+    // Sayı ile birimi ayrı satırlara düşmez.
+    const split = await page.evaluate<string[]>(`[...document.querySelectorAll("dialog td")].filter((cell) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return /^[\\d.,]+ (kcal|g|mg|mcg)$/.test(cell.textContent) && new Set([...range.getClientRects()].map(({ top }) => top)).size > 1;
+    }).map((cell) => cell.textContent)`);
+    expect(split).toEqual([]);
+    await page.keyboard.press("Escape");
+    await dialog().waitFor({ state: "detached" });
+  }
 });
 
 test("360 px'te Hesap, giriş, kurulum ve hata sayfaları yatay kaymaz", async () => {

@@ -1,6 +1,7 @@
 import { type ComponentType, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import type { PagePath } from "../server/http/pages.ts";
+import { HistoryPage } from "./history/history.tsx";
 import { Account } from "./pages/account.tsx";
 import { Consent } from "./pages/consent.tsx";
 import { ErrorPage } from "./pages/error.tsx";
@@ -17,6 +18,7 @@ const pages: Record<PagePath, ComponentType> = {
   "/hafta": WeekPage,
   "/hedefler": Targets,
   "/hesap": Account,
+  "/gecmis": HistoryPage,
   "/giris": SignIn,
   "/kurulum": Setup,
   "/onay": Consent,

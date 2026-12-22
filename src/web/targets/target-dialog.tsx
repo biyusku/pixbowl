@@ -1,6 +1,6 @@
 import { type SubmitEvent, useCallback, useState } from "react";
 import { ambiguousFields, amountText, parseAmount } from "../amount.ts";
-import { type ApiError, getHistory, type NewTarget, type NutrientTarget, type TargetHistory, type TargetList, writeTargets } from "../api.ts";
+import { type ApiError, getTargetPast, type NewTarget, type NutrientTarget, type TargetHistory, type TargetList, writeTargets } from "../api.ts";
 import { AmountField, DayField, DescribedChoice, Dialog, ErrorMessage, GeneralProblems, problemsOf } from "../form.tsx";
 import { dayInSentence } from "../format.ts";
 import { TARGET_TYPES } from "../labels.ts";
@@ -37,7 +37,7 @@ export function TargetDialog({ item, today, onSaved, onClose }: Props) {
   const [from, setFrom] = useState(today);
   const [removing, setRemoving] = useState<"never" | "now" | "returned">("never");
   const [unclear, setUnclear] = useState<Record<string, string>>({});
-  const { data: past, error: pastError, reload } = useLoaded(useCallback(() => getHistory(nutrient_key), [nutrient_key]));
+  const { data: past, error: pastError, reload } = useLoaded(useCallback(() => getTargetPast(nutrient_key), [nutrient_key]));
   const { submit, busy, error } = useSubmit(async (change: NewTarget, key) => {
     const { current } = await writeTargets([change], key);
     const what = change.amount === null ? "hedef kaldırıldı" : rowText({ amount: change.amount, type: change.type }, unit);

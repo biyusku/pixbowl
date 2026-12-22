@@ -1,6 +1,11 @@
 import type { ComponentProps, ReactNode, Ref } from "react";
 import type { NutrientSummary } from "./api.ts";
 import { barGeometry } from "./bar.ts";
+import { PreviousIcon } from "./icons.tsx";
+import { Link } from "./router.tsx";
+
+/** Geri düğmesinin gittiği sayfa ve ekran okuyucudaki adı. */
+export type Back = { href: string; label: string };
 
 /*
  * Tasarım dilinin ortak parçaları (docs/tasarim.md, "Parçalar"). Sayfalar renk ve ölçü yazmaz, bunları kullanır.
@@ -9,9 +14,20 @@ import { barGeometry } from "./bar.ts";
 
 /**
  * Sayfa başlığı: gösteri yazısıyla sayfa adı, tek satırlık yer. Yanına ya da üstüne etiket konmaz.
- * Bugün sayfası kendi başlığını kurar (sağında gün düğmeleri var); öteki sayfalar bunu kullanır.
+ * Bugün sayfası kendi başlığını kurar (sağında gün düğmeleri var); öteki sayfalar bunu kullanır. Gezinmede yeri
+ * olmayan sayfanın solunda geri düğmesi durur: ana ekrandan açılınca tarayıcınınki yoktur.
  */
-export function PageHeader({ title }: { title: string }) {
+export function PageHeader({ title, back }: { title: string; back?: Back }) {
+  if (back) {
+    return (
+      <header className="flex min-h-13 items-center">
+        <Link href={back.href} aria-label={back.label} className={`${iconButtonClass} -mr-2 -ml-2.5`}>
+          <PreviousIcon />
+        </Link>
+        <h1 className={titleClass}>{title}</h1>
+      </header>
+    );
+  }
   return (
     <header className={headerClass}>
       <h1 className={titleClass}>{title}</h1>

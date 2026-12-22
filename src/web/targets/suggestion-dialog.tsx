@@ -1,6 +1,6 @@
 import { type SubmitEvent, useCallback, useId, useState } from "react";
 import { ambiguousFields, amountText, parseAmount } from "../amount.ts";
-import { getHistory, type NewTarget, type NutrientTarget, type ProfileAnswer, type Target, type TargetList, writeTargets } from "../api.ts";
+import { getTargetPast, type NewTarget, type NutrientTarget, type ProfileAnswer, type Target, type TargetList, writeTargets } from "../api.ts";
 import { DayField, Dialog, GeneralProblems, problemsOf } from "../form.tsx";
 import { formatNumber } from "../format.ts";
 import { ChevronDownIcon } from "../icons.tsx";
@@ -36,7 +36,7 @@ export function SuggestionDialog({ profile, suggestion, basis, targets, today, o
   const [from, setFrom] = useState(today);
   const [unclear, setUnclear] = useState<Record<string, string>>({});
   const keys = items.map(({ key }) => key).join();
-  const { data: past, error: pastError, reload } = useLoaded(useCallback(() => Promise.all(keys.split(",").map(getHistory)), [keys]));
+  const { data: past, error: pastError, reload } = useLoaded(useCallback(() => Promise.all(keys.split(",").map(getTargetPast)), [keys]));
   const { submit, busy, error } = useSubmit(async (changes: NewTarget[], key) => {
     const { current } = await writeTargets(changes, key);
     onSaved(current, `Dört hedef yazıldı, ${startText(from, today)}.`);
