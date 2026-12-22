@@ -1,7 +1,7 @@
 import type { NutrientTarget, TargetList } from "../api.ts";
 import { formatAmount, formatNumber } from "../format.ts";
 import { ChevronRightIcon } from "../icons.tsx";
-import { leadOf, shortName, TARGET_TYPES, targetTypeText } from "../labels.ts";
+import { columnName, leadOf, TARGET_TYPES, targetTypeText } from "../labels.ts";
 import image from "../sahne-safak.png";
 import { fit, MainNumber, reachesSun, SceneFrame } from "../scene.tsx";
 import { TARGET_TYPE_MEANINGS } from "../../server/services/status.ts";
@@ -51,7 +51,7 @@ function meaningOf({ target, met_amounts: range }: NutrientTarget) {
 
 function Macro({ item, onOpen }: { item: NutrientTarget; onOpen: () => void }) {
   const { name, unit, target } = item;
-  const short = shortName(item);
+  const short = columnName(item);
   return (
     <button type="button" aria-haspopup="dialog" onClick={onOpen} className="-my-2 block w-full rounded-control py-2 text-left leading-tight">
       <span className="flex items-center gap-1 text-[13px] text-on-night-muted">

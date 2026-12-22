@@ -1,7 +1,7 @@
 import type { NutrientSummary, Summary } from "../api.ts";
 import { isPartial } from "../attention.ts";
 import { formatAmount, formatNumber, percentOf } from "../format.ts";
-import { leadOf, shortName, STATUSES } from "../labels.ts";
+import { columnName, leadOf, STATUSES } from "../labels.ts";
 import scene from "../sahne-aksam.png";
 import { fit, MainNumber, reachesSun, SceneFrame } from "../scene.tsx";
 import { AtLeast, Mark, StatusText } from "../status.tsx";
@@ -82,7 +82,7 @@ const STATUS_TEXT: Record<NonNullable<NutrientSummary["status"]>, string> = {
 /** Makro sütunu: ad, değer, hedefi varsa ince çubuk. Durum adın renginde ve yanındaki işarette; ekran okuyucu yazıyla duyar. */
 function Macro({ nutrient, partial }: { nutrient: NutrientSummary; partial: boolean }) {
   const { total, unit, status, name } = nutrient;
-  const short = shortName(nutrient);
+  const short = columnName(nutrient);
   const number = total === null ? null : formatNumber(total);
   return (
     <div className="min-w-0 @container">

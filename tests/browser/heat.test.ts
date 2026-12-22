@@ -116,6 +116,19 @@ test("satırın yüzdesi ve durumu haftalık özettekidir; eksik verili ortalama
   expect(await row("Yağ").textContent()).not.toContain("en az");
 });
 
+test("uzun besin adı haritada kısa yazılır ve tek satırda kalır; ekran okuyucu tamamını okur", async () => {
+  goals(claude, ["omega3_epa_dha", 250, "min", "2026-12-01"], ["carbs", 290, "around", "2026-12-01"]);
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    await openAll();
+    const omega = row("Omega-3 \\(EPA\\+DHA\\)");
+    expect(await omega.locator("span").first().innerText()).toBe("Omega-3");
+    expect((await omega.boundingBox())!.height).toBe((await row("Kalsiyum").boundingBox())!.height);
+    expect(await row("Karbonhidrat").locator("span").first().innerText()).toBe("Karbonhidrat");
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+});
+
 test("satır düğmedir: açık olduğunu söyler, günlerin hali açıklamasındadır; açılınca her günün değeri yazar", async () => {
   await open();
   const calcium = row("Kalsiyum");

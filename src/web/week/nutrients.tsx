@@ -4,7 +4,7 @@ import { attentionOf, isPartial, nothingText, restText } from "../attention.ts";
 import { Cell, CellLegend, cellName, cellState } from "../cell.tsx";
 import { formatAmount, formatNumber, formatPercent, percentOf, WEEK_DAYS } from "../format.ts";
 import { Groups } from "../groups.tsx";
-import { STATUSES } from "../labels.ts";
+import { shortName, STATUSES } from "../labels.ts";
 import { AtLeastNote, NutrientList } from "../nutrient-list.tsx";
 import { fit } from "../scene.tsx";
 import { AtLeast, Mark, STATUS_TEXT } from "../status.tsx";
@@ -94,7 +94,7 @@ function HeatRow({ nutrient, days, summary }: HeatRowProps) {
         // Klavyeyle gezinirken satır, üstte duran gün adlarının altında kalmasın.
         className={`${GRID} min-h-12 w-full scroll-mt-14 rounded-sm text-left`}
       >
-        <span className="pr-1.5 text-[15px] leading-[1.15] font-semibold break-words max-[375px]:text-sm">{nutrient.name}</span>
+        <span className="pr-1.5 text-[15px] leading-[1.15] font-semibold break-words max-[375px]:text-sm">{shortName(nutrient)}</span>
         {states.map((state, index) => (
           <Cell key={index} state={state} />
         ))}
