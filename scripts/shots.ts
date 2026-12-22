@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { updateProfile } from "../src/server/services/profile.ts";
 import { setTargets } from "../src/server/services/targets.ts";
+import { addSampleHistory, clearHistory } from "../tests/browser/history-sample.ts";
 import { asClaude } from "../tests/browser/sample.ts";
 import { openSite } from "../tests/browser/site.ts";
 import { eat, goals } from "../tests/browser/week-sample.ts";
@@ -288,16 +289,50 @@ try {
   await openTargets();
   await shot("61-hedefler-kalori-hedefsiz");
 
+  // Geçmiş: önce hiç değişiklik yokken, sonra örnek ekranın verisiyle.
+  clearHistory(claude);
+  await open("/gecmis");
+  await shot("62-gecmis-bos");
+  addSampleHistory(claude);
+  await open("/gecmis");
+  await shot("63-gecmis");
+  await shot("64-gecmis-koyu", { dark: true });
+  await shot("65-gecmis-360", { narrow: true });
+  await shot("66-gecmis-tamami", { whole: true });
+  const details = async (change: RegExp, name: string) => {
+    await page.locator("main").getByRole("button", { name: change }).click();
+    await dialog().waitFor();
+    await shot(name, { whole: true });
+  };
+  await details(/^Tavuk göğsü.*düzelttin/, "67-gecmis-ayrinti-duzeltme");
+  await shot("68-gecmis-ayrinti-duzeltme-koyu", { whole: true, dark: true });
+  await shot("69-gecmis-ayrinti-duzeltme-360", { whole: true, narrow: true });
+  await inDialog("Kapat").click();
+  await details(/^Ev yapımı/, "70-gecmis-ayrinti-ekleme");
+  await inDialog("Kapat").click();
+  await details(/^Sodyum/, "71-gecmis-ayrinti-hedef");
+  await inDialog("Kapat").click();
+
+  // Hesap'ın üç hali. Testin tarayıcısında teklif kendiliğinden gelmez, Chrome'unkiyle aynı olay gönderilir.
   await open("/hesap");
-  await shot("62-hesap");
-  await shot("63-hesap-koyu", { dark: true });
+  await shot("72-hesap");
+  await shot("73-hesap-koyu", { dark: true });
+  await page.evaluate("dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => {} }))");
+  await page.getByRole("button", { name: "Ana ekrana ekle" }).waitFor();
+  await shot("74-hesap-telefona-ekle");
+  // iPhone'da aynı bölüm yolu söyleyen cümledir; site iPhone'u tarayıcının adından tanır.
+  await page.addInitScript("Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1' })");
+  await open("/hesap");
+  await page.getByText(/Paylaş’a, sonra/).waitFor();
+  await shot("75-hesap-iphone");
+
   await page.getByRole("button", { name: "Çıkış yap" }).click();
   await page.getByRole("button", { name: "Passkey ile giriş yap" }).waitFor();
-  await shot("64-giris");
+  await shot("76-giris");
   await open("/kurulum");
-  await shot("65-kurulum");
+  await shot("77-kurulum");
   await open("/hata?error=access_denied");
-  await shot("66-hata");
+  await shot("78-hata");
 
   claude.close();
   if (site.pageErrors.length > 0) throw new Error(site.pageErrors.join("\n"));
