@@ -1,8 +1,16 @@
-import { and, desc, eq, lt } from "drizzle-orm";
+import { isDeepStrictEqual } from "node:util";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import * as z from "zod";
 import type { Reader } from "../db/client.ts";
-import { AUDITED_ENTITIES, auditLog } from "../db/nutrition-schema.ts";
+import { AUDITED_ENTITIES, auditLog, entries, nutrients } from "../db/nutrition-schema.ts";
+import { clockTime, dayOf } from "./day.ts";
+import type { Entry } from "./entries.ts";
+import type { Food } from "./foods.ts";
 import { oneOf, pageLimit, parseInput, strictObject } from "./input.ts";
+import { listNutrients } from "./nutrients.ts";
+import { getProfile, type Profile } from "./profile.ts";
+import { nutrientRounder, roundAmount } from "./round.ts";
+import type { Target } from "./targets.ts";
 
 export const listChangesInput = strictObject({
   entity: oneOf(AUDITED_ENTITIES).optional(),
@@ -13,7 +21,7 @@ export const listChangesInput = strictObject({
 
 export type Change = typeof auditLog.$inferSelect;
 
-/** Bütün yazmaların günlüğü, en yenisi başta. Devamı varsa `next_before_id` doludur. */
+/** Bütün yazmaların ham günlüğü, en yenisi başta: değerler saklandığı gibidir. Devamı varsa `next_before_id` doludur. */
 export function listChanges(
   db: Reader,
   input: z.input<typeof listChangesInput> = {},
@@ -34,4 +42,155 @@ export function listChanges(
     .all();
   const changes = rows.slice(0, limit);
   return { changes, next_before_id: rows.length > limit ? (changes.at(-1)?.id ?? null) : null };
+}
+
+export const getHistoryInput = listChangesInput.pick({ limit: true, before_id: true });
+
+/** Bir alanın gösterilecek değeri. null bilinmiyor ya da yok demektir; `target` alanında hedefin kaldırıldığını söyler. */
+export type HistoryValue = string | number | boolean | string[] | Pick<Target, "amount" | "type"> | null;
+
+export type HistoryChange = Pick<Change, "id" | "at" | "actor" | "entity" | "action"> & {
+  /** Değişikliğin yapıldığı gün ve yerel saat. Gün başlangıcından önce yapılan iş önceki günündür. */
+  day: string;
+  time: string;
+  subject: {
+    /** Kaydın ya da yiyeceğin (değişiklikten sonraki) adı, hedefte besinin adı. Profilin adı yoktur. */
+    name: string | null;
+    /** Hedefte besinin birimi. */
+    unit: string | null;
+    /** Kaydın bugünkü günü ya da hedefin başladığı gün. */
+    day: string | null;
+  };
+  /** Düzeltmede (`update`) değişen alanlar, en anlamlısı başta. Yuvarlanınca aynı çıkan alan yoktur. */
+  changed: { field: string; before: HistoryValue; after: HistoryValue }[];
+  /** Öteki işlemlerde bilinen değerler, aynı sırayla. */
+  values: { field: string; value: HistoryValue }[];
+};
+
+export type History = {
+  today: string;
+  changes: HistoryChange[];
+  next_before_id: number | null;
+};
+
+type Snapshot = Record<string, unknown>;
+
+/**
+ * Bir satırın gösterilecek alanları, en anlamlısı başta: gram değişince bütün besinler de değişir, öne çıkan gramdır.
+ * Burada adı geçmeyen alan (satır numarası, yenebilir oran, silinme zamanı…) dışarı çıkmaz.
+ */
+function fieldReader(db: Reader, time_zone: string) {
+  const tracked = listNutrients(db);
+  const round = nutrientRounder(tracked);
+  const amount = (value: number | null | undefined) => (value == null ? null : roundAmount(value));
+  const nutrientFields = (values: Record<string, number> = {}): Record<string, HistoryValue> =>
+    Object.fromEntries(
+      tracked.map(({ key }) => [`nutrients.${key}`, values[key] === undefined ? null : round(key, values[key])]),
+    );
+
+  const readers: Record<Change["entity"], (row: Snapshot) => Record<string, HistoryValue | undefined>> = {
+    entry(row) {
+      const entry = row as Partial<Entry>;
+      return {
+        grams: amount(entry.grams),
+        edible_grams: amount(entry.edible_grams),
+        meal: entry.meal,
+        day: entry.day,
+        time: entry.eaten_at ? clockTime(new Date(entry.eaten_at), time_zone) : null,
+        ...nutrientFields(entry.nutrients),
+        quantity_text: entry.quantity_text,
+        name: entry.name,
+        grams_basis: entry.grams_basis,
+        note: entry.note,
+        confidence: entry.confidence,
+        source: entry.source,
+      };
+    },
+    food(row) {
+      const food = row as Partial<Food>;
+      return {
+        ...nutrientFields(food.nutrients_per_100g),
+        default_portion_g: amount(food.default_portion_g),
+        name: food.name,
+        brand: food.brand,
+        aliases: food.aliases?.length ? food.aliases : null,
+        source: food.source,
+        verified: food.verified,
+      };
+    },
+    target(row) {
+      const { amount: value, type, valid_from } = row as { amount: number | null } & Omit<Target, "amount">;
+      return { target: value === null ? null : { amount: value, type }, valid_from };
+    },
+    profile(row) {
+      const profile = row as Partial<Profile>;
+      return {
+        weight_kg: amount(profile.weight_kg),
+        height_cm: amount(profile.height_cm),
+        birth_year: profile.birth_year,
+        sex: profile.sex,
+        activity_level: profile.activity_level,
+        goal: profile.goal,
+        time_zone: profile.time_zone,
+        day_start: profile.day_start,
+      };
+    },
+  };
+  return ({ entity }: Change, row: Snapshot) => readers[entity](row);
+}
+
+/** Kabuklu tartılmayan kayıtta yenen gram, gramın aynısıdır; ikinci kez gösterilmez. */
+const SHELL_FIELDS = new Set(["edible_grams", "grams_basis"]);
+const isWithShell = (row: Snapshot | null) => row?.grams_basis === "with_shell";
+
+/**
+ * Neyin değiştiği, en yenisi başta. Günlükteki yuvarlanmamış satırlar burada karşılaştırılır ve uygulamanın geri
+ * kalanıyla aynı yuvarlanır. Yalnızca günlüğün bildiği söylenir: yeni bir günden başlayan hedefin satırında önceki
+ * hedef yoktur ve tahmin edilmez.
+ */
+export function getHistory(db: Reader, input: z.input<typeof getHistoryInput> = {}, now = new Date()): History {
+  const { changes: rows, next_before_id } = listChanges(db, parseInput(getHistoryInput, input));
+  const profile = getProfile(db);
+  const fieldsOf = fieldReader(db, profile.time_zone);
+  // Artık izlenmeyen besinin hedefi de adıyla görünür.
+  const nutrientOf = new Map(
+    db.select({ key: nutrients.key, name: nutrients.name, unit: nutrients.unit }).from(nutrients).all().map((row) => [row.key, row]),
+  );
+  const entryIds = rows.filter(({ entity }) => entity === "entry").map(({ entity_id }) => Number(entity_id));
+  const entryDays = new Map(
+    db.select({ id: entries.id, day: entries.day }).from(entries).where(inArray(entries.id, entryIds)).all().map(({ id, day }) => [id, day]),
+  );
+
+  const changes = rows.map((row): HistoryChange => {
+    const { id, at, actor, entity, entity_id, action, before, after } = row;
+    const latest = after ?? before ?? {};
+    const nutrient = entity === "target" ? nutrientOf.get(entity_id) : undefined;
+    const subject = {
+      name: entity === "target" ? (nutrient?.name ?? entity_id) : ((latest.name as string | undefined) ?? null),
+      unit: nutrient?.unit ?? null,
+      day: entity === "target" ? (latest.valid_from as string) : entity === "entry" ? (entryDays.get(Number(entity_id)) ?? null) : null,
+    };
+
+    const shown = Object.entries(fieldsOf(row, latest))
+      .filter(([field]) => !SHELL_FIELDS.has(field) || isWithShell(before) || isWithShell(after))
+      .map(([field, value]) => ({ field, value: value ?? null }));
+    const previous = action === "update" && before ? fieldsOf(row, before) : undefined;
+    return {
+      id,
+      at,
+      day: dayOf(new Date(at), profile),
+      time: clockTime(new Date(at), profile.time_zone),
+      actor,
+      entity,
+      action,
+      subject,
+      changed: previous
+        ? shown
+            .map(({ field, value }) => ({ field, before: previous[field] ?? null, after: value }))
+            .filter((change) => !isDeepStrictEqual(change.before, change.after))
+        : [],
+      values: previous ? [] : shown.filter(({ field, value }) => value !== null || field === "target"),
+    };
+  });
+  return { today: dayOf(now, profile), changes, next_before_id };
 }

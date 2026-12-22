@@ -5,6 +5,7 @@ import type { Db } from "../db/client.ts";
 import { createEntries, deleteEntry, listEntries, listEntriesInput, restoreEntry, updateEntry } from "../services/entries.ts";
 import { type ErrorCode, problem, ServiceError } from "../services/errors.ts";
 import { searchFoods, searchFoodsInput } from "../services/foods.ts";
+import { getHistory, getHistoryInput } from "../services/history.ts";
 import { parseInput, strictObject } from "../services/input.ts";
 import { getMeta } from "../services/meta.ts";
 import { getProfile, updateProfile } from "../services/profile.ts";
@@ -101,6 +102,9 @@ export function createNutritionApi({ auth, config, db }: { auth: Auth; config: C
 
   api.get("/profile", (c) => c.json(withSuggestion(getProfile(db))));
   api.patch("/profile", async (c) => c.json(withSuggestion(updateProfile(db, writeContext(c), await readBody(c)))));
+
+  const changesQuery = queryReader(getHistoryInput);
+  api.get("/changes", (c) => c.json(getHistory(db, changesQuery(c))));
 
   api.all("*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));
   api.onError((error, c: Context) => {

@@ -35,3 +35,7 @@ export function dayOf(instant: Date, { time_zone, day_start }: DaySettings): str
   const day = new Date(Date.UTC(read("year"), read("month") - 1, read("day") - (beforeBoundary ? 1 : 0)));
   return day.toISOString().slice(0, 10);
 }
+
+/** Bir anın yerel duvar saati: "14:20". */
+export const clockTime = (instant: Date, time_zone: string): string =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: time_zone, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).format(instant);

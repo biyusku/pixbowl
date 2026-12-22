@@ -18,6 +18,7 @@ const ENDPOINTS: [method: string, path: string][] = [
   ["GET", "/api/targets/energy/history"],
   ["GET", "/api/profile"],
   ["PATCH", "/api/profile"],
+  ["GET", "/api/changes"],
 ];
 
 test.each([...ENDPOINTS, ["GET", "/api/olmayan"], ["POST", "/api/olmayan"]])("oturumsuz %s %s 401 alır, veri dönmez", async (method, path) => {
