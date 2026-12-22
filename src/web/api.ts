@@ -14,6 +14,7 @@ import type { getSeries as getSeriesService } from "../server/services/series.ts
 import type { withSuggestion } from "../server/services/suggestion.ts";
 import type { getSummary } from "../server/services/summary.ts";
 import type { getTargetHistory, getTargets, setTargets } from "../server/services/targets.ts";
+import { noteServedVersion } from "./version.ts";
 
 /** Yanıt tipleri servislerden gelir, burada yeniden yazılmaz: servisteki bir alan değişirse site derlenmez. */
 export type Meta = MetaResponse;
@@ -73,6 +74,7 @@ async function request<Result>(method: string, path: string, { query, body, key 
   } catch {
     throw new ApiError(0, "Sunucuya ulaşılamadı.");
   }
+  noteServedVersion(response);
   if (response.ok) return (await response.json()) as Result;
   const error = (await response.json().catch(() => null)) as ErrorBody | null;
   if (error && "problems" in error) {

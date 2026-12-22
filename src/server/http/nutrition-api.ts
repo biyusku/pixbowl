@@ -16,6 +16,7 @@ import { getTargetHistory, getTargets, getTargetsInput, setTargets } from "../se
 import { clientRequestId, type WriteContext } from "../services/write.ts";
 import { unexpectedError } from "../unexpected-error.ts";
 import { queryReader } from "./query.ts";
+import { SITE_VERSION_HEADER } from "./site.ts";
 
 const STATUS = { invalid_input: 400, not_found: 404, conflict: 409 } as const satisfies Record<ErrorCode, number>;
 /** Adresteki satır numarası. Sayı değilse olduğu gibi gider, servis reddeder. */
@@ -53,11 +54,20 @@ const READS = new Set(["GET", "HEAD"]);
  * Sitenin uçları. Her uç bir servisin üstünde ince bir katmandır ve yanıtını olduğu gibi döndürür; girdiyi servis
  * denetler. Oturum ve köken denetiminin yapıldığı tek yer burasıdır: yeni uç `api`'ye eklenir.
  */
-export function createNutritionApi({ auth, config, db }: { auth: Auth; config: Config; db: Db }) {
+type Deps = {
+  auth: Auth;
+  config: Config;
+  db: Db;
+  /** Sunulan sitenin sürümü. Açık duran site, eskidiğini her yanıttan anlar. */
+  siteVersion?: string;
+};
+
+export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
   const api = new Hono();
 
   api.use(async (c, next) => {
     c.header("Cache-Control", "no-store");
+    if (siteVersion) c.header(SITE_VERSION_HEADER, siteVersion);
     const { headers, response: session } = await auth.api.getSession({ headers: c.req.raw.headers, returnHeaders: true });
     if (!session) return c.json({ code: "unauthorized", message: "Oturum açılmalı." }, 401);
     // Oturumun süresi burada uzarsa tarayıcıdaki çerez de uzamalı, yoksa site her gün açılsa da düşer.

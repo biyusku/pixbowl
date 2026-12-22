@@ -1,7 +1,20 @@
 import type { ComponentProps, MouseEvent } from "react";
 import { useSyncExternalStore } from "react";
+import { servedVersion } from "./version.ts";
 
-const subscribe = (changed: () => void) => {
+/**
+ * Bu geçiş tam yükleme mi olmalı? Yalnızca sunucudaki sürüm sayfanınkinden farklıysa. Açık pencerede yarım bir
+ * form olabilir; bağlantı yokken de yükleme sayfayı elden alırdı: ikisinde de sonraki geçişi bekler.
+ */
+function shouldLoadAnew() {
+  const own = document.querySelector<HTMLMetaElement>('meta[name="site-version"]')?.content;
+  const served = servedVersion();
+  return own && served && own !== served && navigator.onLine && !document.querySelector("dialog[open]");
+}
+
+const subscribe = (onChange: () => void) => {
+  // Kendi gönderdiğimiz olay değil, tarayıcının geri ve ileri düğmesiyse o da bir sayfa geçişidir.
+  const changed = (event: PopStateEvent) => (event.isTrusted && shouldLoadAnew() ? location.reload() : onChange());
   addEventListener("popstate", changed);
   return () => removeEventListener("popstate", changed);
 };
@@ -11,9 +24,13 @@ export function useAddress(): URL {
   return new URL(useSyncExternalStore(subscribe, () => location.href));
 }
 
-/** Kabuğun sayfaları arasında, sayfayı yeniden yüklemeden geçer. `state`: açılan sayfaya bir kerelik istek. */
+/**
+ * Kabuğun sayfaları arasında, sayfayı yeniden yüklemeden geçer. `state`: açılan sayfaya bir kerelik istek.
+ * Sunucuda yeni bir sürüm varsa aynı adres tam yüklenir; istek geçmiş kaydında durduğu için yüklemeden sağ çıkar.
+ */
 export function navigate(to: string, state: string | null = null) {
   history.pushState(state, "", to);
+  if (shouldLoadAnew()) return location.reload();
   dispatchEvent(new PopStateEvent("popstate"));
   scrollTo(0, 0);
 }

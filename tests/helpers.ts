@@ -35,10 +35,10 @@ export const CLAUDE_CODE_CLIENT = {
 
 const CLIENT_DOCUMENTS = new Map([CLAUDE_CLIENT, CLAUDE_CODE_CLIENT].map((doc) => [doc.client_id, doc]));
 
-type Options = { setupToken?: string; registerTools?: RegisterTools };
+type Options = { setupToken?: string; registerTools?: RegisterTools; webRoot?: string };
 
 /** Üretimdeki uygulamanın aynısı; yalnızca veritabanı bellekte ve istemci belgesi ağdan gelmiyor. */
-export async function startApp({ setupToken, registerTools }: Options = {}) {
+export async function startApp({ setupToken, registerTools, webRoot }: Options = {}) {
   const config = loadConfig({
     APP_URL,
     DATABASE_PATH: ":memory:",
@@ -58,7 +58,7 @@ export async function startApp({ setupToken, registerTools }: Options = {}) {
     },
   });
   await auth.$context;
-  const app = createApp({ config, auth, db, registerTools });
+  const app = createApp({ config, auth, db, registerTools, webRoot });
   const fetchApp = async (url: string | URL, init?: RequestInit) =>
     app.fetch(new Request(new URL(url, APP_URL), init));
 

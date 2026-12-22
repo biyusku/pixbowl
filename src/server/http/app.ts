@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { APIError } from "better-auth/api";
 import { Hono } from "hono";
@@ -13,6 +11,7 @@ import { createMcpEndpoint, type RegisterTools } from "../mcp/handler.ts";
 import { unexpectedError } from "../unexpected-error.ts";
 import { createNutritionApi } from "./nutrition-api.ts";
 import { PAGES } from "./pages.ts";
+import { readSitePage } from "./site.ts";
 
 export type AppDeps = {
   config: Config;
@@ -26,6 +25,7 @@ export type AppDeps = {
 
 export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps) {
   const app = new Hono();
+  const site = webRoot === undefined ? undefined : readSitePage(webRoot);
 
   app.use(async (c, next) => {
     const start = performance.now();
@@ -68,9 +68,9 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
     const request = await readConsentRequest(auth, new URL(c.req.url).searchParams, c.req.raw.headers);
     return request ? c.json(request) : c.json({ error: "invalid_request" }, 400);
   });
-  app.route("/api", createNutritionApi({ auth, config, db }));
+  app.route("/api", createNutritionApi({ auth, config, db, siteVersion: site?.version }));
 
-  if (webRoot) {
+  if (webRoot && site) {
     // Derlenen dosyaların adında içerik özeti var; içerik değişince ad da değişir.
     app.use(
       "/assets/*",
@@ -85,9 +85,9 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
     app.get("/manifest.webmanifest", named("no-cache"));
     app.get("/simge/*", named("public, max-age=86400"));
     for (const page of PAGES) {
-      app.get(page, async (c) => {
+      app.get(page, (c) => {
         c.header("Cache-Control", "no-cache");
-        return c.html(await readFile(join(webRoot, "index.html"), "utf8"));
+        return c.html(site.html);
       });
     }
   }
