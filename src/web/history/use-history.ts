@@ -21,11 +21,10 @@ const MOST = 200;
  * olmaz, saat dilimi ya da gün başlangıcı değiştiyse eski satırların günü de doğru kalır.
  */
 async function loadThrough(oldest: number | undefined, known: number): Promise<Changes> {
-  const metaRequest = getMeta();
   // Biraz pay: birkaç yeni satır ikinci bir istek gerektirmesin.
   const size = oldest === undefined ? PAGE : Math.min(MOST, known + 10);
-  let page = await getChanges(size);
-  const { today } = page;
+  const [meta, first] = await Promise.all([getMeta(), getChanges(size)]);
+  let page = first;
   const changes = [...page.changes];
   while (oldest !== undefined && page.next_before_id !== null && page.next_before_id > oldest) {
     page = await getChanges(size, page.next_before_id);
@@ -33,7 +32,7 @@ async function loadThrough(oldest: number | undefined, known: number): Promise<C
   }
   const wanted = oldest === undefined ? changes : changes.filter(({ id }) => id >= oldest);
   const next = wanted.length < changes.length ? (oldest ?? null) : page.next_before_id;
-  return { meta: await metaRequest, today, changes: wanted, next };
+  return { meta, today: first.today, changes: wanted, next };
 }
 
 /**

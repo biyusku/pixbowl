@@ -4,7 +4,8 @@ import { ApiError } from "./api.ts";
 /**
  * Sayfanın verisi. `load` değişince (başka gün, başka hafta) yeniden okunur; sonradan gelen eski yanıt
  * ekrandakinin üstüne yazılmaz. Sayfa öne gelince tazelenir: kullanıcı kaydı Claude'a yazdırmış, hedefi
- * başka sekmede değiştirmiş ya da gün dönmüş olabilir.
+ * başka sekmede değiştirmiş ya da gün dönmüş olabilir. Bağlantı kopunca ve dönünce de okunur: ilki başarısız
+ * olur ve görünen verinin eski olabileceği söylenir, ikincisi kendiliğinden tazeler.
  *
  * @param load Değişmediği sürece aynı fonksiyon olmalı (`useCallback` ya da bileşenin dışında).
  */
@@ -54,11 +55,15 @@ export function useLoaded<Data>(load: () => Promise<Data>) {
     document.addEventListener("visibilitychange", refresh);
     addEventListener("focus", refresh);
     addEventListener("pageshow", returned);
+    addEventListener("offline", refresh);
+    addEventListener("online", refresh);
     return () => {
       latest.current++;
       document.removeEventListener("visibilitychange", refresh);
       removeEventListener("focus", refresh);
       removeEventListener("pageshow", returned);
+      removeEventListener("offline", refresh);
+      removeEventListener("online", refresh);
     };
   }, [reload]);
 
