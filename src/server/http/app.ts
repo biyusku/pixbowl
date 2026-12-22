@@ -79,6 +79,11 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
         onFound: (_path, c) => c.header("Cache-Control", "public, max-age=31536000, immutable"),
       }),
     );
+    // Ana ekrana ekleme (src/web/public). Adları sabittir, eklenmiş uygulama onları bu adla yeniden okur; o yüzden
+    // manifest her seferinde sorulur, simgeler bir gün saklanır.
+    const named = (cache: string) => serveStatic({ root: webRoot, onFound: (_path, c) => c.header("Cache-Control", cache) });
+    app.get("/manifest.webmanifest", named("no-cache"));
+    app.get("/simge/*", named("public, max-age=86400"));
     for (const page of PAGES) {
       app.get(page, async (c) => {
         c.header("Cache-Control", "no-cache");
