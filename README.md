@@ -1,24 +1,30 @@
 # Beslenme Takibi
 
-Tek kullanıcılı beslenme takip sistemi: site, REST API ve Claude'un kullandığı uzak MCP sunucusu. Hepsi tek Node servisi, tek SQLite dosyası.
+Beslenme takip sistemi: site, REST API ve Claude'un kullandığı uzak MCP sunucusu. Hepsi tek Node servisi, veriler PostgreSQL'de ve her satırın bir sahibi var. Hesap açma ekranları henüz yok; şimdilik tek kişi, passkey ile girer.
 
 Belgeler: [gereksinimler](docs/gereksinimler.md), [kararlar](docs/kararlar.md), [son durum](docs/durum.md).
 
 ## Yerelde çalıştırma
 
-Gerekenler: Node 22.12 ya da üstü bir 22 sürümü ve pnpm 12.
+Gerekenler: Node 22.12 ya da üstü bir 22 sürümü, pnpm 12 ve Docker.
 
 ```bash
 pnpm install
 ```
 
-`.env.example` dosyasını `.env` adıyla kopyala. `BETTER_AUTH_SECRET` ve `SETUP_TOKEN` değerlerini dosyada yazan komutlarla üretip doldur, sonra:
+Veritabanını aç (PostgreSQL 18, yalnızca bu bilgisayardan erişilir, bağlantı noktası 5433):
+
+```bash
+docker compose up -d --wait
+```
+
+`.env.example` dosyasını `.env` adıyla kopyala. `BETTER_AUTH_SECRET` ve `SETUP_TOKEN` değerlerini dosyada yazan komutlarla üretip doldur; `DATABASE_URL` hazırdır. Sonra:
 
 ```bash
 pnpm dev
 ```
 
-Site http://localhost:3000 adresinde açılır. İlk passkey için http://localhost:3000/kurulum sayfasına git ve `SETUP_TOKEN` değerini gir. `127.0.0.1` kullanma: passkey `localhost` adına bağlıdır.
+Tablolar ve besin listesi sunucu ilk açılırken kurulur. Site http://localhost:3000 adresinde açılır. İlk passkey için http://localhost:3000/kurulum sayfasına git ve `SETUP_TOKEN` değerini gir. `127.0.0.1` kullanma: passkey `localhost` adına bağlıdır.
 
 Sayfayı dolu görmek için, veritabanı boşken bugüne örnek kayıtlar yaz ve sayfayı yenile:
 
@@ -26,42 +32,46 @@ Sayfayı dolu görmek için, veritabanı boşken bugüne örnek kayıtlar yaz ve
 pnpm sample
 ```
 
-Örnek kayıtlar gerçeklerle karışmasın: gerçek kullanıma geçerken sunucuyu durdurup `data/` klasörünü sil ve passkey'i yeniden ekle.
+Örnek kayıtlar gerçeklerle karışmasın: gerçek kullanıma geçerken sunucuyu durdur, veritabanını sıfırla ve passkey'i yeniden ekle. Bu komut yereldeki **bütün** kayıtları siler:
+
+```bash
+docker compose down --volumes
+```
 
 | Komut | Ne yapar |
 |---|---|
 | `pnpm dev` | Sunucu (3001) ve Vite (3000). Tarayıcıda yalnızca 3000 kullanılır |
-| `pnpm test` | Hızlı testler; ağ ve tarayıcı gerekmez |
-| `pnpm test:browser` | Derler, gerçek Chrome'da sanal passkey ile dener. Ağ ve kurulu Chrome gerekir |
+| `pnpm test` | Hızlı testler. Yukarıdaki veritabanı sunucusu açık olmalı; testler orada kendi veritabanlarını açar, seninkine dokunmaz |
+| `pnpm test:browser` | Derler, gerçek Chrome'da sanal passkey ile dener. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
 | `pnpm sample` | Boş veritabanına örnek yiyecekler ve dolu bir gün yazar; dolu veritabanına dokunmaz |
-| `pnpm shots` | Derler, örnek veriyle doldurulmuş sayfanın telefon görüntülerini [docs/ekran](docs/ekran) altına yazar. Kurulu Chrome gerekir |
-| `pnpm typecheck` | Sunucu ve site tip denetimi |
+| `pnpm shots` | Derler, örnek veriyle doldurulmuş sayfanın telefon görüntülerini [docs/ekran](docs/ekran) altına yazar. Veritabanı sunucusu ve kurulu Chrome gerekir |
+| `pnpm typecheck` | Sunucu ve site tip denetimi, beklenmesi unutulmuş işlem (Promise) denetimi |
 | `pnpm build`, `pnpm start` | Yayındaki hali. `start` ortam değişkenlerini kabuktan alır, `.env` okumaz |
 | `pnpm db:generate <ad>` | Better Auth şemasını yeniden üretir ve `drizzle/` altına göç yazar |
 
-Göçler sunucu açılırken kendiliğinden çalışır.
+Göçler sunucu açılırken kendiliğinden çalışır. Bellek azsa testleri sınırlı koş: `pnpm test --maxWorkers=2`; iki test paketini aynı anda koşma. Testler başka bir sunucuda koşacaksa adresi `TEST_DATABASE_URL` ile verilir.
 
 ## Railway'e yayın
 
 Yapı tanımı kökteki `Dockerfile`'dır, Railway onu kendisi bulur. Geri kalanlar panelden bir kez ayarlanır.
 
 1. **Servis:** Proje oluştur ve bu depoyu bağla. Eksik değişken yüzünden ilk yayının hata vermesi normal.
-2. **Volume:** Servise bir volume ekle, bağlama yolu `/data`. Volume yoksa sunucu bilerek açılmaz, çünkü veriler her yayında silinirdi.
+2. **Veritabanı:** Projeye PostgreSQL 18 ekle. Sunucu tabloları açılışta kendisi kurar.
 3. **Alan adı:** Settings > Networking altından alan adını belirle. Passkey ve Claude bağlantısı bu adrese bağlıdır; sonradan değişirse ikisi de yeniden kurulur.
 4. **Değişkenler:**
 
    | Ad | Değer |
    |---|---|
    | `APP_URL` | `https://` ile başlayan site adresi, sonunda `/` yok |
-   | `DATABASE_PATH` | `/data/app.db` |
+   | `DATABASE_URL` | Postgres servisinin aynı adlı değişkenine başvuru: `${{Postgres.DATABASE_URL}}` |
    | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` çıktısı |
    | `SETUP_TOKEN` | `openssl rand -hex 32` çıktısı (geçici) |
-   | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | `10`. Yayın sırasında süren isteklerin bitmesine izin verir |
+   | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | `15`. Yayın sırasında süren isteklerin bitmesine izin verir |
 
-5. **Ayarlar:** Healthcheck Path `/health`. Serverless kapalı kalsın: uyuyan servis Claude'un 10 saniyelik süre sınırını aşabilir.
+5. **Ayarlar:** Healthcheck Path `/health`; veritabanına ulaşılamıyorsa hata verir. Serverless kapalı kalsın: uyuyan servis Claude'un 10 saniyelik süre sınırını aşabilir.
 6. **Yayınla**, sonra `https://<adres>/kurulum` sayfasında passkey'i ekle.
 7. **`SETUP_TOKEN` değişkenini sil.** Silinince passkey kaydı tamamen kapanır.
-8. **Yedek:** Volume'un Backups bölümünden günlük yedeği aç; varsayılan olarak kapalıdır.
+8. **Yedek:** Postgres servisinin Backups bölümünden günlük yedeği aç; varsayılan olarak kapalıdır.
 
 ### Claude'a bağlama
 

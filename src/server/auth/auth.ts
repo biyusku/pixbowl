@@ -12,6 +12,7 @@ import { type Db, writeTransaction } from "../db/client.ts";
 import { OAUTH_SCOPES } from "../scopes.ts";
 import { startUser } from "../services/new-user.ts";
 import { isClientDocumentAllowed } from "./client-origin.ts";
+import { authLogger } from "./log.ts";
 import { isSetupAllowed } from "./setup-token.ts";
 
 /**
@@ -56,7 +57,9 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
     // Oturum JWT'leri erişim belirteçleriyle aynı anahtarla imzalanır; bu uç açık kalırsa
     // oturum JWT'si erişim belirteci yerine kullanılmaya çalışılabilir.
     disabledPaths: ["/token"],
-    onAPIError: { errorURL: "/hata" },
+    // Beklenmeyen hata uygulamaya çıkar ve orada yazılır; yoksa kütüphane onu günlüğe olduğu gibi basar.
+    onAPIError: { errorURL: "/hata", throw: true },
+    logger: authLogger,
     advanced: {
       // Çerezin güvenliği NODE_ENV'e değil gerçek adrese bağlı olsun.
       useSecureCookies: config.appUrl.startsWith("https:"),

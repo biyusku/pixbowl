@@ -1,5 +1,9 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
+import { createOwner, OWNER_ID } from "../src/server/auth/auth.ts";
 import * as schema from "../src/server/db/auth-schema.ts";
+import type { Db } from "../src/server/db/client.ts";
+import { getProfile, updateProfile } from "../src/server/services/profile.ts";
+import { openTestDatabase } from "./database.ts";
 import { APP_URL, SETUP_TOKEN, startApp, type TestApp } from "./helpers.ts";
 
 const registerOptions = (app: TestApp, headers: Record<string, string> = {}) =>
@@ -53,6 +57,29 @@ describe("passkey kaydı", () => {
     const status = async (setupToken?: string) => (await (await startApp({ setupToken })).fetch("/api/setup")).json();
     expect(await status(SETUP_TOKEN)).toEqual({ open: true });
     expect(await status()).toEqual({ open: false });
+  });
+});
+
+describe("yeni hesabın başlangıcı", () => {
+  const rowsIn = async (db: Db, table: string) => Number((await db.$client.query<{ n: string }>(`select count(*) as n from ${table}`)).rows[0]?.n);
+
+  test("kullanıcı, profili ve hazır hedefleriyle birlikte açılır; yeniden kurulum verisine dokunmaz", async () => {
+    const db = await openTestDatabase({ max: 3 });
+    await Promise.all([createOwner(db), createOwner(db), createOwner(db)]);
+    expect([await rowsIn(db, '"user"'), await rowsIn(db, "profile"), await rowsIn(db, "targets")]).toEqual([1, 1, 17]);
+    const owner = { db, userId: OWNER_ID };
+    await updateProfile(owner, { actor: "manual" }, { day_start: "05:00" });
+    await createOwner(db);
+    expect((await getProfile(owner)).day_start).toBe("05:00");
+    expect(await rowsIn(db, "targets")).toBe(17);
+  });
+
+  test("başlangıç verisi yazılamazsa kullanıcı da oluşmaz", async () => {
+    const db = await openTestDatabase();
+    await db.$client.query("alter table targets add constraint patla check (nutrient_key <> 'iron') not valid");
+    onTestFinished(async () => void (await db.$client.query("alter table targets drop constraint patla")));
+    await expect(createOwner(db)).rejects.toThrow();
+    expect([await rowsIn(db, '"user"'), await rowsIn(db, "profile"), await rowsIn(db, "targets")]).toEqual([0, 0, 0]);
   });
 });
 
