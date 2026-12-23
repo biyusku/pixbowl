@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
@@ -48,4 +48,18 @@ test("derlenmiş site yokken (geliştirme) sunucu açılır, sürüm yazmaz", as
   const { call } = await startSite(await startApp({ webRoot: join(tmpdir(), "olmayan-klasor") }));
   const { status, headers } = await call("GET", "/api/meta");
   expect([status, headers.has("site-version")]).toEqual([200, false]);
+});
+
+test("ana ekrana ekleme dosyaları: manifest her seferinde sorulur, simge bir gün, özetli dosya bir yıl saklanır", async () => {
+  const webRoot = build("index-a.js");
+  for (const folder of ["simge", "assets"]) mkdirSync(join(webRoot, folder));
+  for (const file of ["manifest.webmanifest", "simge/ana-192.png", "assets/index-a.js"]) writeFileSync(join(webRoot, file), "x");
+  const app = await startApp({ webRoot });
+  const cacheOf = async (path: string) => {
+    const response = await app.fetch(path);
+    return [response.status, response.headers.get("cache-control")];
+  };
+  expect(await cacheOf("/manifest.webmanifest")).toEqual([200, "no-cache"]);
+  expect(await cacheOf("/simge/ana-192.png")).toEqual([200, "public, max-age=86400"]);
+  expect(await cacheOf("/assets/index-a.js")).toEqual([200, "public, max-age=31536000, immutable"]);
 });
