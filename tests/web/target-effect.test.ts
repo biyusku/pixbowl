@@ -1,7 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
-import type { Db } from "../../src/server/db/client.ts";
 import { targets as targetRows } from "../../src/server/db/nutrition-schema.ts";
-import { openTestDatabase } from "../database.ts";
+import { openTestUser } from "../database.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
 import { getTargetHistory, setTargets } from "../../src/server/services/targets.ts";
 import { addDays } from "../../src/web/format.ts";
@@ -13,23 +12,23 @@ import { effectOf, effectTexts, periodText } from "../../src/web/targets/effect.
 const claude = { actor: "claude" as const };
 const NOW = new Date("2026-12-19T17:30:00Z");
 const TODAY = "2026-12-19";
-const db: Db = await openTestDatabase();
+const me = await openTestUser();
 
 const set = (valid_from: string, amount: number | null, type: "min" | "max" | "around" = "max") =>
-  setTargets(db, claude, { targets: [{ nutrient_key: "water", amount, type, valid_from }] });
-const past = () => getTargetHistory(db, { nutrient_key: "water" }, NOW);
+  setTargets(me, claude, { targets: [{ nutrient_key: "water", amount, type, valid_from }] });
+const past = () => getTargetHistory(me, { nutrient_key: "water" }, NOW);
 const DAYS = Array.from({ length: 20 }, (_, index) => addDays("2026-12-05", index));
 const targets = () =>
   Promise.all(
     DAYS.map(async (date) => {
-      const { target } = (await getSummary(db, { date }, NOW)).nutrients.find(({ key }) => key === "water")!;
+      const { target } = (await getSummary(me, { date }, NOW)).nutrients.find(({ key }) => key === "water")!;
       return target ? `${target.type} ${target.amount}` : "yok";
     }),
   );
 const texts = async (day: string, removes = false) => effectTexts(day, await past(), "ml", removes).map(({ text }) => text);
 
 beforeEach(async () => {
-  await db.delete(targetRows);
+  await me.db.delete(targetRows);
 });
 
 const HISTORIES: Record<string, [string, number | null][]> = {

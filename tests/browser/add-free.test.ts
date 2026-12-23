@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { listEntries, readEntries } from "../../src/server/services/entries.ts";
+import { listEntries } from "../../src/server/services/entries.ts";
+import { entriesById } from "../services/helpers.ts";
 import { asClaude } from "./sample.ts";
 import { openSite, type Site } from "./site.ts";
 
@@ -14,7 +15,7 @@ const save = () => dialog().getByRole("button", { name: "Kaydet" }).click();
 const entry = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name, exact: true });
 const nutrient = (name: string) =>
   page.getByRole("region", { name: "Tüm besinler" }).getByRole("listitem", { name, exact: true });
-const saved = async () => (await listEntries(claude.db)).entries;
+const saved = async () => (await listEntries(claude.me)).entries;
 
 beforeAll(async () => {
   site = await openSite();
@@ -52,7 +53,7 @@ test("yalnızca doldurulan besin yazılır; boş bırakılan veri yok görünür
   expect(await entry("Mercimek çorbası").textContent()).toMatch(/^Mercimek çorbası 1 kâse, tahmin181 kcal$/);
   expect(await saved()).toMatchObject([{ source: "general_estimate", confidence: "low", created_by: "manual" }]);
   // Saklanan değer yazıldığı gibidir; yanıt ve sayfa onu kalorinin ondalığıyla (0) gösterir.
-  expect((await readEntries(claude.db, (await saved()).map(({ id }) => id)))[0]?.nutrients).toEqual({ energy: 180.5, protein: 9, fat: 0, iron: 3.2 });
+  expect((await entriesById(claude.me, (await saved()).map(({ id }) => id)))[0]?.nutrients).toEqual({ energy: 180.5, protein: 9, fat: 0, iron: 3.2 });
   await page.getByRole("button", { name: /^Tüm besinler/ }).click();
   expect(await nutrient("Yağ").innerText()).toMatch(/^Yağ\s+0( \/ [\d.]+)? g/);
   expect(await nutrient("Karbonhidrat").innerText()).toContain("verisi yok");

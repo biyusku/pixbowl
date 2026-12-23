@@ -9,16 +9,16 @@ const manual = { actor: "manual" as const };
 /** Elle girilmiş iki kayıt: 1 kütüphaneden (80 g), 2 serbest (180 kcal, 9 g protein). */
 async function start() {
   const tools = await startTools();
-  await createFood(tools.db, manual, PUMPKIN_SEEDS);
-  await createEntries(tools.db, manual, { entries: [libraryEntry({ note: "akşam üstü" }), freeEntry()] });
+  await createFood(tools.me, manual, PUMPKIN_SEEDS);
+  await createEntries(tools.me, manual, { entries: [libraryEntry({ note: "akşam üstü" }), freeEntry()] });
   return tools;
 }
 const energy = (day: any) => day.nutrients.find((item: any) => item.key === "energy").total;
 
 describe("update_entry", () => {
   test("gram değişince besinler yeniden hesaplanır, günün özeti döner", async () => {
-    const { call, db } = await start();
-    await updateFood(db, manual, { id: 1, nutrients_per_100g: { energy: 1 } });
+    const { call, me } = await start();
+    await updateFood(me, manual, { id: 1, nutrients_per_100g: { energy: 1 } });
     const { isError, data } = await call("update_entry", { ...newId(), id: 1, grams: 50, grams_basis: "with_shell" });
     expect(isError).toBe(false);
     // 50 g kabuklu × 0,70 = 35 g; 100 gramı 574 kcal → 200,9 kcal, gösterilen 201. Yiyeceğin yeni değeri karışmaz.
@@ -37,7 +37,7 @@ describe("update_entry", () => {
       nutrients: { energy: 201, protein: 11, fat: 17, magnesium: 193, sodium: 6 },
     });
     expect(data.day_summaries.map((day: any) => [day.date, energy(day)])).toEqual([["2026-12-19", 381]]);
-    expect((await listChanges(db)).changes[0]).toMatchObject({ action: "update", actor: "claude", entity_id: "1" });
+    expect((await listChanges(me)).changes[0]).toMatchObject({ action: "update", actor: "claude", entity_id: "1" });
   });
 
   test("başka güne taşınan kayıt iki günün özetini döndürür", async () => {
@@ -51,12 +51,12 @@ describe("update_entry", () => {
   });
 
   test("serbest kayıtta gram tek başına değişirse uyarı döner; aynı kimlik ikinci kez yazmaz", async () => {
-    const { call, db } = await start();
+    const { call, me } = await start();
     const request = { ...newId(), id: 2, grams: 300 };
     const first = await call("update_entry", request);
     expect(first.data.warnings).toMatchObject([{ code: "nutrients_unchanged" }]);
     expect(await call("update_entry", request)).toEqual(first);
-    expect((await listChanges(db, { entity: "entry", entity_id: "2" })).changes).toHaveLength(2);
+    expect((await listChanges(me, { entity: "entry", entity_id: "2" })).changes).toHaveLength(2);
   });
 
   test("olmayan kayıt, boş düzeltme ve yasak alan araç hatasıdır", async () => {
@@ -73,7 +73,7 @@ describe("update_entry", () => {
 
 describe("delete_entry", () => {
   test("kayıt özetten ve varsayılan listeden düşer, geçmişte claude görünür", async () => {
-    const { call, db } = await start();
+    const { call, me } = await start();
     const { data } = await call("delete_entry", { ...newId(), id: 1 });
     expect(data.entry).toEqual({
       id: 1,
@@ -85,8 +85,8 @@ describe("delete_entry", () => {
       energy: 459,
     });
     expect([data.day_summaries[0].entry_count, energy(data.day_summaries[0])]).toEqual([1, 180]);
-    expect((await listEntries(db)).entries.map((entry) => entry.id)).toEqual([2]);
-    expect((await listChanges(db)).changes[0]).toMatchObject({ action: "delete", actor: "claude" });
+    expect((await listEntries(me)).entries.map((entry) => entry.id)).toEqual([2]);
+    expect((await listChanges(me)).changes[0]).toMatchObject({ action: "delete", actor: "claude" });
   });
 
   test("olmayan ve zaten silinmiş kayıt araç hatasıdır", async () => {
@@ -99,12 +99,12 @@ describe("delete_entry", () => {
 
 describe("restore_entry", () => {
   test("silinen kaydı özete geri koyar", async () => {
-    const { call, db } = await start();
+    const { call, me } = await start();
     await call("delete_entry", { ...newId(), id: 1 });
     const { data } = await call("restore_entry", { ...newId(), id: 1 });
     expect(data.entry.id).toBe(1);
     expect([data.day_summaries[0].entry_count, energy(data.day_summaries[0])]).toEqual([2, 639]);
-    expect((await listChanges(db)).changes[0]).toMatchObject({ action: "restore", actor: "claude" });
+    expect((await listChanges(me)).changes[0]).toMatchObject({ action: "restore", actor: "claude" });
   });
 
   test("silinmemiş ve olmayan kayıt araç hatasıdır", async () => {

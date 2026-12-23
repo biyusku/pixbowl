@@ -1,6 +1,6 @@
 import { and, count, eq, sum } from "drizzle-orm";
 import type * as z from "zod";
-import { type Reader, read } from "../db/client.ts";
+import { read, type UserData } from "../db/user.ts";
 import { entries, entryNutrients, MEALS } from "../db/nutrition-schema.ts";
 import { dayOf } from "./day.ts";
 import { isoDate, oneOf, parseInput, strictObject } from "./input.ts";
@@ -50,28 +50,28 @@ export type MealSummary = {
   energy_entries_with_data: number;
 };
 
-export async function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = {}, now = new Date()): Promise<Summary> {
-  return read(db, async (tx) => {
-    const { period, date = dayOf(now, await getProfile(tx)), nutrient_keys } = parseInput(getSummaryInput, input);
-    const nutrients = await pickNutrients(tx, nutrient_keys);
+export async function getSummary(user: UserData, input: z.input<typeof getSummaryInput> = {}, now = new Date()): Promise<Summary> {
+  return read(user, async (user) => {
+    const { period, date = dayOf(now, await getProfile(user)), nutrient_keys } = parseInput(getSummaryInput, input);
+    const nutrients = await pickNutrients(user.tx, nutrient_keys);
     const { date_from, date_to } = periodRange(period, date);
-    const inPeriod = loggedBetween(date_from, date_to);
+    const inPeriod = loggedBetween(user, date_from, date_to);
 
-    const days = await totalsByDay(tx, date_from, date_to);
+    const days = await totalsByDay(user, date_from, date_to);
     const logged_days = days.size;
     const { entry_count, nutrients: totals } = addUp(days.values());
 
     const energy = totals.get("energy")?.total ?? null;
-    const [low] = await tx
+    const [low] = await user.tx
       .select({ energy: sum(entryNutrients.amount).mapWith(Number) })
       .from(entryNutrients)
       .innerJoin(entries, eq(entries.id, entryNutrients.entry_id))
       .where(and(inPeriod, eq(entries.confidence, "low"), eq(entryNutrients.nutrient_key, "energy")));
     const uncertain = low?.energy ?? 0;
 
-    const counts = await tx.select({ meal: entries.meal, entry_count: count() }).from(entries).where(inPeriod).groupBy(entries.meal);
+    const counts = await user.tx.select({ meal: entries.meal, entry_count: count() }).from(entries).where(inPeriod).groupBy(entries.meal);
     const mealCounts = new Map(counts.map(({ meal, entry_count }) => [meal, entry_count]));
-    const energies = await tx
+    const energies = await user.tx
       .select({ meal: entries.meal, total: sum(entryNutrients.amount).mapWith(Number), known: count() })
       .from(entryNutrients)
       .innerJoin(entries, eq(entries.id, entryNutrients.entry_id))
@@ -80,8 +80,8 @@ export async function getSummary(db: Reader, input: z.input<typeof getSummaryInp
     const mealEnergy = new Map(energies.map((row) => [row.meal, row]));
 
     const target_date = [...days.keys()].at(-1) ?? date;
-    const targets = (await readTargets(tx))(target_date);
-    const round = nutrientRounder(await listNutrients(tx));
+    const targets = (await readTargets(user))(target_date);
+    const round = nutrientRounder(await listNutrients(user.tx));
 
     return {
       period,

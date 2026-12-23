@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
-import type { Db } from "../db/client.ts";
+import type { UserDb } from "../db/user.ts";
 import { TARGET_TYPES } from "../db/nutrition-schema.ts";
 import { getTargets, getTargetsInput, setTargets, setTargetsInput, type TargetList } from "../services/targets.ts";
 import { STATUS_MEANING, TARGET_TYPE_MEANING } from "../services/status.ts";
@@ -28,7 +28,7 @@ function toTargetList({ date, targets }: TargetList) {
   };
 }
 
-export function registerTargetTools(server: McpServer, db: Db) {
+export function registerTargetTools(server: McpServer, user: UserDb) {
   addTool(server, "get_targets", {
     scope: "nutrition:read",
     title: "Günlük hedefler",
@@ -38,7 +38,7 @@ export function registerTargetTools(server: McpServer, db: Db) {
       "Yenenlerin hedefe oranı için get_summary kullanılır.",
     input: getTargetsInput.shape,
     output: z.object(targetList),
-    run: async (input) => toTargetList(await getTargets(db, input)),
+    run: async (input) => toTargetList(await getTargets(user, input)),
   });
 
   addTool(server, "set_targets", {
@@ -66,7 +66,7 @@ Yanıt: changed yazılanlar, targets bugün geçerli olan hedefler. İleri tarih
       ...targetList,
     }),
     run: async (input, context) => {
-      const { changed, current } = await setTargets(db, context, input);
+      const { changed, current } = await setTargets(user, context, input);
       return { changed, ...toTargetList(current) };
     },
   });

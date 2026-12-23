@@ -197,6 +197,7 @@ CREATE TABLE "verification" (
 --> statement-breakpoint
 CREATE TABLE "audit_log" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "audit_log_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"user_id" text NOT NULL,
 	"at" timestamp (3) with time zone NOT NULL,
 	"actor" text NOT NULL,
 	"entity" text NOT NULL,
@@ -207,15 +208,18 @@ CREATE TABLE "audit_log" (
 );
 --> statement-breakpoint
 CREATE TABLE "client_requests" (
-	"client_request_id" text PRIMARY KEY NOT NULL,
+	"user_id" text NOT NULL,
+	"client_request_id" text NOT NULL,
 	"operation" text NOT NULL,
 	"input_hash" text NOT NULL,
 	"response" json NOT NULL,
-	"created_at" timestamp (3) with time zone NOT NULL
+	"created_at" timestamp (3) with time zone NOT NULL,
+	CONSTRAINT "client_requests_user_id_client_request_id_pk" PRIMARY KEY("user_id","client_request_id")
 );
 --> statement-breakpoint
 CREATE TABLE "entries" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "entries_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"user_id" text NOT NULL,
 	"day" date NOT NULL,
 	"eaten_at" text,
 	"meal" text NOT NULL,
@@ -252,6 +256,7 @@ CREATE TABLE "food_nutrients" (
 --> statement-breakpoint
 CREATE TABLE "foods" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "foods_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"user_id" text NOT NULL,
 	"name" text NOT NULL,
 	"brand" text,
 	"aliases" json NOT NULL,
@@ -259,6 +264,7 @@ CREATE TABLE "foods" (
 	"default_portion_g" double precision,
 	"source" text NOT NULL,
 	"verified" boolean NOT NULL,
+	CONSTRAINT "foods_user_id_id" UNIQUE("user_id","id"),
 	CONSTRAINT "foods_edible_ratio_range" CHECK ("foods"."edible_ratio" > 0 and "foods"."edible_ratio" <= 1)
 );
 --> statement-breakpoint
@@ -273,7 +279,7 @@ CREATE TABLE "nutrients" (
 );
 --> statement-breakpoint
 CREATE TABLE "profile" (
-	"id" integer PRIMARY KEY NOT NULL,
+	"user_id" text PRIMARY KEY NOT NULL,
 	"birth_year" integer,
 	"sex" text,
 	"height_cm" double precision,
@@ -281,16 +287,17 @@ CREATE TABLE "profile" (
 	"activity_level" text,
 	"goal" text,
 	"time_zone" text NOT NULL,
-	"day_start" text NOT NULL,
-	CONSTRAINT "profile_single_row" CHECK ("profile"."id" = 1)
+	"day_start" text NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "targets" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "targets_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"user_id" text NOT NULL,
 	"nutrient_key" text NOT NULL,
 	"amount" double precision,
 	"type" text NOT NULL,
 	"valid_from" date NOT NULL,
+	CONSTRAINT "targets_user_nutrient_date" UNIQUE("user_id","nutrient_key","valid_from"),
 	CONSTRAINT "targets_amount_positive" CHECK ("targets"."amount" > 0)
 );
 --> statement-breakpoint
@@ -309,11 +316,17 @@ ALTER TABLE "oauth_refresh_token" ADD CONSTRAINT "oauth_refresh_token_session_id
 ALTER TABLE "oauth_refresh_token" ADD CONSTRAINT "oauth_refresh_token_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "passkey" ADD CONSTRAINT "passkey_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "entries" ADD CONSTRAINT "entries_food_id_foods_id_fk" FOREIGN KEY ("food_id") REFERENCES "public"."foods"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "entry_nutrients" ADD CONSTRAINT "entry_nutrients_entry_id_entries_id_fk" FOREIGN KEY ("entry_id") REFERENCES "public"."entries"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "client_requests" ADD CONSTRAINT "client_requests_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "entries" ADD CONSTRAINT "entries_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "entries" ADD CONSTRAINT "entries_own_food" FOREIGN KEY ("user_id","food_id") REFERENCES "public"."foods"("user_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "entry_nutrients" ADD CONSTRAINT "entry_nutrients_entry_id_entries_id_fk" FOREIGN KEY ("entry_id") REFERENCES "public"."entries"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "entry_nutrients" ADD CONSTRAINT "entry_nutrients_nutrient_key_nutrients_key_fk" FOREIGN KEY ("nutrient_key") REFERENCES "public"."nutrients"("key") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "food_nutrients" ADD CONSTRAINT "food_nutrients_food_id_foods_id_fk" FOREIGN KEY ("food_id") REFERENCES "public"."foods"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "food_nutrients" ADD CONSTRAINT "food_nutrients_food_id_foods_id_fk" FOREIGN KEY ("food_id") REFERENCES "public"."foods"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "food_nutrients" ADD CONSTRAINT "food_nutrients_nutrient_key_nutrients_key_fk" FOREIGN KEY ("nutrient_key") REFERENCES "public"."nutrients"("key") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "foods" ADD CONSTRAINT "foods_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "profile" ADD CONSTRAINT "profile_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "targets" ADD CONSTRAINT "targets_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "targets" ADD CONSTRAINT "targets_nutrient_key_nutrients_key_fk" FOREIGN KEY ("nutrient_key") REFERENCES "public"."nutrients"("key") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "account_userId_idx" ON "account" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "oauthAccessToken_clientId_idx" ON "oauth_access_token" USING btree ("client_id");--> statement-breakpoint
@@ -335,6 +348,5 @@ CREATE INDEX "passkey_userId_idx" ON "passkey" USING btree ("user_id");--> state
 CREATE INDEX "passkey_credentialID_idx" ON "passkey" USING btree ("credential_id");--> statement-breakpoint
 CREATE INDEX "session_userId_idx" ON "session" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "verification_identifier_idx" ON "verification" USING btree ("identifier");--> statement-breakpoint
-CREATE INDEX "audit_log_entity_idx" ON "audit_log" USING btree ("entity","entity_id");--> statement-breakpoint
-CREATE INDEX "entries_day_idx" ON "entries" USING btree ("day");--> statement-breakpoint
-CREATE UNIQUE INDEX "targets_nutrient_date_idx" ON "targets" USING btree ("nutrient_key","valid_from");
+CREATE INDEX "audit_log_user_idx" ON "audit_log" USING btree ("user_id","id");--> statement-breakpoint
+CREATE INDEX "entries_user_day_idx" ON "entries" USING btree ("user_id","day");

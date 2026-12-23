@@ -2,8 +2,8 @@
  * Kayıtların toplanması ve hedefle karşılaştırılması. Özet de gün gün seri de buradan geçer; aynı günün
  * değeri, yüzdesi ve durumu iki yerde ayrı ayrı hesaplanmaz.
  */
-import { and, asc, between, count, eq, isNull, sum } from "drizzle-orm";
-import type { Reader } from "../db/client.ts";
+import { asc, between, count, eq, isNull, sum } from "drizzle-orm";
+import { mine, type UserTx } from "../db/user.ts";
 import { entries, entryNutrients } from "../db/nutrition-schema.ts";
 import type { Nutrient } from "./nutrients.ts";
 import type { nutrientRounder } from "./round.ts";
@@ -30,14 +30,14 @@ export type NutrientSummary = Nutrient & {
 /** Yuvarlanmamış toplamlar. `known`, besinin değeri bilinen kayıt sayısıdır. */
 export type Totals = { entry_count: number; nutrients: Map<string, { total: number; known: number }> };
 
-/** Aralıktaki, silinmemiş kayıtlar. İki uç da dahildir. */
-export const loggedBetween = (date_from: string, date_to: string) =>
-  and(between(entries.day, date_from, date_to), isNull(entries.deleted_at));
+/** Kullanıcının aralıktaki, silinmemiş kayıtları. İki uç da dahildir. */
+export const loggedBetween = (user: UserTx, date_from: string, date_to: string) =>
+  mine(entries, user, between(entries.day, date_from, date_to), isNull(entries.deleted_at));
 
 /** Kaydı olan her günün toplamları, gün sırasıyla. Kaydı olmayan gün yoktur. */
-export async function totalsByDay(db: Reader, date_from: string, date_to: string): Promise<Map<string, Totals>> {
-  const inRange = loggedBetween(date_from, date_to);
-  const counts = await db
+export async function totalsByDay(user: UserTx, date_from: string, date_to: string): Promise<Map<string, Totals>> {
+  const inRange = loggedBetween(user, date_from, date_to);
+  const counts = await user.tx
     .select({ day: entries.day, entry_count: count() })
     .from(entries)
     .where(inRange)
@@ -45,7 +45,7 @@ export async function totalsByDay(db: Reader, date_from: string, date_to: string
     .orderBy(asc(entries.day));
   const days = new Map(counts.map(({ day, entry_count }): [string, Totals] => [day, { entry_count, nutrients: new Map() }]));
   // Değeri bilinmeyen besinin satırı olmadığı için toplam ve sayım yalnızca bilinenleri kapsar.
-  const rows = await db
+  const rows = await user.tx
     .select({
       day: entries.day,
       key: entryNutrients.nutrient_key,

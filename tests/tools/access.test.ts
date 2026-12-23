@@ -12,7 +12,7 @@ const READS = EXAMPLES.filter(([name]) => READ_TOOLS.includes(name));
 test("yalnızca okuma kapsamıyla hiçbir yazma aracı çalışmaz ve hiçbir şey yazılmaz, okuma araçları çalışır", async () => {
   const { app, call } = await startTools();
   for (const [name, args] of WRITES.slice(0, 2)) await call(name, { ...newId(), ...args });
-  const reader = await connect(app, "nutrition:read");
+  const reader = await connect(app, { scope: "nutrition:read" });
   const before = await contentsOf(app.db);
   expect(new Set(WRITES.map(([name]) => name))).toEqual(new Set(WRITE_TOOLS));
   for (const [name, args] of WRITES) {
@@ -28,11 +28,11 @@ test("belirteçsiz çağrı her araçta 401 alır", async () => {
 });
 
 test("araçların her yazması geçmişte claude olarak görünür", async () => {
-  const { db, call } = await startTools();
+  const { me, call } = await startTools();
   for (const [name, args] of WRITES) {
     expect((await call(name, { ...newId(), ...args })).isError, name).toBe(false);
   }
-  const { changes } = await listChanges(db);
+  const { changes } = await listChanges(me);
   expect(new Set(changes.map(({ actor }) => actor))).toEqual(new Set(["claude"]));
   expect(new Set(changes.map(({ entity, action }) => `${entity} ${action}`))).toEqual(
     new Set([

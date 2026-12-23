@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
-import type { Db } from "../db/client.ts";
+import type { UserDb } from "../db/user.ts";
 import { getProfile, updateProfile, updateProfileInput } from "../services/profile.ts";
 import { ACTIVITY_MEANING, GOAL_MEANING } from "../services/profile-options.ts";
 import { withSuggestion } from "../services/suggestion.ts";
@@ -22,7 +22,7 @@ const profileResult = z.object({
   basis: z.object({ age: z.number(), basal_energy: z.number(), maintenance_energy: z.number() }).nullable(),
 });
 
-export function registerProfileTools(server: McpServer, db: Db) {
+export function registerProfileTools(server: McpServer, user: UserDb) {
   addTool(server, "get_profile", {
     scope: "nutrition:read",
     title: "Profil ve kalori önerisi",
@@ -33,7 +33,7 @@ missing_fields boş değilse öneri hesaplanamamıştır (null); eksik bilgiler 
 basis: yaş, bazal metabolizma ve amaç uygulanmadan önceki günlük harcama (kcal).`,
     input: {},
     output: profileResult,
-    run: async () => withSuggestion(await getProfile(db)),
+    run: async () => withSuggestion(await getProfile(user)),
   });
 
   addTool(server, "update_profile", {
@@ -48,6 +48,6 @@ day_start günün başladığı saattir: 04:00 ise gece 03:30'da yenen önceki g
 Yanıt get_profile ile aynıdır, öneri yeni bilgilerle hesaplanır.`,
     input: updateProfileInput.shape,
     output: profileResult,
-    run: async (input, context) => withSuggestion(await updateProfile(db, context, input)),
+    run: async (input, context) => withSuggestion(await updateProfile(user, context, input)),
   });
 }

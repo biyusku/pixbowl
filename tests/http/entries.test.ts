@@ -12,13 +12,13 @@ const claude = { actor: "claude" } as const;
 
 describe("GET /api/entries", () => {
   test("günün kayıtları servisin yanıtının aynısıdır, sayfa boyu adresten gelir", async () => {
-    const { db, call } = await startSite();
+    const { me, call } = await startSite();
     const days = ["2026-12-18", "2026-12-19", "2026-12-19"];
-    await createEntries(db, claude, { entries: days.map((eaten_at) => freeEntry({ eaten_at })) });
+    await createEntries(me, claude, { entries: days.map((eaten_at) => freeEntry({ eaten_at })) });
     const day = { date_from: "2026-12-19", date_to: "2026-12-19" };
     const { status, data } = await call("GET", "/api/entries?date_from=2026-12-19&date_to=2026-12-19&limit=200");
     expect(status).toBe(200);
-    expect(data).toEqual(await listEntries(db, { ...day, limit: 200 }));
+    expect(data).toEqual(await listEntries(me, { ...day, limit: 200 }));
     expect(data.total).toBe(2);
     expect((await call("GET", "/api/entries?limit=1&offset=1")).data.entries).toHaveLength(1);
   });
@@ -41,20 +41,20 @@ describe("GET /api/entries", () => {
 
 describe("POST /api/entries", () => {
   test("kayıt yazılır, uyarı ve gün özetiyle döner; geçmişte manual görünür", async () => {
-    const { db, call } = await startSite();
+    const { me, call } = await startSite();
     const body = { entries: [freeEntry({ nutrients: { energy: 3200, iron: null } })] };
     const { status, data } = await call("POST", "/api/entries", { body, key: "k1" });
     expect(status).toBe(200);
-    expect(data.entries).toEqual((await listEntries(db)).entries);
+    expect(data.entries).toEqual((await listEntries(me)).entries);
     expect(data.entries).toMatchObject([{ created_by: "manual", nutrients: { energy: 3200 } }]);
     expect(data.entries[0].nutrients).not.toHaveProperty("iron");
     expect(data.warnings).toMatchObject([{ code: "high_energy" }]);
-    expect(data.day_summaries).toEqual([await getSummary(db, { date: "2026-12-19" })]);
-    expect((await listChanges(db)).changes).toMatchObject([{ action: "create", actor: "manual" }]);
+    expect(data.day_summaries).toEqual([await getSummary(me, { date: "2026-12-19" })]);
+    expect((await listChanges(me)).changes).toMatchObject([{ action: "create", actor: "manual" }]);
   });
 
   test("actor istekten alınmaz", async () => {
-    const { db, call } = await startSite();
+    const { me, call } = await startSite();
     const entry = freeEntry();
     for (const body of [{ entries: [entry], actor: "claude" }, { entries: [{ ...entry, created_by: "claude" }] }]) {
       expect((await call("POST", "/api/entries", { body, key: "k1" })).status).toBe(400);
@@ -62,7 +62,7 @@ describe("POST /api/entries", () => {
     const headers = { "x-actor": "claude", actor: "claude" };
     const { data } = await call("POST", "/api/entries", { body: { entries: [entry] }, key: "k1", headers });
     expect(data.entries[0].created_by).toBe("manual");
-    expect((await listEntries(db)).total).toBe(1);
+    expect((await listEntries(me)).total).toBe(1);
   });
 
   test("siteden eklenen kayıt Claude'da, Claude'un eklediği sitede hemen görünür", async () => {
@@ -80,17 +80,17 @@ describe("POST /api/entries", () => {
   });
 
   test("aynı kimlikle gelen ikinci istek yeniden yazmaz, farklı içerikse 409 döner", async () => {
-    const { db, call } = await startSite();
+    const { me, call } = await startSite();
     const body = { entries: [freeEntry()] };
     const [first, second] = await Promise.all([1, 2].map(() => call("POST", "/api/entries", { body, key: "k1" })));
     expect(second).toMatchObject({ status: 200, data: first?.data });
     const other = await call("POST", "/api/entries", { body: { entries: [freeEntry({ name: "Başka" })] }, key: "k1" });
     expect(other).toMatchObject({ status: 409, data: { code: "conflict", problems: [{ field: "client_request_id" }] } });
-    expect((await listEntries(db)).total).toBe(1);
+    expect((await listEntries(me)).total).toBe(1);
   });
 
   test("kimliksiz, bozuk ya da geçersiz istek 400 alır ve hiçbir şey yazmaz", async () => {
-    const { app, db, cookie, call } = await startSite();
+    const { app, me, cookie, call } = await startSite();
     const body = { entries: [freeEntry(), freeEntry({ grams: -5 })] };
     expect((await call("POST", "/api/entries", { body: { entries: [freeEntry()] } })).data.problems).toMatchObject([
       { field: "client_request_id" },
@@ -113,22 +113,22 @@ describe("POST /api/entries", () => {
     const broken = await app.fetch("/api/entries", { method: "POST", headers, body: '{"entries": [gizli' });
     expect(broken.status).toBe(400);
     expect(await broken.json()).toMatchObject({ code: "invalid_input", problems: [{ message: "girdi geçerli JSON olmalı, gelen: yok" }] });
-    expect((await listEntries(db)).total).toBe(0);
+    expect((await listEntries(me)).total).toBe(0);
   });
 
   test("başka kökenden gelen geçerli istek yazmaz", async () => {
-    const { db, call } = await startSite();
-    const before = await contentsOf(db);
+    const { me, call } = await startSite();
+    const before = await contentsOf(me.db);
     const headers = { origin: "https://kotu.example" };
     const { status } = await call("POST", "/api/entries", { body: { entries: [freeEntry()] }, key: "k1", headers });
     expect(status).toBe(403);
-    expect(await contentsOf(db)).toEqual(before);
+    expect(await contentsOf(me.db)).toEqual(before);
   });
 
   test("beklenmeyen istisna 500 döner, ayrıntı ve girdi sızmaz", async () => {
-    const { db, call } = await startSite();
-    await db.$client.query(`alter table entries add constraint "gizli tablo" check (name not like '%kebap%')`);
-    onTestFinished(async () => void (await db.$client.query('alter table entries drop constraint "gizli tablo"')));
+    const { me, call } = await startSite();
+    await me.db.$client.query(`alter table entries add constraint "gizli tablo" check (name not like '%kebap%')`);
+    onTestFinished(async () => void (await me.db.$client.query('alter table entries drop constraint "gizli tablo"')));
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const body = { entries: [freeEntry({ name: "gizli kebap" })] };
     const { status, data } = await call("POST", "/api/entries", { body, key: "k1" });
@@ -138,29 +138,29 @@ describe("POST /api/entries", () => {
     expect(data).toEqual({ code: "internal_error", message: "Sunucuda beklenmeyen bir hata oluştu." });
     expect(logged).toContain('"event":"http_error","method":"POST","path":"/api/entries"');
     expect(logged).not.toMatch(/gizli|insert into/);
-    expect((await listEntries(db)).total).toBe(0);
+    expect((await listEntries(me)).total).toBe(0);
   });
 });
 
 describe("PATCH /api/entries/:id", () => {
   test("yalnızca verilen alan değişir; iki günün özeti döner, geçmişte manual görünür", async () => {
-    const { db, call } = await startSite();
-    await createFood(db, claude, PUMPKIN_SEEDS);
-    await createEntries(db, claude, { entries: [libraryEntry()] });
+    const { me, call } = await startSite();
+    await createFood(me, claude, PUMPKIN_SEEDS);
+    await createEntries(me, claude, { entries: [libraryEntry()] });
     const { status, data } = await call("PATCH", "/api/entries/1", {
       body: { grams: 40, grams_basis: "with_shell", eaten_at: "2026-12-18" },
       key: "k1",
     });
     expect(status).toBe(200);
     expect(data.entry).toMatchObject({ grams: 40, edible_grams: 28, meal: "snack", day: "2026-12-18", created_by: "claude" });
-    expect(data.day_summaries).toEqual([await getSummary(db, { date: "2026-12-18" }), await getSummary(db, { date: "2026-12-19" })]);
-    expect((await listChanges(db)).changes[0]).toMatchObject({ action: "update", actor: "manual" });
+    expect(data.day_summaries).toEqual([await getSummary(me, { date: "2026-12-18" }), await getSummary(me, { date: "2026-12-19" })]);
+    expect((await listChanges(me)).changes[0]).toMatchObject({ action: "update", actor: "manual" });
   });
 
   test("olmayan kayıt 404, silinmiş kayıt 409, geçersiz alan ya da kimlik 400", async () => {
-    const { db, call } = await startSite();
-    await createEntries(db, claude, { entries: [freeEntry(), freeEntry()] });
-    await deleteEntry(db, claude, { id: 2 });
+    const { me, call } = await startSite();
+    await createEntries(me, claude, { entries: [freeEntry(), freeEntry()] });
+    await deleteEntry(me, claude, { id: 2 });
     const patch = (id: string, body: unknown) => call("PATCH", `/api/entries/${id}`, { body, key: "k1" });
     expect(await patch("99", { meal: "dinner" })).toMatchObject({ status: 404, data: { code: "not_found" } });
     expect(await patch("2", { meal: "dinner" })).toMatchObject({ status: 409, data: { code: "conflict" } });
@@ -170,13 +170,13 @@ describe("PATCH /api/entries/:id", () => {
       data: { problems: [{ field: "id", received: "bir" }] },
     });
     expect((await patch("1", null)).status).toBe(400);
-    expect((await listEntries(db)).entries).toMatchObject([{ id: 1, meal: "lunch" }]);
+    expect((await listEntries(me)).entries).toMatchObject([{ id: 1, meal: "lunch" }]);
   });
 });
 
 test("silme ve geri getirme: özet iki yönde de güncellenir, yinelenen istek aynı yanıtı alır", async () => {
-  const { db, call } = await startSite();
-  await createEntries(db, claude, { entries: [freeEntry(), freeEntry()] });
+  const { me, call } = await startSite();
+  await createEntries(me, claude, { entries: [freeEntry(), freeEntry()] });
   const energy = (data: any) => data.day_summaries[0].nutrients[0].total;
 
   const removed = await call("DELETE", "/api/entries/1", { key: "sil" });
@@ -187,7 +187,7 @@ test("silme ve geri getirme: özet iki yönde de güncellenir, yinelenen istek a
     status: 409,
     data: { problems: [{ message: expect.stringContaining("zaten silinmiş") }] },
   });
-  expect((await listEntries(db)).total).toBe(1);
+  expect((await listEntries(me)).total).toBe(1);
 
   const restored = await call("POST", "/api/entries/1/restore", { key: "geri" });
   expect(restored).toMatchObject({ status: 200, data: { entry: { id: 1, deleted_at: null } } });
@@ -195,7 +195,7 @@ test("silme ve geri getirme: özet iki yönde de güncellenir, yinelenen istek a
   expect((await call("POST", "/api/entries/1/restore", { key: "geri-2" })).status).toBe(409);
   expect((await call("DELETE", "/api/entries/99", { key: "yok" })).status).toBe(404);
   expect((await call("DELETE", "/api/entries/1")).status).toBe(400);
-  expect((await listChanges(db)).changes.map(({ action, actor }) => `${actor} ${action}`).slice(0, 2)).toEqual([
+  expect((await listChanges(me)).changes.map(({ action, actor }) => `${actor} ${action}`).slice(0, 2)).toEqual([
     "manual restore",
     "manual delete",
   ]);

@@ -26,7 +26,7 @@ const rows = async (name: string) => list(name).getByRole("listitem").evaluateAl
 
 /** Beklenen liste sunucunun özetinden kurulur: makrolar dışında önce en çok aşan, sonra en eksik. */
 async function expected(day: string) {
-  const rest = (await getSummary(claude.db, { date: day })).nutrients.filter(({ group }) => group !== "macro");
+  const rest = (await getSummary(claude.me, { date: day })).nutrients.filter(({ group }) => group !== "macro");
   const of = (status: string) => rest.filter((nutrient) => nutrient.status === status);
   const percent = ({ target_percent }: { target_percent: number | null }) => target_percent!;
   return [...of("over").sort((a, b) => percent(b) - percent(a)), ...of("low").sort((a, b) => percent(a) - percent(b))];
@@ -41,7 +41,7 @@ beforeAll(async () => {
   // İki sınır birden aşılmış: sodyum %200, kafein %150.
   await claude.addEntries(at("2026-12-18", { energy: 500, sodium: 4600, caffeine: 600, zinc: 1, calcium: 100, iron: 1, folate: 40, vitamin_c: 4 }));
   // Bütün hedefler tutuyor: dikkat isteyen besin yok, verisi bilinmeyen de yok.
-  const targets = (await getSummary(claude.db, { date: "2026-12-17" })).nutrients.filter(({ target }) => target);
+  const targets = (await getSummary(claude.me, { date: "2026-12-17" })).nutrients.filter(({ target }) => target);
   await claude.addEntries(at("2026-12-17", Object.fromEntries(targets.map(({ key, target }) => [key, target!.type === "max" ? target!.amount / 2 : target!.amount]))));
   // Yalnızca ikisinin verisi var, ikisi de tutuyor.
   await claude.addEntries(at("2026-12-15", { energy: 500, zinc: 12, vitamin_c: 100 }));
@@ -82,7 +82,7 @@ test("Tüm besinler aynı yerde açılır, açık olduğunu söyler; başlık da
   expect((await all.boundingBox())!.y).toBeCloseTo(before, 0);
   expect(await list("Dikkat çekenler").count()).toBe(0);
   expect(await closer().getAttribute("aria-expanded")).toBe("true");
-  const { nutrients } = await getSummary(claude.db, { date: DAY });
+  const { nutrients } = await getSummary(claude.me, { date: DAY });
   expect(await rows("Tüm besinler")).toEqual(
     // Gruplar sabit sıradadır, grubun içi sunucunun sırasıdır.
     ["macro", "vitamin", "mineral", "brain", "other"].flatMap((group) =>
@@ -131,7 +131,7 @@ test("hepsinin verisi varken dikkat isteyen besin yoksa tek cümle söyler, Tüm
 
 test("bir kısmının verisi yoksa cümle yalnızca verisi olanlar için konuşur, satır kaçının verisi olmadığını yazar", async () => {
   await open("2026-12-15");
-  const targeted = (await getSummary(claude.db, { date: "2026-12-15" })).nutrients.filter(({ group, target }) => group !== "macro" && target);
+  const targeted = (await getSummary(claude.me, { date: "2026-12-15" })).nutrients.filter(({ group, target }) => group !== "macro" && target);
   const unknown = targeted.filter(({ total }) => total === null).length;
   expect(targeted.length - unknown).toBe(2);
   const text = await list("Dikkat çekenler").innerText();

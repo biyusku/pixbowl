@@ -192,7 +192,7 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^Profil / }).click();
   await look("profil penceresi");
-  await updateProfile(claude.db, { actor: "claude" }, { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "lose" });
+  await updateProfile(claude.me, { actor: "claude" }, { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "lose" });
   await open("/hedefler");
   await page.getByRole("button", { name: /^Profiline göre öneri/ }).click();
   await look("öneri penceresi");
@@ -211,7 +211,7 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
 
 test("öğünün kalorisi sunucunun öğün toplamıdır; kayıt satırları 48 px'ten alçak değildir", async () => {
   await open("/");
-  const { meals } = await getSummary(claude.db, { date: "2026-12-19" });
+  const { meals } = await getSummary(claude.me, { date: "2026-12-19" });
   const format = new Intl.NumberFormat("tr-TR");
   for (const { meal, energy } of meals) {
     const name = { breakfast: "Kahvaltı", lunch: "Öğle", dinner: "Akşam", snack: "Ara öğün", supplement: "Takviye" }[meal];

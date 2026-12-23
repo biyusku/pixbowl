@@ -2,6 +2,7 @@ import { type Context, Hono } from "hono";
 import type { Auth } from "../auth/auth.ts";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
+import type { UserDb } from "../db/user.ts";
 import { createEntries, deleteEntry, listEntries, listEntriesInput, restoreEntry, updateEntry } from "../services/entries.ts";
 import { type ErrorCode, problem, ServiceError } from "../services/errors.ts";
 import { searchFoods, searchFoodsInput } from "../services/foods.ts";
@@ -42,9 +43,9 @@ function writeContext(c: Context): WriteContext {
 }
 
 /** Kaydın zamanı tarayıcının saatinden değil sunucununkinden çıksın diye sunucunun şu anı da gider. */
-async function readMeta(db: Db) {
+async function readMeta(user: UserDb) {
   const now = new Date();
-  return { ...(await getMeta(db, now)), now: now.toISOString() };
+  return { ...(await getMeta(user, now)), now: now.toISOString() };
 }
 export type MetaResponse = Awaited<ReturnType<typeof readMeta>>;
 
@@ -70,7 +71,7 @@ type Deps = {
 };
 
 export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
-  const api = new Hono();
+  const api = new Hono<{ Variables: { user: UserDb } }>();
 
   api.use(async (c, next) => {
     c.header("Cache-Control", "no-store");
@@ -85,43 +86,45 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
     if (!READS.has(c.req.method) && c.req.header("origin") !== config.appUrl) {
       return c.json({ code: "forbidden_origin", message: "İstek bu siteden gelmeli." }, 403);
     }
+    // Kullanıcı yalnızca oturumdan gelir; hiçbir uç onu girdi olarak almaz.
+    c.set("user", { db, userId: session.user.id });
     await next();
   });
 
-  api.get("/meta", (c) => send(c, readMeta(db)));
+  api.get("/meta", (c) => send(c, readMeta(c.var.user)));
 
   const summaryQuery = queryReader(getSummaryInput);
-  api.get("/summary", (c) => send(c, getSummary(db, summaryQuery(c))));
+  api.get("/summary", (c) => send(c, getSummary(c.var.user, summaryQuery(c))));
   const seriesQuery = queryReader(getSeriesInput);
-  api.get("/series", (c) => send(c, getSeries(db, seriesQuery(c))));
+  api.get("/series", (c) => send(c, getSeries(c.var.user, seriesQuery(c))));
 
   const entriesQuery = queryReader(listEntriesInput);
-  api.get("/entries", (c) => send(c, listEntries(db, entriesQuery(c))));
-  api.post("/entries", async (c) => send(c, createEntries(db, writeContext(c), await readBody(c))));
+  api.get("/entries", (c) => send(c, listEntries(c.var.user, entriesQuery(c))));
+  api.post("/entries", async (c) => send(c, createEntries(c.var.user, writeContext(c), await readBody(c))));
   api.patch("/entries/:id", async (c) => {
     const patch = await readBody<object>(c);
-    return send(c, updateEntry(db, writeContext(c), { ...patch, id: rowId(c) }));
+    return send(c, updateEntry(c.var.user, writeContext(c), { ...patch, id: rowId(c) }));
   });
-  api.delete("/entries/:id", (c) => send(c, deleteEntry(db, writeContext(c), { id: rowId(c) })));
+  api.delete("/entries/:id", (c) => send(c, deleteEntry(c.var.user, writeContext(c), { id: rowId(c) })));
   api.post("/entries/:id/restore", (c) =>
-    send(c, restoreEntry(db, writeContext(c), { id: rowId(c) })),
+    send(c, restoreEntry(c.var.user, writeContext(c), { id: rowId(c) })),
   );
 
   const foodsQuery = queryReader(searchFoodsInput);
-  api.get("/foods", (c) => send(c, searchFoods(db, foodsQuery(c))));
+  api.get("/foods", (c) => send(c, searchFoods(c.var.user, foodsQuery(c))));
 
   const targetsQuery = queryReader(getTargetsInput);
-  api.get("/targets", (c) => send(c, getTargets(db, targetsQuery(c))));
-  api.put("/targets", async (c) => send(c, setTargets(db, writeContext(c), await readBody(c))));
+  api.get("/targets", (c) => send(c, getTargets(c.var.user, targetsQuery(c))));
+  api.put("/targets", async (c) => send(c, setTargets(c.var.user, writeContext(c), await readBody(c))));
   api.get("/targets/:nutrient_key/history", (c) =>
-    send(c, getTargetHistory(db, { nutrient_key: c.req.param("nutrient_key") })),
+    send(c, getTargetHistory(c.var.user, { nutrient_key: c.req.param("nutrient_key") })),
   );
 
-  api.get("/profile", (c) => send(c, suggested(getProfile(db))));
-  api.patch("/profile", async (c) => send(c, suggested(updateProfile(db, writeContext(c), await readBody(c)))));
+  api.get("/profile", (c) => send(c, suggested(getProfile(c.var.user))));
+  api.patch("/profile", async (c) => send(c, suggested(updateProfile(c.var.user, writeContext(c), await readBody(c)))));
 
   const changesQuery = queryReader(getHistoryInput);
-  api.get("/changes", (c) => send(c, getHistory(db, changesQuery(c))));
+  api.get("/changes", (c) => send(c, getHistory(c.var.user, changesQuery(c))));
 
   api.all("*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));
   api.onError((error, c: Context) => {

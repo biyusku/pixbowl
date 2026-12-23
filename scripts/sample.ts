@@ -2,6 +2,7 @@
  * Siteyi yerelde dolu görmek için bugüne örnek kayıtlar yazar: `pnpm sample`.
  * Yalnızca boş veritabanına yazar; gerçek kayıtların arasına örnek karışmasın.
  */
+import { createOwner } from "../src/server/auth/auth.ts";
 import { listEntries } from "../src/server/services/entries.ts";
 import { searchFoods } from "../src/server/services/foods.ts";
 import { getMeta } from "../src/server/services/meta.ts";
@@ -14,9 +15,11 @@ if (process.env.RAILWAY_ENVIRONMENT_NAME) throw new Error("Örnek veri yalnızca
 
 const claude = asClaude(url);
 try {
-  const isEmpty = (await searchFoods(claude.db, {})).total === 0 && (await listEntries(claude.db, { include_deleted: true })).total === 0;
+  // Kurulum daha yapılmadıysa sahip burada açılır; passkey sonradan da eklenebilir.
+  await createOwner(claude.me.db);
+  const isEmpty = (await searchFoods(claude.me, {})).total === 0 && (await listEntries(claude.me, { include_deleted: true })).total === 0;
   if (!isEmpty) throw new Error("Veritabanı boş değil, örnek veri yazılmadı");
-  const { today } = await getMeta(claude.db, new Date());
+  const { today } = await getMeta(claude.me, new Date());
   await addSampleDay(claude, today);
   console.log(`Örnek veri ${today} gününe yazıldı.`);
 } finally {

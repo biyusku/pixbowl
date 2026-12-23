@@ -23,8 +23,8 @@ const SUGGESTED = {
 };
 
 test("get_profile eksik profilde hangi alanların eksik olduğunu söyler, öneri vermez", async () => {
-  const { call, db } = await startTools();
-  await updateProfile(db, { actor: "manual" }, { sex: "male", height_cm: 180 });
+  const { call, me } = await startTools();
+  await updateProfile(me, { actor: "manual" }, { sex: "male", height_cm: 180 });
   const { data } = await call("get_profile");
   expect(data).toEqual({
     profile: {
@@ -44,36 +44,36 @@ test("get_profile eksik profilde hangi alanların eksik olduğunu söyler, öner
 });
 
 test("get_profile dolu profilde elle hesaplanan öneriyi taşır", async () => {
-  const { call, db } = await startTools();
-  await updateProfile(db, { actor: "manual" }, BODY);
+  const { call, me } = await startTools();
+  await updateProfile(me, { actor: "manual" }, BODY);
   expect((await call("get_profile")).data).toMatchObject({ profile: BODY, ...SUGGESTED });
 });
 
 test("update_profile yalnızca verilen alanı değiştirir, öneriyi yeni bilgilerle verir", async () => {
-  const { call, db } = await startTools();
+  const { call, me } = await startTools();
   expect((await call("update_profile", { ...newId(), ...BODY })).data).toMatchObject({ profile: BODY, ...SUGGESTED });
   // Amaç lose: 2759 × 0,85 = 2345,15.
   const { data } = await call("update_profile", { ...newId(), goal: "lose" });
   expect(data).toMatchObject({ profile: { ...BODY, goal: "lose" }, suggestion: { energy: 2345, protein: 128 } });
-  expect(await getProfile(db)).toMatchObject({ ...BODY, goal: "lose", day_start: "04:00" });
+  expect(await getProfile(me)).toMatchObject({ ...BODY, goal: "lose", day_start: "04:00" });
 });
 
 test("birimi yanlış boy, boş çağrı ve bilinmeyen alan araç hatasıdır", async () => {
-  const { call, db } = await startTools();
+  const { call, me } = await startTools();
   const metres = await call("update_profile", { ...newId(), height_cm: 1.8 });
   expect(metres).toMatchObject({ isError: true, data: { problems: [{ field: "height_cm", received: 1.8 }] } });
   expect((await call("update_profile", newId())).isError).toBe(true);
   expect((await call("update_profile", { ...newId(), age: 30 })).text).toContain("age");
-  expect((await getProfile(db)).height_cm).toBeNull();
+  expect((await getProfile(me)).height_cm).toBeNull();
 });
 
 test("aynı istek yeniden gelince sonraki değişiklik geri alınmaz", async () => {
-  const { call, db } = await startTools();
+  const { call, me } = await startTools();
   const request = { ...newId(), weight_kg: 80 };
   const first = await call("update_profile", request);
   await call("update_profile", { ...newId(), weight_kg: 79 });
   expect((await call("update_profile", request)).data).toEqual(first.data);
-  expect((await getProfile(db)).weight_kg).toBe(79);
+  expect((await getProfile(me)).weight_kg).toBe(79);
 });
 
 test("update_profile hareket ve amaç açıklamalarını sitenin de kullandığı yerden alır", async () => {

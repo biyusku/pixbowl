@@ -1,4 +1,4 @@
-import type { Reader } from "../db/client.ts";
+import type { UserTx } from "../db/user.ts";
 import type { Warning } from "./errors.ts";
 import { listNutrients, type Nutrient } from "./nutrients.ts";
 import { roundAmount } from "./round.ts";
@@ -20,9 +20,9 @@ const MAX_KCAL_PER_G = 9;
 /** Miktarların karşılaştırıldığı ölçüler. Bir kez okunur; toplu yazmada her kayıt için yeniden sorgulanmaz. */
 export type Measures = { nutrients: Nutrient[]; targetsOn: TargetsOn };
 
-export const readMeasures = async (db: Reader): Promise<Measures> => ({
-  nutrients: await listNutrients(db),
-  targetsOn: await readTargets(db),
+export const readMeasures = async (user: UserTx): Promise<Measures> => ({
+  nutrients: await listNutrients(user.tx),
+  targetsOn: await readTargets(user),
 });
 
 /**

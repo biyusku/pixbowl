@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
-import { and, desc, eq, inArray, lt } from "drizzle-orm";
+import { desc, eq, inArray, lt } from "drizzle-orm";
 import * as z from "zod";
-import { type Reader, read } from "../db/client.ts";
+import { mine, read, type UserData, type UserTx, withoutOwner } from "../db/user.ts";
 import { AUDITED_ENTITIES, auditLog, entries, nutrients } from "../db/nutrition-schema.ts";
 import { clockTime, dayOf } from "./day.ts";
 import type { Entry } from "./entries.ts";
@@ -19,28 +19,35 @@ export const listChangesInput = strictObject({
   before_id: z.int("tam sayı olmalı").optional().describe("Önceki sayfanın next_before_id değeri"),
 });
 
-export type Change = typeof auditLog.$inferSelect;
+export type Change = Omit<typeof auditLog.$inferSelect, "user_id">;
 
-/** Bütün yazmaların ham günlüğü, en yenisi başta: değerler saklandığı gibidir. Devamı varsa `next_before_id` doludur. */
+/**
+ * Kullanıcının bütün yazmalarının ham günlüğü, en yenisi başta: değerler saklandığı gibidir. Devamı varsa
+ * `next_before_id` doludur.
+ */
 export async function listChanges(
-  db: Reader,
+  user: UserData,
   input: z.input<typeof listChangesInput> = {},
 ): Promise<{ changes: Change[]; next_before_id: number | null }> {
   const { entity, entity_id, limit, before_id } = parseInput(listChangesInput, input);
-  const rows = await db
-    .select()
-    .from(auditLog)
-    .where(
-      and(
-        entity && eq(auditLog.entity, entity),
-        entity_id === undefined ? undefined : eq(auditLog.entity_id, entity_id),
-        before_id === undefined ? undefined : lt(auditLog.id, before_id),
-      ),
-    )
-    .orderBy(desc(auditLog.id))
-    .limit(limit + 1);
-  const changes = rows.slice(0, limit);
-  return { changes, next_before_id: rows.length > limit ? (changes.at(-1)?.id ?? null) : null };
+  return read(user, async (user) => {
+    const rows = await user.tx
+      .select(withoutOwner(auditLog))
+      .from(auditLog)
+      .where(
+        mine(
+          auditLog,
+          user,
+          entity && eq(auditLog.entity, entity),
+          entity_id === undefined ? undefined : eq(auditLog.entity_id, entity_id),
+          before_id === undefined ? undefined : lt(auditLog.id, before_id),
+        ),
+      )
+      .orderBy(desc(auditLog.id))
+      .limit(limit + 1);
+    const changes = rows.slice(0, limit);
+    return { changes, next_before_id: rows.length > limit ? (changes.at(-1)?.id ?? null) : null };
+  });
 }
 
 export const getHistoryInput = listChangesInput.pick({ limit: true, before_id: true });
@@ -78,8 +85,8 @@ type Snapshot = Record<string, unknown>;
  * Bir satırın gösterilecek alanları, en anlamlısı başta: gram değişince bütün besinler de değişir, öne çıkan gramdır.
  * Burada adı geçmeyen alan (satır numarası, yenebilir oran, silinme zamanı…) dışarı çıkmaz.
  */
-async function fieldReader(db: Reader, time_zone: string) {
-  const tracked = await listNutrients(db);
+async function fieldReader(user: UserTx, time_zone: string) {
+  const tracked = await listNutrients(user.tx);
   const round = nutrientRounder(tracked);
   const amount = (value: number | null | undefined) => (value == null ? null : roundAmount(value));
   const nutrientFields = (values: Record<string, number> = {}): Record<string, HistoryValue> =>
@@ -147,16 +154,17 @@ const isWithShell = (row: Snapshot | null) => row?.grams_basis === "with_shell";
  * kalanıyla aynı yuvarlanır. Yalnızca günlüğün bildiği söylenir: yeni bir günden başlayan hedefin satırında önceki
  * hedef yoktur ve tahmin edilmez.
  */
-export async function getHistory(db: Reader, input: z.input<typeof getHistoryInput> = {}, now = new Date()): Promise<History> {
-  return read(db, async (tx) => {
-    const { changes: rows, next_before_id } = await listChanges(tx, parseInput(getHistoryInput, input));
-    const profile = await getProfile(tx);
-    const fieldsOf = await fieldReader(tx, profile.time_zone);
+export async function getHistory(user: UserData, input: z.input<typeof getHistoryInput> = {}, now = new Date()): Promise<History> {
+  return read(user, async (user) => {
+    const { changes: rows, next_before_id } = await listChanges(user, parseInput(getHistoryInput, input));
+    const profile = await getProfile(user);
+    const fieldsOf = await fieldReader(user, profile.time_zone);
     // Artık izlenmeyen besinin hedefi de adıyla görünür.
-    const names = await tx.select({ key: nutrients.key, name: nutrients.name, unit: nutrients.unit }).from(nutrients);
+    const names = await user.tx.select({ key: nutrients.key, name: nutrients.name, unit: nutrients.unit }).from(nutrients);
     const nutrientOf = new Map(names.map((row) => [row.key, row]));
     const entryIds = rows.filter(({ entity }) => entity === "entry").map(({ entity_id }) => Number(entity_id));
-    const days = await tx.select({ id: entries.id, day: entries.day }).from(entries).where(inArray(entries.id, entryIds));
+    const ownEntries = mine(entries, user, inArray(entries.id, entryIds));
+    const days = await user.tx.select({ id: entries.id, day: entries.day }).from(entries).where(ownEntries);
     const entryDays = new Map(days.map(({ id, day }) => [id, day]));
 
     const changes = rows.map((row): HistoryChange => {

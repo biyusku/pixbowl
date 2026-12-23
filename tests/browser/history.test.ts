@@ -32,7 +32,7 @@ const comeBack = () => page.evaluate("dispatchEvent(new Event('focus'))");
 const addMany = async (count: number, day = "2026-12-18") => {
   for (let index = 0; index < count; index++) {
     const minute = `${String(8 + Math.floor(index / 60)).padStart(2, "0")}:${String(index % 60).padStart(2, "0")}`;
-    await createEntries(claude.db, claudeAt(`${day}T${minute}`), { entries: [freeEntry({ name: `${day} ${index}`, eaten_at: day })] });
+    await createEntries(claude.me, claudeAt(`${day}T${minute}`), { entries: [freeEntry({ name: `${day} ${index}`, eaten_at: day })] });
   }
 };
 
@@ -113,9 +113,9 @@ test("düzeltmenin ayrıntısı yalnızca değişenleri önce ve sonra sütunlar
 test("ekleme, silme ve hedef ayrıntısı tek sütunludur; uzun not kendi satırında yazar", async () => {
   await addSampleHistory(claude);
   const note = "Tencerenin yarısı, üstüne limon ve pul biber";
-  await createEntries(claude.db, claudeAt("2026-12-19T15:00"), { entries: [freeEntry({ note, eaten_at: "2026-12-19T14:30:00+03:00" })] });
-  await updateEntry(claude.db, senAt("2026-12-19T15:10"), { id: 6, note: "Yarısı kaldı", nutrients: { protein: null } });
-  await setTargets(claude.db, claudeAt("2026-12-19T15:20"), { targets: [{ nutrient_key: "sodium", amount: null, type: "max", valid_from: "2027-01-01" }] });
+  await createEntries(claude.me, claudeAt("2026-12-19T15:00"), { entries: [freeEntry({ note, eaten_at: "2026-12-19T14:30:00+03:00" })] });
+  await updateEntry(claude.me, senAt("2026-12-19T15:10"), { id: 6, note: "Yarısı kaldı", nutrients: { protein: null } });
+  await setTargets(claude.me, claudeAt("2026-12-19T15:20"), { targets: [{ nutrient_key: "sodium", amount: null, type: "max", valid_from: "2027-01-01" }] });
   await open();
 
   await row(/^Mercimek çorbası Claude ekledi/).click();
@@ -139,7 +139,7 @@ test("ekleme, silme ve hedef ayrıntısı tek sütunludur; uzun not kendi satır
 });
 
 test("Kaydın gününü aç, kaydın bugünkü gününü açar", async () => {
-  await createEntries(claude.db, claudeAt("2026-12-19T12:00"), { entries: [freeEntry({ eaten_at: "2026-12-17" }), freeEntry({ name: "Bugünkü" })] });
+  await createEntries(claude.me, claudeAt("2026-12-19T12:00"), { entries: [freeEntry({ eaten_at: "2026-12-17" }), freeEntry({ name: "Bugünkü" })] });
   await open();
   await row(/^Mercimek/).click();
   await dialog().getByRole("link", { name: "Kaydın gününü aç" }).click();
@@ -261,14 +261,14 @@ test("hiç değişiklik yokken tek cümle yazar", async () => {
 });
 
 test("03:30'da sitede yapılan iş önceki günün kartındadır; gün sunucunun saatiyle döner", async () => {
-  await createEntries(claude.db, claudeAt("2026-12-19T13:00"), { entries: [freeEntry()] });
+  await createEntries(claude.me, claudeAt("2026-12-19T13:00"), { entries: [freeEntry()] });
   await site.stopServer();
   await site.startServer({ clock: "2026-12-20T00:30:00Z" });
   await open("/");
   await page.getByRole("region", { name: "Ne yedin" }).getByRole("button", { name: /Mercimek/ }).click();
   await dialog().getByRole("button", { name: "Kaydı sil" }).click();
   await page.getByText("Silindi: Mercimek çorbası").waitFor();
-  await restoreEntry(claude.db, claudeAt("2026-12-20T03:45"), { id: 1 });
+  await restoreEntry(claude.me, claudeAt("2026-12-20T03:45"), { id: 1 });
   await open();
   await rows().first().waitFor();
   const texts = await card("Bugün").locator("[data-change]").allInnerTexts();
@@ -280,12 +280,12 @@ test("03:30'da sitede yapılan iş önceki günün kartındadır; gün sunucunun
 
   await site.stopServer();
   await site.startServer({ clock: "2026-12-20T01:05:00Z" });
-  await deleteEntry(claude.db, senAt("2026-12-20T04:01"), { id: 1 });
+  await deleteEntry(claude.me, senAt("2026-12-20T04:01"), { id: 1 });
   await open();
   await rows().first().waitFor();
   expect(await card("Bugün").locator("[data-change]").count()).toBe(1);
   expect(await card("Dün").locator("[data-change]").count()).toBe(3);
-  expect((await getHistory(claude.db, {}, new Date("2026-12-20T01:05:00Z"))).today).toBe("2026-12-20");
+  expect((await getHistory(claude.me, {}, new Date("2026-12-20T01:05:00Z"))).today).toBe("2026-12-20");
 });
 
 test("betik ya da içerik güvenliği hatası çıkmadı", () => {

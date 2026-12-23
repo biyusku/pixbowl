@@ -51,7 +51,7 @@ beforeEach(async () => {
 test("kart haftanın ortalamasını, yüzdesini ve her günü sunucudaki gibi söyler", async () => {
   await open();
   await dates("14–20 Aralık");
-  const energy = (await getSummary(claude.db, { period: "week", date: TODAY })).nutrients[0]!;
+  const energy = (await getSummary(claude.me, { period: "week", date: TODAY })).nutrients[0]!;
   expect([energy.daily_average, energy.target_percent]).toEqual([2138, 89]);
   expect(await scene().innerText()).toMatch(/2\.138\s*kcal\s*günlük ortalama, hedefin %89’u/);
   const names = await scene().getByRole("link").evaluateAll((links) => links.map((element) => element.getAttribute("aria-label")));

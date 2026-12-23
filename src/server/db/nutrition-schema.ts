@@ -10,14 +10,16 @@ import {
   customType,
   date,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   json,
   pgTable,
   primaryKey,
   text,
-  uniqueIndex,
+  unique,
 } from "drizzle-orm/pg-core";
+import { user } from "./auth-schema.ts";
 
 /**
  * An: veritabanında `timestamptz`, uygulamada ve yanıtlarda `2026-12-19T12:00:00.000Z`. Metin olarak saklansaydı
@@ -31,12 +33,17 @@ const instant = customType<{ data: string; driverData: string }>({
 const day = () => date({ mode: "string" });
 /** Satır numarası. İstekteki numara `integer` sınırını aşabilir; o zaman hata değil "böyle bir kayıt yok" dönmeli. */
 const rowNumber = () => bigint({ mode: "number" });
+/** Satırın sahibi. Hesap silinince satır da gider. */
+const owner = () =>
+  text()
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" });
 /** Miktarlar. Postgres'in `real` türü 4 baytlıktır, 0,1 gibi değerleri bozardı. */
 const amount = doublePrecision;
 
 export const NUTRIENT_GROUPS = ["macro", "vitamin", "mineral", "brain", "other"] as const;
 
-/** Besin listesi veridir: yeni besin eklemek bu tabloya satır eklemektir. */
+/** Herkesin ortak tablosu. Besin listesi veridir: yeni besin eklemek bu tabloya satır eklemektir. */
 export const nutrients = pgTable("nutrients", {
   key: text().primaryKey(),
   name: text().notNull(),
@@ -56,22 +63,21 @@ export const SEXES = ["male", "female"] as const;
 export const ACTIVITY_LEVELS = ["sedentary", "light", "moderate", "active", "very_active"] as const;
 export const GOALS = ["lose", "maintain", "gain"] as const;
 
-/** Tek satırlık tablo. Beden bilgileri doldurulana kadar boştur; saat ayarları hep doludur. */
-export const profile = pgTable(
-  "profile",
-  {
-    id: integer().primaryKey(),
-    birth_year: integer(),
-    sex: text({ enum: SEXES }),
-    height_cm: amount(),
-    weight_kg: amount(),
-    activity_level: text({ enum: ACTIVITY_LEVELS }),
-    goal: text({ enum: GOALS }),
-    time_zone: text().notNull(),
-    day_start: text().notNull(),
-  },
-  (table) => [check("profile_single_row", sql`${table.id} = 1`)],
-);
+/**
+ * Kullanıcı başına bir satır, hesapla birlikte açılır. Beden bilgileri doldurulana kadar boştur; saat ayarları hep doludur.
+ * Kullanıcının yazmaları bu satırın kilidiyle sıraya girer.
+ */
+export const profile = pgTable("profile", {
+  user_id: owner().primaryKey(),
+  birth_year: integer(),
+  sex: text({ enum: SEXES }),
+  height_cm: amount(),
+  weight_kg: amount(),
+  activity_level: text({ enum: ACTIVITY_LEVELS }),
+  goal: text({ enum: GOALS }),
+  time_zone: text().notNull(),
+  day_start: text().notNull(),
+});
 
 export const ACTORS = ["claude", "manual"] as const;
 export const AUDITED_ENTITIES = ["entry", "food", "target", "profile"] as const;
@@ -85,6 +91,7 @@ export const auditLog = pgTable(
   "audit_log",
   {
     id: rowNumber().primaryKey().generatedAlwaysAsIdentity(),
+    user_id: owner(),
     at: instant().notNull(),
     actor: text({ enum: ACTORS }).notNull(),
     entity: text({ enum: AUDITED_ENTITIES }).notNull(),
@@ -94,18 +101,26 @@ export const auditLog = pgTable(
     before: json().$type<Record<string, unknown>>(),
     after: json().$type<Record<string, unknown>>(),
   },
-  (table) => [index("audit_log_entity_idx").on(table.entity, table.entity_id)],
+  (table) => [index("audit_log_user_idx").on(table.user_id, table.id)],
 );
 
-/** Tekrar güvenliği: bağlantı kopup aynı istek yeniden gelirse ikinci kez yazılmaz, ilk yanıt döner. */
-export const clientRequests = pgTable("client_requests", {
-  client_request_id: text().primaryKey(),
-  operation: text().notNull(),
-  /** Girdinin özeti; aynı kimliğin farklı içerikle kullanıldığını anlamak için. */
-  input_hash: text().notNull(),
-  response: json().$type<unknown>().notNull(),
-  created_at: instant().notNull(),
-});
+/**
+ * Tekrar güvenliği: bağlantı kopup aynı istek yeniden gelirse ikinci kez yazılmaz, ilk yanıt döner. Kimliği istemci üretir,
+ * iki kullanıcınınki aynı olabilir; o yüzden kimlik yalnızca sahibiyle birlikte tektir.
+ */
+export const clientRequests = pgTable(
+  "client_requests",
+  {
+    user_id: owner(),
+    client_request_id: text().notNull(),
+    operation: text().notNull(),
+    /** Girdinin özeti; aynı kimliğin farklı içerikle kullanıldığını anlamak için. */
+    input_hash: text().notNull(),
+    response: json().$type<unknown>().notNull(),
+    created_at: instant().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.user_id, table.client_request_id] })],
+);
 
 /** min: ulaşılacak, max: aşılmayacak, around: yaklaşılacak değer. */
 export const TARGET_TYPES = ["min", "max", "around"] as const;
@@ -115,6 +130,7 @@ export const targets = pgTable(
   "targets",
   {
     id: rowNumber().primaryKey().generatedAlwaysAsIdentity(),
+    user_id: owner(),
     nutrient_key: text()
       .notNull()
       .references(() => nutrients.key),
@@ -124,7 +140,7 @@ export const targets = pgTable(
     valid_from: day().notNull(),
   },
   (table) => [
-    uniqueIndex("targets_nutrient_date_idx").on(table.nutrient_key, table.valid_from),
+    unique("targets_user_nutrient_date").on(table.user_id, table.nutrient_key, table.valid_from),
     check("targets_amount_positive", sql`${table.amount} > 0`),
   ],
 );
@@ -137,6 +153,7 @@ export const foods = pgTable(
   "foods",
   {
     id: rowNumber().primaryKey().generatedAlwaysAsIdentity(),
+    user_id: owner(),
     name: text().notNull(),
     brand: text(),
     aliases: json().$type<string[]>().notNull(),
@@ -146,11 +163,15 @@ export const foods = pgTable(
     source: text({ enum: SOURCES }).notNull(),
     verified: boolean().notNull(),
   },
-  (table) => [check("foods_edible_ratio_range", sql`${table.edible_ratio} > 0 and ${table.edible_ratio} <= 1`)],
+  (table) => [
+    // Kaydın yiyeceğe sahibiyle birlikte bağlanabilmesi için.
+    unique("foods_user_id_id").on(table.user_id, table.id),
+    check("foods_edible_ratio_range", sql`${table.edible_ratio} > 0 and ${table.edible_ratio} <= 1`),
+  ],
 );
 
 /**
- * 100 g başına değerler. Değeri bilinmeyen besinin satırı yoktur; sıfır ise gerçekten sıfırdır.
+ * 100 g başına değerler; sahibi yiyeceğin sahibidir. Değeri bilinmeyen besinin satırı yoktur; sıfır ise gerçekten sıfırdır.
  * Ayrı tablo olduğu için bilinmeyen besin anahtarını ve negatif değeri veritabanı da reddeder.
  */
 export const foodNutrients = pgTable(
@@ -158,7 +179,7 @@ export const foodNutrients = pgTable(
   {
     food_id: rowNumber()
       .notNull()
-      .references(() => foods.id),
+      .references(() => foods.id, { onDelete: "cascade" }),
     nutrient_key: text()
       .notNull()
       .references(() => nutrients.key),
@@ -179,13 +200,14 @@ export const entries = pgTable(
   "entries",
   {
     id: rowNumber().primaryKey().generatedAlwaysAsIdentity(),
+    user_id: owner(),
     /** Kaydın ait olduğu gün. Yazılırken belirlenir; profil ayarı sonradan değişse de değişmez. */
     day: day().notNull(),
     /** Yenme zamanı, girildiği saat dilimi farkıyla. Metindir: `timestamptz` farkı atardı. Yalnızca gün biliniyorsa boş. */
     eaten_at: text(),
     meal: text({ enum: MEALS }).notNull(),
     name: text().notNull(),
-    food_id: rowNumber().references(() => foods.id),
+    food_id: rowNumber(),
     /** Tartılan gram. */
     grams: amount(),
     /** Neyin tartıldığı. */
@@ -203,13 +225,15 @@ export const entries = pgTable(
     deleted_at: instant(),
   },
   (table) => [
-    index("entries_day_idx").on(table.day),
+    index("entries_user_day_idx").on(table.user_id, table.day),
+    // Başkasının yiyeceğine bağlı kaydı veritabanı da reddeder.
+    foreignKey({ name: "entries_own_food", columns: [table.user_id, table.food_id], foreignColumns: [foods.user_id, foods.id] }),
     check("entries_grams_positive", sql`${table.grams} > 0 and ${table.edible_grams} > 0`),
   ],
 );
 
 /**
- * Kaydın kendi besin değerleri; kütüphaneden gelse bile kayıt anındaki kopyadır.
+ * Kaydın kendi besin değerleri, sahibi kaydın sahibidir; kütüphaneden gelse bile kayıt anındaki kopyadır.
  * Değeri bilinmeyen besinin satırı yoktur, böylece "kaç kayıtta veri var" satır sayısıdır.
  */
 export const entryNutrients = pgTable(
@@ -217,7 +241,7 @@ export const entryNutrients = pgTable(
   {
     entry_id: rowNumber()
       .notNull()
-      .references(() => entries.id),
+      .references(() => entries.id, { onDelete: "cascade" }),
     nutrient_key: text()
       .notNull()
       .references(() => nutrients.key),

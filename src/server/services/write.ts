@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { eq } from "drizzle-orm";
 import * as z from "zod";
-import { type Db, type Tx, writeTransaction } from "../db/client.ts";
 import { type ACTORS, auditLog, clientRequests, profile } from "../db/nutrition-schema.ts";
+import { mine, type UserDb, type UserTx, writeAs } from "../db/user.ts";
 import { problem, ServiceError } from "./errors.ts";
 import { parseInput, requiredText } from "./input.ts";
 
@@ -18,10 +18,10 @@ export type WriteContext = {
   now?: Date;
 };
 
-type Change = Omit<typeof auditLog.$inferInsert, "id" | "at" | "actor">;
+type Change = Omit<typeof auditLog.$inferInsert, "id" | "user_id" | "at" | "actor">;
 
 export type Write = {
-  tx: Tx;
+  user: UserTx;
   now: Date;
   actor: Actor;
   /** Değişiklikleri geçmişe yazar. Önceki ve sonraki değer aynıysa yazılacak bir şey yoktur. */
@@ -44,14 +44,14 @@ function hashInput(input: unknown): string {
  * Yazan her servis fonksiyonu buradan geçer: hepsi tek işlemde olur, hata çıkarsa hiçbiri yazılmaz
  * ve istek kimliği de harcanmaz (düzeltilmiş istek aynı kimlikle gelebilir).
  *
- * Yazmalar profil satırının kilidiyle sıraya girer: aynı anda gelen iki eş isteğin ikincisi birincinin yanıtını bulur,
- * okuyup hesaplayan iki düzeltme de birbirini ezmez.
+ * Kullanıcının yazmaları profil satırının kilidiyle sıraya girer: aynı anda gelen iki eş isteğin ikincisi birincinin
+ * yanıtını bulur, okuyup hesaplayan iki düzeltme de birbirini ezmez. Başka kullanıcının yazması beklenmez.
  *
  * @param operation Fonksiyonun adı; aynı kimlik başka bir işlem için kullanılamaz.
  * @param input Fonksiyona gelen ham girdi.
  */
 export async function write<Result>(
-  db: Db,
+  user: UserDb,
   context: WriteContext,
   operation: string,
   input: unknown,
@@ -63,12 +63,15 @@ export async function write<Result>(
       ? undefined
       : parseInput(z.object({ client_request_id: clientRequestId }), context).client_request_id;
 
-  return writeTransaction(db, async (tx) => {
+  return writeAs(user, async (user) => {
     // İlk sorgu bu olmalı: sonrakiler, sırada beklerken tamamlanmış yazmaları görür.
-    await tx.select({ id: profile.id }).from(profile).for("update");
+    const ownProfile = user.tx.select({ user_id: profile.user_id }).from(profile).where(mine(profile, user));
+    const locked = await ownProfile.for("update");
+    if (locked.length === 0) throw new Error("Kullanıcının profil satırı yok");
 
     const input_hash = hashInput(input);
-    const [previous] = id ? await tx.select().from(clientRequests).where(eq(clientRequests.client_request_id, id)) : [];
+    const sameId = id ? mine(clientRequests, user, eq(clientRequests.client_request_id, id)) : undefined;
+    const [previous] = sameId ? await user.tx.select().from(clientRequests).where(sameId) : [];
     if (previous) {
       if (previous.operation === operation && previous.input_hash === input_hash) return previous.response as Result;
       const expected = "daha önce başka bir içerikle kullanıldı; yeni istek için yeni bir kimlik olmalı";
@@ -77,17 +80,20 @@ export async function write<Result>(
 
     const at = now.toISOString();
     const response = await run({
-      tx,
+      user,
       now,
       actor,
       record: async (...changes) => {
         const rows = changes
           .filter(({ before, after }) => !isDeepStrictEqual(before, after))
-          .map((change) => ({ ...change, at, actor }));
-        if (rows.length > 0) await tx.insert(auditLog).values(rows);
+          .map((change) => ({ ...change, user_id: user.userId, at, actor }));
+        if (rows.length > 0) await user.tx.insert(auditLog).values(rows);
       },
     });
-    if (id) await tx.insert(clientRequests).values({ client_request_id: id, operation, input_hash, response, created_at: at });
+    if (id) {
+      const row = { user_id: user.userId, client_request_id: id, operation, input_hash, response, created_at: at };
+      await user.tx.insert(clientRequests).values(row);
+    }
     return response;
   });
 }

@@ -1,8 +1,8 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { listEntries, readEntries } from "../../src/server/services/entries.ts";
+import { listEntries } from "../../src/server/services/entries.ts";
 import { listChanges } from "../../src/server/services/history.ts";
-import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
+import { entriesById, freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { asClaude } from "./sample.ts";
 import { openSite, type Site } from "./site.ts";
 
@@ -22,7 +22,7 @@ const open = async (name: string) => {
   await dialog().waitFor();
 };
 const headline = () => page.getByRole("region", { name: "Günün özeti" }).innerText();
-const saved = async (id: number) => (await listEntries(claude.db, { include_deleted: true })).entries.find((item) => item.id === id);
+const saved = async (id: number) => (await listEntries(claude.me, { include_deleted: true })).entries.find((item) => item.id === id);
 let seeds: number;
 let soup: number;
 
@@ -43,7 +43,7 @@ afterAll(async () => {
 let reads: string[] = [];
 
 beforeEach(async () => {
-  await claude.db.$client.query("delete from entry_nutrients; delete from entries");
+  await claude.me.db.$client.query("delete from entry_nutrients; delete from entries");
   [seeds = 0, soup = 0] = (await claude
     .addEntries(
       libraryEntry({ grams: 100, eaten_at: "2026-12-19T10:00:00+03:00" }),
@@ -70,7 +70,7 @@ test("gram ve öğün düzeltilir; sayfa yanıttaki özetle, yeniden okumadan g�
   expect(await headline()).toContain("467");
   expect(reads).toEqual([]);
   expect(await saved(seeds)).toMatchObject({ grams: 50, meal: "breakfast", confidence: "high", created_by: "claude" });
-  expect((await listChanges(claude.db)).changes[0]).toMatchObject({ actor: "manual", action: "update" });
+  expect((await listChanges(claude.me)).changes[0]).toMatchObject({ actor: "manual", action: "update" });
 });
 
 test("tartım biçimi değişince kayıt yenen grama göre yeniden hesaplanır", async () => {
@@ -110,7 +110,7 @@ test("serbest kayıtta yalnızca değişen değer gider; silinen değer sıfır 
   await save();
   expect((await sent).postDataJSON()).toEqual({ name: "Ezogelin", nutrients: { energy: 200.5, protein: null } });
   expect(await entry("Ezogelin").textContent()).toContain("201 kcal");
-  expect((await readEntries(claude.db, [soup]))[0]?.nutrients).toEqual({ energy: 200.5, iron: 2 });
+  expect((await entriesById(claude.me, [soup]))[0]?.nutrients).toEqual({ energy: 200.5, iron: 2 });
 });
 
 test("başka güne taşınan kayıt saatini korur, listeden ve toplamdan düşer, nerede olduğu söylenir", async () => {
@@ -193,7 +193,7 @@ test("reddedilen düzeltme açık kalır; değişiklik yoksa istek gitmez", asyn
 
   // Kayıt bu sırada Claude tarafından silindiyse form ne olduğunu söyler.
   await open("Kabak çekirdeği");
-  await claude.db.$client.query("update entries set deleted_at = '2026-12-19T12:00:00.000Z' where id = $1", [seeds]);
+  await claude.me.db.$client.query("update entries set deleted_at = '2026-12-19T12:00:00.000Z' where id = $1", [seeds]);
   await field("Gram").fill("60");
   await dialog().getByRole("button", { name: "Kaydet" }).click();
   await dialog().getByRole("alert").getByText("Bu kayıt silinmiş; düzeltmek için önce geri getir.", { exact: true }).waitFor();
@@ -223,7 +223,7 @@ test("silinen kayıt listeden ve toplamdan düşer, geri al onu geri getirir", a
   expect(await page.getByRole("button", { name: "Geri al" }).count()).toBe(0);
   expect((await saved(seeds))?.deleted_at).toBeNull();
   expect(reads).toEqual([]);
-  expect((await listChanges(claude.db)).changes.slice(0, 2)).toMatchObject([
+  expect((await listChanges(claude.me)).changes.slice(0, 2)).toMatchObject([
     { actor: "manual", action: "restore" },
     { actor: "manual", action: "delete" },
   ]);

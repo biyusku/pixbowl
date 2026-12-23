@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { openTestDatabase } from "../database.ts";
+import { openTestUser } from "../database.ts";
 import { createEntries, deleteEntry, restoreEntry, updateEntry } from "../../src/server/services/entries.ts";
 import type { Problem, Warning } from "../../src/server/services/errors.ts";
 import { createFood } from "../../src/server/services/foods.ts";
@@ -14,22 +14,22 @@ import { errorOf, freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/hel
 
 const claude = { actor: "claude" as const };
 const manual = { actor: "manual" as const };
-const db = await openTestDatabase();
-await createFood(db, claude, PUMPKIN_SEEDS);
-await createFood(db, claude, { ...PUMPKIN_SEEDS, name: "Muz", aliases: [], edible_ratio: null });
-const [free, fromLibrary, removed] = (await createEntries(db, claude, {
+const me = await openTestUser();
+await createFood(me, claude, PUMPKIN_SEEDS);
+await createFood(me, claude, { ...PUMPKIN_SEEDS, name: "Muz", aliases: [], edible_ratio: null });
+const [free, fromLibrary, removed] = (await createEntries(me, claude, {
   entries: [freeEntry(), libraryEntry(), freeEntry({ name: "Silinen" })],
 })).entries.map(({ id }) => id);
-await deleteEntry(db, claude, { id: removed! });
-await createEntries(db, { ...manual, client_request_id: "aynı-kimlik" }, { entries: [freeEntry()] });
+await deleteEntry(me, claude, { id: removed! });
+await createEntries(me, { ...manual, client_request_id: "aynı-kimlik" }, { entries: [freeEntry()] });
 
-const nutrients = await listNutrients(db);
-const add = (entry: object) => () => createEntries(db, manual, { entries: [entry as never] });
-const change = (patch: object) => () => updateEntry(db, manual, { id: free!, ...patch } as never);
+const nutrients = await listNutrients(me.db);
+const add = (entry: object) => () => createEntries(me, manual, { entries: [entry as never] });
+const change = (patch: object) => () => updateEntry(me, manual, { id: free!, ...patch } as never);
 
 const target = (values: object) => () =>
-  setTargets(db, manual, { targets: [{ nutrient_key: "iron", amount: 10, type: "min", valid_from: "2026-12-19", ...values } as never] });
-const profile = (patch: object) => () => updateProfile(db, manual, patch as never);
+  setTargets(me, manual, { targets: [{ nutrient_key: "iron", amount: 10, type: "min", valid_from: "2026-12-19", ...values } as never] });
+const profile = (patch: object) => () => updateProfile(me, manual, patch as never);
 
 const CASES: [string, () => unknown][] = [
   ["boş ad", add(freeEntry({ name: "  " }))],
@@ -43,7 +43,7 @@ const CASES: [string, () => unknown][] = [
   ["gram yazılmamış", add(libraryEntry({ grams: undefined }))],
   ["ad yazılmamış", add(freeEntry({ name: undefined }))],
   ["hiç besin yazılmamış", add(freeEntry({ nutrients: {} }))],
-  ["değişen alan yok", () => updateEntry(db, manual, { id: free! })],
+  ["değişen alan yok", () => updateEntry(me, manual, { id: free! })],
   ["sıfır gram", add(libraryEntry({ grams: 0 }))],
   ["belirsiz gram", add(libraryEntry({ grams: "1.250" }))],
   ["çok büyük gram", add(libraryEntry({ grams: 2_000_000 }))],
@@ -55,15 +55,15 @@ const CASES: [string, () => unknown][] = [
   ["gerçek olmayan gün", add(freeEntry({ eaten_at: "2026-02-30" }))],
   ["yıl yanlış yazılmış", add(freeEntry({ eaten_at: "2206-01-01" }))],
   ["boş gün", change({ eaten_at: "" })],
-  ["düzeltmede boş gram", () => updateEntry(db, manual, { id: fromLibrary!, grams: "" as never })],
+  ["düzeltmede boş gram", () => updateEntry(me, manual, { id: fromLibrary!, grams: "" as never })],
   ["serbest kayıtta kabuk", change({ grams_basis: "with_shell" })],
   ["düzeltmede boş ad", change({ name: "" })],
-  ["silinmiş kaydı düzeltmek", () => updateEntry(db, manual, { id: removed!, meal: "dinner" })],
-  ["olmayan kayıt", () => updateEntry(db, manual, { id: 999, meal: "dinner" })],
-  ["silinmemiş kaydı geri getirmek", () => restoreEntry(db, manual, { id: free! })],
-  ["silinmiş kaydı yeniden silmek", () => deleteEntry(db, manual, { id: removed! })],
+  ["silinmiş kaydı düzeltmek", () => updateEntry(me, manual, { id: removed!, meal: "dinner" })],
+  ["olmayan kayıt", () => updateEntry(me, manual, { id: 999, meal: "dinner" })],
+  ["silinmemiş kaydı geri getirmek", () => restoreEntry(me, manual, { id: free! })],
+  ["silinmiş kaydı yeniden silmek", () => deleteEntry(me, manual, { id: removed! })],
   ["istek kimliği başka içerikle", () =>
-    createEntries(db, { ...manual, client_request_id: "aynı-kimlik" }, { entries: [freeEntry({ name: "Başka" })] })],
+    createEntries(me, { ...manual, client_request_id: "aynı-kimlik" }, { entries: [freeEntry({ name: "Başka" })] })],
   ["boş hedef miktarı", target({ amount: "" })],
   ["sıfır hedef", target({ amount: 0 })],
   ["olmayacak kadar büyük hedef", target({ amount: 2_000_000 })],
@@ -131,7 +131,7 @@ describe("form iletileri insan içindir", () => {
   });
 });
 
-const created = await createEntries(db, manual, {
+const created = await createEntries(me, manual, {
   entries: [
     freeEntry({ nutrients: { energy: 3500 } }),
     freeEntry({ nutrients: { iron: 3200 } }),
@@ -139,7 +139,7 @@ const created = await createEntries(db, manual, {
     freeEntry({ eaten_at: "2026-01-05" }),
   ],
 });
-const warnings: Warning[] = [...created.warnings, ...(await updateEntry(db, manual, { id: free!, grams: 250 })).warnings];
+const warnings: Warning[] = [...created.warnings, ...(await updateEntry(me, manual, { id: free!, grams: 250 })).warnings];
 
 describe("bildirimdeki uyarılar insan içindir", () => {
   test("beş uyarı türü de üretildi", () => {

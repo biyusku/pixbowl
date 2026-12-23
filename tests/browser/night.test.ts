@@ -33,7 +33,7 @@ test("gece 03:30'da sayfa önceki günü gösterir, eklenen kayıt o güne ve su
   await entry.getByRole("button").click();
   expect(await page.getByRole("dialog").getByLabel("Saat", { exact: true }).inputValue()).toMatch(/^03:3\d$/);
   await page.getByRole("dialog").getByRole("button", { name: "Kapat" }).click();
-  const [saved] = (await listEntries(claude.db)).entries;
+  const [saved] = (await listEntries(claude.me)).entries;
   expect(saved?.day).toBe("2026-12-18");
   expect(saved?.eaten_at).toMatch(/^2026-12-19T00:3\d:/);
 });
@@ -49,7 +49,7 @@ test("sayfa açıkken 04:00 geçilirse kayıt yeni güne yazılır, sayfa da ora
   await page.getByRole("dialog").getByRole("button", { name: /Yoğurt/ }).click();
   await page.getByRole("button", { name: "Kaydet" }).click();
   await page.getByText("19 Aralık Cumartesi").first().waitFor();
-  expect((await listEntries(claude.db)).entries.map(({ day }) => day)).toEqual(["2026-12-19", "2026-12-18"]);
+  expect((await listEntries(claude.me)).entries.map(({ day }) => day)).toEqual(["2026-12-19", "2026-12-18"]);
   await expect.poll(() => page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("60");
   expect(site.pageErrors).toEqual([]);
 });

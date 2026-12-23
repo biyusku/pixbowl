@@ -1,10 +1,9 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createAuth, OWNER_ID } from "../src/server/auth/auth.ts";
 import { loadConfig } from "../src/server/config.ts";
-import * as schema from "../src/server/db/auth-schema.ts";
 import { createApp } from "../src/server/http/app.ts";
 import type { RegisterTools } from "../src/server/mcp/handler.ts";
-import { openTestDatabase } from "./database.ts";
+import { addUser, openTestDatabase } from "./database.ts";
 
 export const APP_URL = "https://beslenme.test";
 export const MCP_URL = `${APP_URL}/mcp`;
@@ -65,14 +64,12 @@ export async function startApp({ setupToken, registerTools, webRoot, connections
 
   /**
    * Passkey töreni olmadan oturum açar. Yalnızca test klasöründe durur ve doğrudan veritabanına
-   * yazar; üretim kodunda karşılığı yoktur.
+   * yazar; üretim kodunda karşılığı yoktur. Kullanıcı yoksa önce o açılır.
    */
-  async function signIn(): Promise<string> {
-    await db.insert(schema.user)
-      .values({ id: OWNER_ID, name: "Sahip", email: "owner@localhost" })
-      .onConflictDoNothing();
+  async function signIn(userId: string = OWNER_ID): Promise<string> {
+    await addUser(db, userId);
     const context = await auth.$context;
-    const session = await context.internalAdapter.createSession(OWNER_ID);
+    const session = await context.internalAdapter.createSession(userId);
     const signature = createHmac("sha256", config.secret).update(session.token).digest("base64");
     return `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${session.token}.${signature}`)}`;
   }
@@ -134,9 +131,9 @@ export async function requestToken(app: TestApp, params: Record<string, string>)
 }
 
 /** Yetkilendirmeden belirtece kadar bütün akış. */
-export async function obtainTokens(app: TestApp, options: { scope?: string } = {}) {
+export async function obtainTokens(app: TestApp, { userId, ...options }: { scope?: string; userId?: string } = {}) {
   const { verifier, challenge } = pkce();
-  const callback = await approve(app, authorizeUrl({ ...options, challenge }), await app.signIn());
+  const callback = await approve(app, authorizeUrl({ ...options, challenge }), await app.signIn(userId));
   const { status, body } = await requestToken(app, {
     grant_type: "authorization_code",
     code: callback.searchParams.get("code") ?? "",

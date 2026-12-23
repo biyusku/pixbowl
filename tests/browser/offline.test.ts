@@ -15,7 +15,7 @@ let claude: ReturnType<typeof asClaude>;
 const DAY = "2026-12-19";
 const dialog = () => page.getByRole("dialog");
 const stale = () => page.getByText("Tazelenemedi, görünen veri eski olabilir.");
-const add = (name: string) => createEntries(claude.db, claudeAt(`${DAY}T20:00`), { entries: [freeEntry({ name })] });
+const add = (name: string) => createEntries(claude.me, claudeAt(`${DAY}T20:00`), { entries: [freeEntry({ name })] });
 
 beforeAll(async () => {
   site = await openSite();
@@ -66,7 +66,7 @@ test("yarım kalan form bağlantı kopup dönünce kaybolmaz; aynı haliyle bir 
   expect(await dialog().getByLabel("Kalori", { exact: false }).first().inputValue()).toBe("210");
   await dialog().getByRole("button", { name: "Kaydet" }).click();
   await page.getByText("Eklendi: Yarım kalan çorba").waitFor();
-  expect((await listEntries(claude.db, { date_from: DAY, query: "yarım kalan" })).entries).toHaveLength(1);
+  expect((await listEntries(claude.me, { date_from: DAY, query: "yarım kalan" })).entries).toHaveLength(1);
 });
 
 test("betik ya da içerik güvenliği hatası çıkmadı", () => {

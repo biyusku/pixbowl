@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { openTestDatabase } from "../database.ts";
+import { openTestUser } from "../database.ts";
 import { createEntries, deleteEntry, listEntries } from "../../src/server/services/entries.ts";
 import { freeEntry, problemsOf } from "./helpers.ts";
 
@@ -7,9 +7,9 @@ const claude = { actor: "claude" as const };
 type Filter = Parameters<typeof listEntries>[1];
 
 async function setup() {
-  const db = await openTestDatabase();
+  const me = await openTestUser();
   const entry = (name: string, eaten_at: string, over: object = {}) => freeEntry({ name, eaten_at, ...over });
-  await createEntries(db, claude, {
+  await createEntries(me, claude, {
     entries: [
       entry("Saatsiz", "2026-12-19"),
       entry("Akşam", "2026-12-19T19:00:00+03:00", { meal: "dinner", note: "ÇİĞ köfte" }),
@@ -20,8 +20,8 @@ async function setup() {
       entry("Silinen", "2026-12-18"),
     ],
   });
-  await deleteEntry(db, claude, { id: 6 });
-  return async (filter?: Filter) => (await listEntries(db, filter)).entries.map((item) => item.name);
+  await deleteEntry(me, claude, { id: 6 });
+  return async (filter?: Filter) => (await listEntries(me, filter)).entries.map((item) => item.name);
 }
 
 test("en yeni gün başta, gün içinde yenme anına göre; silinen görünmez", async () => {
@@ -44,15 +44,15 @@ test.each([
 });
 
 test("toplam, sayfadan bağımsızdır ve kayıtlar besinleriyle döner", async () => {
-  const db = await openTestDatabase();
-  await createEntries(db, { actor: "manual" }, { entries: [freeEntry(), freeEntry(), freeEntry()] });
-  const page = await listEntries(db, { limit: 1 });
+  const me = await openTestUser();
+  await createEntries(me, { actor: "manual" }, { entries: [freeEntry(), freeEntry(), freeEntry()] });
+  const page = await listEntries(me, { limit: 1 });
   expect(page.total).toBe(3);
   expect(page.entries).toMatchObject([{ id: 1, created_by: "manual", nutrients: { energy: 180, protein: 9 } }]);
 });
 
 test("ters tarih aralığı boş liste değil hata verir", async () => {
-  const db = await openTestDatabase();
+  const me = await openTestUser();
   const reversed = { date_from: "2026-12-19", date_to: "2026-12-18" };
-  expect((await problemsOf(() => listEntries(db, reversed)))[0]).toMatchObject({ field: "date_to", received: "2026-12-18" });
+  expect((await problemsOf(() => listEntries(me, reversed)))[0]).toMatchObject({ field: "date_to", received: "2026-12-18" });
 });

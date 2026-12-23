@@ -22,7 +22,7 @@ const addYogurt = async () => {
   await dialog().getByRole("button", { name: /Yoğurt/ }).click();
   await dialog().getByRole("button", { name: "Kaydet" }).click();
   await page.getByText("Eklendi: Yoğurt").waitFor();
-  return (await listEntries(claude.db)).entries.find(({ name, created_by }) => name === "Yoğurt" && created_by === "manual")?.day;
+  return (await listEntries(claude.me)).entries.find(({ name, created_by }) => name === "Yoğurt" && created_by === "manual")?.day;
 };
 const focused = () => page.evaluate<string | null>("document.activeElement?.getAttribute('aria-label')");
 
@@ -41,7 +41,7 @@ afterAll(async () => {
 
 // Örnek gün kalır, yalnızca testlerin siteden ekledikleri silinir.
 beforeEach(async () => {
-  await claude.db.$client.query("delete from entry_nutrients where entry_id in (select id from entries where created_by = 'manual'); delete from entries where created_by = 'manual'");
+  await claude.me.db.$client.query("delete from entry_nutrients where entry_id in (select id from entries where created_by = 'manual'); delete from entries where created_by = 'manual'");
 });
 
 test("390 × 844 pikselde ilk ekranda özet, dört besin ve ilk öğünün adı kaydırmadan görünür", async () => {

@@ -1,5 +1,5 @@
 import type * as z from "zod";
-import { type Reader, read } from "../db/client.ts";
+import { read, type UserData } from "../db/user.ts";
 import { problem, ServiceError } from "./errors.ts";
 import { isoDate, notBefore, parseInput, strictObject } from "./input.ts";
 import { listNutrients, type Nutrient, nutrientKeys, pickNutrients } from "./nutrients.ts";
@@ -36,18 +36,18 @@ export type Series = {
  * Gün gün değerler. Her gün, o günün `getSummary` sonucuyla aynıdır: kendi gününde geçerli hedefle
  * karşılaştırılır, aralığın son hedefiyle değil.
  */
-export async function getSeries(db: Reader, input: z.input<typeof getSeriesInput>): Promise<Series> {
+export async function getSeries(user: UserData, input: z.input<typeof getSeriesInput>): Promise<Series> {
   const { date_from, date_to, nutrient_keys } = parseInput(getSeriesInput, input);
   const dates = daysInRange(date_from, date_to);
   if (dates.length > MAX_SERIES_DAYS) {
     const expected = `ile date_from arası en fazla ${MAX_SERIES_DAYS} gün olmalı, istenen ${dates.length} gün`;
     throw new ServiceError("invalid_input", [problem({ field: "date_to", received: date_to, expected })]);
   }
-  return read(db, async (tx) => {
-    const nutrients = await pickNutrients(tx, nutrient_keys);
-    const round = nutrientRounder(await listNutrients(tx));
-    const logged = await totalsByDay(tx, date_from, date_to);
-    const targetsOn = await readTargets(tx);
+  return read(user, async (user) => {
+    const nutrients = await pickNutrients(user.tx, nutrient_keys);
+    const round = nutrientRounder(await listNutrients(user.tx));
+    const logged = await totalsByDay(user, date_from, date_to);
+    const targetsOn = await readTargets(user);
 
     return {
       date_from,

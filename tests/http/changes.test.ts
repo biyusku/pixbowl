@@ -6,13 +6,13 @@ import { connect, newId } from "../tools/helpers.ts";
 import { startSite } from "./helpers.ts";
 
 test("Claude'un ve sitenin değişiklikleri servisin yanıtının aynısıyla gelir; sayfa sayfa okunur", async () => {
-  const { db, call } = await startSite();
-  await createEntries(db, { actor: "claude" }, { entries: [freeEntry(), freeEntry({ name: "Ayran" })] });
+  const { me, call } = await startSite();
+  await createEntries(me, { actor: "claude" }, { entries: [freeEntry(), freeEntry({ name: "Ayran" })] });
   await call("DELETE", "/api/entries/2", { key: "sil-1" });
 
   const { status, data, headers } = await call("GET", "/api/changes?limit=2");
   expect([status, headers.get("cache-control")]).toEqual([200, "no-store"]);
-  expect(data).toEqual(await getHistory(db, { limit: 2 }));
+  expect(data).toEqual(await getHistory(me, { limit: 2 }));
   expect(data.changes.map(({ actor, action, subject }: any) => [actor, action, subject.name])).toEqual([
     ["manual", "delete", "Ayran"],
     ["claude", "create", "Ayran"],
@@ -33,10 +33,10 @@ test.each(["limit=0", "limit=201", "limit=abc", "before_id=dün", "before_id=1&b
 );
 
 test("geçmişin içeriği sunucu günlüğüne düşmez", async () => {
-  const { db, call } = await startSite();
+  const { me, call } = await startSite();
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
-  await createEntries(db, { actor: "claude" }, { entries: [freeEntry({ name: "Gizli çorba", note: "gizli not" })] });
+  await createEntries(me, { actor: "claude" }, { entries: [freeEntry({ name: "Gizli çorba", note: "gizli not" })] });
   expect(JSON.stringify((await call("GET", "/api/changes")).data)).toContain("gizli not");
   await call("GET", "/api/changes?limit=gizli-soru");
   const lines = [...log.mock.calls, ...error.mock.calls].flat().join("\n");

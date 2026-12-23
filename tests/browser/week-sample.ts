@@ -5,7 +5,7 @@ type Claude = ReturnType<typeof asClaude>;
 type Target = [key: string, amount: number | null, type: "min" | "max" | "around", from: string];
 
 export const goals = (claude: Claude, ...targets: Target[]) =>
-  setTargets(claude.db, { actor: "claude" }, {
+  setTargets(claude.me, { actor: "claude" }, {
     targets: targets.map(([nutrient_key, amount, type, valid_from]) => ({ nutrient_key, amount, type, valid_from })) as never,
   });
 
@@ -14,4 +14,4 @@ export const eat = (claude: Claude, day: string, nutrients: Record<string, numbe
   claude.addEntries({ eaten_at: day, meal: "lunch", name: "Öğün", source: "database", confidence: "medium", nutrients, ...extra } as never);
 
 /** Kaydı ve hedefi olmayan boş bir veritabanına döner. */
-export const clear = (claude: Claude) => claude.db.$client.query("delete from entry_nutrients; delete from entries; delete from targets");
+export const clear = (claude: Claude) => claude.me.db.$client.query("delete from entry_nutrients; delete from entries; delete from targets");

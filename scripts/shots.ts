@@ -57,7 +57,7 @@ try {
   const claude = asClaude(site.databaseUrl);
 
   // Kalori hedefi örnek ekrandaki gibi "yaklaşılacak" 2.400; 10 Aralık'tan önceki günlerin hedefi yok.
-  await setTargets(claude.db, { actor: "claude" }, {
+  await setTargets(claude.me, { actor: "claude" }, {
     targets: [
       { nutrient_key: "energy", amount: 2400, type: "around", valid_from: "2026-12-10" },
       { nutrient_key: "protein", amount: 120, type: "min", valid_from: "2026-12-10" },
@@ -179,7 +179,7 @@ try {
   await shot("28-silindi-geri-al");
 
   // Hafta. Günler toptan yazılır: her besinin değeri kaloriyle orantılıdır, `extra` ondan ayrılanları söyler.
-  await claude.db.$client.query("delete from entry_nutrients; delete from entries; delete from targets where valid_from = '2026-12-10'");
+  await claude.me.db.$client.query("delete from entry_nutrients; delete from entries; delete from targets where valid_from = '2026-12-10'");
   const fullDay = (day: string, energy: number, extra: Record<string, number> = {}) =>
     eat(claude, day, {
       energy, protein: energy / 20, carbs: energy / 8.5, fat: energy / 30, fiber: energy / 90, vitamin_c: energy / 20, vitamin_a: energy / 3,
@@ -242,7 +242,7 @@ try {
   await shot("42-hedefler-profili-eksik");
   await row("Profil ").click();
   await shot("43-profil-bos", { whole: true });
-  await updateProfile(claude.db, { actor: "claude" }, { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "maintain" });
+  await updateProfile(claude.me, { actor: "claude" }, { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "maintain" });
   await openTargets();
   await shot("44-hedefler");
   await shot("45-hedefler-koyu", { dark: true });
@@ -285,7 +285,7 @@ try {
   await inDialog("Kaydet").click();
   await dialog().getByText("Boş bırakılamaz.").waitFor();
   await shot("60-hedef-hatali");
-  await claude.db.$client.query("delete from targets where nutrient_key = 'energy'");
+  await claude.me.db.$client.query("delete from targets where nutrient_key = 'energy'");
   await openTargets();
   await shot("61-hedefler-kalori-hedefsiz");
 

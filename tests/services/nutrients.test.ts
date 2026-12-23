@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
-import { openTestDatabase } from "../database.ts";
+import { openTestDatabase, openTestUser } from "../database.ts";
 import { nutrients } from "../../src/server/db/nutrition-schema.ts";
 import { seedDatabase } from "../../src/server/db/seed.ts";
 import { createEntries } from "../../src/server/services/entries.ts";
@@ -19,28 +19,28 @@ describe("besin listesi", () => {
   });
 
   test("tabloya eklenen satır kod değişmeden listeye girer, pasif olan çıkar", async () => {
-    const db = await openTestDatabase();
-    await db.insert(nutrients).values({ key: "iodine", name: "İyot", unit: "mcg", group: "mineral" });
-    await db.update(nutrients).set({ active: false }).where(eq(nutrients.key, "caffeine"));
-    const keys = (await listNutrients(db)).map((nutrient) => nutrient.key);
+    const me = await openTestUser();
+    await me.db.insert(nutrients).values({ key: "iodine", name: "İyot", unit: "mcg", group: "mineral" });
+    await me.db.update(nutrients).set({ active: false }).where(eq(nutrients.key, "caffeine"));
+    const keys = (await listNutrients(me.db)).map((nutrient) => nutrient.key);
     expect(keys.at(-1)).toBe("iodine");
     expect(keys).not.toContain("caffeine");
   });
 
   test("yeni besin kendi ondalık sayısıyla gösterilir", async () => {
-    const db = await openTestDatabase();
-    await db.insert(nutrients).values({ key: "iodine", name: "İyot", unit: "mcg", group: "mineral", decimals: 3 });
-    const { entries } = await createEntries(db, { actor: "claude" }, { entries: [freeEntry({ nutrients: { iodine: 12.34567 } })] });
+    const me = await openTestUser();
+    await me.db.insert(nutrients).values({ key: "iodine", name: "İyot", unit: "mcg", group: "mineral", decimals: 3 });
+    const { entries } = await createEntries(me, { actor: "claude" }, { entries: [freeEntry({ nutrients: { iodine: 12.34567 } })] });
     expect(entries[0]?.nutrients).toEqual({ iodine: 12.346 });
-    const iodine = (await getSummary(db, { date: "2026-12-19" })).nutrients.find((nutrient) => nutrient.key === "iodine");
+    const iodine = (await getSummary(me, { date: "2026-12-19" })).nutrients.find((nutrient) => nutrient.key === "iodine");
     expect(iodine?.total).toBe(12.346);
   });
 
   test("tohum yeniden çalışınca satır çoğalmaz ve değişmiş satır ezilmez", async () => {
-    const db = await openTestDatabase();
-    await db.update(nutrients).set({ name: "Enerji", active: false }).where(eq(nutrients.key, "energy"));
-    const before = await db.select().from(nutrients);
-    await seedDatabase(db);
-    expect(await db.select().from(nutrients)).toEqual(before);
+    const me = await openTestUser();
+    await me.db.update(nutrients).set({ name: "Enerji", active: false }).where(eq(nutrients.key, "energy"));
+    const before = await me.db.select().from(nutrients);
+    await seedDatabase(me.db);
+    expect(await me.db.select().from(nutrients)).toEqual(before);
   });
 });

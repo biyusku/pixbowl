@@ -1,6 +1,6 @@
-import { and, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import { eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import * as z from "zod";
-import { type Db, type Reader, read } from "../db/client.ts";
+import { mine, read, type UserData, type UserDb, type UserTx, withoutOwner } from "../db/user.ts";
 import { CONFIDENCES, entries, entryNutrients, GRAMS_BASES, MEALS, SOURCES } from "../db/nutrition-schema.ts";
 import { type DaySettings, dayOf } from "./day.ts";
 import { notFound, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
@@ -15,7 +15,7 @@ import { getSummary, type Summary } from "./summary.ts";
 import { type Measures, readMeasures, unusualAmounts } from "./unusual.ts";
 import { type WriteContext, write } from "./write.ts";
 
-export type Entry = typeof entries.$inferSelect & { nutrients: Record<string, number> };
+export type Entry = Omit<typeof entries.$inferSelect, "user_id"> & { nutrients: Record<string, number> };
 
 const eatenAt =
   "saat dilimli ISO 8601 zamanı (2026-12-19T13:30:00+03:00) ya da yalnızca gün (2026-12-19) olmalı";
@@ -108,16 +108,16 @@ function dayProblems(day: string, received: string, today: string, position: num
   return [problem({ position, field: "eaten_at", received, expected: `${FIRST_DAY} ile ${last} arasında bir gün olmalı` })];
 }
 
-/** Kayıtları besinleriyle, yuvarlanmadan okur. Sıra, verilen kimliklerin sırasıdır; olmayan atlanır. */
-export async function readEntries(db: Reader, ids: number[]): Promise<Entry[]> {
+/** Kayıtları besinleriyle, yuvarlanmadan okur. Sıra, verilen kimliklerin sırasıdır; olmayan ve başkasının olan atlanır. */
+export async function readEntries(user: UserTx, ids: number[]): Promise<Entry[]> {
   const byId = new Map<number, Entry>();
-  for (const row of await db.select().from(entries).where(inArray(entries.id, ids))) {
+  for (const row of await user.tx.select(withoutOwner(entries)).from(entries).where(mine(entries, user, inArray(entries.id, ids)))) {
     byId.set(row.id, { ...row, nutrients: {} });
   }
-  for (const { entry_id, nutrient_key, amount } of await db
+  for (const { entry_id, nutrient_key, amount } of await user.tx
     .select()
     .from(entryNutrients)
-    .where(inArray(entryNutrients.entry_id, ids))
+    .where(inArray(entryNutrients.entry_id, [...byId.keys()]))
     .orderBy(byKey(entryNutrients.nutrient_key))) {
     const entry = byId.get(entry_id);
     if (entry) entry.nutrients[nutrient_key] = amount;
@@ -125,14 +125,14 @@ export async function readEntries(db: Reader, ids: number[]): Promise<Entry[]> {
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
-async function writeNutrients(db: Reader, byEntry: Map<number, [key: string, amount: number][]>) {
+async function writeNutrients(user: UserTx, byEntry: Map<number, [key: string, amount: number][]>) {
   const rows = [...byEntry].flatMap(([entry_id, values]) => values.map(([nutrient_key, amount]) => ({ entry_id, nutrient_key, amount })));
-  if (rows.length > 0) await db.insert(entryNutrients).values(rows);
+  if (rows.length > 0) await user.tx.insert(entryNutrients).values(rows);
 }
 
 /** Dışarı verilen hali: besinler kendi ondalık sayısıyla. */
-async function entryRounder(db: Reader) {
-  const round = nutrientRounder(await listNutrients(db));
+async function entryRounder(user: UserTx) {
+  const round = nutrientRounder(await listNutrients(user.tx));
   return (entry: Entry): Entry => ({
     ...entry,
     grams: entry.grams && roundAmount(entry.grams),
@@ -197,25 +197,25 @@ function entryWarnings(measures: Measures, entry: Entry, today: string, position
 }
 
 /** Yazmadan etkilenen günlerin güncel özeti, tarih sırasıyla; ikinci bir okuma gerekmesin diye döner. */
-async function summarizeDays(db: Reader, days: string[]): Promise<Summary[]> {
+async function summarizeDays(user: UserTx, days: string[]): Promise<Summary[]> {
   const summaries: Summary[] = [];
-  for (const date of [...new Set(days)].sort()) summaries.push(await getSummary(db, { period: "day", date }));
+  for (const date of [...new Set(days)].sort()) summaries.push(await getSummary(user, { period: "day", date }));
   return summaries;
 }
 
 /** Kayıtların hepsini ya da hiçbirini yazar. */
 export async function createEntries(
-  db: Db,
+  user: UserDb,
   context: WriteContext,
   input: z.input<typeof createEntriesInput>,
 ): Promise<{ entries: Entry[]; warnings: Warning[]; day_summaries: Summary[] }> {
   const list = parseInput(createEntriesInput, input).entries;
-  return write(db, context, "create_entries", input, async ({ tx, now, actor, record }) => {
-    const settings = await getProfile(tx);
+  return write(user, context, "create_entries", input, async ({ user, now, actor, record }) => {
+    const settings = await getProfile(user);
     const today = dayOf(now, settings);
-    const checkKey = await nutrientKeyChecker(tx);
+    const checkKey = await nutrientKeyChecker(user.tx);
     const library = new Map(
-      (await readFoods(tx, [...new Set(list.flatMap((entry) => entry.food_id ?? []))])).map((food) => [food.id, food]),
+      (await readFoods(user, [...new Set(list.flatMap((entry) => entry.food_id ?? []))])).map((food) => [food.id, food]),
     );
     const problems: Problem[] = [];
     const prepared = list.map((entry, index) => {
@@ -242,6 +242,7 @@ export async function createEntries(
     if (problems.length > 0) throw new ServiceError("invalid_input", problems);
 
     const rows = prepared.map(({ entry, time, measured: { nutrients: _nutrients, ...measured } }) => ({
+      user_id: user.userId,
       ...time,
       ...measured,
       meal: entry.meal,
@@ -253,18 +254,18 @@ export async function createEntries(
       created_by: actor,
     }));
     // Numaralar listedeki sırayla verilir; küçükten büyüğe dizilince kaydın sırasıdır.
-    const ids = (await tx.insert(entries).values(rows).returning({ id: entries.id })).map(({ id }) => id).sort((a, b) => a - b);
-    await writeNutrients(tx, new Map(prepared.map(({ measured }, index) => [ids[index] ?? Number.NaN, measured.nutrients])));
-    const created = await readEntries(tx, ids);
+    const ids = (await user.tx.insert(entries).values(rows).returning({ id: entries.id })).map(({ id }) => id).sort((a, b) => a - b);
+    await writeNutrients(user, new Map(prepared.map(({ measured }, index) => [ids[index] ?? Number.NaN, measured.nutrients])));
+    const created = await readEntries(user, ids);
     await record(
       ...created.map((entry) => ({ entity: "entry" as const, entity_id: String(entry.id), action: "create" as const, before: null, after: entry })),
     );
-    const measures = await readMeasures(tx);
+    const measures = await readMeasures(user);
     return {
-      entries: created.map(await entryRounder(tx)),
+      entries: created.map(await entryRounder(user)),
       warnings: created.flatMap((entry, index) => entryWarnings(measures, entry, today, index + 1)),
       day_summaries: await summarizeDays(
-        tx,
+        user,
         created.map((entry) => entry.day),
       ),
     };
@@ -273,8 +274,8 @@ export async function createEntries(
 
 export type EntryResult = { entry: Entry; warnings: Warning[]; day_summaries: Summary[] };
 
-async function activeEntry(db: Reader, id: number, ifDeleted = "silinmemiş bir kayıt olmalı; önce geri getirilmeli"): Promise<Entry> {
-  const [entry] = await readEntries(db, [id]);
+async function activeEntry(user: UserTx, id: number, ifDeleted = "silinmemiş bir kayıt olmalı; önce geri getirilmeli"): Promise<Entry> {
+  const [entry] = await readEntries(user, [id]);
   if (!entry) throw notFound("kayıt", "id", id);
   if (entry.deleted_at !== null) {
     throw new ServiceError("conflict", [problem({ field: "id", received: id, expected: ifDeleted })]);
@@ -286,13 +287,13 @@ async function activeEntry(db: Reader, id: number, ifDeleted = "silinmemiş bir 
  * Yalnızca verilen alanlar değişir. Kütüphane kaydında gram ya da tartım biçimi değişince besinler,
  * yiyeceğin şimdiki değerlerinden değil kaydın kendi kopyasından, yenen gramın oranıyla hesaplanır.
  */
-export async function updateEntry(db: Db, context: WriteContext, input: z.input<typeof updateEntryInput>): Promise<EntryResult> {
+export async function updateEntry(user: UserDb, context: WriteContext, input: z.input<typeof updateEntryInput>): Promise<EntryResult> {
   const { id, eaten_at, grams, grams_basis, nutrients = {}, ...fields } = parseInput(updateEntryInput, input);
-  return write(db, context, "update_entry", input, async ({ tx, now, record }) => {
-    const before = await activeEntry(tx, id);
-    const settings = await getProfile(tx);
+  return write(user, context, "update_entry", input, async ({ user, now, record }) => {
+    const before = await activeEntry(user, id);
+    const settings = await getProfile(user);
     const today = dayOf(now, settings);
-    const problems = unknownKeyProblems(await nutrientKeyChecker(tx), nutrients, { field: "nutrients" });
+    const problems = unknownKeyProblems(await nutrientKeyChecker(user.tx), nutrients, { field: "nutrients" });
     const fromLibrary = before.food_id !== null;
     if (grams_basis === "with_shell" && before.edible_ratio === null) {
       const expected = fromLibrary ? noEdibleRatio : "serbest kayıtta eaten olmalı, yenebilir oran yalnızca kütüphanede var";
@@ -327,49 +328,49 @@ export async function updateEntry(db: Db, context: WriteContext, input: z.input<
 
     if (problems.length > 0) throw new ServiceError("invalid_input", problems);
 
-    if (notEmpty(changes)) await tx.update(entries).set(changes).where(eq(entries.id, id));
-    await tx.delete(entryNutrients).where(eq(entryNutrients.entry_id, id));
-    await writeNutrients(tx, new Map([[id, Object.entries(values)]]));
-    const after = await activeEntry(tx, id);
+    if (notEmpty(changes)) await user.tx.update(entries).set(changes).where(mine(entries, user, eq(entries.id, id)));
+    await user.tx.delete(entryNutrients).where(eq(entryNutrients.entry_id, id));
+    await writeNutrients(user, new Map([[id, Object.entries(values)]]));
+    const after = await activeEntry(user, id);
     await record({ entity: "entry", entity_id: String(id), action: "update", before, after });
 
-    const measures = await readMeasures(tx);
+    const measures = await readMeasures(user);
     const known = new Set(entryWarnings(measures, before, today, null).map((warning) => warning.message));
     const warnings = entryWarnings(measures, after, today, null).filter((warning) => !known.has(warning.message));
     if (!fromLibrary && after.grams !== before.grams && Object.keys(nutrients).length === 0) {
       const message = "gram değişti, besinler değişmedi: serbest kaydın değerleri gramdan hesaplanmaz";
       warnings.push({ code: "nutrients_unchanged", position: null, field: "grams", received: after.grams, message });
     }
-    return { entry: (await entryRounder(tx))(after), warnings, day_summaries: await summarizeDays(tx, [before.day, after.day]) };
+    return { entry: (await entryRounder(user))(after), warnings, day_summaries: await summarizeDays(user, [before.day, after.day]) };
   });
 }
 
 export const entryIdInput = strictObject({ id: rowId });
 
 /** Yumuşak siler: kayıt özetlerden ve varsayılan listeden düşer, veritabanında kalır. */
-export async function deleteEntry(db: Db, context: WriteContext, input: z.input<typeof entryIdInput>): Promise<EntryResult> {
+export async function deleteEntry(user: UserDb, context: WriteContext, input: z.input<typeof entryIdInput>): Promise<EntryResult> {
   const { id } = parseInput(entryIdInput, input);
-  return write(db, context, "delete_entry", input, async ({ tx, now, record }) => {
-    const before = await activeEntry(tx, id, "silinmemiş bir kayıt olmalı; bu kayıt zaten silinmiş");
+  return write(user, context, "delete_entry", input, async ({ user, now, record }) => {
+    const before = await activeEntry(user, id, "silinmemiş bir kayıt olmalı; bu kayıt zaten silinmiş");
     const after = { ...before, deleted_at: now.toISOString() };
-    await tx.update(entries).set({ deleted_at: after.deleted_at }).where(eq(entries.id, id));
+    await user.tx.update(entries).set({ deleted_at: after.deleted_at }).where(mine(entries, user, eq(entries.id, id)));
     await record({ entity: "entry", entity_id: String(id), action: "delete", before, after });
-    return { entry: (await entryRounder(tx))(after), warnings: [], day_summaries: await summarizeDays(tx, [after.day]) };
+    return { entry: (await entryRounder(user))(after), warnings: [], day_summaries: await summarizeDays(user, [after.day]) };
   });
 }
 
-export async function restoreEntry(db: Db, context: WriteContext, input: z.input<typeof entryIdInput>): Promise<EntryResult> {
+export async function restoreEntry(user: UserDb, context: WriteContext, input: z.input<typeof entryIdInput>): Promise<EntryResult> {
   const { id } = parseInput(entryIdInput, input);
-  return write(db, context, "restore_entry", input, async ({ tx, record }) => {
-    const [before] = await readEntries(tx, [id]);
+  return write(user, context, "restore_entry", input, async ({ user, record }) => {
+    const [before] = await readEntries(user, [id]);
     if (!before) throw notFound("kayıt", "id", id);
     if (before.deleted_at === null) {
       throw new ServiceError("conflict", [problem({ field: "id", received: id, expected: "silinmiş bir kayıt olmalı" })]);
     }
     const after = { ...before, deleted_at: null };
-    await tx.update(entries).set({ deleted_at: null }).where(eq(entries.id, id));
+    await user.tx.update(entries).set({ deleted_at: null }).where(mine(entries, user, eq(entries.id, id)));
     await record({ entity: "entry", entity_id: String(id), action: "restore", before, after });
-    return { entry: (await entryRounder(tx))(after), warnings: [], day_summaries: await summarizeDays(tx, [after.day]) };
+    return { entry: (await entryRounder(user))(after), warnings: [], day_summaries: await summarizeDays(user, [after.day]) };
   });
 }
 
@@ -398,19 +399,21 @@ const newestDayFirst = (a: Placed, b: Placed) => {
 
 /** Kayıtlar, en yeni gün başta; gün içinde yenme sırasıyla, saati bilinmeyenler sonda. */
 export async function listEntries(
-  db: Reader,
+  user: UserData,
   input: z.input<typeof listEntriesInput> = {},
 ): Promise<{ entries: Entry[]; total: number }> {
   const { date_from, date_to, meal, query, include_deleted, limit, offset } = parseInput(listEntriesInput, input);
   const wanted = query === undefined ? undefined : normalizeText(query);
   if (wanted === "") return { entries: [], total: 0 };
 
-  return read(db, async (tx) => {
-    const rows = await tx
+  return read(user, async (user) => {
+    const rows = await user.tx
       .select({ id: entries.id, day: entries.day, eaten_at: entries.eaten_at, name: entries.name, quantity_text: entries.quantity_text, note: entries.note })
       .from(entries)
       .where(
-        and(
+        mine(
+          entries,
+          user,
           date_from === undefined ? undefined : gte(entries.day, date_from),
           date_to === undefined ? undefined : lte(entries.day, date_to),
           meal && eq(entries.meal, meal),
@@ -424,7 +427,7 @@ export async function listEntries(
       )
       .sort(newestDayFirst)
       .map(({ id }) => id);
-    const found = await readEntries(tx, ids.slice(offset, offset + limit));
-    return { entries: found.map(await entryRounder(tx)), total: ids.length };
+    const found = await readEntries(user, ids.slice(offset, offset + limit));
+    return { entries: found.map(await entryRounder(user)), total: ids.length };
   });
 }

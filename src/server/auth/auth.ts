@@ -8,8 +8,9 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
 import type { Config } from "../config.ts";
 import * as schema from "../db/auth-schema.ts";
-import type { Db } from "../db/client.ts";
+import { type Db, writeTransaction } from "../db/client.ts";
 import { OAUTH_SCOPES } from "../scopes.ts";
+import { startUser } from "../services/new-user.ts";
 import { isClientDocumentAllowed } from "./client-origin.ts";
 import { isSetupAllowed } from "./setup-token.ts";
 
@@ -19,6 +20,17 @@ import { isSetupAllowed } from "./setup-token.ts";
  */
 export const OWNER_ID = "owner";
 const OWNER_NAME = "Sahip";
+
+/** Tek kullanıcıyı, yoksa, profili ve hedefleriyle birlikte açar. */
+export const createOwner = (db: Db): Promise<void> =>
+  writeTransaction(db, async (tx) => {
+    const created = await tx
+      .insert(schema.user)
+      .values({ id: OWNER_ID, name: OWNER_NAME, email: "owner@localhost" })
+      .onConflictDoNothing()
+      .returning({ id: schema.user.id });
+    if (created.length > 0) await startUser(tx, OWNER_ID);
+  });
 
 const REGISTRATION_PATHS = new Set(["/passkey/generate-register-options", "/passkey/verify-registration"]);
 
@@ -103,9 +115,7 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
           },
           // Kullanıcı, passkey doğrulandıktan sonra yazılır: yarım kalan kurulum iz bırakmaz.
           afterVerification: async () => {
-            await db.insert(schema.user)
-              .values({ id: OWNER_ID, name: OWNER_NAME, email: "owner@localhost" })
-              .onConflictDoNothing();
+            await createOwner(db);
             return { userId: OWNER_ID };
           },
         },

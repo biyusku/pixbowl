@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
-import type { Db } from "../db/client.ts";
+import type { UserDb } from "../db/user.ts";
 import { PERIODS } from "../services/period.ts";
 import { getSummary, getSummaryInput, type Summary } from "../services/summary.ts";
 import type { NutrientSummary } from "../services/totals.ts";
@@ -28,7 +28,7 @@ function toSummaryLine(
   };
 }
 
-export function registerSummaryTools(server: McpServer, db: Db) {
+export function registerSummaryTools(server: McpServer, user: UserDb) {
   addTool(server, "get_summary", {
     scope: "nutrition:read",
     title: "Gün, hafta ya da ay özeti",
@@ -54,7 +54,7 @@ export function registerSummaryTools(server: McpServer, db: Db) {
     }),
     run: async (input) => {
       // Öğün toplamları sitenin öğün başlıkları içindir; Claude öğünü list_entries'ten görür.
-      const { nutrients, meals: _meals, ...summary } = await getSummary(db, input);
+      const { nutrients, meals: _meals, ...summary } = await getSummary(user, input);
       const known = nutrients.filter((nutrient) => nutrient.total !== null);
       return {
         ...summary,

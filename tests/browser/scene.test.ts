@@ -22,7 +22,7 @@ beforeAll(async () => {
   page = site.page;
   await site.start({ clock: "2026-12-19T17:30:00Z" });
   claude = asClaude(site.databaseUrl);
-  await setTargets(claude.db, { actor: "claude" }, {
+  await setTargets(claude.me, { actor: "claude" }, {
     targets: [
       { nutrient_key: "energy", amount: 2400, type: "around", valid_from: "2026-12-10" },
       { nutrient_key: "protein", amount: 120, type: "min", valid_from: "2026-12-10" },

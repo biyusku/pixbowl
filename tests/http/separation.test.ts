@@ -1,0 +1,138 @@
+/** Bir kullanıcı ötekinin verisini hiçbir uçtan göremez ve değiştiremez. Yeni uç eklenince denemesi yazılmadan bu dosya geçmez. */
+import { expect, test } from "vitest";
+import { createFood } from "../../src/server/services/foods.ts";
+import { OWNER_ID } from "../../src/server/auth/auth.ts";
+import { startApp, type TestApp } from "../helpers.ts";
+import { addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
+import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
+import { startSite } from "./helpers.ts";
+
+type Step = [route: string, path: string, body?: object];
+
+/** Boş kütüphaneye bir yiyecek konduktan sonra bu sırayla atılan geçerli istekler. */
+const STEPS: Step[] = [
+  ["POST /api/entries", "/api/entries", { entries: [libraryEntry(), freeEntry(), freeEntry({ eaten_at: "2026-12-18", nutrients: { iron: 90 } })] }],
+  ["PATCH /api/entries/:id", "/api/entries/1", { grams: 90, note: "evde" }],
+  ["DELETE /api/entries/:id", "/api/entries/2"],
+  ["POST /api/entries/:id/restore", "/api/entries/2/restore"],
+  ["PUT /api/targets", "/api/targets", { targets: [{ nutrient_key: "iron", amount: 18, type: "min", valid_from: "2026-12-19" }] }],
+  ["PATCH /api/profile", "/api/profile", { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "maintain" }],
+  ["GET /api/meta", "/api/meta"],
+  ["GET /api/summary", "/api/summary"],
+  ["GET /api/summary", "/api/summary?period=week&date=2026-12-19"],
+  ["GET /api/series", "/api/series?date_from=2026-12-13&date_to=2026-12-19"],
+  ["GET /api/entries", "/api/entries?include_deleted=true"],
+  ["GET /api/entries", "/api/entries?query=corba"],
+  ["GET /api/foods", "/api/foods"],
+  ["GET /api/foods", "/api/foods?query=cekirdek"],
+  ["GET /api/targets", "/api/targets"],
+  ["GET /api/targets/:nutrient_key/history", "/api/targets/iron/history"],
+  ["GET /api/profile", "/api/profile"],
+  ["GET /api/changes", "/api/changes"],
+];
+
+/** Kullanıcının verisini vermeyen uçlar: kurulum açık mı, izin isteyen istemci kim. */
+const WITHOUT_DATA = new Set(["GET /api/setup", "GET /api/consent"]);
+
+const routesOf = ({ app }: TestApp) =>
+  new Set(
+    app.routes
+      .filter(({ method, path }) => method !== "ALL" && path.startsWith("/api/"))
+      .map(({ method, path }) => `${method} ${path}`)
+      .filter((route) => !WITHOUT_DATA.has(route)),
+  );
+
+/** Sitenin sahibi; istenirse komşusu da dolu veriyle aynı veritabanındadır. */
+async function start({ neighbor: withNeighbor }: { neighbor: boolean }) {
+  const app = await startApp();
+  const neighbor = withNeighbor ? await addNeighbor(app.db) : undefined;
+  const site = await startSite(app);
+  await createFood(site.me, { actor: "claude" }, PUMPKIN_SEEDS);
+  let writes = 0;
+  const request = (route: string, path: string, body?: object) => {
+    const [method = ""] = route.split(" ");
+    return site.call(method, path, { body, key: method === "GET" ? undefined : sharedKey(writes++) });
+  };
+  return { ...site, neighbor: neighbor!, request };
+}
+
+test("her ucun ayrım denemesi var", async () => {
+  expect(new Set(STEPS.map(([route]) => route))).toEqual(routesOf(await startApp()));
+});
+
+test("hiçbir ucun yanıtı komşunun verisiyle değişmez, komşunun hiçbir satırı değişmez", async () => {
+  const alone = await start({ neighbor: false });
+  const expected = [];
+  for (const step of STEPS) expected.push(await alone.request(...step));
+
+  const { request, neighbor } = await start({ neighbor: true });
+  const before = await rowsOf(neighbor);
+  for (const [index, step] of STEPS.entries()) {
+    const label = `${step[0]} ${step[1]}`;
+    const { status, data } = await request(...step);
+    expect(status, label).toBe(200);
+    expect(data, label).toEqual(expected[index]?.data);
+    expectNoTrace(data, label);
+  }
+  expect(await rowsOf(neighbor)).toEqual(before);
+});
+
+test("kişisel tabloya giden her sorgu oturumdaki kullanıcıyı söyler", async () => {
+  const { request } = await start({ neighbor: true });
+  const queries = await queriesDuring(async () => {
+    for (const step of STEPS) await request(...step);
+  });
+  expect(expectOwned(queries, OWNER_ID)).toEqual(new Set(["profile", "targets", "foods", "entries", "audit_log", "client_requests"]));
+});
+
+test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır ve hiçbir şey yazılmaz", async () => {
+  const { me, neighbor, request } = await start({ neighbor: true });
+  const MISSING = 987654;
+  const attempts = (id: number): Step[] => [
+    ["PATCH /api/entries/:id", `/api/entries/${id}`, { note: "benim" }],
+    ["PATCH /api/entries/:id", `/api/entries/${id}`, { grams: 10 }],
+    ["DELETE /api/entries/:id", `/api/entries/${id}`],
+    ["POST /api/entries/:id/restore", `/api/entries/${id}/restore`],
+  ];
+  const withFood = (food_id: number): Step => ["POST /api/entries", "/api/entries", { entries: [freeEntry(), libraryEntry({ food_id })] }];
+  // Adresinde numara taşıyan uçların hepsi burada da var.
+  expect(new Set(attempts(1).map(([route]) => route))).toEqual(new Set(STEPS.map(([route]) => route).filter((route) => route.includes(":id"))));
+
+  const before = [await rowsOf(me), await rowsOf(neighbor)];
+  const compare = async (foreign: Step, missing: Step, id: number, status: number) => {
+    const [seen, unknown] = [await request(...foreign), await request(...missing)];
+    expect(seen.status, foreign[1]).toBe(status);
+    expect({ ...seen, headers: null }, foreign[1]).toEqual({
+      status: unknown.status,
+      headers: null,
+      data: JSON.parse(JSON.stringify(unknown.data).replaceAll(String(MISSING), String(id))),
+    });
+  };
+  for (const id of NEIGHBOR_ENTRIES) {
+    for (const [index, foreign] of attempts(id).entries()) await compare(foreign, attempts(MISSING)[index] as Step, id, 404);
+  }
+  for (const id of NEIGHBOR_FOODS) await compare(withFood(id), withFood(MISSING), id, 400);
+  expect([await rowsOf(me), await rowsOf(neighbor)]).toEqual(before);
+});
+
+test("geçmişin devamı komşunun satır numarasıyla istenince de yalnızca kendi satırları gelir", async () => {
+  const { request } = await start({ neighbor: true });
+  const { data } = await request("GET /api/changes", "/api/changes?before_id=1010");
+  expect(data.changes).toHaveLength(1);
+  expectNoTrace(data, "before_id");
+});
+
+test("hiçbir uç kullanıcı kimliğini girdi olarak kabul etmez", async () => {
+  const { request, neighbor, me } = await start({ neighbor: true });
+  const before = await rowsOf(neighbor);
+  for (const [route, path, body] of STEPS) {
+    const url = route.startsWith("GET") ? `${path}${path.includes("?") ? "&" : "?"}user_id=${neighbor.userId}` : path;
+    const { status, data } = await request(route, url, body && { ...body, user_id: neighbor.userId });
+    // Tanımayan uç reddeder; sorgusu olmayan uç yok sayar ve yine oturumun sahibini verir.
+    if (status === 200) expect(JSON.stringify(data), route).not.toContain("KOMSU");
+    else expect(status, route).toBeGreaterThanOrEqual(400);
+    if (body) expect(status, route).toBe(400);
+  }
+  expect(await rowsOf(neighbor)).toEqual(before);
+  expect(me.userId).toBe(OWNER_ID);
+});

@@ -52,10 +52,10 @@ const hugeTargets = (from: number) =>
   KEYS.map((key) => ({ nutrient_key: key, amount: 12345.67, type: "max" as const, valid_from: day(from) }));
 
 async function typicalSizes() {
-  const { client, db } = await startTools();
-  await createFood(db, manual, PUMPKIN_SEEDS);
-  await createFood(db, manual, { ...PUMPKIN_SEEDS, name: "Ekmek", edible_ratio: null });
-  await createEntries(db, manual, { entries: [...THREE_ENTRIES, freeEntry({ eaten_at: "2026-12-18" })] });
+  const { client, me } = await startTools();
+  await createFood(me, manual, PUMPKIN_SEEDS);
+  await createFood(me, manual, { ...PUMPKIN_SEEDS, name: "Ekmek", edible_ratio: null });
+  await createEntries(me, manual, { entries: [...THREE_ENTRIES, freeEntry({ eaten_at: "2026-12-18" })] });
   const size = (name: string, args?: object) => sizeOf(client, name, args);
   const energy = { nutrient_key: "energy", amount: 2200, type: "min", valid_from: "2026-12-19" };
   return {
@@ -76,16 +76,16 @@ async function typicalSizes() {
 }
 
 async function worstSizes() {
-  const { client, db } = await startTools();
+  const { client, me } = await startTools();
   const size = (name: string, args?: object) => sizeOf(client, name, args);
-  for (let index = 0; index < 60; index++) await createFood(db, manual, hugeFood());
+  for (let index = 0; index < 60; index++) await createFood(me, manual, hugeFood());
   // Ay içinde her hedef değişir, her gün 200 kayıtlık sayfayı dolduracak kadar kayıt vardır.
-  await setTargets(db, manual, { targets: hugeTargets(0) });
-  await setTargets(db, manual, { targets: hugeTargets(95) });
+  await setTargets(me, manual, { targets: hugeTargets(0) });
+  await setTargets(me, manual, { targets: hugeTargets(95) });
   for (let index = 0; index < 2; index++) {
-    await createEntries(db, manual, { entries: Array.from({ length: 100 }, () => hugeEntry()) });
+    await createEntries(me, manual, { entries: Array.from({ length: 100 }, () => hugeEntry()) });
   }
-  await deleteEntry(db, manual, { id: 1 });
+  await deleteEntry(me, manual, { id: 1 });
   const spread = Array.from({ length: 100 }, (_, index) => hugeEntry({ eaten_at: `${day(index)}T13:30:00+03:00` }));
   const changes = Array.from({ length: 5 }, (_, index) => hugeTargets(100 + index)).flat().slice(0, 100);
   const body = { birth_year: 1996, sex: "female", height_cm: 165.55, weight_kg: 60.55, activity_level: "very_active", goal: "maintain" };

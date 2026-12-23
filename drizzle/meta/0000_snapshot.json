@@ -1,5 +1,5 @@
 {
-  "id": "90cfb208-aac7-41b8-bb39-cf957e43ea96",
+  "id": "6d2fc64c-4079-4ac2-b49d-cd1e77448aab",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1685,6 +1685,12 @@
             "cycle": false
           }
         },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "at": {
           "name": "at",
           "type": "timestamp (3) with time zone",
@@ -1729,17 +1735,17 @@
         }
       },
       "indexes": {
-        "audit_log_entity_idx": {
-          "name": "audit_log_entity_idx",
+        "audit_log_user_idx": {
+          "name": "audit_log_user_idx",
           "columns": [
             {
-              "expression": "entity",
+              "expression": "user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "entity_id",
+              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1751,7 +1757,21 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "audit_log_user_id_user_id_fk": {
+          "name": "audit_log_user_id_user_id_fk",
+          "tableFrom": "audit_log",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -1762,10 +1782,16 @@
       "name": "client_requests",
       "schema": "",
       "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "client_request_id": {
           "name": "client_request_id",
           "type": "text",
-          "primaryKey": true,
+          "primaryKey": false,
           "notNull": true
         },
         "operation": {
@@ -1794,8 +1820,30 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
+      "foreignKeys": {
+        "client_requests_user_id_user_id_fk": {
+          "name": "client_requests_user_id_user_id_fk",
+          "tableFrom": "client_requests",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "client_requests_user_id_client_request_id_pk": {
+          "name": "client_requests_user_id_client_request_id_pk",
+          "columns": [
+            "user_id",
+            "client_request_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -1821,6 +1869,12 @@
             "cache": "1",
             "cycle": false
           }
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         },
         "day": {
           "name": "day",
@@ -1914,9 +1968,15 @@
         }
       },
       "indexes": {
-        "entries_day_idx": {
-          "name": "entries_day_idx",
+        "entries_user_day_idx": {
+          "name": "entries_user_day_idx",
           "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
             {
               "expression": "day",
               "isExpression": false,
@@ -1931,14 +1991,29 @@
         }
       },
       "foreignKeys": {
-        "entries_food_id_foods_id_fk": {
-          "name": "entries_food_id_foods_id_fk",
+        "entries_user_id_user_id_fk": {
+          "name": "entries_user_id_user_id_fk",
+          "tableFrom": "entries",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "entries_own_food": {
+          "name": "entries_own_food",
           "tableFrom": "entries",
           "tableTo": "foods",
           "columnsFrom": [
+            "user_id",
             "food_id"
           ],
           "columnsTo": [
+            "user_id",
             "id"
           ],
           "onDelete": "no action",
@@ -1991,7 +2066,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
         "entry_nutrients_nutrient_key_nutrients_key_fk": {
@@ -2062,7 +2137,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
         "food_nutrients_nutrient_key_nutrients_key_fk": {
@@ -2119,6 +2194,12 @@
             "cycle": false
           }
         },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "name": {
           "name": "name",
           "type": "text",
@@ -2163,9 +2244,32 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "foods_user_id_user_id_fk": {
+          "name": "foods_user_id_user_id_fk",
+          "tableFrom": "foods",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "foods_user_id_id": {
+          "name": "foods_user_id_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id",
+            "id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "foods_edible_ratio_range": {
@@ -2237,9 +2341,9 @@
       "name": "profile",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
           "primaryKey": true,
           "notNull": true
         },
@@ -2293,16 +2397,25 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "profile_user_id_user_id_fk": {
+          "name": "profile_user_id_user_id_fk",
+          "tableFrom": "profile",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "profile_single_row": {
-          "name": "profile_single_row",
-          "value": "\"profile\".\"id\" = 1"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.targets": {
@@ -2325,6 +2438,12 @@
             "cache": "1",
             "cycle": false
           }
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         },
         "nutrient_key": {
           "name": "nutrient_key",
@@ -2351,30 +2470,21 @@
           "notNull": true
         }
       },
-      "indexes": {
-        "targets_nutrient_date_idx": {
-          "name": "targets_nutrient_date_idx",
-          "columns": [
-            {
-              "expression": "nutrient_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "valid_from",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
+        "targets_user_id_user_id_fk": {
+          "name": "targets_user_id_user_id_fk",
+          "tableFrom": "targets",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "targets_nutrient_key_nutrients_key_fk": {
           "name": "targets_nutrient_key_nutrients_key_fk",
           "tableFrom": "targets",
@@ -2390,7 +2500,17 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "targets_user_nutrient_date": {
+          "name": "targets_user_nutrient_date",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id",
+            "nutrient_key",
+            "valid_from"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "targets_amount_positive": {

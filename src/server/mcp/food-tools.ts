@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
-import type { Db } from "../db/client.ts";
+import type { UserDb } from "../db/user.ts";
 import {
   createFood,
   type createFoodInput,
@@ -37,7 +37,7 @@ function toFoodFields(food: Food): z.input<typeof foodFields> {
   };
 }
 
-export function registerFoodTools(server: McpServer, db: Db) {
+export function registerFoodTools(server: McpServer, user: UserDb) {
   addTool(server, "search_foods", {
     scope: "nutrition:read",
     title: "Yiyecek ara",
@@ -62,8 +62,8 @@ next_offset null değilse devamı vardır, offset olarak verilir.`,
       ...pageInfo,
     }),
     run: async ({ include_nutrients, ...input }) => {
-      const { foods, total } = await searchFoods(db, input);
-      const nutrients = await listNutrients(db);
+      const { foods, total } = await searchFoods(user, input);
+      const nutrients = await listNutrients(user.db);
       const { rows, ...page } = fitPage(
         foods.map((food) => ({
           ...toFoodFields(food),
@@ -100,8 +100,8 @@ Yanıt: yiyeceğin son hali. warnings hata değildir, yazma yapılmıştır. dup
       // Yeni yiyecekte zorunlu alanları createFood denetler; eksikse hangisi olduğunu o söyler.
       const { food, warnings } =
         id === undefined
-          ? await createFood(db, context, fields as z.input<typeof createFoodInput>)
-          : await updateFood(db, context, { id, ...fields });
+          ? await createFood(user, context, fields as z.input<typeof createFoodInput>)
+          : await updateFood(user, context, { id, ...fields });
       return { food: { ...toFoodFields(food), nutrients_per_100g: food.nutrients_per_100g }, ...toWarnings(warnings) };
     },
   });

@@ -12,10 +12,10 @@ const line = (data: any, key: string, day = 0) => data.day_summaries[day].nutrie
 
 describe("log_entries", () => {
   test("biri kütüphaneden üç kayıt: kimlikler ve günün özeti, get_summary servisiyle aynı sayılarla", async () => {
-    const { call, db } = await startTools();
+    const { call, me } = await startTools();
     // 80 g kabuklu × 0,70 = 56 g; 100 gramı 574 kcal → 321,44 kcal, 30 g → 16,8 g, 18 mg → 10,08 mg.
     // Toplam tam hassasiyetle alınır, sonra besinin ondalığıyla gösterilir.
-    await createFood(db, manual, PUMPKIN_SEEDS);
+    await createFood(me, manual, PUMPKIN_SEEDS);
     const [makarna, juice] = THREE_ENTRIES;
     const seeds = libraryEntry({ grams_basis: "with_shell" });
     const { isError, text, data } = await call("log_entries", { ...newId(), entries: [makarna, juice, seeds] });
@@ -50,11 +50,11 @@ describe("log_entries", () => {
         ],
       },
     ]);
-    const service = await getSummary(db, { date: "2026-12-19" });
+    const service = await getSummary(me, { date: "2026-12-19" });
     for (const { key, total, entries_with_data } of data.day_summaries[0].nutrients) {
       expect(service.nutrients.find((item) => item.key === key)).toMatchObject({ total, entries_with_data });
     }
-    expect((await listChanges(db, { entity: "entry" })).changes.map((change) => change.actor)).toEqual(["claude", "claude", "claude"]);
+    expect((await listChanges(me, { entity: "entry" })).changes.map((change) => change.actor)).toEqual(["claude", "claude", "claude"]);
   });
 
   test("üç örnek kayıt 1095 kcal, 32 g protein, 2460 mg sodyum verir", async () => {
@@ -76,8 +76,8 @@ describe("log_entries", () => {
   });
 
   test("aynı client_request_id yeniden yazmaz ve aynı yanıtı döner; farklı içerik ve eksik kimlik araç hatasıdır", async () => {
-    const { call, db } = await startTools();
-    const count = async () => (await db.select().from(entries)).length;
+    const { call, me } = await startTools();
+    const count = async () => (await me.db.select().from(entries)).length;
     const request = { client_request_id: "ogle", entries: THREE_ENTRIES };
     const first = await call("log_entries", request);
     await call("log_entries", { ...newId(), entries: [freeEntry()] });
@@ -95,7 +95,7 @@ describe("log_entries", () => {
   });
 
   test("ikincisi geçersiz üç kayıttan hiçbiri yazılmaz, hata düzeltmeyi söyler", async () => {
-    const { call, db } = await startTools();
+    const { call, me } = await startTools();
     const bad = (over: object) => call("log_entries", { ...newId(), entries: [freeEntry(), freeEntry(over), freeEntry()] });
     expect(await bad({ grams: -5 })).toMatchObject({
       isError: true,
@@ -105,7 +105,7 @@ describe("log_entries", () => {
     expect((await bad({ nutrients: { kalori: 5 } })).text).toMatch(/^2\. kayıt: nutrients\.kalori .*geçerli anahtarlar: energy, protein/);
     expect((await bad({ food_id: 1, grams: 10 })).text).toContain("2. kayıt: name food_id ile birlikte verilmemeli");
     expect((await bad({ kalori: 5 })).text).toContain("2. kayıt: kalori bilinmeyen alan; geçerli alanlar: eaten_at, meal");
-    expect(await db.select().from(entries)).toEqual([]);
+    expect(await me.db.select().from(entries)).toEqual([]);
   });
 
   test("sıra dışı değerler yazılır ve uyarı döner", async () => {
@@ -147,8 +147,8 @@ describe("log_entries", () => {
   });
 
   test("hedefi konan makro yüzdesi ve durumuyla gelir", async () => {
-    const { call, db } = await startTools();
-    await setTargets(db, manual, { targets: [{ nutrient_key: "energy", amount: 2000, type: "min", valid_from: "2026-01-01" }] });
+    const { call, me } = await startTools();
+    await setTargets(me, manual, { targets: [{ nutrient_key: "energy", amount: 2000, type: "min", valid_from: "2026-01-01" }] });
     const { data } = await call("log_entries", { ...newId(), entries: THREE_ENTRIES });
     expect(line(data, "energy")).toMatchObject({ target: { amount: 2000, type: "min" }, target_percent: 55, status: "neutral" });
   });

@@ -65,7 +65,7 @@ test("Claude'un yazdığı üç kayıt sayfa öne gelince görünür; sayılar �
   expect(await nutrient("Sodyum").textContent()).toContain("2.460 mg");
 
   const format = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 10 });
-  for (const { name, unit, total } of (await getSummary(claude.db, { date: "2026-12-19" })).nutrients) {
+  for (const { name, unit, total } of (await getSummary(claude.me, { date: "2026-12-19" })).nutrients) {
     expect(await nutrient(name).textContent()).toContain(total === null ? "verisi yok" : `${format.format(total)} ${unit}`);
   }
 });
@@ -218,8 +218,8 @@ test("geçersiz gün ve ulaşılamayan sunucu ne olduğunu söyler, sayfa boş k
 });
 
 test("hedefi hiç olmayan kullanıcı toplamları görür, durum ve çubuk görmez", async () => {
-  const keys = (await getSummary(claude.db)).nutrients.map(({ key }) => key);
-  await setTargets(claude.db, { actor: "claude" }, {
+  const keys = (await getSummary(claude.me)).nutrients.map(({ key }) => key);
+  await setTargets(claude.me, { actor: "claude" }, {
     targets: keys.map((nutrient_key) => ({ nutrient_key, amount: null, type: "min" as const, valid_from: "2026-12-18" })),
   });
   await open("/?gun=2026-12-18");

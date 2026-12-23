@@ -5,7 +5,7 @@ import { startSite } from "./helpers.ts";
 const BODY = { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "maintain" };
 
 test("eksik profil önerisiz ve eksik alanlarıyla gelir; tamamlanınca yanıt yeni öneriyi taşır", async () => {
-  const { db, call } = await startSite();
+  const { me, call } = await startSite();
   const empty = await call("GET", "/api/profile");
   expect(empty.status).toBe(200);
   expect(empty.data).toMatchObject({ profile: { weight_kg: null, day_start: "04:00" }, suggestion: null, basis: null });
@@ -20,7 +20,7 @@ test("eksik profil önerisiz ve eksik alanlarıyla gelir; tamamlanınca yanıt y
     basis: { age: 30, basal_energy: 1728, maintenance_energy: 2375 },
   });
   expect((await call("GET", "/api/profile")).data).toEqual(data);
-  expect((await listChanges(db, { entity: "profile", entity_id: "1" })).changes).toMatchObject([{ actor: "manual", action: "update" }]);
+  expect((await listChanges(me, { entity: "profile", entity_id: "1" })).changes).toMatchObject([{ actor: "manual", action: "update" }]);
 });
 
 test("öneri kendiliğinden hedef olmaz", async () => {

@@ -1,22 +1,22 @@
 import { describe, expect, test } from "vitest";
-import type { Db } from "../../src/server/db/client.ts";
-import { openTestDatabase } from "../database.ts";
+import type { UserDb } from "../../src/server/db/user.ts";
+import { openTestUser } from "../database.ts";
 import { entries, nutrients } from "../../src/server/db/nutrition-schema.ts";
-import { createEntries, readEntries } from "../../src/server/services/entries.ts";
+import { createEntries } from "../../src/server/services/entries.ts";
 import { createFood, updateFood } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
-import { errorOf, freeEntry, libraryEntry, PUMPKIN_SEEDS, problemsOf } from "./helpers.ts";
+import { entriesById, errorOf, freeEntry, libraryEntry, problemsOf, PUMPKIN_SEEDS } from "./helpers.ts";
 
 const claude = { actor: "claude" as const };
-const countEntries = async (db: Db) => (await db.select().from(entries)).length;
+const countEntries = async (me: UserDb) => (await me.db.select().from(entries)).length;
 
 describe("serbest kayıt", () => {
   test("bütün alanlarıyla saklanır; null besin boş kalır, sıfır yazılır", async () => {
-    const db = await openTestDatabase();
-    const { entries: created } = await createEntries(db, claude, {
+    const me = await openTestUser();
+    const { entries: created } = await createEntries(me, claude, {
       entries: [
         freeEntry({
           eaten_at: "2026-12-19T13:30:00+03:00",
@@ -48,22 +48,22 @@ describe("serbest kayıt", () => {
         nutrients: { energy: 180, vitamin_c: 0 },
       },
     ]);
-    expect((await listChanges(db)).changes).toMatchObject([
+    expect((await listChanges(me)).changes).toMatchObject([
       { entity: "entry", entity_id: "1", action: "create", actor: "claude", before: null, after: created[0] },
     ]);
   });
 
   test("giren taraf çağırandan gelir, girdiyle değiştirilemez", async () => {
-    const db = await openTestDatabase();
-    expect((await createEntries(db, { actor: "manual" }, { entries: [freeEntry()] })).entries[0]?.created_by).toBe("manual");
+    const me = await openTestUser();
+    expect((await createEntries(me, { actor: "manual" }, { entries: [freeEntry()] })).entries[0]?.created_by).toBe("manual");
     const forged = { entries: [freeEntry({ created_by: "manual" })] };
-    expect((await problemsOf(() => createEntries(db, claude, forged)))[0]?.field).toBe("created_by");
+    expect((await problemsOf(() => createEntries(me, claude, forged)))[0]?.field).toBe("created_by");
   });
 });
 
 describe("kaydın günü", () => {
-  const dayOfEntry = async (db: Db, eaten_at: string) =>
-    (await createEntries(db, claude, { entries: [freeEntry({ eaten_at })] })).entries[0]?.day;
+  const dayOfEntry = async (me: UserDb, eaten_at: string) =>
+    (await createEntries(me, claude, { entries: [freeEntry({ eaten_at })] })).entries[0]?.day;
 
   test.each([
     ["03:30 önceki güne", "2026-12-20T03:30:00+03:00", "2026-12-19"],
@@ -72,21 +72,21 @@ describe("kaydın günü", () => {
     ["saniyesiz", "2026-12-20T04:30+03:00", "2026-12-20"],
     ["yalnızca tarih", "2026-12-20", "2026-12-20"],
   ])("%s", async (_name, eaten_at, day) => {
-    expect(await dayOfEntry(await openTestDatabase(), eaten_at)).toBe(day);
+    expect(await dayOfEntry(await openTestUser(), eaten_at)).toBe(day);
   });
 
   test("gün sınırı ve saat dilimi değişince eski kayıt gün değiştirmez, yenisi yeni ayarı kullanır", async () => {
-    const db = await openTestDatabase();
+    const me = await openTestUser();
     const eaten_at = "2026-12-20T04:30:00+03:00";
-    expect(await dayOfEntry(db, eaten_at)).toBe("2026-12-20");
-    await updateProfile(db, claude, { day_start: "05:00", time_zone: "Europe/London" });
-    expect((await readEntries(db, [1]))[0]?.day).toBe("2026-12-20");
-    expect(await dayOfEntry(db, eaten_at)).toBe("2026-12-19");
+    expect(await dayOfEntry(me, eaten_at)).toBe("2026-12-20");
+    await updateProfile(me, claude, { day_start: "05:00", time_zone: "Europe/London" });
+    expect((await entriesById(me, [1]))[0]?.day).toBe("2026-12-20");
+    expect(await dayOfEntry(me, eaten_at)).toBe("2026-12-19");
   });
 
   test.each(["2026-12-20T04:30:00", "20.12.2026", "2026-13-01", "dün"])("belirsiz zaman reddedilir: %s", async (eaten_at) => {
-    const db = await openTestDatabase();
-    expect(await problemsOf(() => dayOfEntry(db, eaten_at))).toMatchObject([
+    const me = await openTestUser();
+    expect(await problemsOf(() => dayOfEntry(me, eaten_at))).toMatchObject([
       { position: 1, field: "eaten_at", expected: expect.stringContaining("saat dilimli ISO 8601") },
     ]);
   });
@@ -95,9 +95,9 @@ describe("kaydın günü", () => {
 describe("tarih aralığı", () => {
   const now = new Date("2026-12-19T12:00:00Z");
   const log = async (eaten_at: string) => {
-    const db = await openTestDatabase();
-    const run = () => createEntries(db, { ...claude, now }, { entries: [freeEntry(), freeEntry({ eaten_at })] });
-    return { db, run };
+    const me = await openTestUser();
+    const run = () => createEntries(me, { ...claude, now }, { entries: [freeEntry(), freeEntry({ eaten_at })] });
+    return { me, run };
   };
 
   test.each([
@@ -110,11 +110,11 @@ describe("tarih aralığı", () => {
     "0026-12-19T13:00:00+03:00",
     "1999-12-31",
   ])("%s reddedilir, hata kaydın sırasını ve alanını söyler", async (eaten_at) => {
-    const { db, run } = await log(eaten_at);
+    const { me, run } = await log(eaten_at);
     const expected = "2000-01-01 ile 2027-12-19 arasında bir gün olmalı";
     const message = `2. kayıt: eaten_at ${expected}, gelen: "${eaten_at}"`;
     expect(await problemsOf(run)).toEqual([{ position: 2, field: "eaten_at", received: eaten_at, expected, message }]);
-    expect(await countEntries(db)).toBe(0);
+    expect(await countEntries(me)).toBe(0);
   });
 
   test.each([
@@ -129,11 +129,11 @@ describe("tarih aralığı", () => {
 
 describe("toplu yazma", () => {
   test("20 kayıt tek çağrıda yazılır, verilen sırayla döner", async () => {
-    const db = await openTestDatabase();
+    const me = await openTestUser();
     const list = Array.from({ length: 20 }, (_, index) => freeEntry({ name: `Kayıt ${index + 1}` }));
-    const { entries: created } = await createEntries(db, claude, { entries: list });
+    const { entries: created } = await createEntries(me, claude, { entries: list });
     expect(created.map((entry) => entry.name)).toEqual(list.map((entry) => entry.name));
-    expect(await countEntries(db)).toBe(20);
+    expect(await countEntries(me)).toBe(20);
   });
 
   test.each([
@@ -149,45 +149,45 @@ describe("toplu yazma", () => {
     ["Türkçe öğün", { meal: "öğle" }, /^2\. kayıt: meal şunlardan biri olmalı: breakfast, lunch/],
     ["kaynaksız", { source: undefined }, /^2\. kayıt: source şunlardan biri olmalı: .*gelen: yok$/],
   ])("üç kayıttan ikincisi geçersizse hiçbiri yazılmaz: %s", async (_name, over, message) => {
-    const db = await openTestDatabase();
+    const me = await openTestUser();
     const input = { entries: [freeEntry(), freeEntry(over), freeEntry()] };
-    const error = await errorOf(() => createEntries(db, claude, input));
+    const error = await errorOf(() => createEntries(me, claude, input));
     expect(error.code).toBe("invalid_input");
     expect(error.problems.map((item) => item.message)).toEqual([
       typeof message === "string" ? message : expect.stringMatching(message),
     ]);
-    expect(await countEntries(db)).toBe(0);
-    expect((await listChanges(db)).changes).toEqual([]);
+    expect(await countEntries(me)).toBe(0);
+    expect((await listChanges(me)).changes).toEqual([]);
   });
 
   test("boş liste reddedilir", async () => {
-    expect((await problemsOf(async () => createEntries(await openTestDatabase(), claude, { entries: [] })))[0]).toMatchObject({
+    expect((await problemsOf(async () => createEntries(await openTestUser(), claude, { entries: [] })))[0]).toMatchObject({
       position: null,
       field: "entries",
     });
   });
 
   test("aynı client_request_id ikinci kez kayıt açmaz ve ilk sonucu döndürür", async () => {
-    const db = await openTestDatabase();
+    const me = await openTestUser();
     const context = { ...claude, client_request_id: "ogle-1" };
-    const first = await createEntries(db, context, { entries: [freeEntry()] });
-    expect(await createEntries(db, context, { entries: [freeEntry()] })).toEqual(first);
-    expect(await countEntries(db)).toBe(1);
-    expect((await errorOf(() => createEntries(db, context, { entries: [freeEntry({ grams: 5 })] }))).code).toBe("conflict");
-    expect(await countEntries(db)).toBe(1);
+    const first = await createEntries(me, context, { entries: [freeEntry()] });
+    expect(await createEntries(me, context, { entries: [freeEntry()] })).toEqual(first);
+    expect(await countEntries(me)).toBe(1);
+    expect((await errorOf(() => createEntries(me, context, { entries: [freeEntry({ grams: 5 })] }))).code).toBe("conflict");
+    expect(await countEntries(me)).toBe(1);
   });
 });
 
 describe("kütüphaneden kayıt", () => {
   const withFood = async () => {
-    const db = await openTestDatabase();
-    await createFood(db, claude, PUMPKIN_SEEDS);
-    return db;
+    const me = await openTestUser();
+    await createFood(me, claude, PUMPKIN_SEEDS);
+    return me;
   };
 
   test("besinleri sunucu hesaplar, adı ve değerleri yiyecekten kopyalar", async () => {
-    const db = await withFood();
-    const { entries: created } = await createEntries(db, claude, { entries: [libraryEntry({ grams: 30 })] });
+    const me = await withFood();
+    const { entries: created } = await createEntries(me, claude, { entries: [libraryEntry({ grams: 30 })] });
     expect(created[0]).toMatchObject({
       food_id: 1,
       name: "Kabak çekirdeği",
@@ -198,16 +198,16 @@ describe("kütüphaneden kayıt", () => {
       // Yanıt besinin kendi ondalığıyla; saklanan değer tam hassasiyetle.
       nutrients: { energy: 172, protein: 9, fat: 15, magnesium: 165, sodium: 5 },
     });
-    expect((await readEntries(db, [1]))[0]?.nutrients).toMatchObject({ energy: 172.2, fat: 14.7, sodium: 5.4 });
+    expect((await entriesById(me, [1]))[0]?.nutrients).toMatchObject({ energy: 172.2, fat: 14.7, sodium: 5.4 });
   });
 
   test("yiyecek güncellenince eski kayıt değişmez", async () => {
-    const db = await withFood();
-    await createEntries(db, claude, { entries: [libraryEntry()] });
-    const before = await readEntries(db, [1]);
-    await updateFood(db, claude, { id: 1, name: "Başka ad", edible_ratio: 0.5, nutrients_per_100g: { energy: 1, iron: 9 } });
-    expect(await readEntries(db, [1])).toEqual(before);
-    expect((await createEntries(db, claude, { entries: [libraryEntry()] })).entries[0]?.name).toBe("Başka ad");
+    const me = await withFood();
+    await createEntries(me, claude, { entries: [libraryEntry()] });
+    const before = await entriesById(me, [1]);
+    await updateFood(me, claude, { id: 1, name: "Başka ad", edible_ratio: 0.5, nutrients_per_100g: { energy: 1, iron: 9 } });
+    expect(await entriesById(me, [1])).toEqual(before);
+    expect((await createEntries(me, claude, { entries: [libraryEntry()] })).entries[0]?.name).toBe("Başka ad");
   });
 
   test.each([
@@ -218,18 +218,18 @@ describe("kütüphaneden kayıt", () => {
     ["serbest ama adsız", { food_id: null, nutrients: { energy: 5 } }, ["name"]],
     ["olmayan yiyecek", { food_id: 99 }, ["food_id"]],
   ])("%s reddedilir", async (_name, over, fields) => {
-    const db = await withFood();
-    const problems = await problemsOf(() => createEntries(db, claude, { entries: [libraryEntry(), libraryEntry(over)] }));
+    const me = await withFood();
+    const problems = await problemsOf(() => createEntries(me, claude, { entries: [libraryEntry(), libraryEntry(over)] }));
     expect(problems.map(({ position, field }) => [position, field])).toEqual(fields.map((field) => [2, field]));
-    expect(await countEntries(db)).toBe(0);
+    expect(await countEntries(me)).toBe(0);
   });
 });
 
 describe("kabuklu tartım", () => {
   const log = async (food: object, entry: object) => {
-    const db = await openTestDatabase();
-    await createFood(db, claude, { ...PUMPKIN_SEEDS, ...food });
-    return (await createEntries(db, claude, { entries: [libraryEntry(entry)] })).entries[0];
+    const me = await openTestUser();
+    await createFood(me, claude, { ...PUMPKIN_SEEDS, ...food });
+    return (await createEntries(me, claude, { entries: [libraryEntry(entry)] })).entries[0];
   };
 
   test("80 g kabuklu, 0,70 oranla 56 g üzerinden hesaplanır; iki gram da saklanır", async () => {
@@ -254,15 +254,15 @@ describe("kabuklu tartım", () => {
   });
 
   test("serbest kayıtta kabuklu tartım olmaz", async () => {
-    const db = await openTestDatabase();
+    const me = await openTestUser();
     const entry = freeEntry({ grams: 80, grams_basis: "with_shell" });
-    expect((await problemsOf(() => createEntries(db, claude, { entries: [entry] })))[0]?.field).toBe("grams_basis");
+    expect((await problemsOf(() => createEntries(me, claude, { entries: [entry] })))[0]?.field).toBe("grams_basis");
   });
 });
 
 test.each(["menemen", "", "x".repeat(500), {}, 5, null, []])("liste yerine gelen değer tek sorun döndürür: %j", async (entries) => {
-  const db = await openTestDatabase();
-  const problems = await problemsOf(() => createEntries(db, claude, { entries } as never));
+  const me = await openTestUser();
+  const problems = await problemsOf(() => createEntries(me, claude, { entries } as never));
   expect(problems).toMatchObject([
     { position: null, field: "entries", received: entries, expected: "1 ile 100 arasında kayıt içeren liste olmalı" },
   ]);
@@ -272,9 +272,9 @@ test.each(["menemen", "", "x".repeat(500), {}, 5, null, []])("liste yerine gelen
 describe("uyarılar", () => {
   const now = new Date("2026-12-19T12:00:00Z");
   const log = async (...list: object[]) => {
-    const db = await openTestDatabase();
-    const result = await createEntries(db, { ...claude, now }, { entries: list.map((over) => freeEntry(over)) });
-    expect(await countEntries(db)).toBe(list.length);
+    const me = await openTestUser();
+    const result = await createEntries(me, { ...claude, now }, { entries: list.map((over) => freeEntry(over)) });
+    expect(await countEntries(me)).toBe(list.length);
     return result.warnings;
   };
 
@@ -332,15 +332,15 @@ describe("uyarılar", () => {
   });
 
   test("eşik veriden gelir: sonradan eklenen besinde ve o günün hedefiyle çalışır", async () => {
-    const db = await openTestDatabase();
-    await db.insert(nutrients).values({ key: "iodine", name: "İyot", unit: "mcg", group: "mineral" });
+    const me = await openTestUser();
+    await me.db.insert(nutrients).values({ key: "iodine", name: "İyot", unit: "mcg", group: "mineral" });
     const entry = { entries: [freeEntry({ nutrients: { iodine: 1600 } })] };
-    expect((await createEntries(db, { ...claude, now }, entry)).warnings).toEqual([]);
+    expect((await createEntries(me, { ...claude, now }, entry)).warnings).toEqual([]);
     const target = { nutrient_key: "iodine", amount: 150, type: "min" as const, valid_from: "2026-12-19" };
-    await setTargets(db, claude, { targets: [target] });
-    expect((await createEntries(db, { ...claude, now }, entry)).warnings).toMatchObject([{ received: { iodine: 1600 } }]);
+    await setTargets(me, claude, { targets: [target] });
+    expect((await createEntries(me, { ...claude, now }, entry)).warnings).toMatchObject([{ received: { iodine: 1600 } }]);
     const earlier = { entries: [freeEntry({ eaten_at: "2026-12-18", nutrients: { iodine: 1600 } })] };
-    expect((await createEntries(db, { ...claude, now }, earlier)).warnings).toEqual([]);
+    expect((await createEntries(me, { ...claude, now }, earlier)).warnings).toEqual([]);
   });
 
   test.each([
@@ -348,16 +348,16 @@ describe("uyarılar", () => {
     [{ nutrients: { energy: 1_000_001 } }, "nutrients.energy"],
     [{ grams: 1e308 }, "grams"],
   ])("anlamsız büyüklükteki sayı reddedilir: %j", async (over, field) => {
-    const db = await openTestDatabase();
-    const problems = await problemsOf(() => createEntries(db, claude, { entries: [freeEntry(), freeEntry(over)] }));
+    const me = await openTestUser();
+    const problems = await problemsOf(() => createEntries(me, claude, { entries: [freeEntry(), freeEntry(over)] }));
     expect(problems).toMatchObject([{ position: 2, field, expected: "en fazla 1000000 olmalı" }]);
-    expect(await countEntries(db)).toBe(0);
+    expect(await countEntries(me)).toBe(0);
   });
 
   test("gramdan hesaplanan değer de sınırı aşamaz", async () => {
-    const db = await openTestDatabase();
-    await createFood(db, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { energy: 900 } });
-    const problems = await problemsOf(() => createEntries(db, claude, { entries: [libraryEntry({ grams: 1_000_000 })] }));
+    const me = await openTestUser();
+    await createFood(me, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { energy: 900 } });
+    const problems = await problemsOf(() => createEntries(me, claude, { entries: [libraryEntry({ grams: 1_000_000 })] }));
     expect(problems).toMatchObject([{ position: 1, field: "grams", expected: expect.stringContaining("(energy)") }]);
   });
 
@@ -370,9 +370,9 @@ describe("uyarılar", () => {
 
 describe("yazma sonrası özet", () => {
   test("etkilenen her günün güncel özeti döner, önceki kayıtları da kapsar", async () => {
-    const db = await openTestDatabase();
-    await createEntries(db, claude, { entries: [freeEntry({ eaten_at: "2026-12-18", nutrients: { energy: 100 } })] });
-    const { day_summaries } = await createEntries(db, claude, {
+    const me = await openTestUser();
+    await createEntries(me, claude, { entries: [freeEntry({ eaten_at: "2026-12-18", nutrients: { energy: 100 } })] });
+    const { day_summaries } = await createEntries(me, claude, {
       entries: [freeEntry(), freeEntry({ eaten_at: "2026-12-18", nutrients: { energy: 50 } }), freeEntry()],
     });
     expect(day_summaries.map((summary) => [summary.date_from, summary.entry_count])).toEqual([
@@ -380,6 +380,6 @@ describe("yazma sonrası özet", () => {
       ["2026-12-19", 2],
     ]);
     expect(day_summaries[0]?.nutrients[0]).toMatchObject({ key: "energy", total: 150 });
-    expect(day_summaries[1]).toEqual(await getSummary(db, { date: "2026-12-19" }));
+    expect(day_summaries[1]).toEqual(await getSummary(me, { date: "2026-12-19" }));
   });
 });

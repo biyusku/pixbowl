@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
-import type { Db } from "../db/client.ts";
+import type { UserDb } from "../db/user.ts";
 import { NUTRIENT_GROUPS } from "../db/nutrition-schema.ts";
 import { getMeta } from "../services/meta.ts";
 import { registerEntryTools } from "./entry-tools.ts";
@@ -10,7 +10,7 @@ import { registerSummaryTools } from "./summary-tools.ts";
 import { registerTargetTools } from "./target-tools.ts";
 import { addTool } from "./tool.ts";
 
-export async function registerTools(server: McpServer, db: Db) {
+export async function registerTools(server: McpServer, user: UserDb) {
   addTool(server, "get_meta", {
     scope: "nutrition:read",
     title: "Sistem bilgisi",
@@ -34,11 +34,11 @@ export async function registerTools(server: McpServer, db: Db) {
       ),
       schema_version: z.number().int().describe("Araçların döndürdüğü veri biçiminin sürümü"),
     }),
-    run: () => getMeta(db, new Date()),
+    run: () => getMeta(user, new Date()),
   });
-  registerFoodTools(server, db);
-  await registerEntryTools(server, db);
-  registerSummaryTools(server, db);
-  registerTargetTools(server, db);
-  registerProfileTools(server, db);
+  registerFoodTools(server, user);
+  await registerEntryTools(server, user);
+  registerSummaryTools(server, user);
+  registerTargetTools(server, user);
+  registerProfileTools(server, user);
 }

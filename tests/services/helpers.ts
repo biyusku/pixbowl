@@ -1,4 +1,10 @@
+import { read, type UserDb } from "../../src/server/db/user.ts";
+import { readEntries } from "../../src/server/services/entries.ts";
 import { ServiceError } from "../../src/server/services/errors.ts";
+import { readFoods } from "../../src/server/services/foods.ts";
+
+export const entriesById = (me: UserDb, ids: number[]) => read(me, (user) => readEntries(user, ids));
+export const foodsById = (me: UserDb, ids: number[]) => read(me, (user) => readFoods(user, ids));
 
 /** Fonksiyonun ServiceError verdiğini denetler ve hatayı döndürür. */
 export async function errorOf(run: () => unknown): Promise<ServiceError> {

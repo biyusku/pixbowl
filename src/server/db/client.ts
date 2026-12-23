@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { DrizzleQueryError, sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { PgTransaction, type PgTransactionConfig } from "drizzle-orm/pg-core";
+import type { PgTransactionConfig } from "drizzle-orm/pg-core";
 import { Client, Pool } from "pg";
 import { seedDatabase } from "./seed.ts";
 
@@ -12,7 +12,7 @@ const MIGRATIONS_FOLDER = fileURLToPath(new URL("../../../drizzle", import.meta.
 export type Db = NodePgDatabase & { $client: Pool };
 /** Süren bir işlem: bütün sorguları aynı bağlantıdan gider ve birbirinin yazdığını görür. */
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-/** Okuma fonksiyonları hem havuzu hem de süren bir işlemi kabul eder. */
+/** Kimseye ait olmayan veriyi (besin listesi) okuyanlar hem havuzu hem de süren bir işlemi kabul eder. */
 export type Reader = Db | Tx;
 
 /**
@@ -90,14 +90,9 @@ async function inTransaction<Result>(db: Db, run: (tx: Tx) => Promise<Result>, c
 export const writeTransaction = <Result>(db: Db, run: (tx: Tx) => Promise<Result>) =>
   inTransaction(db, run, { isolationLevel: "read committed" });
 
-/**
- * Birkaç sorguyla kurulan yanıtı tek bir anın verisiyle okur: araya giren yazma ya bütün sorgularda görünür ya hiçbirinde,
- * yani toplam ile kayıtlar birbirini tutar. Süren bir işlemin içinden çağrılınca o işlemde okur.
- */
-export async function read<Result>(db: Reader, run: (tx: Tx) => Promise<Result>): Promise<Result> {
-  if (db instanceof PgTransaction) return run(db);
-  return inTransaction(db as Db, run, { isolationLevel: "repeatable read", accessMode: "read only" });
-}
+/** Yalnızca okuyan işlem: bütün sorguları, ilk sorgunun gördüğü anı görür. */
+export const readTransaction = <Result>(db: Db, run: (tx: Tx) => Promise<Result>) =>
+  inTransaction(db, run, { isolationLevel: "repeatable read", accessMode: "read only" });
 
 /** Tek satır döndürmesi gereken yazmanın satırı. */
 export function only<Row>(rows: Row[]): Row {

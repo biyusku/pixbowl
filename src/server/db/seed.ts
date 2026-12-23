@@ -1,5 +1,5 @@
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { nutrients, profile, type TARGET_TYPES, targets } from "./nutrition-schema.ts";
+import { nutrients, type TARGET_TYPES } from "./nutrition-schema.ts";
 
 type SeedNutrient = Pick<typeof nutrients.$inferInsert, "key" | "name" | "unit" | "group" | "decimals"> & {
   target?: { amount: number; type: (typeof TARGET_TYPES)[number] };
@@ -12,8 +12,8 @@ type SeedNutrient = Pick<typeof nutrients.$inferInsert, "key" | "name" | "unit" 
  * kadar. 400 mg magnezyumda 1 mg yeter, 1,3 mg B6'da 0,01 mg gerekir. Tahmine dayalı bir günlükte
  * fazlası olmayan bir kesinlik gösterir.
  *
- * Hedefler 19-30 yaş erkek içindir ve 2026-12-19'da kaynağından okundu. Aksi yazmıyorsa kaynak,
- * ABD Ulusal Akademileri'nin DRI tablolarıdır (RDA ya da AI), Health Canada'nın yayımladığı haliyle:
+ * Hedefler yeni kullanıcının başlangıç hedefleridir (`startUser`). 19-30 yaş erkek içindir ve 2026-12-19'da kaynağından
+ * okundu. Aksi yazmıyorsa kaynak, ABD Ulusal Akademileri'nin DRI tablolarıdır (RDA ya da AI), Health Canada'nın yayımladığı haliyle:
  * https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables.html
  * Kalori ve makrolar profilden önerilir; su, eklenmiş şeker ve doymuş yağ için karar kullanıcınındır.
  */
@@ -49,24 +49,10 @@ export const SEED_NUTRIENTS: readonly SeedNutrient[] = [
   { key: "saturated_fat", name: "Doymuş yağ", unit: "g", group: "other", decimals: 0 },
 ];
 
-/** Başlangıç hedefleri geçmişe girilen kayıtlarda da geçerli olsun diye eski bir tarihle başlar. */
-export const SEED_TARGET_DATE = "2000-01-01";
-
-/** Her açılışta çalışır: yalnızca eksik satırları ekler, var olana dokunmaz. */
+/** Her açılışta çalışır: yalnızca eksik besinleri ekler, var olana dokunmaz. Kullanıcıya ait satırları `startUser` yazar. */
 export async function seedDatabase(db: NodePgDatabase): Promise<void> {
-  await db.transaction(async (tx) => {
-    await tx
-      .insert(nutrients)
-      .values(SEED_NUTRIENTS.map(({ target: _target, ...nutrient }, index) => ({ ...nutrient, sort_order: (index + 1) * 10 })))
-      .onConflictDoNothing();
-    await tx
-      .insert(targets)
-      .values(
-        SEED_NUTRIENTS.flatMap(({ key, target }) =>
-          target ? [{ nutrient_key: key, valid_from: SEED_TARGET_DATE, ...target }] : [],
-        ),
-      )
-      .onConflictDoNothing();
-    await tx.insert(profile).values({ id: 1, time_zone: "Europe/Istanbul", day_start: "04:00" }).onConflictDoNothing();
-  });
+  await db
+    .insert(nutrients)
+    .values(SEED_NUTRIENTS.map(({ target: _target, ...nutrient }, index) => ({ ...nutrient, sort_order: (index + 1) * 10 })))
+    .onConflictDoNothing();
 }

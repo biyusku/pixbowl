@@ -19,7 +19,7 @@ const tap = async (role: "button" | "radio" | "checkbox", name: string | RegExp)
 };
 const dialog = () => page.getByRole("dialog");
 const entry = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name, exact: true });
-const saved = async () => (await listEntries(claude.db)).entries;
+const saved = async () => (await listEntries(claude.me)).entries;
 const openAdd = () => page.getByRole("button", { name: "Ekle", exact: true }).click();
 
 beforeAll(async () => {
@@ -41,7 +41,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await claude.db.$client.query("delete from entry_nutrients; delete from entries; delete from audit_log where entity = 'entry'");
+  await claude.me.db.$client.query("delete from entry_nutrients; delete from entries; delete from audit_log where entity = 'entry'");
   await page.goto(site.appUrl);
   await page.getByText("Bu günde kayıt yok.").waitFor();
 });
@@ -68,7 +68,7 @@ test("kütüphaneden ekleme, açıldıktan sonra en çok üç dokunuştur", asyn
   expect(await saved()).toMatchObject([
     { grams: 150, meal: "dinner", day: "2026-12-19", source: "label", confidence: "high", created_by: "manual" },
   ]);
-  expect((await listChanges(claude.db, { entity: "entry" })).changes).toMatchObject([{ actor: "manual", action: "create" }]);
+  expect((await listChanges(claude.me, { entity: "entry" })).changes).toMatchObject([{ actor: "manual", action: "create" }]);
 });
 
 test("arama listesi 100 gramdaki kaloriyi gösterir; bilinmeyen kalori sıfır değil boştur", async () => {
