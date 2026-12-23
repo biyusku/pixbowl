@@ -45,7 +45,7 @@ test("araçların her yazması geçmişte claude olarak görünür", async () =>
   for (const [name, args] of WRITES) {
     expect((await call(name, { ...newId(), ...args })).isError, name).toBe(false);
   }
-  const { changes } = listChanges(db);
+  const { changes } = await listChanges(db);
   expect(new Set(changes.map(({ actor }) => actor))).toEqual(new Set(["claude"]));
   expect(new Set(changes.map(({ entity, action }) => `${entity} ${action}`))).toEqual(
     new Set([

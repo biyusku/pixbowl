@@ -5,10 +5,9 @@
  */
 import type { Client } from "@modelcontextprotocol/client";
 import { expect, test } from "vitest";
-import type { Db } from "../../src/server/db/client.ts";
+import { SEED_NUTRIENTS } from "../../src/server/db/seed.ts";
 import { createEntries, deleteEntry } from "../../src/server/services/entries.ts";
 import { createFood } from "../../src/server/services/foods.ts";
-import { listNutrients } from "../../src/server/services/nutrients.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS, THREE_ENTRIES } from "../services/helpers.ts";
 import { newId, startTools } from "./helpers.ts";
@@ -26,36 +25,37 @@ async function sizeOf(client: Client, name: string, args: object = {}, { isError
 const day = (index: number) => new Date(Date.UTC(2026, 8, 1 + index)).toISOString().slice(0, 10);
 /** Tırnak, metin kopyasında üç karakterle kaçışlandığı için en pahalı harftir. */
 const quotes = (length: number) => '"'.repeat(length);
-const allNutrients = (db: Db, amount: number) => Object.fromEntries(listNutrients(db).map(({ key }) => [key, amount]));
+const KEYS = SEED_NUTRIENTS.map(({ key }) => key);
+const allNutrients = (amount: number) => Object.fromEntries(KEYS.map((key) => [key, amount]));
 
 /** Bütün alanları dolu ve sonuna kadar uzun kayıt. */
-const hugeEntry = (db: Db, over: object = {}) =>
+const hugeEntry = (over: object = {}) =>
   freeEntry({
     eaten_at: "2026-12-19T13:30:00+03:00",
     name: quotes(200),
     quantity_text: quotes(200),
     note: quotes(1000),
     grams: 99999.99,
-    nutrients: allNutrients(db, 88888.88),
+    nutrients: allNutrients(88888.88),
     ...over,
   });
-const hugeFood = (db: Db, name = quotes(200)) => ({
+const hugeFood = (name = quotes(200)) => ({
   name,
   brand: quotes(200),
   aliases: Array.from({ length: 30 }, () => quotes(200)),
   edible_ratio: 0.123456,
   default_portion_g: 999.99,
   source: "general_estimate" as const,
-  nutrients_per_100g: allNutrients(db, 88.88),
+  nutrients_per_100g: allNutrients(88.88),
 });
-const hugeTargets = (db: Db, from: number) =>
-  listNutrients(db).map(({ key }) => ({ nutrient_key: key, amount: 12345.67, type: "max" as const, valid_from: day(from) }));
+const hugeTargets = (from: number) =>
+  KEYS.map((key) => ({ nutrient_key: key, amount: 12345.67, type: "max" as const, valid_from: day(from) }));
 
 async function typicalSizes() {
   const { client, db } = await startTools();
-  createFood(db, manual, PUMPKIN_SEEDS);
-  createFood(db, manual, { ...PUMPKIN_SEEDS, name: "Ekmek", edible_ratio: null });
-  createEntries(db, manual, { entries: [...THREE_ENTRIES, freeEntry({ eaten_at: "2026-12-18" })] });
+  await createFood(db, manual, PUMPKIN_SEEDS);
+  await createFood(db, manual, { ...PUMPKIN_SEEDS, name: "Ekmek", edible_ratio: null });
+  await createEntries(db, manual, { entries: [...THREE_ENTRIES, freeEntry({ eaten_at: "2026-12-18" })] });
   const size = (name: string, args?: object) => sizeOf(client, name, args);
   const energy = { nutrient_key: "energy", amount: 2200, type: "min", valid_from: "2026-12-19" };
   return {
@@ -78,16 +78,16 @@ async function typicalSizes() {
 async function worstSizes() {
   const { client, db } = await startTools();
   const size = (name: string, args?: object) => sizeOf(client, name, args);
-  for (let index = 0; index < 60; index++) createFood(db, manual, hugeFood(db));
+  for (let index = 0; index < 60; index++) await createFood(db, manual, hugeFood());
   // Ay içinde her hedef değişir, her gün 200 kayıtlık sayfayı dolduracak kadar kayıt vardır.
-  setTargets(db, manual, { targets: hugeTargets(db, 0) });
-  setTargets(db, manual, { targets: hugeTargets(db, 95) });
+  await setTargets(db, manual, { targets: hugeTargets(0) });
+  await setTargets(db, manual, { targets: hugeTargets(95) });
   for (let index = 0; index < 2; index++) {
-    createEntries(db, manual, { entries: Array.from({ length: 100 }, () => hugeEntry(db)) });
+    await createEntries(db, manual, { entries: Array.from({ length: 100 }, () => hugeEntry()) });
   }
-  deleteEntry(db, manual, { id: 1 });
-  const spread = Array.from({ length: 100 }, (_, index) => hugeEntry(db, { eaten_at: `${day(index)}T13:30:00+03:00` }));
-  const changes = Array.from({ length: 5 }, (_, index) => hugeTargets(db, 100 + index)).flat().slice(0, 100);
+  await deleteEntry(db, manual, { id: 1 });
+  const spread = Array.from({ length: 100 }, (_, index) => hugeEntry({ eaten_at: `${day(index)}T13:30:00+03:00` }));
+  const changes = Array.from({ length: 5 }, (_, index) => hugeTargets(100 + index)).flat().slice(0, 100);
   const body = { birth_year: 1996, sex: "female", height_cm: 165.55, weight_kg: 60.55, activity_level: "very_active", goal: "maintain" };
   return {
     get_meta: ["", await size("get_meta")],
@@ -95,11 +95,11 @@ async function worstSizes() {
       "200'lük sayfa, 30 uzun eş ad, bütün besinler",
       await size("search_foods", { limit: 200, include_nutrients: true }),
     ],
-    upsert_food: ["30 uzun eş ad, 60 aynı adlı yiyecek", await size("upsert_food", { ...newId(), ...hugeFood(db) })],
+    upsert_food: ["30 uzun eş ad, 60 aynı adlı yiyecek", await size("upsert_food", { ...newId(), ...hugeFood() })],
     log_entries: ["100 kayıt, 100 ayrı gün, hepsi uyarılı", await size("log_entries", { ...newId(), entries: spread })],
     update_entry: [
       "gün değişir, bütün alanlar uzun",
-      await size("update_entry", { ...newId(), id: 2, eaten_at: "2026-12-18T13:30:00+03:00", nutrients: allNutrients(db, 99999.99) }),
+      await size("update_entry", { ...newId(), id: 2, eaten_at: "2026-12-18T13:30:00+03:00", nutrients: allNutrients(99999.99) }),
     ],
     delete_entry: ["bütün sınırlar aşılmış gün", await size("delete_entry", { ...newId(), id: 3 })],
     restore_entry: ["aynı", await size("restore_entry", { ...newId(), id: 3 })],
@@ -117,11 +117,11 @@ async function worstSizes() {
 
 test("hiçbir yanıt 100.000 karakteri geçmez; boy tablosu docs/yanit-boyu.md ile aynı", async () => {
   const [typical, worst] = await Promise.all([typicalSizes(), worstSizes()]);
-  const { client, db } = await startTools();
+  const { client } = await startTools();
   const list = JSON.stringify((await client.listTools()).tools).length;
   const wrong = Array.from({ length: 100 }, () => ({ [quotes(1000)]: quotes(1000), meal: quotes(1000) }));
   const error = await sizeOf(client, "log_entries", { ...newId(), entries: wrong }, { isError: true });
-  expect(listNutrients(db).length).toBe(24);
+  expect(KEYS.length).toBe(24);
 
   const names = Object.keys(typical) as (keyof typeof typical)[];
   for (const name of names) {

@@ -27,8 +27,8 @@ import {
 } from "./shape.ts";
 import { addTool } from "./tool.ts";
 
-export function registerEntryTools(server: McpServer, db: Db) {
-  const units = listNutrients(db).map(({ key, unit }) => `${key} ${unit}`);
+export async function registerEntryTools(server: McpServer, db: Db) {
+  const units = (await listNutrients(db)).map(({ key, unit }) => `${key} ${unit}`);
 
   addTool(server, "log_entries", {
     scope: "nutrition:write",
@@ -49,8 +49,8 @@ Yanıt: kayıtların kimlikleri ve etkilenen günlerin kısa özeti (en çok son
 warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer yanlışsa update_entry ile düzeltilir.`,
     input: createEntriesInput.shape,
     output: z.object({ entries: z.array(entryLine), ...writeResult }),
-    run: (input, context) => {
-      const result = createEntries(db, context, input);
+    run: async (input, context) => {
+      const result = await createEntries(db, context, input);
       return { entries: result.entries.map(toEntryLine), ...toWriteResult(result) };
     },
   });
@@ -69,8 +69,8 @@ warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer 
 Yanıt: kaydın son hali (nutrients içinde olmayan besin bilinmiyor) ve günün log_entries'teki gibi kısa özeti. Kayıt başka güne taşınırsa iki günün özeti döner.`,
     input: updateEntryInput.shape,
     output: z.object({ entry: entryFields.extend({ nutrients: z.record(z.string(), z.number()) }), ...writeResult }),
-    run: (input, context) => {
-      const result = updateEntry(db, context, input);
+    run: async (input, context) => {
+      const result = await updateEntry(db, context, input);
       return { entry: { ...toEntryFields(result.entry), nutrients: result.entry.nutrients }, ...toWriteResult(result) };
     },
   });
@@ -84,8 +84,8 @@ Yanıt: kaydın son hali (nutrients içinde olmayan besin bilinmiyor) ve günün
       "Yanıt: silinen kayıt ve günün log_entries'teki gibi kısa özeti.",
     input: entryIdInput.shape,
     output: z.object({ entry: entryLine, ...writeResult }),
-    run: (input, context) => {
-      const result = deleteEntry(db, context, input);
+    run: async (input, context) => {
+      const result = await deleteEntry(db, context, input);
       return { entry: toEntryLine(result.entry), ...toWriteResult(result) };
     },
   });
@@ -99,8 +99,8 @@ Yanıt: kaydın son hali (nutrients içinde olmayan besin bilinmiyor) ve günün
       "Yanıt: kayıt ve günün log_entries'teki gibi kısa özeti.",
     input: entryIdInput.shape,
     output: z.object({ entry: entryLine, ...writeResult }),
-    run: (input, context) => {
-      const result = restoreEntry(db, context, input);
+    run: async (input, context) => {
+      const result = await restoreEntry(db, context, input);
       return { entry: toEntryLine(result.entry), ...toWriteResult(result) };
     },
   });
@@ -123,9 +123,9 @@ next_offset null değilse devamı vardır, offset olarak verilir.`,
       ),
       ...pageInfo,
     }),
-    run: ({ include_nutrients, ...input }) => {
-      const { entries, total } = listEntries(db, input);
-      const nutrients = listNutrients(db);
+    run: async ({ include_nutrients, ...input }) => {
+      const { entries, total } = await listEntries(db, input);
+      const nutrients = await listNutrients(db);
       const { rows, ...page } = fitPage(
         entries.map((entry) => ({
           ...toEntryFields(entry),

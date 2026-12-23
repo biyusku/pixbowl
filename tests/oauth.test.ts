@@ -182,7 +182,7 @@ describe("reddedilenler", () => {
 
   test("oturum açmış kullanıcı bile elle istemci ya da kaynak ekleyemez", async () => {
     const cookie = await app.signIn();
-    const before = app.db.select().from(schema.oauthClient).all().length;
+    const before = (await app.db.select().from(schema.oauthClient)).length;
     for (const path of ["/oauth2/create-client", "/oauth2/register", "/admin/oauth2/resources"]) {
       const response = await app.fetch(`/api/auth${path}`, {
         method: "POST",
@@ -191,7 +191,7 @@ describe("reddedilenler", () => {
       });
       expect(response.status, path).toBeGreaterThanOrEqual(400);
     }
-    expect(app.db.select().from(schema.oauthClient).all()).toHaveLength(before);
+    expect(await app.db.select().from(schema.oauthClient)).toHaveLength(before);
   });
 });
 
@@ -218,7 +218,7 @@ describe("istemci belgesinin adresi", () => {
     const token = await requestToken(fresh, { client_id: clientId, grant_type: "authorization_code", code: "x" });
     expect(token.status).toBeGreaterThanOrEqual(400);
     expect(fresh.fetchedDocuments).toEqual([]);
-    expect(fresh.db.select().from(schema.oauthClient).all()).toEqual([]);
+    expect(await fresh.db.select().from(schema.oauthClient)).toEqual([]);
   });
 
   test("reddedilen alan adı günlüğe yazılır, yolu yazılmaz", async () => {

@@ -6,6 +6,7 @@ import { type BetterSQLite3Database, drizzle } from "drizzle-orm/better-sqlite3"
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import * as schema from "./auth-schema.ts";
+import { sql } from "drizzle-orm";
 import { seedDatabase } from "./seed.ts";
 
 // src/server/db ve dist/server/db köke aynı uzaklıkta olduğu için ikisinde de doğru çıkar.
@@ -37,3 +38,28 @@ export type Sqlite = Database.Database;
 export type Db = BetterSQLite3Database<typeof schema> & { $client: Sqlite };
 /** Okuma fonksiyonları hem doğrudan veritabanını hem de süren bir işlemi kabul eder. */
 export type Reader = BaseSQLiteDatabase<"sync", Database.RunResult, typeof schema>;
+
+/** Tek satır döndürmesi gereken yazmanın satırı. */
+export function only<Row>(rows: Row[]): Row {
+  const [row] = rows;
+  if (row === undefined) throw new Error("Yazma satır döndürmedi");
+  return row;
+}
+
+let last: Promise<unknown> = Promise.resolve();
+/** Tek bağlantı olduğu için eşzamansız işlemler sıraya girer. Postgres'e geçince kalkar. */
+export function inTransaction<Result>(db: Db, run: (tx: Reader) => Promise<Result>): Promise<Result> {
+  const result = last.then(async () => {
+    db.run(sql`begin immediate`);
+    try {
+      const response = await run(db);
+      db.run(sql`commit`);
+      return response;
+    } catch (error) {
+      db.run(sql`rollback`);
+      throw error;
+    }
+  });
+  last = result.catch(() => {});
+  return result;
+}

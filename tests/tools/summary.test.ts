@@ -48,7 +48,7 @@ function expectSameAs(data: any, summary: Summary) {
 describe("get_summary", () => {
   test("gün, hafta ve ay servisle aynı sonucu verir", async () => {
     const { call, db } = await startTools();
-    createEntries(db, manual, {
+    await createEntries(db, manual, {
       entries: [
         ...THREE_ENTRIES,
         freeEntry({ eaten_at: "2026-12-15", nutrients: { energy: 2000, protein: 60, fiber: 40 } }),
@@ -58,7 +58,7 @@ describe("get_summary", () => {
     for (const period of ["day", "week", "month"] as const) {
       const { isError, data } = await call("get_summary", { period, date: "2026-12-19" });
       expect(isError).toBe(false);
-      expectSameAs(data, getSummary(db, { period, date: "2026-12-19" }));
+      expectSameAs(data, await getSummary(db, { period, date: "2026-12-19" }));
     }
     // Elle: hafta 2 kayıtlı gün, (1095 + 2000) / 2 = 1547,5; ay 3 gün, (1095 + 2000 + 900) / 3 = 1331,67.
     const week = await call("get_summary", { period: "week", date: "2026-12-16" });
@@ -70,7 +70,7 @@ describe("get_summary", () => {
 
   test("verilmeyen dönem ve tarih bugünün özetidir; sıfır ile bilinmeyen karışmaz", async () => {
     const { call, db } = await startTools();
-    createEntries(db, manual, { entries: [freeEntry({ nutrients: { energy: 0, iron: null } })] });
+    await createEntries(db, manual, { entries: [freeEntry({ nutrients: { energy: 0, iron: null } })] });
     const { data } = await call("get_summary");
     expect([data.period, data.date_from]).toEqual(["day", "2026-12-19"]);
     expect(lineOf(data, "energy")).toEqual({ key: "energy", unit: "kcal", total: 0, entries_with_data: 1 });
@@ -80,7 +80,7 @@ describe("get_summary", () => {
 
   test("hedefi olan besinin toplamı sıfırsa yüzdesi de yazılır, atılmaz", async () => {
     const { call, db } = await startTools();
-    createEntries(db, manual, { entries: [freeEntry({ nutrients: { energy: 100, iron: 0 } })] });
+    await createEntries(db, manual, { entries: [freeEntry({ nutrients: { energy: 100, iron: 0 } })] });
     expect(lineOf((await call("get_summary")).data, "iron")).toEqual({
       key: "iron",
       unit: "mg",
@@ -101,8 +101,8 @@ describe("get_summary", () => {
 
   test("dönem içinde değişen hedefin başlangıcı yazılır", async () => {
     const { call, db } = await startTools();
-    createEntries(db, manual, { entries: [freeEntry({ nutrients: { energy: 2000, iron: 4 } })] });
-    setTargets(db, manual, {
+    await createEntries(db, manual, { entries: [freeEntry({ nutrients: { energy: 2000, iron: 4 } })] });
+    await setTargets(db, manual, {
       targets: [{ nutrient_key: "energy", amount: 2500, type: "min", valid_from: "2026-12-17" }],
     });
     const { data } = await call("get_summary", { period: "week" });
@@ -113,7 +113,7 @@ describe("get_summary", () => {
 
   test("yalnızca istenen besinler döner, bilinmeyen anahtar araç hatasıdır", async () => {
     const { call, db } = await startTools();
-    createEntries(db, manual, { entries: THREE_ENTRIES });
+    await createEntries(db, manual, { entries: THREE_ENTRIES });
     const { data } = await call("get_summary", { nutrient_keys: ["protein", "carbs"] });
     expect([data.nutrients.map((item: any) => item.key), data.no_data]).toEqual([["protein"], ["carbs"]]);
     const wrong = await call("get_summary", { nutrient_keys: ["kalori"] });

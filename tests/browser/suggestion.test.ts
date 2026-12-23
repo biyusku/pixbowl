@@ -19,8 +19,8 @@ const BODY = { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, act
 
 const dialog = () => page.getByRole("dialog");
 const suggestionRow = () => page.locator("main").getByRole("button", { name: /^Profiline göre öneri/ });
-const four = () => {
-  const { targets } = getTargets(claude.db, {}, NOW);
+const four = async () => {
+  const { targets } = await getTargets(claude.db, {}, NOW);
   return Object.fromEntries(KEYS.map((key) => [key, targets.find((item) => item.key === key)?.target ?? null]));
 };
 const open = async () => {
@@ -42,13 +42,13 @@ afterAll(async () => {
   await site?.close();
 });
 
-beforeEach(() => {
-  updateProfile(claude.db, { actor: "claude" }, BODY);
+beforeEach(async () => {
+  await updateProfile(claude.db, { actor: "claude" }, BODY);
   claude.db.$client.exec("delete from targets where nutrient_key in ('energy', 'protein', 'carbs', 'fat')");
 });
 
 test("eksik profilde öneri yoktur, satır profil penceresine götürür; tamamlanınca elle hesaplanan örnek çıkar", async () => {
-  updateProfile(claude.db, { actor: "claude" }, { weight_kg: null });
+  await updateProfile(claude.db, { actor: "claude" }, { weight_kg: null });
   await open();
   expect(await suggestionRow().textContent()).toBe("Profiline göre öneriProfil eksik");
   await suggestionRow().click();
@@ -68,11 +68,11 @@ test("eksik profilde öneri yoktur, satır profil penceresine götürür; tamaml
   // Yalnızca bakmak hedef yapmaz.
   await page.keyboard.press("Escape");
   await closed();
-  expect(Object.values(four())).toEqual([null, null, null, null]);
+  expect(Object.values(await four())).toEqual([null, null, null, null]);
 });
 
 test("amaç kilo vermekse öneri harcamadan düşüktür ve nedeni yazar", async () => {
-  updateProfile(claude.db, { actor: "claude" }, { goal: "lose" });
+  await updateProfile(claude.db, { actor: "claude" }, { goal: "lose" });
   await open();
   await suggestionRow().click();
   expect(await dialog().innerText()).toContain("günlük harcaman 2.375 kcal. Amacın kilo vermek: günlük harcamanın %15 altı.");
@@ -91,13 +91,13 @@ test("bir değer değiştirilip onaylanınca dört hedef tek işlemle yazılır"
   await page.getByRole("status").getByText("Dört hedef yazıldı, bugünden itibaren.").waitFor();
   page.off("request", count);
   expect(sent).toHaveLength(1);
-  expect(four()).toEqual({
+  expect(await four()).toEqual({
     energy: { amount: 2375, type: "around", valid_from: TODAY },
     protein: { amount: 130, type: "min", valid_from: TODAY },
     carbs: { amount: 294, type: "around", valid_from: TODAY },
     fat: { amount: 79, type: "max", valid_from: TODAY },
   });
-  const changes = listChanges(claude.db, { limit: 4 }).changes;
+  const changes = (await listChanges(claude.db, { limit: 4 })).changes;
   expect(changes.map(({ entity, actor }) => `${entity} ${actor}`)).toEqual(Array(4).fill("target manual"));
   expect(new Set(changes.map(({ at }) => at)).size).toBe(1);
   expect(await page.getByRole("region", { name: "Günlük hedefler" }).innerText()).toMatch(/2\.375\s*kcal/);
@@ -117,7 +117,7 @@ test("biri geçersizse hiçbiri yazılmaz; hata o değerin kutusunda çıkar, ö
   await dialog().getByText("Sıfırdan büyük bir sayı yaz.").waitFor();
   expect(await described("Karbonhidrat, g")).toBe("Sıfırdan büyük bir sayı yaz.");
   for (const name of ["Kalori, kcal", "Protein, g", "Yağ, g"]) expect(await described(name), name).toBeNull();
-  expect(Object.values(four())).toEqual([null, null, null, null]);
+  expect(Object.values(await four())).toEqual([null, null, null, null]);
   expect(await dialog().getByLabel("Kalori, kcal").inputValue()).toBe("2200");
 
   // Boş kutu hedefi kaldırmaz; belirsiz yazım o kutuda sorulur.
@@ -133,11 +133,11 @@ test("biri geçersizse hiçbiri yazılmaz; hata o değerin kutusunda çıkar, ö
   await carbs.fill("280");
   await approve();
   await closed();
-  expect([four().energy?.amount, four().carbs?.amount]).toEqual([2200, 280]);
+  expect([(await four()).energy?.amount, (await four()).carbs?.amount]).toEqual([2200, 280]);
 });
 
 test("geçmiş günden başlatılırsa etkisi önceden yazar; besinler ayrılıyorsa hangisinde olduğu söylenir", async () => {
-  setTargets(claude.db, { actor: "claude" }, { targets: [{ nutrient_key: "protein", amount: 100, type: "min", valid_from: "2026-12-17" }] });
+  await setTargets(claude.db, { actor: "claude" }, { targets: [{ nutrient_key: "protein", amount: 100, type: "min", valid_from: "2026-12-17" }] });
   await open();
   await suggestionRow().click();
   await dialog().getByLabel("Başlangıç").fill("2026-12-15");
@@ -146,7 +146,7 @@ test("geçmiş günden başlatılırsa etkisi önceden yazar; besinler ayrılıy
   expect(text).toContain("Protein: Yalnızca 15 Aralık’tan 16 Aralık’a kadar (o gün dahil) günlerin özeti bu hedefe göre değişir.");
   expect(text).toContain("Protein: 17 Aralık’ta başlayan hedef (en az 100 g) yerinde kalır.");
   // Aynı gün ikinci kez: ezilecek dört değer tek cümlede yazar.
-  setTargets(claude.db, { actor: "claude" }, {
+  await setTargets(claude.db, { actor: "claude" }, {
     targets: [["energy", 2400, "around"], ["protein", 120, "min"], ["carbs", 290, "around"], ["fat", 80, "around"]].map(([nutrient_key, amount, type]) => ({ nutrient_key, amount, type, valid_from: TODAY }) as never),
   });
   await open();

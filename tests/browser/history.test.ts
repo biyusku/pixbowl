@@ -29,10 +29,10 @@ const open = async (path = "/gecmis") => {
 const shownIds = () => rows().evaluateAll((items) => items.map((item) => Number(item.getAttribute("data-change"))));
 const comeBack = () => page.evaluate("dispatchEvent(new Event('focus'))");
 /** `count` serbest kayıt, birer dakika arayla. */
-const addMany = (count: number, day = "2026-12-18") => {
+const addMany = async (count: number, day = "2026-12-18") => {
   for (let index = 0; index < count; index++) {
     const minute = `${String(8 + Math.floor(index / 60)).padStart(2, "0")}:${String(index % 60).padStart(2, "0")}`;
-    createEntries(claude.db, claudeAt(`${day}T${minute}`), { entries: [freeEntry({ name: `${day} ${index}`, eaten_at: day })] });
+    await createEntries(claude.db, claudeAt(`${day}T${minute}`), { entries: [freeEntry({ name: `${day} ${index}`, eaten_at: day })] });
   }
 };
 
@@ -60,7 +60,7 @@ test("Hesap'taki satırdan girilir, geri düğmesi Hesap'a döner; Hesap simgesi
 });
 
 test("değişiklikler en yenisi başta, güne göre kartlarda; kim, ne ve ne zaman yazar", async () => {
-  addSampleHistory(claude);
+  await addSampleHistory(claude);
   await open();
   await rows().first().waitFor();
   const lines = (day: string) => card(day).locator("[data-change]").evaluateAll((items) => items.map((item) => (item as unknown as { innerText: string }).innerText.split("\n").filter(Boolean)));
@@ -85,7 +85,7 @@ test("değişiklikler en yenisi başta, güne göre kartlarda; kim, ne ve ne zam
 const table = () => dialog().getByRole("row").evaluateAll((items) => items.map((item) => (item as unknown as { innerText: string }).innerText.split(/\t|\n/).map((text) => text.trim()).filter(Boolean)));
 
 test("düzeltmenin ayrıntısı yalnızca değişenleri önce ve sonra sütunlarıyla gösterir", async () => {
-  addSampleHistory(claude);
+  await addSampleHistory(claude);
   await open();
   const opener = row(/^Tavuk göğsü.*düzelttin/);
   await opener.focus();
@@ -111,11 +111,11 @@ test("düzeltmenin ayrıntısı yalnızca değişenleri önce ve sonra sütunlar
 });
 
 test("ekleme, silme ve hedef ayrıntısı tek sütunludur; uzun not kendi satırında yazar", async () => {
-  addSampleHistory(claude);
+  await addSampleHistory(claude);
   const note = "Tencerenin yarısı, üstüne limon ve pul biber";
-  createEntries(claude.db, claudeAt("2026-12-19T15:00"), { entries: [freeEntry({ note, eaten_at: "2026-12-19T14:30:00+03:00" })] });
-  updateEntry(claude.db, senAt("2026-12-19T15:10"), { id: 6, note: "Yarısı kaldı", nutrients: { protein: null } });
-  setTargets(claude.db, claudeAt("2026-12-19T15:20"), { targets: [{ nutrient_key: "sodium", amount: null, type: "max", valid_from: "2027-01-01" }] });
+  await createEntries(claude.db, claudeAt("2026-12-19T15:00"), { entries: [freeEntry({ note, eaten_at: "2026-12-19T14:30:00+03:00" })] });
+  await updateEntry(claude.db, senAt("2026-12-19T15:10"), { id: 6, note: "Yarısı kaldı", nutrients: { protein: null } });
+  await setTargets(claude.db, claudeAt("2026-12-19T15:20"), { targets: [{ nutrient_key: "sodium", amount: null, type: "max", valid_from: "2027-01-01" }] });
   await open();
 
   await row(/^Mercimek çorbası Claude ekledi/).click();
@@ -139,7 +139,7 @@ test("ekleme, silme ve hedef ayrıntısı tek sütunludur; uzun not kendi satır
 });
 
 test("Kaydın gününü aç, kaydın bugünkü gününü açar", async () => {
-  createEntries(claude.db, claudeAt("2026-12-19T12:00"), { entries: [freeEntry({ eaten_at: "2026-12-17" }), freeEntry({ name: "Bugünkü" })] });
+  await createEntries(claude.db, claudeAt("2026-12-19T12:00"), { entries: [freeEntry({ eaten_at: "2026-12-17" }), freeEntry({ name: "Bugünkü" })] });
   await open();
   await row(/^Mercimek/).click();
   await dialog().getByRole("link", { name: "Kaydın gününü aç" }).click();
@@ -154,7 +154,7 @@ test("Kaydın gününü aç, kaydın bugünkü gününü açar", async () => {
 });
 
 test("yüzden çok değişiklik sayfa sayfa açılır: sıra bozulmaz, yineleme ve boşluk yoktur, sonunda düğme kaybolur", async () => {
-  addMany(130);
+  await addMany(130);
   await open();
   await older().waitFor();
   expect(await shownIds()).toHaveLength(50);
@@ -169,7 +169,7 @@ test("yüzden çok değişiklik sayfa sayfa açılır: sıra bozulmaz, yineleme 
 });
 
 test("öne gelince yeni satırlar başa gelir, açılmış eskiler durur, okunan yer kaymaz", async () => {
-  addMany(120);
+  await addMany(120);
   await open();
   await older().click();
   await expect.poll(async () => (await shownIds()).length).toBe(100);
@@ -180,7 +180,7 @@ test("öne gelince yeni satırlar başa gelir, açılmış eskiler durur, okunan
   const before = (await reading.boundingBox())!.y;
 
   // Araya bir sayfadan çok satır girer: baştaki sayfa eldekilere değmez, yine de boşluk kalmaz.
-  addMany(70, "2026-12-19");
+  await addMany(70, "2026-12-19");
   await comeBack();
   await expect.poll(async () => (await shownIds()).length).toBe(170);
   expect(await shownIds()).toEqual(Array.from({ length: 170 }, (_, index) => 190 - index));
@@ -188,7 +188,7 @@ test("öne gelince yeni satırlar başa gelir, açılmış eskiler durur, okunan
 
   // Sayfanın başındayken yeni satır görünür yere gelir.
   await page.evaluate("scrollTo(0, 0)");
-  addMany(1, "2026-12-19");
+  await addMany(1, "2026-12-19");
   await comeBack();
   await page.locator('[data-change="191"]').waitFor();
   expect(await page.evaluate("scrollY")).toBe(0);
@@ -200,7 +200,7 @@ test("öne gelince yeni satırlar başa gelir, açılmış eskiler durur, okunan
 });
 
 test("tazeleme sürerken açılan eski sayfa kaybolmaz", async () => {
-  addMany(120);
+  await addMany(120);
   await open();
   await older().waitFor();
   // Tazeleme eski sınırla başlar ve eski sayfadan sonra biter.
@@ -220,7 +220,7 @@ test("tazeleme sürerken açılan eski sayfa kaybolmaz", async () => {
 });
 
 test("daha eskiler okunamazsa liste kalır, hata düğmenin yanında yazar; yeniden basınca gelir", async () => {
-  addMany(60);
+  await addMany(60);
   await open();
   await older().waitFor();
   await page.route("**/api/changes?*before_id=*", (route) => route.abort());
@@ -238,7 +238,7 @@ test("daha eskiler okunamazsa liste kalır, hata düğmenin yanında yazar; yeni
 });
 
 test("tazelenemeyen liste durur ve eski olabileceği yazar; hiç açılamayan sayfa nedenini söyler", async () => {
-  addSampleHistory(claude);
+  await addSampleHistory(claude);
   await open();
   await rows().first().waitFor();
   const count = await rows().count();
@@ -261,14 +261,14 @@ test("hiç değişiklik yokken tek cümle yazar", async () => {
 });
 
 test("03:30'da sitede yapılan iş önceki günün kartındadır; gün sunucunun saatiyle döner", async () => {
-  createEntries(claude.db, claudeAt("2026-12-19T13:00"), { entries: [freeEntry()] });
+  await createEntries(claude.db, claudeAt("2026-12-19T13:00"), { entries: [freeEntry()] });
   await site.stopServer();
   await site.startServer({ clock: "2026-12-20T00:30:00Z" });
   await open("/");
   await page.getByRole("region", { name: "Ne yedin" }).getByRole("button", { name: /Mercimek/ }).click();
   await dialog().getByRole("button", { name: "Kaydı sil" }).click();
   await page.getByText("Silindi: Mercimek çorbası").waitFor();
-  restoreEntry(claude.db, claudeAt("2026-12-20T03:45"), { id: 1 });
+  await restoreEntry(claude.db, claudeAt("2026-12-20T03:45"), { id: 1 });
   await open();
   await rows().first().waitFor();
   const texts = await card("Bugün").locator("[data-change]").allInnerTexts();
@@ -280,12 +280,12 @@ test("03:30'da sitede yapılan iş önceki günün kartındadır; gün sunucunun
 
   await site.stopServer();
   await site.startServer({ clock: "2026-12-20T01:05:00Z" });
-  deleteEntry(claude.db, senAt("2026-12-20T04:01"), { id: 1 });
+  await deleteEntry(claude.db, senAt("2026-12-20T04:01"), { id: 1 });
   await open();
   await rows().first().waitFor();
   expect(await card("Bugün").locator("[data-change]").count()).toBe(1);
   expect(await card("Dün").locator("[data-change]").count()).toBe(3);
-  expect(getHistory(claude.db, {}, new Date("2026-12-20T01:05:00Z")).today).toBe("2026-12-20");
+  expect((await getHistory(claude.db, {}, new Date("2026-12-20T01:05:00Z"))).today).toBe("2026-12-20");
 });
 
 test("betik ya da içerik güvenliği hatası çıkmadı", () => {

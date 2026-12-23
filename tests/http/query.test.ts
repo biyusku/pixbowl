@@ -19,8 +19,8 @@ test("besin listesi virgülle de adı yineleyerek de verilir, servise liste olar
 
 test("true ve false doğru/yanlış olarak ulaşır; başka bir şey 400 verir", async () => {
   const { db, call } = await startSite();
-  createEntries(db, claude, { entries: [freeEntry(), freeEntry({ name: "Silinen" })] });
-  deleteEntry(db, claude, { id: 2 });
+  await createEntries(db, claude, { entries: [freeEntry(), freeEntry({ name: "Silinen" })] });
+  await deleteEntry(db, claude, { id: 2 });
   const total = async (value: string) => (await call("GET", `/api/entries?include_deleted=${value}`)).data.total;
   expect([await total("true"), await total("false")]).toEqual([2, 1]);
   const { status, data } = await call("GET", "/api/entries?include_deleted=evet");
@@ -30,7 +30,7 @@ test("true ve false doğru/yanlış olarak ulaşır; başka bir şey 400 verir",
 
 test("metin alanı sayıya benzese de metin kalır", async () => {
   const { db, call } = await startSite();
-  createEntries(db, claude, { entries: [freeEntry({ name: "Süt 100" }), freeEntry({ name: "Çay" })] });
+  await createEntries(db, claude, { entries: [freeEntry({ name: "Süt 100" }), freeEntry({ name: "Çay" })] });
   expect((await call("GET", "/api/entries?query=100")).data).toMatchObject({ total: 1, entries: [{ name: "Süt 100" }] });
 });
 

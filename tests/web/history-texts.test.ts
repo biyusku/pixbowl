@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { type Db, openDatabase } from "../../src/server/db/client.ts";
+import type { Db } from "../../src/server/db/client.ts";
+import { openTestDatabase } from "../database.ts";
 import { createEntries, deleteEntry, restoreEntry, updateEntry } from "../../src/server/services/entries.ts";
 import { createFood, updateFood } from "../../src/server/services/foods.ts";
 import { getHistory } from "../../src/server/services/history.ts";
@@ -18,78 +19,78 @@ const sen = { actor: "manual" as const, now: NOW };
 type Who = typeof claude | typeof sen;
 
 let db: Db;
-beforeEach(() => {
-  db = openDatabase(":memory:").db;
+beforeEach(async () => {
+  db = await openTestDatabase();
 });
-const latest = () => getHistory(db, { limit: 1 }, NOW).changes[0]!;
+const latest = async () => (await getHistory(db, { limit: 1 }, NOW)).changes[0]!;
 /** Son değişikliğin satırı: simgesi, başlığı ve cümlesi. */
-const line = () => [iconOf(latest()), titleOf(latest()), sentenceOf(latest(), listNutrients(db), TODAY)];
-const sentence = () => line()[2];
+const line = async () => [iconOf(await latest()), titleOf(await latest()), sentenceOf(await latest(), await listNutrients(db), TODAY)];
+const sentence = async () => (await line())[2];
 const target = (who: Who, amount: number | null, valid_from = TODAY, type: "min" | "max" | "around" = "max") =>
   setTargets(db, who, { targets: [{ nutrient_key: "sodium", amount, type, valid_from }] });
 const edit = (patch: Omit<Parameters<typeof updateEntry>[2], "id">) => updateEntry(db, sen, { id: 1, ...patch });
 
-test("kayıt: ekleme, düzeltme, silme, geri getirme", () => {
-  createFood(db, claude, PUMPKIN_SEEDS);
-  createEntries(db, claude, { entries: [libraryEntry({ meal: "lunch", grams: 200 })] });
-  expect(line()).toEqual(["add", "Kabak çekirdeği", "Claude ekledi: öğle, 200 g"]);
-  edit({ grams: 250 });
-  expect(line()).toEqual(["edit", "Kabak çekirdeği", "Sen düzelttin: 200 g yerine 250 g"]);
-  deleteEntry(db, sen, { id: 1 });
-  expect(line()).toEqual(["remove", "Kabak çekirdeği", "Sen sildin"]);
-  restoreEntry(db, claude, { id: 1 });
-  expect(line()).toEqual(["back", "Kabak çekirdeği", "Claude geri getirdi"]);
-  expect(whoAndWhen(latest(), TODAY)).toBe("Claude geri getirdi, bugün 20:30");
-  expect(whoAndWhen(latest(), "2026-12-20")).toBe("Claude geri getirdi, dün 20:30");
-  expect(whoAndWhen(latest(), "2026-12-25")).toBe("Claude geri getirdi, 19 Aralık 20:30");
+test("kayıt: ekleme, düzeltme, silme, geri getirme", async () => {
+  await createFood(db, claude, PUMPKIN_SEEDS);
+  await createEntries(db, claude, { entries: [libraryEntry({ meal: "lunch", grams: 200 })] });
+  expect(await line()).toEqual(["add", "Kabak çekirdeği", "Claude ekledi: öğle, 200 g"]);
+  await edit({ grams: 250 });
+  expect(await line()).toEqual(["edit", "Kabak çekirdeği", "Sen düzelttin: 200 g yerine 250 g"]);
+  await deleteEntry(db, sen, { id: 1 });
+  expect(await line()).toEqual(["remove", "Kabak çekirdeği", "Sen sildin"]);
+  await restoreEntry(db, claude, { id: 1 });
+  expect(await line()).toEqual(["back", "Kabak çekirdeği", "Claude geri getirdi"]);
+  expect(whoAndWhen(await latest(), TODAY)).toBe("Claude geri getirdi, bugün 20:30");
+  expect(whoAndWhen(await latest(), "2026-12-20")).toBe("Claude geri getirdi, dün 20:30");
+  expect(whoAndWhen(await latest(), "2026-12-25")).toBe("Claude geri getirdi, 19 Aralık 20:30");
 });
 
-test("yiyecek: ekleme ve düzeltme; bilinmeyen değer 0 değil bilinmiyor", () => {
-  createFood(db, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { energy: 120 } });
-  expect(line()).toEqual(["add", "Kabak çekirdeği", "Claude yiyeceklerine ekledi"]);
-  updateFood(db, claude, { id: 1, nutrients_per_100g: { energy: 130, protein: 5 } });
-  expect(line()).toEqual(["edit", "Kabak çekirdeği", "Claude düzeltti: kalori 120 kcal yerine 130 kcal"]);
-  updateFood(db, sen, { id: 1, nutrients_per_100g: { vitamin_b12: 0, protein: 5 } });
-  expect(sentence()).toBe("Sen düzelttin: B12 0 mcg");
-  updateFood(db, sen, { id: 1, nutrients_per_100g: { energy: null } });
-  expect(sentence()).toBe("Sen düzelttin: kalori 130 kcal yerine bilinmiyor");
-  updateFood(db, sen, { id: 1, default_portion_g: 45 });
-  expect(sentence()).toBe("Sen düzelttin: porsiyon 30 g yerine 45 g");
+test("yiyecek: ekleme ve düzeltme; bilinmeyen değer 0 değil bilinmiyor", async () => {
+  await createFood(db, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { energy: 120 } });
+  expect(await line()).toEqual(["add", "Kabak çekirdeği", "Claude yiyeceklerine ekledi"]);
+  await updateFood(db, claude, { id: 1, nutrients_per_100g: { energy: 130, protein: 5 } });
+  expect(await line()).toEqual(["edit", "Kabak çekirdeği", "Claude düzeltti: kalori 120 kcal yerine 130 kcal"]);
+  await updateFood(db, sen, { id: 1, nutrients_per_100g: { vitamin_b12: 0, protein: 5 } });
+  expect(await sentence()).toBe("Sen düzelttin: B12 0 mcg");
+  await updateFood(db, sen, { id: 1, nutrients_per_100g: { energy: null } });
+  expect(await sentence()).toBe("Sen düzelttin: kalori 130 kcal yerine bilinmiyor");
+  await updateFood(db, sen, { id: 1, default_portion_g: 45 });
+  expect(await sentence()).toBe("Sen düzelttin: porsiyon 30 g yerine 45 g");
 });
 
-test("hedef: konan, aynı günün düzeltileni, kaldırılan ve ileri tarihli", () => {
-  target(claude, 2300, "2026-12-01");
-  expect(line()).toEqual(["edit", "Sodyum hedefi", "Claude koydu: en çok 2.300 mg, 1 Aralık’tan başlayarak"]);
+test("hedef: konan, aynı günün düzeltileni, kaldırılan ve ileri tarihli", async () => {
+  await target(claude, 2300, "2026-12-01");
+  expect(await line()).toEqual(["edit", "Sodyum hedefi", "Claude koydu: en çok 2.300 mg, 1 Aralık’tan başlayarak"]);
   // Yeni günün satırında önceki hedef yoktur: "2.300 yerine" yazmaz.
-  target(sen, 2300);
-  expect(sentence()).toBe("Sen koydun: en çok 2.300 mg");
-  target(sen, 2000);
-  expect(line()).toEqual(["edit", "Sodyum hedefi", "Sen değiştirdin: en çok 2.300 mg yerine en çok 2.000 mg"]);
-  target(sen, 2000, TODAY, "min");
-  expect(sentence()).toBe("Sen değiştirdin: en çok 2.000 mg yerine en az 2.000 mg");
-  target(sen, null);
-  expect(line()).toEqual(["remove", "Sodyum hedefi", "Sen kaldırdın"]);
+  await target(sen, 2300);
+  expect(await sentence()).toBe("Sen koydun: en çok 2.300 mg");
+  await target(sen, 2000);
+  expect(await line()).toEqual(["edit", "Sodyum hedefi", "Sen değiştirdin: en çok 2.300 mg yerine en çok 2.000 mg"]);
+  await target(sen, 2000, TODAY, "min");
+  expect(await sentence()).toBe("Sen değiştirdin: en çok 2.000 mg yerine en az 2.000 mg");
+  await target(sen, null);
+  expect(await line()).toEqual(["remove", "Sodyum hedefi", "Sen kaldırdın"]);
   // Aynı gün kaldırılmış hedef yeniden konunca "yerine" diyecek bir şey yoktur.
-  target(sen, 1800);
-  expect(sentence()).toBe("Sen koydun: en çok 1.800 mg");
-  target(claude, 1500, "2027-01-04");
-  expect(sentence()).toBe("Claude koydu: en çok 1.500 mg, 4 Ocak 2027 gününden başlayarak");
-  target(claude, null, "2026-12-25");
-  expect(sentence()).toBe("Claude kaldırdı: 25 Aralık’tan başlayarak");
+  await target(sen, 1800);
+  expect(await sentence()).toBe("Sen koydun: en çok 1.800 mg");
+  await target(claude, 1500, "2027-01-04");
+  expect(await sentence()).toBe("Claude koydu: en çok 1.500 mg, 4 Ocak 2027 gününden başlayarak");
+  await target(claude, null, "2026-12-25");
+  expect(await sentence()).toBe("Claude kaldırdı: 25 Aralık’tan başlayarak");
 });
 
-test("profil: değişen alan adıyla ve birimiyle", () => {
-  updateProfile(db, claude, { weight_kg: 78 });
-  expect(line()).toEqual(["edit", "Profil", "Claude değiştirdi: kilo 78 kg"]);
-  updateProfile(db, sen, { weight_kg: 76, birth_year: 1990 });
-  expect(sentence()).toBe("Sen değiştirdin: kilo 78 kg yerine 76 kg");
-  updateProfile(db, sen, { birth_year: 1991 });
-  expect(sentence()).toBe("Sen değiştirdin: doğum yılı 1990 yerine 1991");
-  updateProfile(db, sen, { goal: "maintain" });
-  updateProfile(db, sen, { goal: "lose" });
-  expect(sentence()).toBe("Sen değiştirdin: amaç kiloyu korumak yerine kilo vermek");
-  updateProfile(db, sen, { time_zone: "Europe/Berlin" });
-  expect(sentence()).toBe("Sen değiştirdin: saat dilimi Europe/Istanbul yerine Europe/Berlin");
+test("profil: değişen alan adıyla ve birimiyle", async () => {
+  await updateProfile(db, claude, { weight_kg: 78 });
+  expect(await line()).toEqual(["edit", "Profil", "Claude değiştirdi: kilo 78 kg"]);
+  await updateProfile(db, sen, { weight_kg: 76, birth_year: 1990 });
+  expect(await sentence()).toBe("Sen değiştirdin: kilo 78 kg yerine 76 kg");
+  await updateProfile(db, sen, { birth_year: 1991 });
+  expect(await sentence()).toBe("Sen değiştirdin: doğum yılı 1990 yerine 1991");
+  await updateProfile(db, sen, { goal: "maintain" });
+  await updateProfile(db, sen, { goal: "lose" });
+  expect(await sentence()).toBe("Sen değiştirdin: amaç kiloyu korumak yerine kilo vermek");
+  await updateProfile(db, sen, { time_zone: "Europe/Berlin" });
+  expect(await sentence()).toBe("Sen değiştirdin: saat dilimi Europe/Istanbul yerine Europe/Berlin");
 });
 
 describe("birden çok alan değişince satır en anlamlısını söyler", () => {
@@ -106,37 +107,37 @@ describe("birden çok alan değişince satır en anlamlısını söyler", () => 
     [{ note: "bol limonlu" }, "notunu"],
     [{ quantity_text: "1 kâse" }, "miktar notunu"],
     [{ confidence: "low" }, "güven düzeyini"],
-  ])("%j", (patch, expected) => {
-    start();
-    edit(patch);
-    expect(sentence()).toBe(`Sen düzelttin: ${expected}`);
+  ])("%j", async (patch, expected) => {
+    await start();
+    await edit(patch);
+    expect(await sentence()).toBe(`Sen düzelttin: ${expected}`);
   });
 
-  test("ilk kez yazılan gram adıyla söylenir, öncesi söylenmez", () => {
-    createEntries(db, claude, { entries: [freeEntry()] });
-    edit({ grams: 200 });
-    expect(sentence()).toBe("Sen düzelttin: miktar 200 g");
+  test("ilk kez yazılan gram adıyla söylenir, öncesi söylenmez", async () => {
+    await createEntries(db, claude, { entries: [freeEntry()] });
+    await edit({ grams: 200 });
+    expect(await sentence()).toBe("Sen düzelttin: miktar 200 g");
   });
 
-  test("görünen fark yoksa cümle fark uydurmaz", () => {
-    start();
-    edit({ nutrients: { energy: 180.2 } });
-    expect(sentence()).toBe("Sen düzelttin");
+  test("görünen fark yoksa cümle fark uydurmaz", async () => {
+    await start();
+    await edit({ nutrients: { energy: 180.2 } });
+    expect(await sentence()).toBe("Sen düzelttin");
   });
 
-  test("gramı olmayan kayıtta miktar yazısı söylenir", () => {
-    createEntries(db, sen, { entries: [freeEntry({ meal: "supplement", quantity_text: "2 tablet" })] });
-    expect(sentence()).toBe("Sen ekledin: takviye, 2 tablet");
+  test("gramı olmayan kayıtta miktar yazısı söylenir", async () => {
+    await createEntries(db, sen, { entries: [freeEntry({ meal: "supplement", quantity_text: "2 tablet" })] });
+    expect(await sentence()).toBe("Sen ekledin: takviye, 2 tablet");
   });
 });
 
-test("pencerede her alanın Türkçe adı ve değeri vardır; koddaki ad ya da seçenek görünmez", () => {
-  createFood(db, claude, PUMPKIN_SEEDS);
-  createEntries(db, claude, { entries: [libraryEntry({ grams_basis: "with_shell", eaten_at: "2026-12-19T13:00:00+03:00", quantity_text: "1 avuç", note: "x" })] });
-  target(sen, 2000);
-  updateProfile(db, sen, { weight_kg: 76, height_cm: 180, birth_year: 1990, sex: "male", activity_level: "light", goal: "gain", day_start: "05:00", time_zone: "Asia/Tokyo" });
-  const nutrients = listNutrients(db);
-  const shown = getHistory(db, {}, NOW).changes.flatMap(({ changed, values, subject: { unit } }) =>
+test("pencerede her alanın Türkçe adı ve değeri vardır; koddaki ad ya da seçenek görünmez", async () => {
+  await createFood(db, claude, PUMPKIN_SEEDS);
+  await createEntries(db, claude, { entries: [libraryEntry({ grams_basis: "with_shell", eaten_at: "2026-12-19T13:00:00+03:00", quantity_text: "1 avuç", note: "x" })] });
+  await target(sen, 2000);
+  await updateProfile(db, sen, { weight_kg: 76, height_cm: 180, birth_year: 1990, sex: "male", activity_level: "light", goal: "gain", day_start: "05:00", time_zone: "Asia/Tokyo" });
+  const nutrients = await listNutrients(db);
+  const shown = (await getHistory(db, {}, NOW)).changes.flatMap(({ changed, values, subject: { unit } }) =>
     [...changed.map(({ field, after }) => ({ field, value: after })), ...values].map(({ field, value }) => ({
       field,
       name: fieldName(field, nutrients),

@@ -14,10 +14,10 @@ if (process.env.RAILWAY_ENVIRONMENT_NAME) throw new Error("Örnek veri yalnızca
 
 const claude = asClaude(path);
 try {
-  const isEmpty = searchFoods(claude.db, {}).total === 0 && listEntries(claude.db, { include_deleted: true }).total === 0;
+  const isEmpty = (await searchFoods(claude.db, {})).total === 0 && (await listEntries(claude.db, { include_deleted: true })).total === 0;
   if (!isEmpty) throw new Error("Veritabanı boş değil, örnek veri yazılmadı");
-  const { today } = getMeta(claude.db, new Date());
-  addSampleDay(claude, today);
+  const { today } = await getMeta(claude.db, new Date());
+  await addSampleDay(claude, today);
   console.log(`Örnek veri ${today} gününe yazıldı.`);
 } finally {
   claude.close();

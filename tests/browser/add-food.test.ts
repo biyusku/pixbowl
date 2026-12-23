@@ -19,7 +19,7 @@ const tap = async (role: "button" | "radio" | "checkbox", name: string | RegExp)
 };
 const dialog = () => page.getByRole("dialog");
 const entry = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name, exact: true });
-const saved = () => listEntries(claude.db).entries;
+const saved = async () => (await listEntries(claude.db)).entries;
 const openAdd = () => page.getByRole("button", { name: "Ekle", exact: true }).click();
 
 beforeAll(async () => {
@@ -27,7 +27,7 @@ beforeAll(async () => {
   page = site.page;
   await site.start({ clock: "2026-12-19T12:00:00Z" });
   claude = asClaude(site.databasePath);
-  claude.addFoods(
+  await claude.addFoods(
     PUMPKIN_SEEDS,
     { name: "Yoğurt", brand: "Sütaş", source: "label", nutrients_per_100g: { energy: 60 } },
     { name: "Zeytinyağı", source: "label", default_portion_g: 10, nutrients_per_100g: { energy: 884 } },
@@ -64,11 +64,11 @@ test("kütüphaneden ekleme, açıldıktan sonra en çok üç dokunuştur", asyn
   expect(await dialog().count()).toBe(0);
   expect(await entry("Yoğurt").textContent()).toMatch(/^Yoğurt 150 g90 kcal$/);
   expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("90");
-  expect(saved()[0]?.eaten_at).toMatch(/^2026-12-19T12:0\d:/);
-  expect(saved()).toMatchObject([
+  expect((await saved())[0]?.eaten_at).toMatch(/^2026-12-19T12:0\d:/);
+  expect(await saved()).toMatchObject([
     { grams: 150, meal: "dinner", day: "2026-12-19", source: "label", confidence: "high", created_by: "manual" },
   ]);
-  expect(listChanges(claude.db, { entity: "entry" }).changes).toMatchObject([{ actor: "manual", action: "create" }]);
+  expect((await listChanges(claude.db, { entity: "entry" })).changes).toMatchObject([{ actor: "manual", action: "create" }]);
 });
 
 test("arama listesi 100 gramdaki kaloriyi gösterir; bilinmeyen kalori sıfır değil boştur", async () => {
@@ -86,7 +86,7 @@ test("olağan porsiyon hazır gelir, öğün saate göre seçilidir: iki dokunu�
   await tap("button", "Kaydet");
   await entry("Zeytinyağı").waitFor();
   expect(taps).toBe(2);
-  expect(saved()).toMatchObject([{ grams: 10, meal: "lunch" }]);
+  expect(await saved()).toMatchObject([{ grams: 10, meal: "lunch" }]);
 });
 
 test("kabuğuyla tartılan yiyecek yenen gram üzerinden hesaplanır; pencere ikisini de gösterir", async () => {
@@ -100,7 +100,7 @@ test("kabuğuyla tartılan yiyecek yenen gram üzerinden hesaplanır; pencere ik
   await entry("Kabak çekirdeği").getByRole("button").click();
   expect(await dialog().innerText()).toContain("80 g kabuğuyla, yenen 56 g");
   await dialog().getByRole("button", { name: "Kapat" }).click();
-  expect(saved()).toMatchObject([{ edible_grams: 56, confidence: "low" }]);
+  expect(await saved()).toMatchObject([{ edible_grams: 56, confidence: "low" }]);
 });
 
 test("kabuğu olmayan yiyecekte kabuk sorulmaz; tahmin edilen gram düşük güvenle yazılır", async () => {
@@ -112,7 +112,7 @@ test("kabuğu olmayan yiyecekte kabuk sorulmaz; tahmin edilen gram düşük güv
   await tap("button", "Kaydet");
   await entry("Yoğurt").waitFor();
   expect(await entry("Yoğurt").textContent()).toContain("tahmin");
-  expect(saved()).toMatchObject([{ confidence: "low" }]);
+  expect(await saved()).toMatchObject([{ confidence: "low" }]);
 });
 
 test("12,5 ve 12.5 aynı sayıdır", async () => {
@@ -123,7 +123,7 @@ test("12,5 ve 12.5 aynı sayıdır", async () => {
     await page.keyboard.press("Enter");
     await dialog().waitFor({ state: "detached" });
   }
-  expect(saved().map(({ grams }) => grams)).toEqual([12.5, 12.5]);
+  expect((await saved()).map(({ grams }) => grams)).toEqual([12.5, 12.5]);
   expect(await entry("Yoğurt").first().textContent()).toContain("12,5 g");
 });
 
@@ -147,7 +147,7 @@ test("1.250 sunucuya gitmeden sorulur; iki okuma da gösterilir", async () => {
   await grams.fill("1,25");
   await tap("button", "Kaydet");
   await dialog().waitFor({ state: "detached" });
-  expect(saved().at(-1)?.grams).toBe(1.25);
+  expect((await saved()).at(-1)?.grams).toBe(1.25);
 });
 
 test("sunucunun reddettiği form açık kalır; hata kutusunda, içerik yerinde", async () => {
@@ -169,11 +169,11 @@ test("sunucunun reddettiği form açık kalır; hata kutusunda, içerik yerinde"
     expect(await dialog().innerText()).not.toMatch(/grams|gelen|null/);
     expect(await grams.inputValue()).toBe(text);
   }
-  expect(saved()).toEqual([]);
+  expect(await saved()).toEqual([]);
   await grams.fill("100");
   await tap("button", "Kaydet");
   await entry("Yoğurt").waitFor();
-  expect(saved()).toHaveLength(1);
+  expect(await saved()).toHaveLength(1);
 });
 
 test("uyarı veren kayıt yazılır, uyarı kapatılana kadar görünür", async () => {
@@ -185,7 +185,7 @@ test("uyarı veren kayıt yazılır, uyarı kapatılana kadar görünür", async
   expect(await page.getByRole("status").innerText()).toContain("Tek kayıtta 3.000 kcal'den fazla; miktarı denetle.");
   await page.getByRole("status").getByRole("button", { name: "Kapat" }).click();
   expect(await page.getByRole("status").count()).toBe(0);
-  expect(saved()).toHaveLength(1);
+  expect(await saved()).toHaveLength(1);
 });
 
 test("çift dokunma ve yanıtı kaybolan istekten sonra yeniden deneme tek kayıt açar", async () => {
@@ -194,7 +194,7 @@ test("çift dokunma ve yanıtı kaybolan istekten sonra yeniden deneme tek kayı
   await page.keyboard.type("100");
   await page.getByRole("button", { name: "Kaydet" }).dblclick();
   await entry("Yoğurt").waitFor();
-  expect(saved()).toHaveLength(1);
+  expect(await saved()).toHaveLength(1);
 
   // İstek sunucuya ulaşır ve yazılır ama yanıtı telefona dönmez.
   const sent: string[] = [];
@@ -210,19 +210,19 @@ test("çift dokunma ve yanıtı kaybolan istekten sonra yeniden deneme tek kayı
   await tap("button", "Kaydet");
   await dialog().getByText("Sunucuya ulaşılamadı.").waitFor();
   expect(await page.getByLabel("Gram", { exact: true }).inputValue()).toBe("10");
-  expect(saved()).toHaveLength(2);
+  expect(await saved()).toHaveLength(2);
   await tap("button", "Kaydet");
   await entry("Zeytinyağı").waitFor();
   await page.unroute("**/api/entries");
   expect(sent).toHaveLength(2);
   expect(sent[0]).toBe(sent[1]);
-  expect(saved()).toHaveLength(2);
+  expect(await saved()).toHaveLength(2);
 
   // Aynı yiyecek bilerek ikinci kez eklenirse ayrı kayıttır.
   await openAdd();
   await tap("button", /Zeytinyağı/);
   await tap("button", "Kaydet");
-  await expect.poll(() => saved().length).toBe(3);
+  await expect.poll(async () => (await saved()).length).toBe(3);
 });
 
 test("yazmadan önce başlamış okuma sonradan gelirse yeni kaydı ekrandan silmez", async () => {
@@ -264,7 +264,7 @@ test("geçmiş bir günde eklenen kayıt o güne, saatsiz yazılır", async () =
   await tap("button", "Kaydet");
   await entry("Zeytinyağı").waitFor();
   expect(await entry("Zeytinyağı").innerText()).not.toMatch(/\d\d:\d\d/);
-  expect(saved()).toMatchObject([{ day: "2026-12-18", eaten_at: null }]);
+  expect(await saved()).toMatchObject([{ day: "2026-12-18", eaten_at: null }]);
 });
 
 test("arama bulamayınca söyler; oturum düşmüşse form kaybolmaz", async () => {

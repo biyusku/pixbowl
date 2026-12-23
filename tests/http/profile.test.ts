@@ -20,7 +20,7 @@ test("eksik profil önerisiz ve eksik alanlarıyla gelir; tamamlanınca yanıt y
     basis: { age: 30, basal_energy: 1728, maintenance_energy: 2375 },
   });
   expect((await call("GET", "/api/profile")).data).toEqual(data);
-  expect(listChanges(db, { entity: "profile", entity_id: "1" }).changes).toMatchObject([{ actor: "manual", action: "update" }]);
+  expect((await listChanges(db, { entity: "profile", entity_id: "1" })).changes).toMatchObject([{ actor: "manual", action: "update" }]);
 });
 
 test("öneri kendiliğinden hedef olmaz", async () => {

@@ -66,8 +66,8 @@ describe("kapsam denetimi", () => {
   beforeAll(async () => {
     // Parça 1'de yazma aracı yok; gerçek araçların eklendiği yoldan bir deneme aracı eklenir.
     app = await startApp({
-      registerTools: (server, db) => {
-        registerTools(server, db);
+      registerTools: async (server, db) => {
+        await registerTools(server, db);
         addTool(server, "test_write", {
           scope: "nutrition:write",
           destructive: false,

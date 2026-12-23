@@ -35,20 +35,19 @@ export const loggedBetween = (date_from: string, date_to: string) =>
   and(between(entries.day, date_from, date_to), isNull(entries.deleted_at));
 
 /** Kaydı olan her günün toplamları, gün sırasıyla. Kaydı olmayan gün yoktur. */
-export function totalsByDay(db: Reader, date_from: string, date_to: string): Map<string, Totals> {
+export async function totalsByDay(db: Reader, date_from: string, date_to: string): Promise<Map<string, Totals>> {
   const inRange = loggedBetween(date_from, date_to);
   const days = new Map<string, Totals>(
-    db
+    (await db
       .select({ day: entries.day, entry_count: count() })
       .from(entries)
       .where(inRange)
       .groupBy(entries.day)
-      .orderBy(asc(entries.day))
-      .all()
+      .orderBy(asc(entries.day)))
       .map(({ day, entry_count }) => [day, { entry_count, nutrients: new Map() }]),
   );
   // Değeri bilinmeyen besinin satırı olmadığı için toplam ve sayım yalnızca bilinenleri kapsar.
-  const rows = db
+  const rows = await db
     .select({
       day: entries.day,
       key: entryNutrients.nutrient_key,
@@ -58,8 +57,7 @@ export function totalsByDay(db: Reader, date_from: string, date_to: string): Map
     .from(entryNutrients)
     .innerJoin(entries, eq(entries.id, entryNutrients.entry_id))
     .where(inRange)
-    .groupBy(entries.day, entryNutrients.nutrient_key)
-    .all();
+    .groupBy(entries.day, entryNutrients.nutrient_key);
   for (const { day, key, total, known } of rows) days.get(day)?.nutrients.set(key, { total, known });
   return days;
 }

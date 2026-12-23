@@ -1,9 +1,9 @@
 import { ServiceError } from "../../src/server/services/errors.ts";
 
 /** Fonksiyonun ServiceError verdiğini denetler ve hatayı döndürür. */
-export function errorOf(run: () => unknown): ServiceError {
+export async function errorOf(run: () => unknown): Promise<ServiceError> {
   try {
-    run();
+    await run();
   } catch (error) {
     if (error instanceof ServiceError) return error;
     throw error;
@@ -11,7 +11,7 @@ export function errorOf(run: () => unknown): ServiceError {
   throw new Error("ServiceError bekleniyordu, fonksiyon hata vermedi");
 }
 
-export const problemsOf = (run: () => unknown) => errorOf(run).problems;
+export const problemsOf = async (run: () => unknown) => (await errorOf(run)).problems;
 
 /** Kavrulmuş kabak çekirdeği, kabuklu. Besin değerleri örnektir. */
 export const PUMPKIN_SEEDS = {

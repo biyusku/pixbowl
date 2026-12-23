@@ -25,7 +25,7 @@ export type TargetSuggestion = {
 /** Profil, eksik alanları ve ondan hesaplanan öneriyle: araçların da sitenin de profil yanıtı. */
 export const withSuggestion = (profile: Profile, now = new Date()) => ({ profile, ...suggestFor(profile, now) });
 
-export const suggestTargets = (db: Reader, now = new Date()) => suggestFor(getProfile(db), now);
+export const suggestTargets = async (db: Reader, now = new Date()) => suggestFor(await getProfile(db), now);
 
 /** Profilden kalori ve makro önerisi: Mifflin-St Jeor, hareket katsayısı ve amaç. */
 export function suggestFor(profile: Profile, now = new Date()): TargetSuggestion {

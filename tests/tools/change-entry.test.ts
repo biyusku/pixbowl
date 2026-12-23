@@ -9,8 +9,8 @@ const manual = { actor: "manual" as const };
 /** Elle girilmiş iki kayıt: 1 kütüphaneden (80 g), 2 serbest (180 kcal, 9 g protein). */
 async function start() {
   const tools = await startTools();
-  createFood(tools.db, manual, PUMPKIN_SEEDS);
-  createEntries(tools.db, manual, { entries: [libraryEntry({ note: "akşam üstü" }), freeEntry()] });
+  await createFood(tools.db, manual, PUMPKIN_SEEDS);
+  await createEntries(tools.db, manual, { entries: [libraryEntry({ note: "akşam üstü" }), freeEntry()] });
   return tools;
 }
 const energy = (day: any) => day.nutrients.find((item: any) => item.key === "energy").total;
@@ -18,7 +18,7 @@ const energy = (day: any) => day.nutrients.find((item: any) => item.key === "ene
 describe("update_entry", () => {
   test("gram değişince besinler yeniden hesaplanır, günün özeti döner", async () => {
     const { call, db } = await start();
-    updateFood(db, manual, { id: 1, nutrients_per_100g: { energy: 1 } });
+    await updateFood(db, manual, { id: 1, nutrients_per_100g: { energy: 1 } });
     const { isError, data } = await call("update_entry", { ...newId(), id: 1, grams: 50, grams_basis: "with_shell" });
     expect(isError).toBe(false);
     // 50 g kabuklu × 0,70 = 35 g; 100 gramı 574 kcal → 200,9 kcal, gösterilen 201. Yiyeceğin yeni değeri karışmaz.
@@ -37,7 +37,7 @@ describe("update_entry", () => {
       nutrients: { energy: 201, protein: 11, fat: 17, magnesium: 193, sodium: 6 },
     });
     expect(data.day_summaries.map((day: any) => [day.date, energy(day)])).toEqual([["2026-12-19", 381]]);
-    expect(listChanges(db).changes[0]).toMatchObject({ action: "update", actor: "claude", entity_id: "1" });
+    expect((await listChanges(db)).changes[0]).toMatchObject({ action: "update", actor: "claude", entity_id: "1" });
   });
 
   test("başka güne taşınan kayıt iki günün özetini döndürür", async () => {
@@ -56,7 +56,7 @@ describe("update_entry", () => {
     const first = await call("update_entry", request);
     expect(first.data.warnings).toMatchObject([{ code: "nutrients_unchanged" }]);
     expect(await call("update_entry", request)).toEqual(first);
-    expect(listChanges(db, { entity: "entry", entity_id: "2" }).changes).toHaveLength(2);
+    expect((await listChanges(db, { entity: "entry", entity_id: "2" })).changes).toHaveLength(2);
   });
 
   test("olmayan kayıt, boş düzeltme ve yasak alan araç hatasıdır", async () => {
@@ -85,8 +85,8 @@ describe("delete_entry", () => {
       energy: 459,
     });
     expect([data.day_summaries[0].entry_count, energy(data.day_summaries[0])]).toEqual([1, 180]);
-    expect(listEntries(db).entries.map((entry) => entry.id)).toEqual([2]);
-    expect(listChanges(db).changes[0]).toMatchObject({ action: "delete", actor: "claude" });
+    expect((await listEntries(db)).entries.map((entry) => entry.id)).toEqual([2]);
+    expect((await listChanges(db)).changes[0]).toMatchObject({ action: "delete", actor: "claude" });
   });
 
   test("olmayan ve zaten silinmiş kayıt araç hatasıdır", async () => {
@@ -104,7 +104,7 @@ describe("restore_entry", () => {
     const { data } = await call("restore_entry", { ...newId(), id: 1 });
     expect(data.entry.id).toBe(1);
     expect([data.day_summaries[0].entry_count, energy(data.day_summaries[0])]).toEqual([2, 639]);
-    expect(listChanges(db).changes[0]).toMatchObject({ action: "restore", actor: "claude" });
+    expect((await listChanges(db)).changes[0]).toMatchObject({ action: "restore", actor: "claude" });
   });
 
   test("silinmemiş ve olmayan kayıt araç hatasıdır", async () => {

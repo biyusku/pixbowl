@@ -33,7 +33,7 @@ missing_fields boş değilse öneri hesaplanamamıştır (null); eksik bilgiler 
 basis: yaş, bazal metabolizma ve amaç uygulanmadan önceki günlük harcama (kcal).`,
     input: {},
     output: profileResult,
-    run: () => withSuggestion(getProfile(db)),
+    run: async () => withSuggestion(await getProfile(db)),
   });
 
   addTool(server, "update_profile", {
@@ -48,6 +48,6 @@ day_start günün başladığı saattir: 04:00 ise gece 03:30'da yenen önceki g
 Yanıt get_profile ile aynıdır, öneri yeni bilgilerle hesaplanır.`,
     input: updateProfileInput.shape,
     output: profileResult,
-    run: (input, context) => withSuggestion(updateProfile(db, context, input)),
+    run: async (input, context) => withSuggestion(await updateProfile(db, context, input)),
   });
 }

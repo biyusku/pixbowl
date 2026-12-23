@@ -7,7 +7,7 @@ const targetOf = (data: any, key: string) => data.targets.find((item: any) => it
 
 test("get_targets o gün geçerli hedefleri ve hedefsiz besinleri verir", async () => {
   const { call, db } = await startTools();
-  setTargets(db, { actor: "manual" }, {
+  await setTargets(db, { actor: "manual" }, {
     targets: [{ nutrient_key: "energy", amount: 2500, type: "min", valid_from: "2026-12-19" }],
   });
   const today = await call("get_targets");
@@ -20,7 +20,7 @@ test("get_targets o gün geçerli hedefleri ve hedefsiz besinleri verir", async 
   expect(targetOf(yesterday.data, "energy")).toBeUndefined();
   expect(yesterday.data.without_target).toContain("energy");
   expect(yesterday.data.targets.map((item: any) => [item.key, item.amount])).toEqual(
-    getTargets(db, { date: "2026-12-18" }).targets.flatMap(({ key, target }) => (target ? [[key, target.amount]] : [])),
+    (await getTargets(db, { date: "2026-12-18" })).targets.flatMap(({ key, target }) => (target ? [[key, target.amount]] : [])),
   );
 });
 
@@ -36,7 +36,7 @@ test("set_targets birden çok hedefi başlangıç tarihiyle değiştirir, eski g
 
   expect(targetOf((await call("get_targets", { date: "2026-12-18" })).data, "iron").amount).toBe(8);
   expect(targetOf((await call("get_targets")).data, "iron").amount).toBe(10);
-  expect(listChanges(db).changes.map((change) => [change.entity, change.actor])).toEqual([
+  expect((await listChanges(db)).changes.map((change) => [change.entity, change.actor])).toEqual([
     ["target", "claude"],
     ["target", "claude"],
   ]);
@@ -60,7 +60,7 @@ test("biri geçersizse hiçbiri yazılmaz; aynı istek ikinci kez yazmaz", async
   const request = { ...newId(), targets: [energy] };
   const first = await call("set_targets", request);
   expect((await call("set_targets", request)).data).toEqual(first.data);
-  expect(listChanges(db).changes).toHaveLength(1);
+  expect((await listChanges(db)).changes).toHaveLength(1);
 });
 
 test("set_targets around türünü yazar; get_summary üç türü ayırt eder", async () => {

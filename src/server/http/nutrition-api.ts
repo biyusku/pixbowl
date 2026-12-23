@@ -8,7 +8,7 @@ import { searchFoods, searchFoodsInput } from "../services/foods.ts";
 import { getHistory, getHistoryInput } from "../services/history.ts";
 import { parseInput, strictObject } from "../services/input.ts";
 import { getMeta } from "../services/meta.ts";
-import { getProfile, updateProfile } from "../services/profile.ts";
+import { getProfile, type Profile, updateProfile } from "../services/profile.ts";
 import { getSeries, getSeriesInput } from "../services/series.ts";
 import { withSuggestion } from "../services/suggestion.ts";
 import { getSummary, getSummaryInput } from "../services/summary.ts";
@@ -42,11 +42,18 @@ function writeContext(c: Context): WriteContext {
 }
 
 /** Kaydın zamanı tarayıcının saatinden değil sunucununkinden çıksın diye sunucunun şu anı da gider. */
-function readMeta(db: Db) {
+async function readMeta(db: Db) {
   const now = new Date();
-  return { ...getMeta(db, now), now: now.toISOString() };
+  return { ...(await getMeta(db, now)), now: now.toISOString() };
 }
-export type MetaResponse = ReturnType<typeof readMeta>;
+export type MetaResponse = Awaited<ReturnType<typeof readMeta>>;
+
+/**
+ * Bütün yanıtlar buradan çıkar: `c.json` beklenmemiş bir Promise'i `{}` diye yazar ve bunu derleyici görmez,
+ * bu fonksiyon ise yalnızca Promise alır ve bekler.
+ */
+const send = async (c: Context, result: Promise<object>) => c.json(await result);
+const suggested = async (profile: Promise<Profile>) => withSuggestion(await profile);
 
 const READS = new Set(["GET", "HEAD"]);
 
@@ -81,40 +88,40 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
     await next();
   });
 
-  api.get("/meta", (c) => c.json(readMeta(db)));
+  api.get("/meta", (c) => send(c, readMeta(db)));
 
   const summaryQuery = queryReader(getSummaryInput);
-  api.get("/summary", (c) => c.json(getSummary(db, summaryQuery(c))));
+  api.get("/summary", (c) => send(c, getSummary(db, summaryQuery(c))));
   const seriesQuery = queryReader(getSeriesInput);
-  api.get("/series", (c) => c.json(getSeries(db, seriesQuery(c))));
+  api.get("/series", (c) => send(c, getSeries(db, seriesQuery(c))));
 
   const entriesQuery = queryReader(listEntriesInput);
-  api.get("/entries", (c) => c.json(listEntries(db, entriesQuery(c))));
-  api.post("/entries", async (c) => c.json(createEntries(db, writeContext(c), await readBody(c))));
+  api.get("/entries", (c) => send(c, listEntries(db, entriesQuery(c))));
+  api.post("/entries", async (c) => send(c, createEntries(db, writeContext(c), await readBody(c))));
   api.patch("/entries/:id", async (c) => {
     const patch = await readBody<object>(c);
-    return c.json(updateEntry(db, writeContext(c), { ...patch, id: rowId(c) }));
+    return send(c, updateEntry(db, writeContext(c), { ...patch, id: rowId(c) }));
   });
-  api.delete("/entries/:id", (c) => c.json(deleteEntry(db, writeContext(c), { id: rowId(c) })));
+  api.delete("/entries/:id", (c) => send(c, deleteEntry(db, writeContext(c), { id: rowId(c) })));
   api.post("/entries/:id/restore", (c) =>
-    c.json(restoreEntry(db, writeContext(c), { id: rowId(c) })),
+    send(c, restoreEntry(db, writeContext(c), { id: rowId(c) })),
   );
 
   const foodsQuery = queryReader(searchFoodsInput);
-  api.get("/foods", (c) => c.json(searchFoods(db, foodsQuery(c))));
+  api.get("/foods", (c) => send(c, searchFoods(db, foodsQuery(c))));
 
   const targetsQuery = queryReader(getTargetsInput);
-  api.get("/targets", (c) => c.json(getTargets(db, targetsQuery(c))));
-  api.put("/targets", async (c) => c.json(setTargets(db, writeContext(c), await readBody(c))));
+  api.get("/targets", (c) => send(c, getTargets(db, targetsQuery(c))));
+  api.put("/targets", async (c) => send(c, setTargets(db, writeContext(c), await readBody(c))));
   api.get("/targets/:nutrient_key/history", (c) =>
-    c.json(getTargetHistory(db, { nutrient_key: c.req.param("nutrient_key") })),
+    send(c, getTargetHistory(db, { nutrient_key: c.req.param("nutrient_key") })),
   );
 
-  api.get("/profile", (c) => c.json(withSuggestion(getProfile(db))));
-  api.patch("/profile", async (c) => c.json(withSuggestion(updateProfile(db, writeContext(c), await readBody(c)))));
+  api.get("/profile", (c) => send(c, suggested(getProfile(db))));
+  api.patch("/profile", async (c) => send(c, suggested(updateProfile(db, writeContext(c), await readBody(c)))));
 
   const changesQuery = queryReader(getHistoryInput);
-  api.get("/changes", (c) => c.json(getHistory(db, changesQuery(c))));
+  api.get("/changes", (c) => send(c, getHistory(db, changesQuery(c))));
 
   api.all("*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));
   api.onError((error, c: Context) => {

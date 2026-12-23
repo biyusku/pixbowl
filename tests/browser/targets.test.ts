@@ -20,7 +20,7 @@ const TODAY = "2026-12-19";
 const dialog = () => page.getByRole("dialog");
 const row = (name: string) => page.locator("main").getByRole("button", { name: new RegExp(`^${name.replace(/[()+]/g, "\\$&")}`) });
 const scene = () => page.getByRole("region", { name: "Günlük hedefler" });
-const targetOf = (key: string) => getTargets(claude.db, {}, NOW).targets.find((item) => item.key === key)?.target;
+const targetOf = async (key: string) => (await getTargets(claude.db, {}, NOW)).targets.find((item) => item.key === key)?.target;
 const open = async (path = "/hedefler") => {
   await page.goto(`${site.appUrl}${path}`);
   await page.locator("main h1").waitFor();
@@ -35,8 +35,8 @@ beforeAll(async () => {
   page = site.page;
   await site.start({ clock: NOW.toISOString() });
   claude = asClaude(site.databasePath);
-  addSampleDay(claude, TODAY);
-  addSampleDay(claude, "2026-12-18");
+  await addSampleDay(claude, TODAY);
+  await addSampleDay(claude, "2026-12-18");
 });
 
 afterAll(async () => {
@@ -45,9 +45,9 @@ afterAll(async () => {
 });
 
 // Tohum hedefler kalır, testlerin koydukları silinir.
-beforeEach(() => {
+beforeEach(async () => {
   claude.db.$client.exec("delete from targets where valid_from <> '2000-01-01'");
-  seed({ nutrient_key: "energy", amount: 2400, type: "around", valid_from: "2026-12-10" }, { nutrient_key: "carbs", amount: 290, type: "around", valid_from: "2026-12-10" });
+  await seed({ nutrient_key: "energy", amount: 2400, type: "around", valid_from: "2026-12-10" }, { nutrient_key: "carbs", amount: 290, type: "around", valid_from: "2026-12-10" });
 });
 
 test("sayfa kalori hedefini ve tamam aralığını, makroları ve öteki hedefleri sunucudan geldiği gibi gösterir", async () => {
@@ -57,7 +57,7 @@ test("sayfa kalori hedefini ve tamam aralığını, makroları ve öteki hedefle
   expect(text).toContain("2.160 ile 2.640 arası tamam sayılır");
   expect(text).toMatch(/Karb\.\s*Karbonhidrat\s*290 g\s*yaklaşık/);
   const format = new Intl.NumberFormat("tr-TR");
-  const others = getTargets(claude.db, {}, NOW).targets.filter(({ group }) => group !== "macro");
+  const others = (await getTargets(claude.db, {}, NOW)).targets.filter(({ group }) => group !== "macro");
   const rows = page.getByRole("region", { name: "Diğer hedefler" }).getByRole("listitem");
   expect(await rows.count()).toBe(others.length);
   for (const { name, unit, target } of others) {
@@ -100,11 +100,11 @@ test("bugünden başlayan değişiklik dünü değiştirmez; Bugün sayfası yen
   await page.getByRole("region", { name: "Günün özeti" }).getByText("1.800 kcal hedefin").waitFor();
   await page.getByRole("link", { name: "Önceki gün" }).click();
   await page.getByRole("region", { name: "Günün özeti" }).getByText("2.400 kcal hedefin").waitFor();
-  expect(getSummary(claude.db, { date: "2026-12-18" }).nutrients.find(({ key }) => key === "energy")?.target?.amount).toBe(2400);
+  expect((await getSummary(claude.db, { date: "2026-12-18" })).nutrients.find(({ key }) => key === "energy")?.target?.amount).toBe(2400);
 
   // Yazan kullanıcının kendisidir; Claude'un okuduğu yerden hemen görünür.
-  expect(targetOf("energy")).toEqual({ amount: 1800, type: "around", valid_from: TODAY });
-  expect(listChanges(claude.db, { limit: 1 }).changes[0]).toMatchObject({ actor: "manual", entity: "target", entity_id: "energy" });
+  expect(await targetOf("energy")).toEqual({ amount: 1800, type: "around", valid_from: TODAY });
+  expect((await listChanges(claude.db, { limit: 1 })).changes[0]).toMatchObject({ actor: "manual", entity: "target", entity_id: "energy" });
 });
 
 test("türlerin ne demek olduğu seçerken okunur; hiç hedefi olmamış besinde tür seçilmeden yazılmaz", async () => {
@@ -117,7 +117,7 @@ test("türlerin ne demek olduğu seçerken okunur; hiç hedefi olmamış besinde
   await dialog().getByLabel("Günde kaç ml").fill("2500");
   await save();
   await dialog().getByText("Seçeneklerden birini seç.").waitFor();
-  expect(targetOf("water")).toBeNull();
+  expect(await targetOf("water")).toBeNull();
   await dialog().getByText("En az", { exact: true }).click();
   await save();
   await closed();
@@ -143,16 +143,16 @@ test("boş kutu hedefi kaldırmaz, 1.250 sorulur, virgül ondalıktır; girilenl
   await save();
   await dialog().getByText("Sıfırdan büyük bir sayı yaz.").waitFor();
   expect(await amount.inputValue()).toBe("0");
-  expect(targetOf("iron")?.valid_from).toBe("2000-01-01");
+  expect((await targetOf("iron"))?.valid_from).toBe("2000-01-01");
   await amount.fill("12,5");
   await save();
   await closed();
-  expect(targetOf("iron")).toMatchObject({ amount: 12.5, valid_from: TODAY });
+  expect(await targetOf("iron")).toMatchObject({ amount: 12.5, valid_from: TODAY });
 });
 
 test("geçmiş gün seçilince etkisi kaydetmeden önce yazar ve yazılan gerçekleşenle aynıdır", async () => {
-  seed({ nutrient_key: "sodium", amount: 2100, type: "max", valid_from: "2026-12-17" });
-  const sodium = (date: string) => getSummary(claude.db, { date }, NOW).nutrients.find(({ key }) => key === "sodium")?.target?.amount;
+  await seed({ nutrient_key: "sodium", amount: 2100, type: "max", valid_from: "2026-12-17" });
+  const sodium = async (date: string) => (await getSummary(claude.db, { date }, NOW)).nutrients.find(({ key }) => key === "sodium")?.target?.amount;
   await open();
   await row("Sodyum").click();
   await dialog().getByText("Geçmiş", { exact: true }).waitFor();
@@ -164,7 +164,7 @@ test("geçmiş gün seçilince etkisi kaydetmeden önce yazar ve yazılan gerçe
   expect(await dialog().innerText()).toContain("17 Aralık’ta başlayan hedef (en çok 2.100 mg) yerinde kalır.");
   await save();
   await page.getByRole("status").getByText("Sodyum: en çok 2.000 mg, 14 Aralık’tan itibaren").waitFor();
-  expect(["2026-12-13", "2026-12-14", "2026-12-16", "2026-12-17", TODAY].map(sodium)).toEqual([2300, 2000, 2000, 2100, 2100]);
+  expect(await Promise.all(["2026-12-13", "2026-12-14", "2026-12-16", "2026-12-17", TODAY].map(sodium))).toEqual([2300, 2000, 2000, 2100, 2100]);
 
   // Sonrasında başka satır olmayan besinde bugüne kadarki günlerin hepsi.
   await row("Kafein").click();
@@ -208,8 +208,8 @@ test("kaldırılan hedef listede hedefsizdir, Bugün'de çubuğu kalmaz, geçmi�
   await dialog().getByRole("button", { name: "Hedefi kaldır" }).click();
   await page.getByRole("status").getByText("Sodyum: hedef kaldırıldı, bugünden itibaren").waitFor();
   expect(await row("Sodyum").textContent()).toBe("SodyumHedef koy");
-  expect(targetOf("sodium")).toBeNull();
-  expect(getSummary(claude.db, { date: "2026-12-18" }, NOW).nutrients.find(({ key }) => key === "sodium")?.target?.amount).toBe(2300);
+  expect(await targetOf("sodium")).toBeNull();
+  expect((await getSummary(claude.db, { date: "2026-12-18" }, NOW)).nutrients.find(({ key }) => key === "sodium")?.target?.amount).toBe(2300);
 
   await row("Sodyum").click();
   const past = dialog().getByRole("region", { name: "Geçmiş" }).getByRole("listitem");
@@ -236,12 +236,12 @@ test("geçmiş okunamazsa kaydedilmez, nedeni yazar; yeniden denenince yazılanl
   await dialog().getByRole("button", { name: "Yeniden dene" }).click();
   await save();
   await closed();
-  expect(targetOf("iron")?.amount).toBe(12);
+  expect((await targetOf("iron"))?.amount).toBe(12);
 });
 
 test("çift dokunma ve kopan bağlantıdan sonra yeniden deneme tek işlem yazar", async () => {
-  const count = () => listChanges(claude.db, { entity: "target", entity_id: "zinc" }).changes.length;
-  const before = count();
+  const count = async () => (await listChanges(claude.db, { entity: "target", entity_id: "zinc" })).changes.length;
+  const before = await count();
   await open();
   await row("Çinko").click();
   await dialog().getByLabel("Günde kaç mg").fill("13");
@@ -256,7 +256,7 @@ test("çift dokunma ve kopan bağlantıdan sonra yeniden deneme tek işlem yazar
   await dialog().getByText(/Sunucuya ulaşılamadı/).waitFor();
   await dialog().getByRole("button", { name: "Kaydet" }).dblclick();
   await closed();
-  expect(count() - before).toBe(1);
+  expect(await count() - before).toBe(1);
   // Yeniden deneme bir kez ve ilk isteğin kimliğiyle gider: sunucu onu tanır.
   expect(keys).toEqual([keys[0], keys[0]]);
   expect(keys[0]).toBeTruthy();
@@ -274,7 +274,7 @@ for (const width of [390, 360]) {
       expect(await ink.shadeEdges(), state).toEqual([]);
     };
     await check("olağan");
-    seed(
+    await seed(
       { nutrient_key: "energy", amount: 12345, type: "min", valid_from: TODAY },
       { nutrient_key: "protein", amount: 1234, type: "max", valid_from: TODAY },
     );

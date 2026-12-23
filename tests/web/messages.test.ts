@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { openDatabase } from "../../src/server/db/client.ts";
+import { openTestDatabase } from "../database.ts";
 import { createEntries, deleteEntry, restoreEntry, updateEntry } from "../../src/server/services/entries.ts";
 import type { Problem, Warning } from "../../src/server/services/errors.ts";
 import { createFood } from "../../src/server/services/foods.ts";
@@ -14,16 +14,16 @@ import { errorOf, freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/hel
 
 const claude = { actor: "claude" as const };
 const manual = { actor: "manual" as const };
-const { db } = openDatabase(":memory:");
-createFood(db, claude, PUMPKIN_SEEDS);
-createFood(db, claude, { ...PUMPKIN_SEEDS, name: "Muz", aliases: [], edible_ratio: null });
-const [free, fromLibrary, removed] = createEntries(db, claude, {
+const db = await openTestDatabase();
+await createFood(db, claude, PUMPKIN_SEEDS);
+await createFood(db, claude, { ...PUMPKIN_SEEDS, name: "Muz", aliases: [], edible_ratio: null });
+const [free, fromLibrary, removed] = (await createEntries(db, claude, {
   entries: [freeEntry(), libraryEntry(), freeEntry({ name: "Silinen" })],
-}).entries.map(({ id }) => id);
-deleteEntry(db, claude, { id: removed! });
-createEntries(db, { ...manual, client_request_id: "aynı-kimlik" }, { entries: [freeEntry()] });
+})).entries.map(({ id }) => id);
+await deleteEntry(db, claude, { id: removed! });
+await createEntries(db, { ...manual, client_request_id: "aynı-kimlik" }, { entries: [freeEntry()] });
 
-const nutrients = listNutrients(db);
+const nutrients = await listNutrients(db);
 const add = (entry: object) => () => createEntries(db, manual, { entries: [entry as never] });
 const change = (patch: object) => () => updateEntry(db, manual, { id: free!, ...patch } as never);
 
@@ -98,10 +98,12 @@ function leaks(text: string): string[] {
   ];
 }
 
+const problems: [string, Problem][] = [];
+for (const [name, run] of CASES) {
+  for (const problem of (await errorOf(run)).problems) problems.push([name, problem]);
+}
+
 describe("form iletileri insan içindir", () => {
-  const problems: [string, Problem][] = CASES.flatMap(([name, run]) =>
-    errorOf(run).problems.map((problem): [string, Problem] => [name, problem]),
-  );
 
   test("her durum en az bir sorun üretir", () => {
     expect(new Set(problems.map(([name]) => name)).size).toBe(CASES.length);
@@ -117,31 +119,29 @@ describe("form iletileri insan içindir", () => {
     expect(problemText(problem), problem.expected).not.toBe("Bu değer kabul edilmedi.");
   });
 
-  test("boş kutu ile yanlış değer ayrı söylenir; kutusu olmayan sorun alanın adını taşır", () => {
-    const [blank] = errorOf(add(freeEntry({ name: "" }))).problems;
-    const [long] = errorOf(add(freeEntry({ name: "a".repeat(201) }))).problems;
+  test("boş kutu ile yanlış değer ayrı söylenir; kutusu olmayan sorun alanın adını taşır", async () => {
+    const [blank] = (await errorOf(add(freeEntry({ name: "" })))).problems;
+    const [long] = (await errorOf(add(freeEntry({ name: "a".repeat(201) })))).problems;
     expect(problemText(blank!)).toBe("Boş bırakılamaz.");
     expect(problemText(long!)).toBe("En çok 200 karakter olabilir.");
-    const [day] = errorOf(add(freeEntry({ eaten_at: "2206-01-01" }))).problems;
+    const [day] = (await errorOf(add(freeEntry({ eaten_at: "2206-01-01" })))).problems;
     expect(generalProblemText(day!, nutrients)).toMatch(/^Gün: 1 Ocak 2000 ile .* arasında bir gün seç\.$/);
-    const [iron] = errorOf(add(freeEntry({ nutrients: { iron: -1 } }))).problems;
+    const [iron] = (await errorOf(add(freeEntry({ nutrients: { iron: -1 } })))).problems;
     expect(generalProblemText(iron!, nutrients)).toBe("Demir: Sıfır ya da daha büyük bir sayı yaz; bilmiyorsan boş bırak.");
   });
 });
 
-describe("bildirimdeki uyarılar insan içindir", () => {
-  const warnings: Warning[] = [
-    ...createEntries(db, manual, {
-      entries: [
-        freeEntry({ nutrients: { energy: 3500 } }),
-        freeEntry({ nutrients: { iron: 3200 } }),
-        freeEntry({ eaten_at: "2026-12-25" }),
-        freeEntry({ eaten_at: "2026-01-05" }),
-      ],
-    }).warnings,
-    ...updateEntry(db, manual, { id: free!, grams: 250 }).warnings,
-  ];
+const created = await createEntries(db, manual, {
+  entries: [
+    freeEntry({ nutrients: { energy: 3500 } }),
+    freeEntry({ nutrients: { iron: 3200 } }),
+    freeEntry({ eaten_at: "2026-12-25" }),
+    freeEntry({ eaten_at: "2026-01-05" }),
+  ],
+});
+const warnings: Warning[] = [...created.warnings, ...(await updateEntry(db, manual, { id: free!, grams: 250 })).warnings];
 
+describe("bildirimdeki uyarılar insan içindir", () => {
   test("beş uyarı türü de üretildi", () => {
     expect(new Set(warnings.map(({ code }) => code))).toEqual(
       new Set(["high_energy", "unusual_amount", "future_day", "old_day", "nutrients_unchanged"]),

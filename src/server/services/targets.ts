@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, lte } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import * as z from "zod";
-import type { Db, Reader } from "../db/client.ts";
+import { type Db, only, type Reader } from "../db/client.ts";
 import { TARGET_TYPES, targets } from "../db/nutrition-schema.ts";
 import { dayOf } from "./day.ts";
 import { type Problem, problem, ServiceError } from "./errors.ts";
@@ -14,15 +14,21 @@ import { type WriteContext, write } from "./write.ts";
 export type Target = { amount: number; type: (typeof TARGET_TYPES)[number]; valid_from: string };
 
 /** Verilen günde geçerli hedefler, besin anahtarına göre. Hedefsiz besin listede yoktur. */
-export function targetsOn(db: Reader, day: string): Map<string, Target> {
-  const rows = db.select().from(targets).where(lte(targets.valid_from, day)).orderBy(asc(targets.valid_from)).all();
-  const current = new Map<string, Target>();
-  for (const { nutrient_key, amount, type, valid_from } of rows) {
-    // Tarih sırasıyla gelir: sonraki satır öncekinin yerine geçer, boş miktar hedefi kaldırır.
-    if (amount === null) current.delete(nutrient_key);
-    else current.set(nutrient_key, { amount, type, valid_from });
-  }
-  return current;
+export type TargetsOn = (day: string) => Map<string, Target>;
+
+/** Hedefleri bir kez okur; aralıktaki her gün için yeniden sorgu gerekmez. */
+export async function readTargets(db: Reader): Promise<TargetsOn> {
+  const rows = await db.select().from(targets).orderBy(asc(targets.valid_from));
+  return (day) => {
+    const current = new Map<string, Target>();
+    for (const { nutrient_key, amount, type, valid_from } of rows) {
+      if (valid_from > day) break;
+      // Tarih sırasıyla gelir: sonraki satır öncekinin yerine geçer, boş miktar hedefi kaldırır.
+      if (amount === null) current.delete(nutrient_key);
+      else current.set(nutrient_key, { amount, type, valid_from });
+    }
+    return current;
+  };
 }
 
 export const getTargetsInput = strictObject({ date: isoDate.optional().describe("Verilmezse bugün") });
@@ -37,10 +43,10 @@ export type TargetList = {
 };
 
 /** Bütün besinler, o günkü hedefleriyle. Hedefsiz besinde `target` null'dır. */
-export function getTargets(db: Reader, input: z.input<typeof getTargetsInput> = {}, now = new Date()): TargetList {
-  const { date = dayOf(now, getProfile(db)) } = parseInput(getTargetsInput, input);
-  const current = targetsOn(db, date);
-  const nutrients = listNutrients(db);
+export async function getTargets(db: Reader, input: z.input<typeof getTargetsInput> = {}, now = new Date()): Promise<TargetList> {
+  const { date = dayOf(now, await getProfile(db)) } = parseInput(getTargetsInput, input);
+  const current = (await readTargets(db))(date);
+  const nutrients = await listNutrients(db);
   const round = nutrientRounder(nutrients);
   return {
     date,
@@ -66,21 +72,20 @@ export type TargetHistory = {
 };
 
 /** Bir besinin hedef geçmişi. İleri tarihli hedef yalnızca burada görünür, `getTargets` onu bugün vermez. */
-export function getTargetHistory(
+export async function getTargetHistory(
   db: Reader,
   input: z.input<typeof getTargetHistoryInput>,
   now = new Date(),
-): TargetHistory {
+): Promise<TargetHistory> {
   const { nutrient_key } = parseInput(getTargetHistoryInput, input);
-  const unknown = nutrientKeyChecker(db)(nutrient_key, { field: "nutrient_key", received: nutrient_key });
+  const unknown = (await nutrientKeyChecker(db))(nutrient_key, { field: "nutrient_key", received: nutrient_key });
   if (unknown) throw new ServiceError("invalid_input", [unknown]);
-  const today = dayOf(now, getProfile(db));
-  const rows = db
+  const today = dayOf(now, await getProfile(db));
+  const rows = await db
     .select({ amount: targets.amount, type: targets.type, valid_from: targets.valid_from })
     .from(targets)
     .where(eq(targets.nutrient_key, nutrient_key))
-    .orderBy(desc(targets.valid_from))
-    .all();
+    .orderBy(desc(targets.valid_from));
   const current = rows.find(({ valid_from }) => valid_from <= today);
   return {
     today,
@@ -109,14 +114,14 @@ export type TargetChange = z.output<typeof targetInput>;
  * Hedefi bir tarihten itibaren değiştirir; önceki günler eski hedefiyle kalır. Aynı besin ve aynı
  * tarih için ikinci kez çağrılırsa o tarihteki hedefi düzeltir.
  */
-export function setTargets(
+export async function setTargets(
   db: Db,
   context: WriteContext,
   input: z.input<typeof setTargetsInput>,
-): { changed: TargetChange[]; current: TargetList } {
+): Promise<{ changed: TargetChange[]; current: TargetList }> {
   const changes = parseInput(setTargetsInput, input).targets;
-  return write(db, context, "set_targets", input, ({ tx, now, record }) => {
-    const checkKey = nutrientKeyChecker(tx);
+  return write(db, context, "set_targets", input, async ({ tx, now, record }) => {
+    const checkKey = await nutrientKeyChecker(tx);
     const seen = new Set<string>();
     const problems = changes.flatMap(({ nutrient_key, valid_from }, index): Problem[] => {
       const position = index + 1;
@@ -135,15 +140,16 @@ export function setTargets(
     for (const change of changes) {
       const { nutrient_key, amount, type, valid_from } = change;
       const row = and(eq(targets.nutrient_key, nutrient_key), eq(targets.valid_from, valid_from));
-      const before = tx.select().from(targets).where(row).get();
-      const after = tx
-        .insert(targets)
-        .values(change)
-        .onConflictDoUpdate({ target: [targets.nutrient_key, targets.valid_from], set: { amount, type } })
-        .returning()
-        .get();
-      record({ entity: "target", entity_id: nutrient_key, action: before ? "update" : "create", before, after });
+      const [before] = await tx.select().from(targets).where(row);
+      const after = only(
+        await tx
+          .insert(targets)
+          .values(change)
+          .onConflictDoUpdate({ target: [targets.nutrient_key, targets.valid_from], set: { amount, type } })
+          .returning(),
+      );
+      await record({ entity: "target", entity_id: nutrient_key, action: before ? "update" : "create", before, after });
     }
-    return { changed: changes, current: getTargets(tx, {}, now) };
+    return { changed: changes, current: await getTargets(tx, {}, now) };
   });
 }

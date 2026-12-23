@@ -18,25 +18,25 @@ import { noteServedVersion } from "./version.ts";
 
 /** Yanıt tipleri servislerden gelir, burada yeniden yazılmaz: servisteki bir alan değişirse site derlenmez. */
 export type Meta = MetaResponse;
-export type Summary = ReturnType<typeof getSummary>;
+export type Summary = Awaited<ReturnType<typeof getSummary>>;
 export type NutrientSummary = Summary["nutrients"][number];
 /** Gün gün değerler; adı ve birimi `nutrients`tadır, `values` onunla aynı sıradadır. */
-export type Series = ReturnType<typeof getSeriesService>;
+export type Series = Awaited<ReturnType<typeof getSeriesService>>;
 export type DayValue = Series["days"][number]["values"][number];
 export type Nutrient = Meta["nutrients"][number];
-export type Food = ReturnType<typeof searchFoods>["foods"][number];
+export type Food = Awaited<ReturnType<typeof searchFoods>>["foods"][number];
 export type NewEntry = Parameters<typeof createEntries>[2]["entries"][number];
 export type EntryPatch = Omit<Parameters<typeof updateEntry>[2], "id">;
-export type Warning = ReturnType<typeof createEntries>["warnings"][number];
-export type Entry = ReturnType<typeof listEntries>["entries"][number];
-export type TargetList = ReturnType<typeof getTargets>;
+export type Warning = Awaited<ReturnType<typeof createEntries>>["warnings"][number];
+export type Entry = Awaited<ReturnType<typeof listEntries>>["entries"][number];
+export type TargetList = Awaited<ReturnType<typeof getTargets>>;
 /** Besin, bugünkü hedefiyle; hedefi yoksa `target` null. */
 export type NutrientTarget = TargetList["targets"][number];
 export type Target = NonNullable<NutrientTarget["target"]>;
-export type TargetHistory = ReturnType<typeof getTargetHistory>;
+export type TargetHistory = Awaited<ReturnType<typeof getTargetHistory>>;
 export type NewTarget = Parameters<typeof setTargets>[2]["targets"][number];
 /** Neyin değiştiği, en yenisi başta. */
-export type History = ReturnType<typeof getHistoryService>;
+export type History = Awaited<ReturnType<typeof getHistoryService>>;
 export type Change = History["changes"][number];
 /** Profil, eksik alanları ve ondan hesaplanan öneri. */
 export type ProfileAnswer = ReturnType<typeof withSuggestion>;
@@ -99,25 +99,25 @@ export const getWeekSummary = (date: string | null) =>
 export const getSeries = (date_from: string, date_to: string) => request<Series>("GET", "/series", { query: { date_from, date_to } });
 /** Bir yanıta sığan en çok kayıt 200'dür; günün kayıt sayısı özettedir. */
 export const listDay = (date: string) =>
-  request<ReturnType<typeof listEntries>>("GET", "/entries", { query: { date_from: date, date_to: date, limit: "200" } });
+  request<Awaited<ReturnType<typeof listEntries>>>("GET", "/entries", { query: { date_from: date, date_to: date, limit: "200" } });
 export const searchLibrary = (query: string) =>
-  request<ReturnType<typeof searchFoods>>("GET", "/foods", query.trim() === "" ? {} : { query: { query } });
+  request<Awaited<ReturnType<typeof searchFoods>>>("GET", "/foods", query.trim() === "" ? {} : { query: { query } });
 
 /** `key` aynı gönderimin yinelenmesini ayırt eder; `useSubmit` üretir. */
 export const addEntry = (entry: NewEntry, key: string) =>
-  request<ReturnType<typeof createEntries>>("POST", "/entries", { body: { entries: [entry] }, key });
+  request<Awaited<ReturnType<typeof createEntries>>>("POST", "/entries", { body: { entries: [entry] }, key });
 export const changeEntry = (id: number, patch: EntryPatch, key: string) =>
-  request<ReturnType<typeof updateEntry>>("PATCH", `/entries/${id}`, { body: patch, key });
+  request<Awaited<ReturnType<typeof updateEntry>>>("PATCH", `/entries/${id}`, { body: patch, key });
 export const removeEntry = (id: number, key: string) =>
-  request<ReturnType<typeof deleteEntry>>("DELETE", `/entries/${id}`, { key });
+  request<Awaited<ReturnType<typeof deleteEntry>>>("DELETE", `/entries/${id}`, { key });
 export const restoreEntry = (id: number, key: string) =>
-  request<ReturnType<typeof restoreEntryService>>("POST", `/entries/${id}/restore`, { key });
+  request<Awaited<ReturnType<typeof restoreEntryService>>>("POST", `/entries/${id}/restore`, { key });
 
 export const getTargetList = () => request<TargetList>("GET", "/targets");
 export const getTargetPast = (nutrientKey: string) => request<TargetHistory>("GET", `/targets/${encodeURIComponent(nutrientKey)}/history`);
 /** Hepsi tek işlemle yazılır: biri geçersizse hiçbiri yazılmaz. */
 export const writeTargets = (targets: NewTarget[], key: string) =>
-  request<ReturnType<typeof setTargets>>("PUT", "/targets", { body: { targets }, key });
+  request<Awaited<ReturnType<typeof setTargets>>>("PUT", "/targets", { body: { targets }, key });
 
 export const readProfile = () => request<ProfileAnswer>("GET", "/profile");
 /** Yalnızca verilen alanlar değişir; `null` alanı boşaltır. Yanıt yenilenmiş öneriyi de taşır. */

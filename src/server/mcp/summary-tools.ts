@@ -52,9 +52,9 @@ export function registerSummaryTools(server: McpServer, db: Db) {
       nutrients: z.array(summaryLine),
       no_data: z.array(z.string()),
     }),
-    run: (input) => {
+    run: async (input) => {
       // Öğün toplamları sitenin öğün başlıkları içindir; Claude öğünü list_entries'ten görür.
-      const { nutrients, meals: _meals, ...summary } = getSummary(db, input);
+      const { nutrients, meals: _meals, ...summary } = await getSummary(db, input);
       const known = nutrients.filter((nutrient) => nutrient.total !== null);
       return {
         ...summary,

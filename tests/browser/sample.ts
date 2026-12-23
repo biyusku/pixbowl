@@ -1,6 +1,6 @@
 import { openDatabase } from "../../src/server/db/client.ts";
 import { createEntries } from "../../src/server/services/entries.ts";
-import { createFood } from "../../src/server/services/foods.ts";
+import { createFood, type Food } from "../../src/server/services/foods.ts";
 
 const claude = { actor: "claude" } as const;
 
@@ -12,8 +12,12 @@ export function asClaude(databasePath: string) {
   const { db, sqlite } = openDatabase(databasePath);
   return {
     db,
-    addFoods: (...foods: Parameters<typeof createFood>[2][]) => foods.map((food) => createFood(db, claude, food).food),
-    addEntries: (...entries: Parameters<typeof createEntries>[2]["entries"]) => createEntries(db, claude, { entries }).entries,
+    async addFoods(...foods: Parameters<typeof createFood>[2][]) {
+      const added: Food[] = [];
+      for (const food of foods) added.push((await createFood(db, claude, food)).food);
+      return added;
+    },
+    addEntries: async (...entries: Parameters<typeof createEntries>[2]["entries"]) => (await createEntries(db, claude, { entries })).entries,
     close: () => sqlite.close(),
   };
 }

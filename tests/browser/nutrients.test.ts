@@ -25,8 +25,8 @@ const open = async (day: string) => {
 const rows = async (name: string) => list(name).getByRole("listitem").evaluateAll((items) => items.map((item) => item.getAttribute("aria-label")));
 
 /** Beklenen liste sunucunun özetinden kurulur: makrolar dışında önce en çok aşan, sonra en eksik. */
-function expected(day: string) {
-  const rest = getSummary(claude.db, { date: day }).nutrients.filter(({ group }) => group !== "macro");
+async function expected(day: string) {
+  const rest = (await getSummary(claude.db, { date: day })).nutrients.filter(({ group }) => group !== "macro");
   const of = (status: string) => rest.filter((nutrient) => nutrient.status === status);
   const percent = ({ target_percent }: { target_percent: number | null }) => target_percent!;
   return [...of("over").sort((a, b) => percent(b) - percent(a)), ...of("low").sort((a, b) => percent(a) - percent(b))];
@@ -37,16 +37,16 @@ beforeAll(async () => {
   page = site.page;
   await site.start({ clock: "2026-12-19T17:30:00Z" });
   claude = asClaude(site.databasePath);
-  addSampleDay(claude, DAY);
+  await addSampleDay(claude, DAY);
   // İki sınır birden aşılmış: sodyum %200, kafein %150.
-  claude.addEntries(at("2026-12-18", { energy: 500, sodium: 4600, caffeine: 600, zinc: 1, calcium: 100, iron: 1, folate: 40, vitamin_c: 4 }));
+  await claude.addEntries(at("2026-12-18", { energy: 500, sodium: 4600, caffeine: 600, zinc: 1, calcium: 100, iron: 1, folate: 40, vitamin_c: 4 }));
   // Bütün hedefler tutuyor: dikkat isteyen besin yok, verisi bilinmeyen de yok.
-  const targets = getSummary(claude.db, { date: "2026-12-17" }).nutrients.filter(({ target }) => target);
-  claude.addEntries(at("2026-12-17", Object.fromEntries(targets.map(({ key, target }) => [key, target!.type === "max" ? target!.amount / 2 : target!.amount]))));
+  const targets = (await getSummary(claude.db, { date: "2026-12-17" })).nutrients.filter(({ target }) => target);
+  await claude.addEntries(at("2026-12-17", Object.fromEntries(targets.map(({ key, target }) => [key, target!.type === "max" ? target!.amount / 2 : target!.amount]))));
   // Yalnızca ikisinin verisi var, ikisi de tutuyor.
-  claude.addEntries(at("2026-12-15", { energy: 500, zinc: 12, vitamin_c: 100 }));
+  await claude.addEntries(at("2026-12-15", { energy: 500, zinc: 12, vitamin_c: 100 }));
   // Hedefli besinlerin hiçbirinin verisi yok.
-  claude.addEntries(at("2026-12-16", { energy: 500 }));
+  await claude.addEntries(at("2026-12-16", { energy: 500 }));
 });
 
 afterAll(async () => {
@@ -57,7 +57,7 @@ afterAll(async () => {
 test("kapalı liste en çok dört besin gösterir: önce en çok aşan, sonra en eksik; gerisini satır söyler", async () => {
   for (const day of [DAY, "2026-12-18"]) {
     await open(day);
-    const all = expected(day);
+    const all = await expected(day);
     expect(all.length).toBeGreaterThan(4);
     expect(await rows("Dikkat çekenler"), day).toEqual(all.slice(0, 4).map(({ name }) => name));
     const hidden = all.slice(4);
@@ -82,10 +82,11 @@ test("Tüm besinler aynı yerde açılır, açık olduğunu söyler; başlık da
   expect((await all.boundingBox())!.y).toBeCloseTo(before, 0);
   expect(await list("Dikkat çekenler").count()).toBe(0);
   expect(await closer().getAttribute("aria-expanded")).toBe("true");
+  const { nutrients } = await getSummary(claude.db, { date: DAY });
   expect(await rows("Tüm besinler")).toEqual(
     // Gruplar sabit sıradadır, grubun içi sunucunun sırasıdır.
     ["macro", "vitamin", "mineral", "brain", "other"].flatMap((group) =>
-      getSummary(claude.db, { date: DAY }).nutrients.filter((nutrient) => nutrient.group === group).map(({ name }) => name),
+      nutrients.filter((nutrient) => nutrient.group === group).map(({ name }) => name),
     ),
   );
   expect(await all.getByRole("heading", { level: 3 }).allTextContents()).toEqual(["Kalori ve makrolar", "Vitamin", "Mineral", "Beyin", "Diğer"]);
@@ -130,7 +131,7 @@ test("hepsinin verisi varken dikkat isteyen besin yoksa tek cümle söyler, Tüm
 
 test("bir kısmının verisi yoksa cümle yalnızca verisi olanlar için konuşur, satır kaçının verisi olmadığını yazar", async () => {
   await open("2026-12-15");
-  const targeted = getSummary(claude.db, { date: "2026-12-15" }).nutrients.filter(({ group, target }) => group !== "macro" && target);
+  const targeted = (await getSummary(claude.db, { date: "2026-12-15" })).nutrients.filter(({ group, target }) => group !== "macro" && target);
   const unknown = targeted.filter(({ total }) => total === null).length;
   expect(targeted.length - unknown).toBe(2);
   const text = await list("Dikkat çekenler").innerText();

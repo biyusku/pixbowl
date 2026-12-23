@@ -38,12 +38,12 @@ afterAll(async () => {
   await site?.close();
 });
 
-beforeEach(() => {
-  updateProfile(claude.db, { actor: "claude" }, EMPTY);
+beforeEach(async () => {
+  await updateProfile(claude.db, { actor: "claude" }, EMPTY);
 });
 
 test("boş profil boş olduğunu ve öneri için neyin eksik olduğunu söyler; doldurulunca yazılır, hedefler değişmez", async () => {
-  const targets = getTargets(claude.db, {}, NOW);
+  const targets = await getTargets(claude.db, {}, NOW);
   await open();
   expect(await profileRow().textContent()).toBe("Profilboy ve kilo yazılmadı");
   await profileRow().click();
@@ -69,13 +69,13 @@ test("boş profil boş olduğunu ve öneri için neyin eksik olduğunu söyler; 
   await save();
   await page.getByRole("status").getByText("Profil kaydedildi; hedeflerin değişmedi.").waitFor();
   expect(await profileRow().textContent()).toBe("Profil178 cm, 76,5 kg");
-  expect(getProfile(claude.db)).toEqual({ ...EMPTY, birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76.5, activity_level: "light", goal: "maintain" });
-  expect(getTargets(claude.db, {}, NOW)).toEqual(targets);
-  expect(listChanges(claude.db, { limit: 1 }).changes[0]).toMatchObject({ actor: "manual", entity: "profile" });
+  expect(await getProfile(claude.db)).toEqual({ ...EMPTY, birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76.5, activity_level: "light", goal: "maintain" });
+  expect(await getTargets(claude.db, {}, NOW)).toEqual(targets);
+  expect((await listChanges(claude.db, { limit: 1 })).changes[0]).toMatchObject({ actor: "manual", entity: "profile" });
 });
 
 test("yalnızca değişen alan gider; boşaltılan kutu alanı siler; değişiklik yoksa yazılmaz", async () => {
-  updateProfile(claude.db, { actor: "claude" }, { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "maintain" });
+  await updateProfile(claude.db, { actor: "claude" }, { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "maintain" });
   await open();
   const bodies: unknown[] = [];
   page.on("request", (request) => request.method() === "PATCH" && bodies.push(request.postDataJSON()));
@@ -102,7 +102,7 @@ test("geçersiz değer kutusunun altında insan diliyle söylenir, hiçbiri yaz�
   await dialog().getByText("1900 ile bu yıl arasında bir yıl yaz.").waitFor();
   await dialog().getByText("100 ile 250 arasında bir sayı yaz.").waitFor();
   expect(await dialog().getByLabel("Kilo", { exact: true }).inputValue()).toBe("76");
-  expect(getProfile(claude.db)).toEqual(EMPTY);
+  expect(await getProfile(claude.db)).toEqual(EMPTY);
   // Belirsiz yazım sunucuya gitmeden kendi kutusunda sorulur.
   await dialog().getByLabel("Doğum yılı").fill("1.996");
   const asked = await requestsDuring(page, async () => {
@@ -114,16 +114,16 @@ test("geçersiz değer kutusunun altında insan diliyle söylenir, hiçbiri yaz�
 
 test("saat dilimi ve gün başlangıcı değişince eski kaydın günü değişmez, yenisi yeni sınırı kullanır", async () => {
   const late = { eaten_at: "2026-12-19T03:00:00+03:00", meal: "snack", name: "Gece atıştırması", source: "label", confidence: "high", nutrients: { energy: 100 } };
-  claude.addEntries(late as never);
+  await claude.addEntries(late as never);
   await open();
   await profileRow().click();
   await dialog().getByLabel("Gün başlangıcı").fill("00:30");
   await dialog().getByLabel("Saat dilimi").selectOption("Europe/Berlin");
   await save();
   await closed();
-  expect(getProfile(claude.db)).toMatchObject({ time_zone: "Europe/Berlin", day_start: "00:30" });
-  claude.addEntries({ ...late, name: "Yeni atıştırma" } as never);
-  const days = Object.fromEntries(listEntries(claude.db).entries.map(({ name, day }) => [name, day]));
+  expect(await getProfile(claude.db)).toMatchObject({ time_zone: "Europe/Berlin", day_start: "00:30" });
+  await claude.addEntries({ ...late, name: "Yeni atıştırma" } as never);
+  const days = Object.fromEntries((await listEntries(claude.db)).entries.map(({ name, day }) => [name, day]));
   // Aynı an Berlin'de 01:00'dir ve yeni sınırdan sonradır: yeni kayıt ayın 19'una, eskisi yazıldığı güne.
   expect(days).toEqual({ "Gece atıştırması": "2026-12-18", "Yeni atıştırma": "2026-12-19" });
 });

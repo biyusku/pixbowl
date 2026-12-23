@@ -24,7 +24,7 @@ const SUGGESTED = {
 
 test("get_profile eksik profilde hangi alanların eksik olduğunu söyler, öneri vermez", async () => {
   const { call, db } = await startTools();
-  updateProfile(db, { actor: "manual" }, { sex: "male", height_cm: 180 });
+  await updateProfile(db, { actor: "manual" }, { sex: "male", height_cm: 180 });
   const { data } = await call("get_profile");
   expect(data).toEqual({
     profile: {
@@ -45,7 +45,7 @@ test("get_profile eksik profilde hangi alanların eksik olduğunu söyler, öner
 
 test("get_profile dolu profilde elle hesaplanan öneriyi taşır", async () => {
   const { call, db } = await startTools();
-  updateProfile(db, { actor: "manual" }, BODY);
+  await updateProfile(db, { actor: "manual" }, BODY);
   expect((await call("get_profile")).data).toMatchObject({ profile: BODY, ...SUGGESTED });
 });
 
@@ -55,7 +55,7 @@ test("update_profile yalnızca verilen alanı değiştirir, öneriyi yeni bilgil
   // Amaç lose: 2759 × 0,85 = 2345,15.
   const { data } = await call("update_profile", { ...newId(), goal: "lose" });
   expect(data).toMatchObject({ profile: { ...BODY, goal: "lose" }, suggestion: { energy: 2345, protein: 128 } });
-  expect(getProfile(db)).toMatchObject({ ...BODY, goal: "lose", day_start: "04:00" });
+  expect(await getProfile(db)).toMatchObject({ ...BODY, goal: "lose", day_start: "04:00" });
 });
 
 test("birimi yanlış boy, boş çağrı ve bilinmeyen alan araç hatasıdır", async () => {
@@ -64,7 +64,7 @@ test("birimi yanlış boy, boş çağrı ve bilinmeyen alan araç hatasıdır", 
   expect(metres).toMatchObject({ isError: true, data: { problems: [{ field: "height_cm", received: 1.8 }] } });
   expect((await call("update_profile", newId())).isError).toBe(true);
   expect((await call("update_profile", { ...newId(), age: 30 })).text).toContain("age");
-  expect(getProfile(db).height_cm).toBeNull();
+  expect((await getProfile(db)).height_cm).toBeNull();
 });
 
 test("aynı istek yeniden gelince sonraki değişiklik geri alınmaz", async () => {
@@ -73,7 +73,7 @@ test("aynı istek yeniden gelince sonraki değişiklik geri alınmaz", async () 
   const first = await call("update_profile", request);
   await call("update_profile", { ...newId(), weight_kg: 79 });
   expect((await call("update_profile", request)).data).toEqual(first.data);
-  expect(getProfile(db).weight_kg).toBe(79);
+  expect((await getProfile(db)).weight_kg).toBe(79);
 });
 
 test("update_profile hareket ve amaç açıklamalarını sitenin de kullandığı yerden alır", async () => {

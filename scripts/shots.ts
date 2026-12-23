@@ -57,7 +57,7 @@ try {
   const claude = asClaude(site.databasePath);
 
   // Kalori hedefi örnek ekrandaki gibi "yaklaşılacak" 2.400; 10 Aralık'tan önceki günlerin hedefi yok.
-  setTargets(claude.db, { actor: "claude" }, {
+  await setTargets(claude.db, { actor: "claude" }, {
     targets: [
       { nutrient_key: "energy", amount: 2400, type: "around", valid_from: "2026-12-10" },
       { nutrient_key: "protein", amount: 120, type: "min", valid_from: "2026-12-10" },
@@ -65,7 +65,7 @@ try {
       { nutrient_key: "fat", amount: 80, type: "around", valid_from: "2026-12-10" },
     ],
   });
-  addSampleDay(claude, "2026-12-19");
+  await addSampleDay(claude, "2026-12-19");
 
   const add = (entry: object) =>
     claude.addEntries({ source: "database", confidence: "medium", ...entry } as Parameters<typeof claude.addEntries>[0]);
@@ -75,17 +75,17 @@ try {
       nutrients: { energy, protein: Math.round(energy / 22), carbs: Math.round(energy / 8.5), fat: Math.round(energy / 30), fiber: 9 },
     });
   // Kalori hedefinin altı (%42), içi (%100) ve üstü (%113).
-  meal("2026-12-17", "Mercimek çorbası ve bulgur pilavı", 1000);
-  meal("2026-12-16", "Etli kuru fasulye, pilav ve cacık", 1500);
-  meal("2026-12-16", "Tavuk dürüm ve ayran", 900, "19:30");
-  meal("2026-12-15", "Lahmacun, 3 adet", 1800);
-  meal("2026-12-15", "Künefe", 900, "21:00");
+  await meal("2026-12-17", "Mercimek çorbası ve bulgur pilavı", 1000);
+  await meal("2026-12-16", "Etli kuru fasulye, pilav ve cacık", 1500);
+  await meal("2026-12-16", "Tavuk dürüm ve ayran", 900, "19:30");
+  await meal("2026-12-15", "Lahmacun, 3 adet", 1800);
+  await meal("2026-12-15", "Künefe", 900, "21:00");
   // Hedefin henüz konmadığı gün.
-  meal("2026-12-05", "Kahvaltı tabağı", 850, "09:30");
+  await meal("2026-12-05", "Kahvaltı tabağı", 850, "09:30");
   // Eksik verili ve sınırı aşmış gün: 18 Aralık, Parça 2'den beri kullanılan üç örnek kayıt.
-  add({ eaten_at: "2026-12-18", meal: "lunch", name: "Soslu makarna", source: "label", confidence: "high", nutrients: { energy: 620, protein: 13.5, sodium: 2400 } });
-  add({ eaten_at: "2026-12-18", meal: "snack", name: "Elma suyu ve ayran", nutrients: { energy: 155, protein: 1.7, sodium: 60 } });
-  add({ eaten_at: "2026-12-18", meal: "snack", name: "Kabak çekirdeği", grams: 56, source: "photo_estimate", confidence: "low", nutrients: { energy: 320, protein: 16.8, magnesium: 308 } });
+  await add({ eaten_at: "2026-12-18", meal: "lunch", name: "Soslu makarna", source: "label", confidence: "high", nutrients: { energy: 620, protein: 13.5, sodium: 2400 } });
+  await add({ eaten_at: "2026-12-18", meal: "snack", name: "Elma suyu ve ayran", nutrients: { energy: 155, protein: 1.7, sodium: 60 } });
+  await add({ eaten_at: "2026-12-18", meal: "snack", name: "Kabak çekirdeği", grams: 56, source: "photo_estimate", confidence: "low", nutrients: { energy: 320, protein: 16.8, magnesium: 308 } });
 
   // Bugün: dolu gün, iki temada, 360 px'te ve sayfanın tamamı.
   await open("/");
@@ -186,25 +186,25 @@ try {
       vitamin_d: energy / 900, calcium: energy / 5, iron: energy / 150, magnesium: energy / 9, zinc: energy / 200, potassium: energy / 1.1,
       sodium: energy * 1.05, vitamin_b12: energy / 900, choline: energy / 6, vitamin_b6: energy / 1500, folate: energy / 9, ...extra,
     });
-  goals(claude, ["energy", 2000, "around", "2026-11-01"], ["energy", 2400, "around", "2026-12-03"], ["protein", 120, "min", "2026-11-01"], ["carbs", 290, "around", "2026-11-01"], ["fat", 80, "around", "2026-11-01"]);
+  await goals(claude, ["energy", 2000, "around", "2026-11-01"], ["energy", 2400, "around", "2026-12-03"], ["protein", 120, "min", "2026-11-01"], ["carbs", 290, "around", "2026-11-01"], ["fat", 80, "around", "2026-11-01"]);
   // Bu hafta: çarşamba kayıt yok, perşembe yarım, bugün cumartesi.
-  fullDay("2026-12-14", 2310, { vitamin_e: 6 });
-  fullDay("2026-12-15", 2580, { omega3_epa_dha: 300 });
-  fullDay("2026-12-17", 1100);
-  fullDay("2026-12-18", 2490, { vitamin_e: 12, sodium: 4000, vitamin_d: 16 });
-  eat(claude, "2026-12-19", { energy: 1450, protein: 70, carbs: 160, fat: 52, fiber: 14, sodium: 1700, calcium: 420 }, { confidence: "low", source: "photo_estimate" });
+  await fullDay("2026-12-14", 2310, { vitamin_e: 6 });
+  await fullDay("2026-12-15", 2580, { omega3_epa_dha: 300 });
+  await fullDay("2026-12-17", 1100);
+  await fullDay("2026-12-18", 2490, { vitamin_e: 12, sodium: 4000, vitamin_d: 16 });
+  await eat(claude, "2026-12-19", { energy: 1450, protein: 70, carbs: 160, fat: 52, fiber: 14, sodium: 1700, calcium: 420 }, { confidence: "low", source: "photo_estimate" });
   // Yedi günü de dolu hafta.
-  for (const [index, energy] of [2350, 2450, 2280, 2520, 2400, 3050, 2190].entries()) fullDay(`2026-12-${String(7 + index).padStart(2, "0")}`, energy);
+  for (const [index, energy] of [2350, 2450, 2280, 2520, 2400, 3050, 2190].entries()) await fullDay(`2026-12-${String(7 + index).padStart(2, "0")}`, energy);
   // Hedefin perşembe günü 2.000'den 2.400'e çıktığı hafta.
-  for (const [day, energy] of [["2026-11-30", 2050], ["2026-12-01", 2150], ["2026-12-02", 2420], ["2026-12-03", 2380], ["2026-12-04", 2300], ["2026-12-05", 1750]] as const) fullDay(day, energy);
+  for (const [day, energy] of [["2026-11-30", 2050], ["2026-12-01", 2150], ["2026-12-02", 2420], ["2026-12-03", 2380], ["2026-12-04", 2300], ["2026-12-05", 1750]] as const) await fullDay(day, energy);
   // Eksik verili hafta: günün ikinci kaydında yalnızca kalori var, bir günün kalorisi hiç bilinmiyor.
   for (const [day, energy] of [["2026-11-23", 1500], ["2026-11-24", 1700], ["2026-11-26", 1300]] as const) {
-    fullDay(day, energy);
-    eat(claude, day, { energy: 420 });
+    await fullDay(day, energy);
+    await eat(claude, day, { energy: 420 });
   }
-  eat(claude, "2026-11-25", { protein: 40, sodium: 900 });
-  fullDay("2026-11-27", 1900);
-  eat(claude, "2026-11-27", { protein: 12 });
+  await eat(claude, "2026-11-25", { protein: 40, sodium: 900 });
+  await fullDay("2026-11-27", 1900);
+  await eat(claude, "2026-11-27", { protein: 12 });
 
   const allNutrients = () => page.getByRole("button", { name: /^Tüm besinler/ });
   const openWeek = async (day = "") => {
@@ -242,7 +242,7 @@ try {
   await shot("42-hedefler-profili-eksik");
   await row("Profil ").click();
   await shot("43-profil-bos", { whole: true });
-  updateProfile(claude.db, { actor: "claude" }, { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "maintain" });
+  await updateProfile(claude.db, { actor: "claude" }, { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "maintain" });
   await openTargets();
   await shot("44-hedefler");
   await shot("45-hedefler-koyu", { dark: true });
@@ -275,7 +275,7 @@ try {
   await shot("58-hedef-kaldirma");
   await inDialog("Kapat").click();
   // Eski, bugünkü ve henüz başlamamış hedefler bir arada.
-  goals(claude, ["energy", 2500, "around", "2026-12-28"]);
+  await goals(claude, ["energy", 2500, "around", "2026-12-28"]);
   await openTargets();
   await row("Kalori").first().click();
   await past();
@@ -293,7 +293,7 @@ try {
   clearHistory(claude);
   await open("/gecmis");
   await shot("62-gecmis-bos");
-  addSampleHistory(claude);
+  await addSampleHistory(claude);
   await open("/gecmis");
   await shot("63-gecmis");
   await shot("64-gecmis-koyu", { dark: true });

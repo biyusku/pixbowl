@@ -41,21 +41,25 @@ export const updateProfileInput = strictObject({
   .partial()
   .refine(notEmpty, "en az bir alan içermeli");
 
-export function getProfile(db: Reader): Profile {
-  const row = db.select().from(profile).get();
+export async function getProfile(db: Reader): Promise<Profile> {
+  const [row] = await db.select().from(profile);
   if (!row) throw new Error("Profil satırı yok; tohum veri çalışmamış");
   const { id: _id, ...rest } = row;
   return rest;
 }
 
 /** Saat dilimi ve gün sınırı değişince eski kayıtların günü değişmez, yalnızca sonrakiler etkilenir. */
-export function updateProfile(db: Db, context: WriteContext, input: z.input<typeof updateProfileInput>): Profile {
+export async function updateProfile(
+  db: Db,
+  context: WriteContext,
+  input: z.input<typeof updateProfileInput>,
+): Promise<Profile> {
   const patch = parseInput(updateProfileInput, input);
-  return write(db, context, "update_profile", input, ({ tx, record }) => {
-    const before = getProfile(tx);
-    tx.update(profile).set(patch).where(eq(profile.id, PROFILE_ID)).run();
-    const after = getProfile(tx);
-    record({ entity: "profile", entity_id: String(PROFILE_ID), action: "update", before, after });
+  return write(db, context, "update_profile", input, async ({ tx, record }) => {
+    const before = await getProfile(tx);
+    await tx.update(profile).set(patch).where(eq(profile.id, PROFILE_ID));
+    const after = await getProfile(tx);
+    await record({ entity: "profile", entity_id: String(PROFILE_ID), action: "update", before, after });
     return after;
   });
 }

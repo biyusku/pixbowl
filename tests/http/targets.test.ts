@@ -11,9 +11,9 @@ test("hedefler servisin yanıtının aynısıyla gelir; yazılan hedef manual ol
   const { status, data } = await call("PUT", "/api/targets", { body, key: "h1" });
   expect(status).toBe(200);
   expect(data.changed).toEqual(body.targets);
-  expect(data.current).toEqual(getTargets(db));
-  expect((await call("GET", "/api/targets?date=2026-12-18")).data).toEqual(getTargets(db, { date: "2026-12-18" }));
-  expect(listChanges(db, { entity: "target", entity_id: "energy" }).changes).toMatchObject([
+  expect(data.current).toEqual(await getTargets(db));
+  expect((await call("GET", "/api/targets?date=2026-12-18")).data).toEqual(await getTargets(db, { date: "2026-12-18" }));
+  expect((await listChanges(db, { entity: "target", entity_id: "energy" })).changes).toMatchObject([
     { action: "create", actor: "manual", after: { amount: 2400 } },
   ]);
 });
@@ -24,7 +24,7 @@ test("aynı istek yinelenince sonraki değişikliğin üstüne yazmaz; kimliksiz
   await call("PUT", "/api/targets", first);
   await call("PUT", "/api/targets", { body: { targets: [energy({ amount: 2000 })] }, key: "h2" });
   expect((await call("PUT", "/api/targets", first)).status).toBe(200);
-  expect(getTargets(db).targets[0]?.target?.amount).toBe(2000);
+  expect((await getTargets(db)).targets[0]?.target?.amount).toBe(2000);
   const missing = await call("PUT", "/api/targets", { body: first.body });
   expect(missing.status).toBe(400);
   expect(missing.data.problems).toMatchObject([{ field: "client_request_id" }]);
@@ -36,14 +36,14 @@ test("dört hedeften biri geçersizse hiçbiri yazılmaz; hata hangisi olduğunu
   const { status, data } = await call("PUT", "/api/targets", { body: { targets }, key: "h1" });
   expect(status).toBe(400);
   expect(data.problems).toMatchObject([{ position: 3, field: "amount", received: -5 }]);
-  expect(getTargets(db).targets.slice(0, 4).map(({ target }) => target)).toEqual([null, null, null, null]);
+  expect((await getTargets(db)).targets.slice(0, 4).map(({ target }) => target)).toEqual([null, null, null, null]);
 });
 
 test("geçmiş ileri tarihli satırı da verir; bilinmeyen besin 400 döner", async () => {
   const { db, call } = await startSite();
   await call("PUT", "/api/targets", { body: { targets: [energy(), energy({ amount: null, valid_from: "2027-01-01" })] }, key: "h1" });
   const { data } = await call("GET", "/api/targets/energy/history");
-  expect(data).toEqual(getTargetHistory(db, { nutrient_key: "energy" }));
+  expect(data).toEqual(await getTargetHistory(db, { nutrient_key: "energy" }));
   expect(data.history).toMatchObject([{ amount: null, state: "upcoming" }, { amount: 2400, state: "current" }]);
   const unknown = await call("GET", "/api/targets/kalori/history");
   expect([unknown.status, unknown.data.problems[0].field]).toEqual([400, "nutrient_key"]);

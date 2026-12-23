@@ -1,8 +1,8 @@
 import type { Reader } from "../db/client.ts";
 import type { Warning } from "./errors.ts";
-import { listNutrients } from "./nutrients.ts";
+import { listNutrients, type Nutrient } from "./nutrients.ts";
 import { roundAmount } from "./round.ts";
-import { targetsOn } from "./targets.ts";
+import { readTargets, type TargetsOn } from "./targets.ts";
 
 /**
  * Tek kayıtta ya da 100 gramda günlük hedefin bu kadar katı olağan dışıdır. mg yerine mcg sanılmış bir
@@ -17,21 +17,29 @@ const GRAMS_PER_UNIT: Record<string, number> = { g: 1, mg: 1e-3, mcg: 1e-6 };
 /** En yoğun enerji kaynağı yağdır, gramı 9 kcal. Hiçbir yiyecek bundan fazlasını taşıyamaz. */
 const MAX_KCAL_PER_G = 9;
 
+/** Miktarların karşılaştırıldığı ölçüler. Bir kez okunur; toplu yazmada her kayıt için yeniden sorgulanmaz. */
+export type Measures = { nutrients: Nutrient[]; targetsOn: TargetsOn };
+
+export const readMeasures = async (db: Reader): Promise<Measures> => ({
+  nutrients: await listNutrients(db),
+  targetsOn: await readTargets(db),
+});
+
 /**
  * Birimi karıştırılmış gibi duran miktarlar için tek bir uyarı; yoksa boş liste. Eşikler besine göre
  * koda yazılmaz: hedef ve birim veridir, sonradan eklenen besinde de çalışır.
  */
 export function unusualAmounts(
-  db: Reader,
+  { nutrients, targetsOn }: Measures,
   values: Record<string, number>,
   at: { day: string; grams: number | null; position?: number | null; field: string },
 ): Warning[] {
   const { day, grams, position = null, field } = at;
-  const targets = targetsOn(db, day);
+  const targets = targetsOn(day);
   const heaviest = grams === null ? HEAVIEST_G : roundAmount(grams);
   const received: Record<string, number> = {};
   const details: string[] = [];
-  for (const { key, unit } of listNutrients(db)) {
+  for (const { key, unit } of nutrients) {
     const amount = roundAmount(values[key] ?? 0);
     const weight = amount * (GRAMS_PER_UNIT[unit.split(" ")[0] ?? ""] ?? 0);
     const target = targets.get(key)?.amount;

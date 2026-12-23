@@ -61,9 +61,9 @@ next_offset null değilse devamı vardır, offset olarak verilir.`,
       ),
       ...pageInfo,
     }),
-    run: ({ include_nutrients, ...input }) => {
-      const { foods, total } = searchFoods(db, input);
-      const nutrients = listNutrients(db);
+    run: async ({ include_nutrients, ...input }) => {
+      const { foods, total } = await searchFoods(db, input);
+      const nutrients = await listNutrients(db);
       const { rows, ...page } = fitPage(
         foods.map((food) => ({
           ...toFoodFields(food),
@@ -96,12 +96,12 @@ Yanıt: yiyeceğin son hali. warnings hata değildir, yazma yapılmıştır. dup
       warnings: writeResult.warnings,
       omitted_warnings: writeResult.omitted_warnings,
     }),
-    run: ({ id, ...fields }, context) => {
+    run: async ({ id, ...fields }, context) => {
       // Yeni yiyecekte zorunlu alanları createFood denetler; eksikse hangisi olduğunu o söyler.
       const { food, warnings } =
         id === undefined
-          ? createFood(db, context, fields as z.input<typeof createFoodInput>)
-          : updateFood(db, context, { id, ...fields });
+          ? await createFood(db, context, fields as z.input<typeof createFoodInput>)
+          : await updateFood(db, context, { id, ...fields });
       return { food: { ...toFoodFields(food), nutrients_per_100g: food.nutrients_per_100g }, ...toWarnings(warnings) };
     },
   });

@@ -22,7 +22,7 @@ export const INSTRUCTIONS = `Kullanıcının kişisel beslenme günlüğü: yene
 - Durum soruları: get_summary. Tek tek kayıtlar: list_entries.
 - Bilinmeyen değer 0 yazılmaz, boş bırakılır. Olmadığı bilinen değer ise 0 yazılır (sade kahvede protein, takviyede kalori ve makrolar); yoksa günün toplamı eksik görünür. Yanıtlarda null ve no_data "bilinmiyor" demektir.`;
 
-export type RegisterTools = (server: McpServer, db: Db) => void;
+export type RegisterTools = (server: McpServer, db: Db) => void | Promise<void>;
 
 /** Hangi istemcinin hangi protokolle ne çağırdığını yazar. Araç girdileri kişisel veridir, yazılmaz. */
 async function logCall(request: Request, clientId: string) {
@@ -50,9 +50,9 @@ export function createMcpEndpoint(
 ): (request: Request) => Promise<Response> {
   // `legacy` verilmedi: varsayılan değer 2025 protokolünü kullanan istemcileri de (yine oturumsuz)
   // kabul eder. Better Auth örneğindeki `legacy: "reject"` claude.ai'yi dışarıda bırakabilir.
-  const handler = createMcpHandler(() => {
+  const handler = createMcpHandler(async () => {
     const server = new McpServer({ name: "beslenme", version: "0.1.0" }, { instructions: INSTRUCTIONS });
-    register(server, db);
+    await register(server, db);
     return server;
   });
 

@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { type Problem, problem } from "./errors.ts";
 import { MAX_AMOUNT, tooLarge } from "./input.ts";
-import type { nutrientKeyChecker } from "./nutrients.ts";
+import type { KeyChecker } from "./nutrients.ts";
 
 const amount = "sıfır ya da pozitif sayı olmalı (bilinmiyorsa null)";
 
@@ -15,7 +15,7 @@ export const nutrientValues = z.record(
 export type NutrientValues = z.output<typeof nutrientValues>;
 
 export function unknownKeyProblems(
-  checkKey: ReturnType<typeof nutrientKeyChecker>,
+  checkKey: KeyChecker,
   values: NutrientValues,
   { position = null, field }: { position?: number | null; field: string },
 ): Problem[] {

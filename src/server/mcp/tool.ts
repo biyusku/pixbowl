@@ -16,7 +16,7 @@ type Tool<Shape extends z.ZodRawShape, Output extends z.ZodObject> = Access & {
   input: Shape;
   output: Output;
   /** `context` yazan servis fonksiyonuna olduğu gibi verilir; okuma aracının işine yaramaz. */
-  run: (args: Args<Shape>, context: WriteContext) => z.input<Output>;
+  run: (args: Args<Shape>, context: WriteContext) => z.input<Output> | Promise<z.input<Output>>;
 };
 
 /** Aracın istediği kapsam. Zorunludur: kapsamını bildirmeyen araç derlenmez. */
@@ -98,11 +98,11 @@ export function addTool<Shape extends z.ZodRawShape, Output extends z.ZodObject>
       },
       scopeChallenge: requireScopes(tool.scope),
     },
-    (args: unknown): CallToolResult => {
+    async (args: unknown): Promise<CallToolResult> => {
       try {
         // Çıktı da burada denetlenir: uymazsa SDK'nın ayrıntılı iletisi yerine genel ileti dönsün.
         const { client_request_id, ...own } = parseInput(input, args ?? {}) as Args<typeof writeInput>;
-        const result = tool.output.parse(tool.run(own as Args<Shape>, { actor: "claude", client_request_id }));
+        const result = tool.output.parse(await tool.run(own as Args<Shape>, { actor: "claude", client_request_id }));
         return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
       } catch (error) {
         if (error instanceof ServiceError) return serviceErrorResult(error);

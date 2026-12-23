@@ -34,7 +34,7 @@ test.each([
   ["/hedefler", "Günlük hedefler"],
   ["/gecmis", "Bugün"],
 ])("%s: bağlantı kopunca veri durur ve eski olabileceği yazar, dönünce kendiliğinden tazelenir", async (path, region) => {
-  add(`Önceki ${path}`);
+  await add(`Önceki ${path}`);
   await page.goto(`${site.appUrl}${path}`);
   await page.getByRole("region", { name: region, exact: true }).waitFor();
   const before = await page.getByRole("region", { name: region, exact: true }).innerText();
@@ -42,7 +42,7 @@ test.each([
   await page.context().setOffline(true);
   await stale().waitFor();
   expect(await page.getByRole("region", { name: region, exact: true }).innerText()).toBe(before);
-  add(`Bağlantısızken ${path}`);
+  await add(`Bağlantısızken ${path}`);
 
   // Kullanıcı hiçbir şeye basmaz, sayfadan da ayrılmaz.
   await page.context().setOffline(false);
@@ -66,7 +66,7 @@ test("yarım kalan form bağlantı kopup dönünce kaybolmaz; aynı haliyle bir 
   expect(await dialog().getByLabel("Kalori", { exact: false }).first().inputValue()).toBe("210");
   await dialog().getByRole("button", { name: "Kaydet" }).click();
   await page.getByText("Eklendi: Yarım kalan çorba").waitFor();
-  expect(listEntries(claude.db, { date_from: DAY, query: "yarım kalan" }).entries).toHaveLength(1);
+  expect((await listEntries(claude.db, { date_from: DAY, query: "yarım kalan" })).entries).toHaveLength(1);
 });
 
 test("betik ya da içerik güvenliği hatası çıkmadı", () => {

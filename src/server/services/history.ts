@@ -22,12 +22,12 @@ export const listChangesInput = strictObject({
 export type Change = typeof auditLog.$inferSelect;
 
 /** Bütün yazmaların ham günlüğü, en yenisi başta: değerler saklandığı gibidir. Devamı varsa `next_before_id` doludur. */
-export function listChanges(
+export async function listChanges(
   db: Reader,
   input: z.input<typeof listChangesInput> = {},
-): { changes: Change[]; next_before_id: number | null } {
+): Promise<{ changes: Change[]; next_before_id: number | null }> {
   const { entity, entity_id, limit, before_id } = parseInput(listChangesInput, input);
-  const rows = db
+  const rows = await db
     .select()
     .from(auditLog)
     .where(
@@ -38,8 +38,7 @@ export function listChanges(
       ),
     )
     .orderBy(desc(auditLog.id))
-    .limit(limit + 1)
-    .all();
+    .limit(limit + 1);
   const changes = rows.slice(0, limit);
   return { changes, next_before_id: rows.length > limit ? (changes.at(-1)?.id ?? null) : null };
 }
@@ -79,8 +78,8 @@ type Snapshot = Record<string, unknown>;
  * Bir satırın gösterilecek alanları, en anlamlısı başta: gram değişince bütün besinler de değişir, öne çıkan gramdır.
  * Burada adı geçmeyen alan (satır numarası, yenebilir oran, silinme zamanı…) dışarı çıkmaz.
  */
-function fieldReader(db: Reader, time_zone: string) {
-  const tracked = listNutrients(db);
+async function fieldReader(db: Reader, time_zone: string) {
+  const tracked = await listNutrients(db);
   const round = nutrientRounder(tracked);
   const amount = (value: number | null | undefined) => (value == null ? null : roundAmount(value));
   const nutrientFields = (values: Record<string, number> = {}): Record<string, HistoryValue> =>
@@ -148,17 +147,17 @@ const isWithShell = (row: Snapshot | null) => row?.grams_basis === "with_shell";
  * kalanıyla aynı yuvarlanır. Yalnızca günlüğün bildiği söylenir: yeni bir günden başlayan hedefin satırında önceki
  * hedef yoktur ve tahmin edilmez.
  */
-export function getHistory(db: Reader, input: z.input<typeof getHistoryInput> = {}, now = new Date()): History {
-  const { changes: rows, next_before_id } = listChanges(db, parseInput(getHistoryInput, input));
-  const profile = getProfile(db);
-  const fieldsOf = fieldReader(db, profile.time_zone);
+export async function getHistory(db: Reader, input: z.input<typeof getHistoryInput> = {}, now = new Date()): Promise<History> {
+  const { changes: rows, next_before_id } = await listChanges(db, parseInput(getHistoryInput, input));
+  const profile = await getProfile(db);
+  const fieldsOf = await fieldReader(db, profile.time_zone);
   // Artık izlenmeyen besinin hedefi de adıyla görünür.
   const nutrientOf = new Map(
-    db.select({ key: nutrients.key, name: nutrients.name, unit: nutrients.unit }).from(nutrients).all().map((row) => [row.key, row]),
+    (await db.select({ key: nutrients.key, name: nutrients.name, unit: nutrients.unit }).from(nutrients)).map((row) => [row.key, row]),
   );
   const entryIds = rows.filter(({ entity }) => entity === "entry").map(({ entity_id }) => Number(entity_id));
   const entryDays = new Map(
-    db.select({ id: entries.id, day: entries.day }).from(entries).where(inArray(entries.id, entryIds)).all().map(({ id, day }) => [id, day]),
+    (await db.select({ id: entries.id, day: entries.day }).from(entries).where(inArray(entries.id, entryIds))).map(({ id, day }) => [id, day]),
   );
 
   const changes = rows.map((row): HistoryChange => {

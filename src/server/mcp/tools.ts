@@ -10,7 +10,7 @@ import { registerSummaryTools } from "./summary-tools.ts";
 import { registerTargetTools } from "./target-tools.ts";
 import { addTool } from "./tool.ts";
 
-export function registerTools(server: McpServer, db: Db) {
+export async function registerTools(server: McpServer, db: Db) {
   addTool(server, "get_meta", {
     scope: "nutrition:read",
     title: "Sistem bilgisi",
@@ -37,7 +37,7 @@ export function registerTools(server: McpServer, db: Db) {
     run: () => getMeta(db, new Date()),
   });
   registerFoodTools(server, db);
-  registerEntryTools(server, db);
+  await registerEntryTools(server, db);
   registerSummaryTools(server, db);
   registerTargetTools(server, db);
   registerProfileTools(server, db);

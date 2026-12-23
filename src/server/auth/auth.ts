@@ -103,10 +103,9 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
           },
           // Kullanıcı, passkey doğrulandıktan sonra yazılır: yarım kalan kurulum iz bırakmaz.
           afterVerification: async () => {
-            db.insert(schema.user)
+            await db.insert(schema.user)
               .values({ id: OWNER_ID, name: OWNER_NAME, email: "owner@localhost" })
-              .onConflictDoNothing()
-              .run();
+              .onConflictDoNothing();
             return { userId: OWNER_ID };
           },
         },

@@ -22,7 +22,7 @@ beforeAll(async () => {
   page = site.page;
   await site.start({ clock: "2026-12-19T17:30:00Z" });
   claude = asClaude(site.databasePath);
-  setTargets(claude.db, { actor: "claude" }, {
+  await setTargets(claude.db, { actor: "claude" }, {
     targets: [
       { nutrient_key: "energy", amount: 2400, type: "around", valid_from: "2026-12-10" },
       { nutrient_key: "protein", amount: 120, type: "min", valid_from: "2026-12-10" },
@@ -30,17 +30,17 @@ beforeAll(async () => {
       { nutrient_key: "fat", amount: 80, type: "around", valid_from: "2026-12-10" },
     ],
   });
-  addSampleDay(claude, "2026-12-19");
+  await addSampleDay(claude, "2026-12-19");
   // Hedefin beş katı, beş haneli kalori, dört haneli makrolar; makroların ve kalorinin verisi eksik.
-  claude.addEntries(
+  await claude.addEntries(
     free("2026-12-18", { energy: 12000, protein: 1229, carbs: 2345, fat: 1111, fiber: 1000 }),
     free("2026-12-18", { energy: 345 }, "Makrosu bilinmeyen"),
     free("2026-12-18", { protein: 5 }, "Kalorisi bilinmeyen"),
   );
   // "Yaklaşılacak" kalori hedefi (2.400): altında, aralığın içinde, üstünde.
-  claude.addEntries(free("2026-12-17", { energy: 1000 }), free("2026-12-16", { energy: 2400 }), free("2026-12-15", { energy: 2700 }));
+  await claude.addEntries(free("2026-12-17", { energy: 1000 }), free("2026-12-16", { energy: 2400 }), free("2026-12-15", { energy: 2700 }));
   // Hedefin geçerli olmadığı gün.
-  claude.addEntries(free("2026-12-05", { energy: 1500, protein: 60, carbs: 150, fat: 50, fiber: 20 }));
+  await claude.addEntries(free("2026-12-05", { energy: 1500, protein: 60, carbs: 150, fat: 50, fiber: 20 }));
 });
 
 afterAll(async () => {

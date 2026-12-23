@@ -9,9 +9,9 @@ const names = ({ data }: { data: any }) => data.foods.map((food: any) => food.na
 async function start() {
   const tools = await startTools();
   const plain = { source: "label" as const, nutrients_per_100g: { energy: 60, protein: 0 } };
-  createFood(tools.db, manual, PUMPKIN_SEEDS);
-  createFood(tools.db, manual, { ...plain, name: "Yoğurt (tam yağlı)", brand: "Köy" });
-  createFood(tools.db, manual, { ...plain, name: "Ekmek" });
+  await createFood(tools.db, manual, PUMPKIN_SEEDS);
+  await createFood(tools.db, manual, { ...plain, name: "Yoğurt (tam yağlı)", brand: "Köy" });
+  await createFood(tools.db, manual, { ...plain, name: "Ekmek" });
   return tools;
 }
 
@@ -34,7 +34,7 @@ test("yazım ve ek farkına rağmen doğru yiyeceği bulur, eşleşme yoksa boş
 test("eki atılan kök başka bir sözcüğün parçasıyla eşleşmez", async () => {
   const { call, db } = await startTools();
   const food = { source: "label" as const, nutrients_per_100g: { energy: 60 } };
-  for (const name of ["Ton balığı", "Tonik"]) createFood(db, manual, { ...food, name });
+  for (const name of ["Ton balığı", "Tonik"]) await createFood(db, manual, { ...food, name });
   expect(names(await call("search_foods", { query: "tonu" }))).toEqual(["Ton balığı"]);
 });
 
@@ -104,7 +104,7 @@ test("eksik alan, olmayan kimlik ve boş güncelleme araç hatasıdır, hiçbir 
   expect(missing.data.problems.map((problem: any) => problem.field)).toEqual(["name", "source", "nutrients_per_100g"]);
   expect((await call("upsert_food", { ...newId(), id: 99, name: "Yok" })).data.code).toBe("not_found");
   expect((await call("upsert_food", { ...newId(), id: 1 })).isError).toBe(true);
-  expect(searchFoods(db).total).toBe(3);
+  expect((await searchFoods(db)).total).toBe(3);
 });
 
 test("aynı istek yeniden gelince ikinci yiyecek eklenmez", async () => {
@@ -112,5 +112,5 @@ test("aynı istek yeniden gelince ikinci yiyecek eklenmez", async () => {
   const request = { ...newId(), ...PUMPKIN_SEEDS };
   const first = await call("upsert_food", request);
   expect((await call("upsert_food", request)).data).toEqual(first.data);
-  expect(searchFoods(db).total).toBe(1);
+  expect((await searchFoods(db)).total).toBe(1);
 });

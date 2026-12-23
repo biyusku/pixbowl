@@ -8,7 +8,7 @@ const ids = ({ data }: { data: any }) => data.entries.map((entry: any) => entry.
 
 async function start() {
   const tools = await startTools();
-  createEntries(tools.db, manual, {
+  await createEntries(tools.db, manual, {
     entries: [...THREE_ENTRIES, freeEntry({ eaten_at: "2026-12-18T20:00:00+03:00", meal: "dinner", note: "evde" })],
   });
   return tools;
@@ -53,7 +53,7 @@ test("tarih, öğün ve metinle süzülür, sayfalanır", async () => {
 
 test("silinmişler yalnızca istenince ve deleted_at ile gelir", async () => {
   const { call, db } = await start();
-  deleteEntry(db, manual, { id: 2 });
+  await deleteEntry(db, manual, { id: 2 });
   expect(ids(await call("list_entries"))).toEqual([1, 3, 4]);
   const { data } = await call("list_entries", { include_deleted: true });
   expect(data.entries.filter((entry: any) => entry.deleted_at).map((entry: any) => entry.id)).toEqual([2]);
@@ -62,7 +62,7 @@ test("silinmişler yalnızca istenince ve deleted_at ile gelir", async () => {
 test("uzun kayıtlarda sayfa bütçede kesilir, next_offset ile hepsi eksiksiz alınır", async () => {
   const { call, db } = await startTools();
   const long = freeEntry({ note: "n".repeat(1000), quantity_text: "q".repeat(200) });
-  createEntries(db, manual, { entries: Array.from({ length: 60 }, () => long) });
+  await createEntries(db, manual, { entries: Array.from({ length: 60 }, () => long) });
   const seen: number[] = [];
   let offset: number | null = 0;
   let pages = 0;

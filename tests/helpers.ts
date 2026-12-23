@@ -67,10 +67,9 @@ export async function startApp({ setupToken, registerTools, webRoot }: Options =
    * yazar; üretim kodunda karşılığı yoktur.
    */
   async function signIn(): Promise<string> {
-    db.insert(schema.user)
+    await db.insert(schema.user)
       .values({ id: OWNER_ID, name: "Sahip", email: "owner@localhost" })
-      .onConflictDoNothing()
-      .run();
+      .onConflictDoNothing();
     const context = await auth.$context;
     const session = await context.internalAdapter.createSession(OWNER_ID);
     const signature = createHmac("sha256", config.secret).update(session.token).digest("base64");

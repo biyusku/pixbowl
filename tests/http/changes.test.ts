@@ -7,12 +7,12 @@ import { startSite } from "./helpers.ts";
 
 test("Claude'un ve sitenin değişiklikleri servisin yanıtının aynısıyla gelir; sayfa sayfa okunur", async () => {
   const { db, call } = await startSite();
-  createEntries(db, { actor: "claude" }, { entries: [freeEntry(), freeEntry({ name: "Ayran" })] });
+  await createEntries(db, { actor: "claude" }, { entries: [freeEntry(), freeEntry({ name: "Ayran" })] });
   await call("DELETE", "/api/entries/2", { key: "sil-1" });
 
   const { status, data, headers } = await call("GET", "/api/changes?limit=2");
   expect([status, headers.get("cache-control")]).toEqual([200, "no-store"]);
-  expect(data).toEqual(getHistory(db, { limit: 2 }));
+  expect(data).toEqual(await getHistory(db, { limit: 2 }));
   expect(data.changes.map(({ actor, action, subject }: any) => [actor, action, subject.name])).toEqual([
     ["manual", "delete", "Ayran"],
     ["claude", "create", "Ayran"],
@@ -36,7 +36,7 @@ test("geçmişin içeriği sunucu günlüğüne düşmez", async () => {
   const { db, call } = await startSite();
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
-  createEntries(db, { actor: "claude" }, { entries: [freeEntry({ name: "Gizli çorba", note: "gizli not" })] });
+  await createEntries(db, { actor: "claude" }, { entries: [freeEntry({ name: "Gizli çorba", note: "gizli not" })] });
   expect(JSON.stringify((await call("GET", "/api/changes")).data)).toContain("gizli not");
   await call("GET", "/api/changes?limit=gizli-soru");
   const lines = [...log.mock.calls, ...error.mock.calls].flat().join("\n");

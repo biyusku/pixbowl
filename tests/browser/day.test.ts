@@ -53,7 +53,7 @@ test("kaydı olmayan gün bunu söyler, sıfır göstermez ve eklemeye götürü
 });
 
 test("Claude'un yazdığı üç kayıt sayfa öne gelince görünür; sayılar özetle aynıdır", async () => {
-  claude.addEntries(...THREE_ENTRIES);
+  await claude.addEntries(...THREE_ENTRIES);
   await page.evaluate("dispatchEvent(new Event('focus'))");
   await page.getByRole("region", { name: "Ne yedin" }).waitFor();
   await showAll();
@@ -65,13 +65,13 @@ test("Claude'un yazdığı üç kayıt sayfa öne gelince görünür; sayılar �
   expect(await nutrient("Sodyum").textContent()).toContain("2.460 mg");
 
   const format = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 10 });
-  for (const { name, unit, total } of getSummary(claude.db, { date: "2026-12-19" }).nutrients) {
+  for (const { name, unit, total } of (await getSummary(claude.db, { date: "2026-12-19" })).nutrients) {
     expect(await nutrient(name).textContent()).toContain(total === null ? "verisi yok" : `${format.format(total)} ${unit}`);
   }
 });
 
 test("durum yazıyla ve işaretle okunur: aşılan, tutan, eksik; hedefsiz besinin yüzdesi yoktur", async () => {
-  claude.addEntries({ ...THREE_ENTRIES[0], name: "Takviye", nutrients: { magnesium: 92, zinc: 5.44, calcium: 500, fiber: 10 } } as never);
+  await claude.addEntries({ ...THREE_ENTRIES[0], name: "Takviye", nutrients: { magnesium: 92, zinc: 5.44, calcium: 500, fiber: 10 } } as never);
   await open("/");
   const sodium = await nutrient("Sodyum").textContent();
   expect(sodium).toMatch(/%\d+ aşıldı/);
@@ -103,7 +103,7 @@ test("boş ile sıfır ayrıdır; verisi eksik besin bunu belli eder, işaretin 
   expect(await text()).not.toMatch(/kayıttan/);
   expect(await page.getByText(/işaretli değerin bazı kayıtlarda verisi yok/).count()).toBe(1);
 
-  claude.addEntries({ ...THREE_ENTRIES[0], name: "Su", nutrients: { iron: 0 } } as never);
+  await claude.addEntries({ ...THREE_ENTRIES[0], name: "Su", nutrients: { iron: 0 } } as never);
   await open("/");
   expect(await iron.textContent()).toMatch(/en az 0 mg[\s\S]*%0/);
   expect(await iron.textContent()).not.toContain("verisi yok");
@@ -119,8 +119,8 @@ test("düşük güvenli kayıt işaretlidir, kalorinin ne kadarının tahmin old
 });
 
 test("bütün öğünler tek karttadır; kalorisi hiç bilinmeyen öğün 0 değil, bilinmediğini yazar", async () => {
-  claude.addEntries({ ...THREE_ENTRIES[0], name: "D vitamini", meal: "supplement", eaten_at: "2026-12-15", nutrients: { vitamin_d: 25 } } as never);
-  claude.addEntries({ ...THREE_ENTRIES[0], meal: "lunch", eaten_at: "2026-12-15" } as never);
+  await claude.addEntries({ ...THREE_ENTRIES[0], name: "D vitamini", meal: "supplement", eaten_at: "2026-12-15", nutrients: { vitamin_d: 25 } } as never);
+  await claude.addEntries({ ...THREE_ENTRIES[0], meal: "lunch", eaten_at: "2026-12-15" } as never);
   await open("/?gun=2026-12-15");
   const list = page.getByRole("region", { name: "Ne yedin" });
   const cards = await list.getByRole("region").evaluateAll((meals) => new Set(meals.map((meal) => meal.parentElement)).size);
@@ -133,10 +133,10 @@ test("bütün öğünler tek karttadır; kalorisi hiç bilinmeyen öğün 0 değ
 test("bir kaydının kalorisi bilinmeyen öğünün toplamı ≥ ile yazar; hepsi bilinen öğünde işaret yoktur", async () => {
   const add = (meal: string, name: string, nutrients: object) =>
     claude.addEntries({ ...THREE_ENTRIES[0], meal, name, eaten_at: "2026-12-14", nutrients } as never);
-  add("breakfast", "Simit", { energy: 300 });
-  add("breakfast", "Peynir", { energy: 100 });
-  add("dinner", "Çorba", { energy: 180 });
-  add("dinner", "Turşu", { sodium: 900 });
+  await add("breakfast", "Simit", { energy: 300 });
+  await add("breakfast", "Peynir", { energy: 100 });
+  await add("dinner", "Çorba", { energy: 180 });
+  await add("dinner", "Turşu", { sodium: 900 });
   await open("/?gun=2026-12-14");
   const total = (name: string) =>
     page.getByRole("region", { name: "Ne yedin" }).getByRole("region", { name }).locator("div", { has: page.getByRole("heading", { level: 3 }) });
@@ -148,7 +148,7 @@ test("bir kaydının kalorisi bilinmeyen öğünün toplamı ≥ ile yazar; heps
 });
 
 test("kayıtlar öğünlere göredir, saat profilin saat dilimindedir", async () => {
-  claude.addEntries({ ...THREE_ENTRIES[0], name: "Menemen", meal: "breakfast", eaten_at: "2026-12-19T06:15:00Z" } as never);
+  await claude.addEntries({ ...THREE_ENTRIES[0], name: "Menemen", meal: "breakfast", eaten_at: "2026-12-19T06:15:00Z" } as never);
   await open("/");
   const section = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("region", { name });
   expect(await section("Kahvaltı").innerText()).toMatch(/^Kahvaltı[\s\S]*Menemen/);
@@ -161,7 +161,7 @@ test("kayıtlar öğünlere göredir, saat profilin saat dilimindedir", async ()
 });
 
 test("önceki ve sonraki güne geçilir, bugüne dönülür; başlık günün adını, altı tarihini söyler", async () => {
-  claude.addEntries({ ...THREE_ENTRIES[0], name: "Dünkü çorba", eaten_at: "2026-12-18" } as never);
+  await claude.addEntries({ ...THREE_ENTRIES[0], name: "Dünkü çorba", eaten_at: "2026-12-18" } as never);
   const heading = (name: string) => page.getByRole("heading", { name, level: 1, exact: true }).waitFor();
   const header = () => page.locator("main header").textContent();
   await page.getByRole("link", { name: "Önceki gün" }).click();
@@ -218,8 +218,8 @@ test("geçersiz gün ve ulaşılamayan sunucu ne olduğunu söyler, sayfa boş k
 });
 
 test("hedefi hiç olmayan kullanıcı toplamları görür, durum ve çubuk görmez", async () => {
-  const keys = getSummary(claude.db).nutrients.map(({ key }) => key);
-  setTargets(claude.db, { actor: "claude" }, {
+  const keys = (await getSummary(claude.db)).nutrients.map(({ key }) => key);
+  await setTargets(claude.db, { actor: "claude" }, {
     targets: keys.map((nutrient_key) => ({ nutrient_key, amount: null, type: "min" as const, valid_from: "2026-12-18" })),
   });
   await open("/?gun=2026-12-18");

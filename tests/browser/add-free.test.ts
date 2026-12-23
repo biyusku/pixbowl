@@ -14,7 +14,7 @@ const save = () => dialog().getByRole("button", { name: "Kaydet" }).click();
 const entry = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name, exact: true });
 const nutrient = (name: string) =>
   page.getByRole("region", { name: "Tüm besinler" }).getByRole("listitem", { name, exact: true });
-const saved = () => listEntries(claude.db).entries;
+const saved = async () => (await listEntries(claude.db)).entries;
 
 beforeAll(async () => {
   site = await openSite();
@@ -50,9 +50,9 @@ test("yalnızca doldurulan besin yazılır; boş bırakılan veri yok görünür
 
   await entry("Mercimek çorbası").waitFor();
   expect(await entry("Mercimek çorbası").textContent()).toMatch(/^Mercimek çorbası 1 kâse, tahmin181 kcal$/);
-  expect(saved()).toMatchObject([{ source: "general_estimate", confidence: "low", created_by: "manual" }]);
+  expect(await saved()).toMatchObject([{ source: "general_estimate", confidence: "low", created_by: "manual" }]);
   // Saklanan değer yazıldığı gibidir; yanıt ve sayfa onu kalorinin ondalığıyla (0) gösterir.
-  expect(readEntries(claude.db, saved().map(({ id }) => id))[0]?.nutrients).toEqual({ energy: 180.5, protein: 9, fat: 0, iron: 3.2 });
+  expect((await readEntries(claude.db, (await saved()).map(({ id }) => id)))[0]?.nutrients).toEqual({ energy: 180.5, protein: 9, fat: 0, iron: 3.2 });
   await page.getByRole("button", { name: /^Tüm besinler/ }).click();
   expect(await nutrient("Yağ").innerText()).toMatch(/^Yağ\s+0( \/ [\d.]+)? g/);
   expect(await nutrient("Karbonhidrat").innerText()).toContain("verisi yok");
@@ -72,7 +72,7 @@ test("etiketten girilen değer tahmin sayılmaz", async () => {
   await save();
   await entry("Ayran").waitFor();
   expect(await entry("Ayran").textContent()).not.toContain("tahmin");
-  expect(saved().at(-1)).toMatchObject({ source: "label", confidence: "high", quantity_text: null });
+  expect((await saved()).at(-1)).toMatchObject({ source: "label", confidence: "high", quantity_text: null });
 });
 
 test("reddedilen serbest kayıtta her hata kendi kutusunda, yazılanlar yerindedir", async () => {
@@ -98,24 +98,24 @@ test("reddedilen serbest kayıtta her hata kendi kutusunda, yazılanlar yerinded
   expect(await field("Protein").getAttribute("aria-invalid")).toBe("false");
   expect(await field("Ad").inputValue()).toBe("Börek");
   expect(await field("Kalori").inputValue()).toBe("üç yüz");
-  expect(saved()).toHaveLength(2);
+  expect(await saved()).toHaveLength(2);
 
   await field("Kalori").fill("300");
   await field("Sodyum").fill("");
   await save();
   await entry("Börek").waitFor();
-  expect(saved().at(-1)?.nutrients).toEqual({ energy: 300 });
+  expect((await saved()).at(-1)?.nutrients).toEqual({ energy: 300 });
 });
 
 test("besin kutusundaki 1.250 sorulur, sunucuya gitmez", async () => {
   await openFree();
   await page.keyboard.type("Pilav");
   await field("Kalori").fill("1.250");
-  const before = saved().length;
+  const before = (await saved()).length;
   await save();
   await dialog().getByText(/1\.250 iki türlü okunabilir: 1250 ya da 1,25/).waitFor();
   expect(await field("Kalori").getAttribute("aria-invalid")).toBe("true");
-  expect(saved()).toHaveLength(before);
+  expect(await saved()).toHaveLength(before);
   await field("Kalori").fill("1250");
   await save();
   await entry("Pilav").waitFor();

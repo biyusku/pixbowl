@@ -6,10 +6,10 @@ import { startSite } from "./helpers.ts";
 
 test("gün özeti servisin yanıtının aynısıdır", async () => {
   const { db, call } = await startSite();
-  createEntries(db, { actor: "claude" }, { entries: THREE_ENTRIES });
+  await createEntries(db, { actor: "claude" }, { entries: THREE_ENTRIES });
   const { status, data } = await call("GET", "/api/summary?period=day&date=2026-12-19");
   expect(status).toBe(200);
-  expect(data).toEqual(getSummary(db, { period: "day", date: "2026-12-19" }));
+  expect(data).toEqual(await getSummary(db, { period: "day", date: "2026-12-19" }));
   expect(data.entry_count).toBe(3);
   expect(data.nutrients.find(({ key }: { key: string }) => key === "energy").total).toBe(1095);
 });

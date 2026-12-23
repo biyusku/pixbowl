@@ -26,9 +26,9 @@ const dates = (text: string) => header().getByText(text, { exact: true }).waitFo
 const at = () => new URL(page.url()).pathname + new URL(page.url()).search;
 
 /** Pzt aralıkta, Sal aşmış, Çar boş, Per eksik, Cum tam, bugün arada. */
-function usualWeek() {
-  goals(claude, ["energy", 2400, "around", "2026-12-01"]);
-  for (const [day, energy] of [["14", 2310], ["15", 2900], ["17", 1100], ["18", 2400], ["19", 1982]] as const) eat(claude, `2026-12-${day}`, { energy });
+async function usualWeek() {
+  await goals(claude, ["energy", 2400, "around", "2026-12-01"]);
+  for (const [day, energy] of [["14", 2310], ["15", 2900], ["17", 1100], ["18", 2400], ["19", 1982]] as const) await eat(claude, `2026-12-${day}`, { energy });
 }
 
 beforeAll(async () => {
@@ -43,15 +43,15 @@ afterAll(async () => {
   await site?.close();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   clear(claude);
-  usualWeek();
+  await usualWeek();
 });
 
 test("kart haftanın ortalamasını, yüzdesini ve her günü sunucudaki gibi söyler", async () => {
   await open();
   await dates("14–20 Aralık");
-  const energy = getSummary(claude.db, { period: "week", date: TODAY }).nutrients[0]!;
+  const energy = (await getSummary(claude.db, { period: "week", date: TODAY })).nutrients[0]!;
   expect([energy.daily_average, energy.target_percent]).toEqual([2138, 89]);
   expect(await scene().innerText()).toMatch(/2\.138\s*kcal\s*günlük ortalama, hedefin %89’u/);
   const names = await scene().getByRole("link").evaluateAll((links) => links.map((element) => element.getAttribute("aria-label")));
@@ -71,7 +71,7 @@ test("kart haftanın ortalamasını, yüzdesini ve her günü sunucudaki gibi s�
 
 test("ortalama aşılmış ya da eksikse sözcüğü de yazar", async () => {
   for (const [amount, word] of [[1500, "aşıldı"], [5000, "eksik"]] as const) {
-    goals(claude, ["energy", amount, "around", "2026-12-01"]);
+    await goals(claude, ["energy", amount, "around", "2026-12-01"]);
     await open();
     expect(await scene().locator("p").first().innerText()).toContain(word);
   }
@@ -89,7 +89,7 @@ test("sütuna dokununca o günün sayfası açılır; geri tuşu haftaya döner"
 });
 
 test("önceki, sonraki, bu hafta, geri ve yenileme doğru haftayı açar; bu haftadan ileri gidilmez", async () => {
-  eat(claude, "2026-12-08", { energy: 1500 });
+  await eat(claude, "2026-12-08", { energy: 1500 });
   await open();
   await dates("14–20 Aralık");
   const next = page.getByRole("link", { name: "Sonraki hafta" });
@@ -135,8 +135,8 @@ test("bozuk gün ne olduğunu söyler ve bu haftaya döndürür", async () => {
 });
 
 test("başlık beklemeden yeni haftayı söyler; geç gelen eski yanıt ekrandakinin üstüne yazılmaz", async () => {
-  eat(claude, "2026-12-08", { energy: 1500 });
-  eat(claude, "2026-12-01", { energy: 1700 });
+  await eat(claude, "2026-12-08", { energy: 1500 });
+  await eat(claude, "2026-12-01", { energy: 1700 });
   await open();
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
@@ -164,28 +164,28 @@ test("başlık beklemeden yeni haftayı söyler; geç gelen eski yanıt ekrandak
 
 test("hafta içinde hedef değiştiyse kart bunu söyler, değişmediyse ya da aynı değer yeniden yazıldıysa söylemez", async () => {
   const changed = scene().getByText(/^Hedef hafta içinde/);
-  goals(claude, ["energy", 2400, "around", "2026-12-16"]);
+  await goals(claude, ["energy", 2400, "around", "2026-12-16"]);
   await open();
   expect(await changed.count()).toBe(0);
-  goals(claude, ["energy", 2000, "around", "2026-12-18"]);
+  await goals(claude, ["energy", 2000, "around", "2026-12-18"]);
   await open();
   expect(await changed.innerText()).toBe("Hedef hafta içinde değişti: her gün kendi hedefine, ortalama son hedefe göre.");
   expect(await column("14 Aralık").getAttribute("aria-label")).toContain("%96’sı, tamam");
   expect(await column("18 Aralık").getAttribute("aria-label")).toContain("%120’si, aşıldı");
   // Haftadan sonra başlayan hedef bu haftayı ilgilendirmez.
   clear(claude);
-  usualWeek();
-  goals(claude, ["energy", 2000, "around", "2026-12-20"]);
+  await usualWeek();
+  await goals(claude, ["energy", 2000, "around", "2026-12-20"]);
   await open();
   expect(await changed.count()).toBe(0);
-  goals(claude, ["energy", null, "around", "2026-12-19"]);
+  await goals(claude, ["energy", null, "around", "2026-12-19"]);
   await open();
   expect(await changed.innerText()).toBe("Hedef hafta içinde kaldırıldı: günler kendi hedefine göre, ortalamanın hedefi yok.");
 });
 
 test("kısmen eksik günde ve ortalamada 'en az' yazar; kalorisi hiç bilinmeyen gün 0 değildir", async () => {
-  eat(claude, "2026-12-17", { protein: 20 });
-  eat(claude, "2026-12-16", { protein: 20 });
+  await eat(claude, "2026-12-17", { protein: 20 });
+  await eat(claude, "2026-12-16", { protein: 20 });
   await open();
   expect(await column("17 Aralık").getAttribute("aria-label")).toContain("en az 1.100 kcal");
   expect(await column("16 Aralık").getAttribute("aria-label")).toBe("16 Aralık Çarşamba: kalori verisi yok");
@@ -193,7 +193,7 @@ test("kısmen eksik günde ve ortalamada 'en az' yazar; kalorisi hiç bilinmeyen
   expect(await scene().locator("strong").innerText()).toMatch(/^en az\s*1\.782$/);
   expect(await column("16 Aralık").locator("[data-column]").getAttribute("data-column")).toBe("verisi yok");
   clear(claude);
-  eat(claude, TODAY, { protein: 20 });
+  await eat(claude, TODAY, { protein: 20 });
   await open();
   await scene().getByText("Kalori verisi yok").waitFor();
   expect(await scene().innerText()).not.toMatch(/\b0\b/);
@@ -201,21 +201,21 @@ test("kısmen eksik günde ve ortalamada 'en az' yazar; kalorisi hiç bilinmeyen
 
 test("beş kat yenen gün, tek günlü hafta, hedefsiz hafta ve boş hafta kartı bozmaz, sıfır yazmaz", async () => {
   const height = async (day: string) => (await column(day).locator("[data-column]").boundingBox())!.height;
-  eat(claude, "2026-12-16", { energy: 12000 });
+  await eat(claude, "2026-12-16", { energy: 12000 });
   await open();
   expect(await column("16 Aralık").locator("[data-column]").getAttribute("data-column")).toBe("taşıyor");
   expect(await height("18 Aralık")).toBeGreaterThan(45);
   expect(await height("16 Aralık")).toBeLessThanOrEqual(92);
 
   clear(claude);
-  eat(claude, TODAY, { energy: 1800 });
+  await eat(claude, TODAY, { energy: 1800 });
   await open();
   expect(await scene().locator("p").first().innerText()).toBe("günlük ortalama, hedef yok");
   expect(await scene().locator("[data-band], [data-line]").count()).toBe(0);
   expect(await column("19 Aralık").getAttribute("aria-label")).toBe("19 Aralık Cumartesi: 1.800 kcal");
 
   clear(claude);
-  goals(claude, ["energy", 2400, "around", "2026-12-01"]);
+  await goals(claude, ["energy", 2400, "around", "2026-12-01"]);
   await open();
   await scene().getByText("Bu haftada kayıt yok.").waitFor();
   expect(await scene().innerText()).not.toMatch(/\d/);
@@ -239,10 +239,10 @@ for (const width of [390, 360]) {
       }
     };
     await check("olağan");
-    goals(claude, ["energy", 2000, "around", "2026-12-18"]);
+    await goals(claude, ["energy", 2000, "around", "2026-12-18"]);
     await check("hedefi değişmiş, resim kararmamış", 11);
-    eat(claude, "2026-12-15", { energy: 60000 });
-    eat(claude, "2026-12-15", { protein: 1 });
+    await eat(claude, "2026-12-15", { energy: 60000 });
+    await eat(claude, "2026-12-15", { protein: 1 });
     await check("beş haneli, aşılmış, hedefi değişmiş, eksik verili", 12);
     clear(claude);
     await check("boş", 9);

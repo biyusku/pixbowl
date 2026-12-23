@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { eq } from "drizzle-orm";
 import * as z from "zod";
-import type { Db, Reader } from "../db/client.ts";
+import { type Db, inTransaction, type Reader } from "../db/client.ts";
 import { type ACTORS, auditLog, clientRequests } from "../db/nutrition-schema.ts";
 import { problem, ServiceError } from "./errors.ts";
 import { parseInput, requiredText } from "./input.ts";
@@ -24,8 +24,8 @@ export type Write = {
   tx: Reader;
   now: Date;
   actor: Actor;
-  /** Değişikliği geçmişe yazar. Önceki ve sonraki değer aynıysa yazılacak bir şey yoktur. */
-  record: (change: Change) => void;
+  /** Değişiklikleri geçmişe yazar. Önceki ve sonraki değer aynıysa yazılacak bir şey yoktur. */
+  record: (...changes: Change[]) => Promise<void>;
 };
 
 export const clientRequestId = requiredText(200);
@@ -47,23 +47,24 @@ function hashInput(input: unknown): string {
  * @param operation Fonksiyonun adı; aynı kimlik başka bir işlem için kullanılamaz.
  * @param input Fonksiyona gelen ham girdi.
  */
-export function write<Result>(
+export async function write<Result>(
   db: Db,
   context: WriteContext,
   operation: string,
   input: unknown,
-  run: (write: Write) => Result,
-): Result {
+  run: (write: Write) => Promise<Result>,
+): Promise<Result> {
   const { actor, now = new Date() } = context;
   const id =
     context.client_request_id === undefined
       ? undefined
       : parseInput(z.object({ client_request_id: clientRequestId }), context).client_request_id;
 
-  return db.transaction(
-    (tx) => {
+  return inTransaction(
+    db,
+    async (tx) => {
       const input_hash = hashInput(input);
-      const previous = id && tx.select().from(clientRequests).where(eq(clientRequests.client_request_id, id)).get();
+      const [previous] = id ? await tx.select().from(clientRequests).where(eq(clientRequests.client_request_id, id)) : [];
       if (previous) {
         if (previous.operation === operation && previous.input_hash === input_hash) return previous.response as Result;
         throw new ServiceError("conflict", [
@@ -75,25 +76,23 @@ export function write<Result>(
         ]);
       }
 
-      const response = run({
+      const response = await run({
         tx,
         now,
         actor,
-        record: (change) => {
-          if (isDeepStrictEqual(change.before, change.after)) return;
-          tx.insert(auditLog)
-            .values({ ...change, at: now.toISOString(), actor })
-            .run();
+        record: async (...changes) => {
+          const rows = changes
+            .filter(({ before, after }) => !isDeepStrictEqual(before, after))
+            .map((change) => ({ ...change, at: now.toISOString(), actor }));
+          if (rows.length > 0) await tx.insert(auditLog).values(rows);
         },
       });
       if (id) {
-        tx.insert(clientRequests)
-          .values({ client_request_id: id, operation, input_hash, response, created_at: now.toISOString() })
-          .run();
+        await tx
+          .insert(clientRequests)
+          .values({ client_request_id: id, operation, input_hash, response, created_at: now.toISOString() });
       }
       return response;
     },
-    // Yazma kilidi baştan alınır; okuduktan sonra yazmaya geçerken "database is locked" hatası çıkmaz.
-    { behavior: "immediate" },
   );
 }

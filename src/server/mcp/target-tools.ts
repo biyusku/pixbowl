@@ -38,7 +38,7 @@ export function registerTargetTools(server: McpServer, db: Db) {
       "Yenenlerin hedefe oranı için get_summary kullanılır.",
     input: getTargetsInput.shape,
     output: z.object(targetList),
-    run: (input) => toTargetList(getTargets(db, input)),
+    run: async (input) => toTargetList(await getTargets(db, input)),
   });
 
   addTool(server, "set_targets", {
@@ -65,8 +65,8 @@ Yanıt: changed yazılanlar, targets bugün geçerli olan hedefler. İleri tarih
       ),
       ...targetList,
     }),
-    run: (input, context) => {
-      const { changed, current } = setTargets(db, context, input);
+    run: async (input, context) => {
+      const { changed, current } = await setTargets(db, context, input);
       return { changed, ...toTargetList(current) };
     },
   });

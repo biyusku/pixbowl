@@ -6,11 +6,11 @@ import { startSite } from "./helpers.ts";
 
 test("hafta tek istekte, servisin yanıtının aynısıyla gelir", async () => {
   const { db, call } = await startSite();
-  createEntries(db, { actor: "claude" }, { entries: THREE_ENTRIES });
+  await createEntries(db, { actor: "claude" }, { entries: THREE_ENTRIES });
   const week = { date_from: "2026-12-14", date_to: "2026-12-20" };
   const { status, data } = await call("GET", "/api/series?date_from=2026-12-14&date_to=2026-12-20&nutrient_keys=energy,iron");
   expect(status).toBe(200);
-  expect(data).toEqual(getSeries(db, { ...week, nutrient_keys: ["energy", "iron"] }));
+  expect(data).toEqual(await getSeries(db, { ...week, nutrient_keys: ["energy", "iron"] }));
   expect(data.days.map(({ entry_count }: { entry_count: number }) => entry_count)).toEqual([0, 0, 0, 0, 0, 3, 0]);
 });
 

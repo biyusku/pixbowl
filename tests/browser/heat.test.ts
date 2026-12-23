@@ -34,16 +34,16 @@ const sorted = (text: string | null) => text?.replace(/\s+/g, " ").replaceAll(" 
 const number = (value: number) => new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 10 }).format(value);
 
 /** Altı halin hepsi, kısmen eksik bir gün ve ortalaması aşan, tutan, eksik kalan besinler. */
-function mixedWeek() {
-  goals(claude,
+async function mixedWeek() {
+  await goals(claude,
     ["energy", 2000, "around", "2026-12-01"], ["protein", 100, "min", "2026-12-01"], ["fat", 80, "around", "2026-12-01"],
     ["sodium", 2000, "max", "2026-12-01"], ["vitamin_c", 90, "min", "2026-12-01"], ["vitamin_e", 15, "min", "2026-12-01"], ["calcium", 1000, "min", "2026-12-01"]);
-  eat(claude, "2026-12-14", { energy: 2000, protein: 110, fat: 80, sodium: 1500, vitamin_c: 90, vitamin_e: 4, calcium: 410 });
-  eat(claude, "2026-12-15", { energy: 2100, protein: 100, fat: 120, sodium: 3000, vitamin_c: 100, calcium: 550, water: 1640 });
-  eat(claude, "2026-12-17", { energy: 1500, protein: 90, fat: 60, sodium: 1900, vitamin_c: 95, calcium: 180 });
-  eat(claude, "2026-12-18", { energy: 1900, protein: 105, fat: 100, sodium: 2500, vitamin_c: 90, vitamin_e: 9, calcium: 360 });
-  eat(claude, TODAY, { energy: 1600, protein: 95, fat: 95, sodium: 2600, vitamin_c: 92 });
-  eat(claude, TODAY, { energy: 300, protein: 5, fat: 5, sodium: 10, vitamin_c: 0, calcium: 90 }, { confidence: "low" });
+  await eat(claude, "2026-12-14", { energy: 2000, protein: 110, fat: 80, sodium: 1500, vitamin_c: 90, vitamin_e: 4, calcium: 410 });
+  await eat(claude, "2026-12-15", { energy: 2100, protein: 100, fat: 120, sodium: 3000, vitamin_c: 100, calcium: 550, water: 1640 });
+  await eat(claude, "2026-12-17", { energy: 1500, protein: 90, fat: 60, sodium: 1900, vitamin_c: 95, calcium: 180 });
+  await eat(claude, "2026-12-18", { energy: 1900, protein: 105, fat: 100, sodium: 2500, vitamin_c: 90, vitamin_e: 9, calcium: 360 });
+  await eat(claude, TODAY, { energy: 1600, protein: 95, fat: 95, sodium: 2600, vitamin_c: 92 });
+  await eat(claude, TODAY, { energy: 300, protein: 5, fat: 5, sodium: 10, vitamin_c: 0, calcium: 90 }, { confidence: "low" });
 }
 
 beforeAll(async () => {
@@ -58,15 +58,15 @@ afterAll(async () => {
   await site?.close();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   clear(claude);
-  mixedWeek();
+  await mixedWeek();
 });
 
 test("kapalıyken yalnızca haftalık ortalaması aşan ya da eksik kalanlar, Bugün'deki sırayla; makrolar da girer", async () => {
   await open();
   await page.getByRole("heading", { name: "Dikkat çekenler" }).waitFor();
-  const { nutrients } = getSummary(claude.db, { period: "week", date: TODAY }, NOW);
+  const { nutrients } = await getSummary(claude.db, { period: "week", date: TODAY }, NOW);
   const of = (status: string) => nutrients.filter((nutrient) => nutrient.status === status);
   const expected = [
     ...of("over").sort((a, b) => b.target_percent! - a.target_percent!),
@@ -82,8 +82,8 @@ test("her günün hücresi o günün özetindeki durumdur; kayıt yok, verisi yo
   expect(await cellsOf("E vitamini")).toEqual(["low", "nodata", "none", "nodata", "neutral", "nodata", "none"]);
   expect(await cellsOf("Yağ")).toEqual(["met", "over", "none", "neutral", "over", "over", "none"]);
   // Bütün besinler, bütün günler: sunucunun günlük özetiyle aynı.
-  const days = DAYS.map((date) => getSummary(claude.db, { date }, NOW));
-  const targeted = getSummary(claude.db, { period: "week", date: TODAY }, NOW).nutrients.filter(({ target }) => target);
+  const days = await Promise.all(DAYS.map((date) => getSummary(claude.db, { date }, NOW)));
+  const targeted = (await getSummary(claude.db, { period: "week", date: TODAY }, NOW)).nutrients.filter(({ target }) => target);
   expect(await names()).toEqual(targeted.map(({ name }) => name));
   for (const { key, name } of targeted) {
     const expected = days.map(({ entry_count, nutrients }) => {
@@ -96,7 +96,7 @@ test("her günün hücresi o günün özetindeki durumdur; kayıt yok, verisi yo
 
 test("satırın yüzdesi ve durumu haftalık özettekidir; eksik verili ortalamada 'en az' yazar", async () => {
   await openAll();
-  const { nutrients, entry_count } = getSummary(claude.db, { period: "week", date: TODAY }, NOW);
+  const { nutrients, entry_count } = await getSummary(claude.db, { period: "week", date: TODAY }, NOW);
   for (const { name, target, target_percent, status, entries_with_data } of nutrients.filter(({ target }) => target)) {
     const text = sorted(await row(name).textContent())!;
     if (target_percent === null) {
@@ -117,7 +117,7 @@ test("satırın yüzdesi ve durumu haftalık özettekidir; eksik verili ortalama
 });
 
 test("uzun besin adı haritada kısa yazılır ve tek satırda kalır; ekran okuyucu tamamını okur", async () => {
-  goals(claude, ["omega3_epa_dha", 250, "min", "2026-12-01"], ["carbs", 290, "around", "2026-12-01"]);
+  await goals(claude, ["omega3_epa_dha", 250, "min", "2026-12-01"], ["carbs", 290, "around", "2026-12-01"]);
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 });
     await openAll();
@@ -141,7 +141,7 @@ test("satır düğmedir: açık olduğunu söyler, günlerin hali açıklamasın
   expect(await calcium.getAttribute("aria-expanded")).toBe("true");
   const details = page.locator(`[id="${await calcium.getAttribute("aria-controls")}"]`);
   const lines = () => details.locator("dl > div").evaluateAll((found) => found.map((line) => (line as unknown as { innerText: string }).innerText)).then((found) => found.map(sorted));
-  const week = getSummary(claude.db, { period: "week", date: TODAY }, NOW).nutrients.find(({ key }) => key === "calcium")!;
+  const week = (await getSummary(claude.db, { period: "week", date: TODAY }, NOW)).nutrients.find(({ key }) => key === "calcium")!;
   expect(week.daily_average).toBe(318);
   expect(await lines()).toEqual([
     "Günlük ortalama en az 318 /, hedef 1.000 mg",
@@ -169,7 +169,7 @@ test("açılmış listenin sonunda hedefi olmayanlar günlük ortalamalarıyla, 
   expect(items.map(sorted)).toContain("Suen az 328 ml");
   expect(items.map(sorted)).toContain("Doymuş yağverisi yok");
   expect(await section.locator("[data-cell], [data-mark], button").count()).toBe(0);
-  const untargeted = getSummary(claude.db, { period: "week", date: TODAY }, NOW).nutrients.filter(({ target }) => !target);
+  const untargeted = (await getSummary(claude.db, { period: "week", date: TODAY }, NOW)).nutrients.filter(({ target }) => !target);
   expect(items).toHaveLength(untargeted.length);
   await card().getByRole("button", { name: "Daha az göster" }).click();
   expect(await page.evaluate("document.activeElement.textContent")).toBe("Dikkat çekenler");
@@ -177,7 +177,7 @@ test("açılmış listenin sonunda hedefi olmayanlar günlük ortalamalarıyla, 
 
 test("kart altı: kaç günün ortalaması olduğu, bugün, tahmin payı ve ≥; yalnızca gerektiğinde", async () => {
   await open();
-  const { logged_days, low_confidence_energy } = getSummary(claude.db, { period: "week", date: TODAY }, NOW);
+  const { logged_days, low_confidence_energy } = await getSummary(claude.db, { period: "week", date: TODAY }, NOW);
   expect([logged_days, low_confidence_energy.percent]).toEqual([5, 3]);
   const notes = () => below().locator("p").allInnerTexts();
   expect((await notes()).map(sorted)).toEqual([
@@ -186,9 +186,9 @@ test("kart altı: kaç günün ortalaması olduğu, bugün, tahmin payı ve ≥;
   ]);
   // Bugünün kaydı yokken "Bugün dahil" demez; başka hafta da demez.
   clear(claude);
-  goals(claude, ["energy", 2000, "around", "2026-12-01"]);
-  eat(claude, "2026-12-18", { energy: 900 });
-  eat(claude, "2026-12-08", { energy: 900 });
+  await goals(claude, ["energy", 2000, "around", "2026-12-01"]);
+  await eat(claude, "2026-12-18", { energy: 900 });
+  await eat(claude, "2026-12-08", { energy: 900 });
   for (const address of ["/hafta", "/hafta?gun=2026-12-08"]) {
     await open(address);
     expect((await notes()).map(sorted)).toEqual(["1 günün ortalaması."]);
@@ -252,7 +252,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 }
 
 test("hafta içinde hedef değişen besinin açılan satırı bunu ve her günün kendi hedefini yazar; değişmeyende yazmaz", async () => {
-  goals(claude, ["sodium", 2700, "max", "2026-12-18"], ["fat", null, "around", "2026-12-19"]);
+  await goals(claude, ["sodium", 2700, "max", "2026-12-18"], ["fat", null, "around", "2026-12-19"]);
   await openAll();
   expect(await cellsOf("Sodyum")).toEqual(["neutral", "over", "none", "neutral", "neutral", "neutral", "none"]);
   await row("Sodyum").click();
@@ -270,27 +270,27 @@ test("hafta içinde hedef değişen besinin açılan satırı bunu ve her günü
 
 test("dikkat isteyen besin yokken üç hal ayrılır: hepsinin, bir kısmının, hiçbirinin verisi var", async () => {
   const sentence = () => card().locator("p").innerText();
-  const set = (nutrients: Record<string, number>) => {
+  const set = async (nutrients: Record<string, number>) => {
     clear(claude);
-    goals(claude, ["energy", 2000, "around", "2026-12-01"], ["iron", 10, "min", "2026-12-01"]);
-    eat(claude, "2026-12-18", nutrients);
+    await goals(claude, ["energy", 2000, "around", "2026-12-01"], ["iron", 10, "min", "2026-12-01"]);
+    await eat(claude, "2026-12-18", nutrients);
   };
-  set({ energy: 2000, iron: 10 });
+  await set({ energy: 2000, iron: 10 });
   await open();
   expect(await sentence()).toBe("Eksik ya da aşılan besin yok.");
   expect(await page.locator("[data-day-header], [data-cell]").count()).toBe(0);
-  set({ energy: 2000 });
+  await set({ energy: 2000 });
   await open();
   expect(await sentence()).toBe("Verisi olan besinlerde eksik ya da aşılan yok.");
   expect(sorted(await card().getByRole("button").textContent())).toBe("Tüm besinler1 besinin verisi yok");
-  set({ protein: 5 });
+  await set({ protein: 5 });
   await open();
   expect(await sentence()).toBe("Hedefi olan besinlerin verisi yok.");
 });
 
 test("hedefi hiç olmayan hafta ortalamaları gösterir, hücre ve lejant göstermez; boş haftada liste yoktur", async () => {
   clear(claude);
-  eat(claude, "2026-12-18", { energy: 2000 });
+  await eat(claude, "2026-12-18", { energy: 2000 });
   await open();
   await page.getByRole("heading", { name: "Besinler" }).waitFor();
   await card().getByRole("button").click();
@@ -303,9 +303,9 @@ test("hedefi hiç olmayan hafta ortalamaları gösterir, hücre ve lejant göste
 
 test("360 px'te 24 besin, yedi gün ve ortalama sığar; dört haneli yüzde ve en uzun ad taşmaz", async () => {
   await page.setViewportSize({ width: 360, height: 780 });
-  const all = getSummary(claude.db, { date: TODAY }, NOW).nutrients;
-  goals(claude, ...all.map(({ key }) => [key, 1, "max", "2026-12-01"] as [string, number, "max", string]));
-  eat(claude, "2026-12-18", Object.fromEntries(all.map(({ key }) => [key, 12345])));
+  const all = (await getSummary(claude.db, { date: TODAY }, NOW)).nutrients;
+  await goals(claude, ...all.map(({ key }) => [key, 1, "max", "2026-12-01"] as [string, number, "max", string]));
+  await eat(claude, "2026-12-18", Object.fromEntries(all.map(({ key }) => [key, 12345])));
   await openAll();
   expect(await names()).toHaveLength(24);
   expect(await page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")).toBe(true);

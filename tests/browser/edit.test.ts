@@ -22,7 +22,7 @@ const open = async (name: string) => {
   await dialog().waitFor();
 };
 const headline = () => page.getByRole("region", { name: "Günün özeti" }).innerText();
-const saved = (id: number) => listEntries(claude.db, { include_deleted: true }).entries.find((item) => item.id === id);
+const saved = async (id: number) => (await listEntries(claude.db, { include_deleted: true })).entries.find((item) => item.id === id);
 let seeds: number;
 let soup: number;
 
@@ -31,7 +31,7 @@ beforeAll(async () => {
   page = site.page;
   await site.start({ clock: "2026-12-19T12:00:00Z" });
   claude = asClaude(site.databasePath);
-  claude.addFoods(PUMPKIN_SEEDS);
+  await claude.addFoods(PUMPKIN_SEEDS);
 });
 
 afterAll(async () => {
@@ -44,11 +44,11 @@ let reads: string[] = [];
 
 beforeEach(async () => {
   claude.db.$client.exec("delete from entry_nutrients; delete from entries");
-  [seeds = 0, soup = 0] = claude
+  [seeds = 0, soup = 0] = (await claude
     .addEntries(
       libraryEntry({ grams: 100, eaten_at: "2026-12-19T10:00:00+03:00" }),
       freeEntry({ nutrients: { energy: 180, protein: 9, iron: 2 }, note: "Evde" }),
-    )
+    ))
     .map(({ id }) => id);
   await page.goto(site.appUrl);
   await entry("Kabak çekirdeği").waitFor();
@@ -69,8 +69,8 @@ test("gram ve öğün düzeltilir; sayfa yanıttaki özetle, yeniden okumadan g�
   expect(await page.getByRole("region", { name: "Kahvaltı" }).textContent()).toMatch(/287 kcal[\s\S]*Kabak çekirdeği 50 g/);
   expect(await headline()).toContain("467");
   expect(reads).toEqual([]);
-  expect(saved(seeds)).toMatchObject({ grams: 50, meal: "breakfast", confidence: "high", created_by: "claude" });
-  expect(listChanges(claude.db).changes[0]).toMatchObject({ actor: "manual", action: "update" });
+  expect(await saved(seeds)).toMatchObject({ grams: 50, meal: "breakfast", confidence: "high", created_by: "claude" });
+  expect((await listChanges(claude.db)).changes[0]).toMatchObject({ actor: "manual", action: "update" });
 });
 
 test("tartım biçimi değişince kayıt yenen grama göre yeniden hesaplanır", async () => {
@@ -85,7 +85,7 @@ test("tartım biçimi değişince kayıt yenen grama göre yeniden hesaplanır",
 });
 
 test("satırda yazmayan her ayrıntı pencerededir: saat, tartım, miktarın yazılışı, tahmin, not", async () => {
-  claude.addEntries(
+  await claude.addEntries(
     libraryEntry({ grams: 80, grams_basis: "with_shell", quantity_text: "2 küçük paket", confidence: "low", note: "Yolda", meal: "breakfast", eaten_at: "2026-12-19T09:15:00+03:00" }),
   );
   await page.goto(site.appUrl);
@@ -110,7 +110,7 @@ test("serbest kayıtta yalnızca değişen değer gider; silinen değer sıfır 
   await save();
   expect((await sent).postDataJSON()).toEqual({ name: "Ezogelin", nutrients: { energy: 200.5, protein: null } });
   expect(await entry("Ezogelin").textContent()).toContain("201 kcal");
-  expect(readEntries(claude.db, [soup])[0]?.nutrients).toEqual({ energy: 200.5, iron: 2 });
+  expect((await readEntries(claude.db, [soup]))[0]?.nutrients).toEqual({ energy: 200.5, iron: 2 });
 });
 
 test("başka güne taşınan kayıt saatini korur, listeden ve toplamdan düşer, nerede olduğu söylenir", async () => {
@@ -127,8 +127,8 @@ test("başka güne taşınan kayıt saatini korur, listeden ve toplamdan düşer
   await page.getByRole("heading", { name: "Dün", level: 1, exact: true }).waitFor();
   await open("Kabak çekirdeği");
   expect(await field("Saat").inputValue()).toBe("10:00");
-  expect(Date.parse(saved(seeds)?.eaten_at ?? "")).toBe(Date.parse("2026-12-18T07:00:00Z"));
-  expect(saved(seeds)?.day).toBe("2026-12-18");
+  expect(Date.parse((await saved(seeds))?.eaten_at ?? "")).toBe(Date.parse("2026-12-18T07:00:00Z"));
+  expect((await saved(seeds))?.day).toBe("2026-12-18");
 });
 
 test("saat düzelir; gün başlangıcından erken saat kaydı önceki güne, boş saat yalnızca güne yazar", async () => {
@@ -136,7 +136,7 @@ test("saat düzelir; gün başlangıcından erken saat kaydı önceki güne, bo�
   await open("Kabak çekirdeği");
   await field("Saat").fill("21:30");
   await save();
-  expect(Date.parse(saved(seeds)?.eaten_at ?? "")).toBe(Date.parse("2026-12-19T18:30:00Z"));
+  expect(Date.parse((await saved(seeds))?.eaten_at ?? "")).toBe(Date.parse("2026-12-19T18:30:00Z"));
 
   // Gece 01:30 gün başlangıcından (04:00) önce: kayıt 18 Aralık'a düşer, bildirim nerede olduğunu söyler.
   await open("Kabak çekirdeği");
@@ -147,7 +147,7 @@ test("saat düzelir; gün başlangıcından erken saat kaydı önceki güne, bo�
   expect(await entry("Kabak çekirdeği").count()).toBe(0);
   await page.getByRole("status").getByRole("link", { name: "18 Aralık Cuma" }).click();
   await page.getByRole("heading", { name: "Dün", level: 1, exact: true }).waitFor();
-  expect(saved(seeds)?.day).toBe("2026-12-18");
+  expect((await saved(seeds))?.day).toBe("2026-12-18");
 
   // Formdaki tarih yenen takvim günüdür (19), kaydın günü değil (18); saat boşaltılınca kayıt o güne saatsiz yazılır.
   await open("Kabak çekirdeği");
@@ -155,7 +155,7 @@ test("saat düzelir; gün başlangıcından erken saat kaydı önceki güne, bo�
   expect(await field("Saat").inputValue()).toBe("01:30");
   await field("Saat").fill("");
   await save();
-  expect(saved(seeds)).toMatchObject({ day: "2026-12-19", eaten_at: null });
+  expect(await saved(seeds)).toMatchObject({ day: "2026-12-19", eaten_at: null });
 });
 
 test("tahmin işareti konur ve kalkar, kaynağın izin verdiğinden fazla güven yazılmaz", async () => {
@@ -166,16 +166,16 @@ test("tahmin işareti konur ve kalkar, kaynağın izin verdiğinden fazla güven
   await open("Mercimek çorbası");
   await field("Değerler tahmin").uncheck();
   await save();
-  expect(saved(soup)?.confidence).toBe("medium");
+  expect((await saved(soup))?.confidence).toBe("medium");
 });
 
 test("düzeltmede 1.250 sorulur, sunucuya gitmez", async () => {
   await open("Kabak çekirdeği");
-  const before = saved(seeds)?.grams;
+  const before = (await saved(seeds))?.grams;
   await field("Gram").fill("1.250");
   await dialog().getByRole("button", { name: "Kaydet" }).click();
   await dialog().getByText(/1\.250 iki türlü okunabilir: 1250 ya da 1,25/).waitFor();
-  expect(saved(seeds)?.grams).toBe(before);
+  expect((await saved(seeds))?.grams).toBe(before);
   await dialog().getByRole("button", { name: "Kapat" }).click();
 });
 
@@ -207,7 +207,7 @@ test("silinen kayıt listeden ve toplamdan düşer, geri al onu geri getirir", a
   expect(await dialog().count()).toBe(0);
   expect(await entry("Kabak çekirdeği").count()).toBe(0);
   expect(await headline()).toContain("180");
-  expect(saved(seeds)?.deleted_at).not.toBeNull();
+  expect((await saved(seeds))?.deleted_at).not.toBeNull();
   // Bildirimin iki düğmesi de başparmakla rahat dokunulur boyda.
   for (const name of ["Geri al", "Kapat"]) {
     expect((await page.getByRole("status").getByRole("button", { name }).boundingBox())?.height).toBeGreaterThanOrEqual(48);
@@ -221,9 +221,9 @@ test("silinen kayıt listeden ve toplamdan düşer, geri al onu geri getirir", a
   await entry("Kabak çekirdeği").waitFor();
   expect(await headline()).toContain("754");
   expect(await page.getByRole("button", { name: "Geri al" }).count()).toBe(0);
-  expect(saved(seeds)?.deleted_at).toBeNull();
+  expect((await saved(seeds))?.deleted_at).toBeNull();
   expect(reads).toEqual([]);
-  expect(listChanges(claude.db).changes.slice(0, 2)).toMatchObject([
+  expect((await listChanges(claude.db)).changes.slice(0, 2)).toMatchObject([
     { actor: "manual", action: "restore" },
     { actor: "manual", action: "delete" },
   ]);
@@ -236,7 +236,7 @@ test("aynı kayıt yeniden silinip yeniden geri alınabilir", async () => {
     await page.getByRole("button", { name: "Geri al" }).click();
     await page.getByText("Geri alındı: Kabak çekirdeği").waitFor();
     await entry("Kabak çekirdeği").waitFor();
-    expect(saved(seeds)?.deleted_at).toBeNull();
+    expect((await saved(seeds))?.deleted_at).toBeNull();
   }
 });
 

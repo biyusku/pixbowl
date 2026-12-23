@@ -8,7 +8,7 @@ import { listNutrients, nutrientKeys, pickNutrients } from "./nutrients.ts";
 import { PERIODS, type Period, periodRange } from "./period.ts";
 import { getProfile } from "./profile.ts";
 import { nutrientRounder, roundPercent } from "./round.ts";
-import { targetsOn } from "./targets.ts";
+import { readTargets } from "./targets.ts";
 import { addUp, loggedBetween, type NutrientSummary, summarizeNutrient, totalsByDay } from "./totals.ts";
 
 export const getSummaryInput = strictObject({
@@ -50,43 +50,41 @@ export type MealSummary = {
   energy_entries_with_data: number;
 };
 
-export function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = {}, now = new Date()): Summary {
-  const { period, date = dayOf(now, getProfile(db)), nutrient_keys } = parseInput(getSummaryInput, input);
-  const nutrients = pickNutrients(db, nutrient_keys);
+export async function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = {}, now = new Date()): Promise<Summary> {
+  const { period, date = dayOf(now, await getProfile(db)), nutrient_keys } = parseInput(getSummaryInput, input);
+  const nutrients = await pickNutrients(db, nutrient_keys);
   const { date_from, date_to } = periodRange(period, date);
   const inPeriod = loggedBetween(date_from, date_to);
 
-  const days = totalsByDay(db, date_from, date_to);
+  const days = await totalsByDay(db, date_from, date_to);
   const logged_days = days.size;
   const { entry_count, nutrients: totals } = addUp(days.values());
 
   const energy = totals.get("energy")?.total ?? null;
-  const uncertain =
-    db
-      .select({ energy: sum(entryNutrients.amount).mapWith(Number) })
-      .from(entryNutrients)
-      .innerJoin(entries, eq(entries.id, entryNutrients.entry_id))
-      .where(and(inPeriod, eq(entries.confidence, "low"), eq(entryNutrients.nutrient_key, "energy")))
-      .get()?.energy ?? 0;
+  const [low] = await db
+    .select({ energy: sum(entryNutrients.amount).mapWith(Number) })
+    .from(entryNutrients)
+    .innerJoin(entries, eq(entries.id, entryNutrients.entry_id))
+    .where(and(inPeriod, eq(entries.confidence, "low"), eq(entryNutrients.nutrient_key, "energy")));
+  const uncertain = low?.energy ?? 0;
 
   const mealCounts = new Map(
-    db.select({ meal: entries.meal, entry_count: count() }).from(entries).where(inPeriod).groupBy(entries.meal).all()
+    (await db.select({ meal: entries.meal, entry_count: count() }).from(entries).where(inPeriod).groupBy(entries.meal))
       .map(({ meal, entry_count }) => [meal, entry_count]),
   );
   const mealEnergy = new Map(
-    db
+    (await db
       .select({ meal: entries.meal, total: sum(entryNutrients.amount).mapWith(Number), known: count() })
       .from(entryNutrients)
       .innerJoin(entries, eq(entries.id, entryNutrients.entry_id))
       .where(and(inPeriod, eq(entryNutrients.nutrient_key, "energy")))
-      .groupBy(entries.meal)
-      .all()
+      .groupBy(entries.meal))
       .map((row) => [row.meal, row]),
   );
 
   const target_date = [...days.keys()].at(-1) ?? date;
-  const targets = targetsOn(db, target_date);
-  const round = nutrientRounder(listNutrients(db));
+  const targets = (await readTargets(db))(target_date);
+  const round = nutrientRounder(await listNutrients(db));
 
   return {
     period,

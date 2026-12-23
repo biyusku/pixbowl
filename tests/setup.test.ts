@@ -21,7 +21,7 @@ describe("passkey kaydı", () => {
       rp: { id: "beslenme.test" },
       authenticatorSelection: { residentKey: "required", userVerification: "required" },
     });
-    expect(app.db.select().from(schema.user).all()).toEqual([]);
+    expect(await app.db.select().from(schema.user)).toEqual([]);
   });
 
   test.each([
@@ -65,13 +65,13 @@ describe("tek kullanıcı", () => {
       body: JSON.stringify({ name: "Biri", email: "biri@ornek.com", password: "uzun-bir-parola-123" }),
     });
     expect(response.status).toBeGreaterThanOrEqual(400);
-    expect(app.db.select().from(schema.user).all()).toEqual([]);
+    expect(await app.db.select().from(schema.user)).toEqual([]);
   });
 
   test("kütüphanenin kendi kullanıcı oluşturma yolu kapalıdır", async () => {
     const app = await startApp();
     const { internalAdapter } = await app.auth.$context;
     await internalAdapter.createUser({ name: "Biri", email: "biri@ornek.com" }, { method: "email" }).catch(() => null);
-    expect(app.db.select().from(schema.user).all()).toEqual([]);
+    expect(await app.db.select().from(schema.user)).toEqual([]);
   });
 });

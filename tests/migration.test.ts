@@ -47,50 +47,50 @@ function createPartOneDatabase(path: string) {
   return tables;
 }
 
-test("Parça 1'in veritabanı üzerine göç uygulanır, passkey ve kullanıcı kalır", () => {
+test("Parça 1'in veritabanı üzerine göç uygulanır, passkey ve kullanıcı kalır", async () => {
   const path = join(folder, "app.db");
   expect(createPartOneDatabase(path)).not.toContain("entries");
   const { db, sqlite } = openDatabase(path);
   expect(sqlite.prepare("select user_id, public_key from passkey").all()).toEqual([
     { user_id: "owner", public_key: "anahtar" },
   ]);
-  expect(listNutrients(db)).toHaveLength(24);
-  const { day_summaries } = createEntries(db, { actor: "claude" }, { entries: THREE_ENTRIES });
+  expect(await listNutrients(db)).toHaveLength(24);
+  const { day_summaries } = await createEntries(db, { actor: "claude" }, { entries: THREE_ENTRIES });
   expect(day_summaries[0]?.nutrients[0]).toMatchObject({ key: "energy", total: 1095 });
   sqlite.close();
 });
 
-test("ikinci açılışta tohum çoğalmaz; değiştirilmiş hedef, profil ve kayıtlar kalır", () => {
+test("ikinci açılışta tohum çoğalmaz; değiştirilmiş hedef, profil ve kayıtlar kalır", async () => {
   const path = join(folder, "app.db");
   const manual = { actor: "manual" as const };
   const first = openDatabase(path);
   // Biri tohum satırının kendisini, öteki yeni bir tarihten itibaren hedefi değiştirir.
-  setTargets(first.db, manual, {
+  await setTargets(first.db, manual, {
     targets: [
       { nutrient_key: "iron", amount: 18, type: "min", valid_from: "2000-01-01" },
       { nutrient_key: "sodium", amount: 1500, type: "max", valid_from: "2026-12-01" },
     ],
   });
-  updateProfile(first.db, manual, { day_start: "05:00" });
-  createEntries(first.db, manual, { entries: THREE_ENTRIES });
-  const read = ({ db, sqlite }: typeof first) => ({
+  await updateProfile(first.db, manual, { day_start: "05:00" });
+  await createEntries(first.db, manual, { entries: THREE_ENTRIES });
+  const read = async ({ db, sqlite }: typeof first) => ({
     rows: ["nutrients", "targets", "profile"].map((table) => sqlite.prepare(`select count(*) from ${table}`).pluck().get()),
-    targets: getTargets(db, { date: "2026-12-19" }),
-    profile: getProfile(db),
-    summary: getSummary(db, { date: "2026-12-19" }),
+    targets: await getTargets(db, { date: "2026-12-19" }),
+    profile: await getProfile(db),
+    summary: await getSummary(db, { date: "2026-12-19" }),
   });
-  const before = read(first);
+  const before = await read(first);
   first.sqlite.close();
 
   const second = openDatabase(path);
-  expect(read(second)).toEqual(before);
+  expect(await read(second)).toEqual(before);
   expect(before.rows).toEqual([24, 18, 1]);
   const amount = (key: string) => before.targets.targets.find((item) => item.key === key)?.target?.amount;
   expect([amount("iron"), amount("sodium")]).toEqual([18, 1500]);
   second.sqlite.close();
 });
 
-test("Parça 4a'nın veritabanında ondalık sayıları gelir, saklanan değerler tam hassasiyetle kalır", () => {
+test("Parça 4a'nın veritabanında ondalık sayıları gelir, saklanan değerler tam hassasiyetle kalır", async () => {
   const path = join(folder, "app.db");
   const old = migratedUpTo(path, "0007_entries");
   old.exec(`
@@ -105,7 +105,7 @@ test("Parça 4a'nın veritabanında ondalık sayıları gelir, saklanan değerle
   old.close();
 
   const { db, sqlite } = openDatabase(path);
-  const decimals = Object.fromEntries(listNutrients(db).map(({ key, decimals }) => [key, decimals]));
+  const decimals = Object.fromEntries((await listNutrients(db)).map(({ key, decimals }) => [key, decimals]));
   // Tohumdaki besinler kendi değerini alır; elle eklenmiş besin varsayılanı (1) taşır.
   expect(decimals).toMatchObject({ energy: 0, vitamin_b6: 2, iodine: 1, vitamin_b12: 1, protein: 0 });
   expect(sqlite.prepare("select nutrient_key, amount from entry_nutrients order by nutrient_key").all()).toEqual([
@@ -113,7 +113,7 @@ test("Parça 4a'nın veritabanında ondalık sayıları gelir, saklanan değerle
     { nutrient_key: "iodine", amount: 12.345 },
     { nutrient_key: "vitamin_b6", amount: 0.4567 },
   ]);
-  const total = (key: string) => getSummary(db, { date: "2026-12-19" }).nutrients.find((item) => item.key === key)?.total;
-  expect([total("energy"), total("vitamin_b6"), total("iodine")]).toEqual([1982, 0.46, 12.3]);
+  const total = async (key: string) => (await getSummary(db, { date: "2026-12-19" })).nutrients.find((item) => item.key === key)?.total;
+  expect([await total("energy"), await total("vitamin_b6"), await total("iodine")]).toEqual([1982, 0.46, 12.3]);
   sqlite.close();
 });

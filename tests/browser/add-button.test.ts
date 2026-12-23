@@ -22,7 +22,7 @@ const addYogurt = async () => {
   await dialog().getByRole("button", { name: /Yoğurt/ }).click();
   await dialog().getByRole("button", { name: "Kaydet" }).click();
   await page.getByText("Eklendi: Yoğurt").waitFor();
-  return listEntries(claude.db).entries.find(({ name, created_by }) => name === "Yoğurt" && created_by === "manual")?.day;
+  return (await listEntries(claude.db)).entries.find(({ name, created_by }) => name === "Yoğurt" && created_by === "manual")?.day;
 };
 const focused = () => page.evaluate<string | null>("document.activeElement?.getAttribute('aria-label')");
 
@@ -31,7 +31,7 @@ beforeAll(async () => {
   page = site.page;
   await site.start({ clock: "2026-12-19T17:30:00Z" });
   claude = asClaude(site.databasePath);
-  addSampleDay(claude, "2026-12-19");
+  await addSampleDay(claude, "2026-12-19");
 });
 
 afterAll(async () => {

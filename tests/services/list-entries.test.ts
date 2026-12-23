@@ -1,15 +1,15 @@
 import { expect, test } from "vitest";
-import { openDatabase } from "../../src/server/db/client.ts";
+import { openTestDatabase } from "../database.ts";
 import { createEntries, deleteEntry, listEntries } from "../../src/server/services/entries.ts";
 import { freeEntry, problemsOf } from "./helpers.ts";
 
 const claude = { actor: "claude" as const };
 type Filter = Parameters<typeof listEntries>[1];
 
-function setup() {
-  const { db } = openDatabase(":memory:");
+async function setup() {
+  const db = await openTestDatabase();
   const entry = (name: string, eaten_at: string, over: object = {}) => freeEntry({ name, eaten_at, ...over });
-  createEntries(db, claude, {
+  await createEntries(db, claude, {
     entries: [
       entry("Saatsiz", "2026-12-19"),
       entry("Akşam", "2026-12-19T19:00:00+03:00", { meal: "dinner", note: "ÇİĞ köfte" }),
@@ -20,12 +20,12 @@ function setup() {
       entry("Silinen", "2026-12-18"),
     ],
   });
-  deleteEntry(db, claude, { id: 6 });
-  return (filter?: Filter) => listEntries(db, filter).entries.map((item) => item.name);
+  await deleteEntry(db, claude, { id: 6 });
+  return async (filter?: Filter) => (await listEntries(db, filter)).entries.map((item) => item.name);
 }
 
-test("en yeni gün başta, gün içinde yenme anına göre; silinen görünmez", () => {
-  expect(setup()()).toEqual(["Sabah", "Akşam", "Gece", "Saatsiz", "Dün"]);
+test("en yeni gün başta, gün içinde yenme anına göre; silinen görünmez", async () => {
+  expect(await (await setup())()).toEqual(["Sabah", "Akşam", "Gece", "Saatsiz", "Dün"]);
 });
 
 test.each([
@@ -39,20 +39,20 @@ test.each([
   ["eşleşmeyen arama", { query: "pilav" }, []],
   ["silinenlerle", { date_to: "2026-12-18", include_deleted: true }, ["Dün", "Silinen"]],
   ["sayfa", { limit: 2, offset: 1 }, ["Akşam", "Gece"]],
-] as [string, Filter, string[]][])("%s", (_name, filter, names) => {
-  expect(setup()(filter)).toEqual(names);
+] as [string, Filter, string[]][])("%s", async (_name, filter, names) => {
+  expect(await (await setup())(filter)).toEqual(names);
 });
 
-test("toplam, sayfadan bağımsızdır ve kayıtlar besinleriyle döner", () => {
-  const { db } = openDatabase(":memory:");
-  createEntries(db, { actor: "manual" }, { entries: [freeEntry(), freeEntry(), freeEntry()] });
-  const page = listEntries(db, { limit: 1 });
+test("toplam, sayfadan bağımsızdır ve kayıtlar besinleriyle döner", async () => {
+  const db = await openTestDatabase();
+  await createEntries(db, { actor: "manual" }, { entries: [freeEntry(), freeEntry(), freeEntry()] });
+  const page = await listEntries(db, { limit: 1 });
   expect(page.total).toBe(3);
   expect(page.entries).toMatchObject([{ id: 1, created_by: "manual", nutrients: { energy: 180, protein: 9 } }]);
 });
 
-test("ters tarih aralığı boş liste değil hata verir", () => {
-  const { db } = openDatabase(":memory:");
+test("ters tarih aralığı boş liste değil hata verir", async () => {
+  const db = await openTestDatabase();
   const reversed = { date_from: "2026-12-19", date_to: "2026-12-18" };
-  expect(problemsOf(() => listEntries(db, reversed))[0]).toMatchObject({ field: "date_to", received: "2026-12-18" });
+  expect((await problemsOf(() => listEntries(db, reversed)))[0]).toMatchObject({ field: "date_to", received: "2026-12-18" });
 });
