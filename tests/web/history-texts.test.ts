@@ -50,7 +50,7 @@ test("yiyecek: ekleme ve düzeltme; bilinmeyen değer 0 değil bilinmiyor", () =
   updateFood(db, claude, { id: 1, nutrients_per_100g: { energy: 130, protein: 5 } });
   expect(line()).toEqual(["edit", "Kabak çekirdeği", "Claude düzeltti: kalori 120 kcal yerine 130 kcal"]);
   updateFood(db, sen, { id: 1, nutrients_per_100g: { vitamin_b12: 0, protein: 5 } });
-  expect(sentence()).toBe("Sen düzelttin: B12 bilinmiyor yerine 0 mcg");
+  expect(sentence()).toBe("Sen düzelttin: B12 0 mcg");
   updateFood(db, sen, { id: 1, nutrients_per_100g: { energy: null } });
   expect(sentence()).toBe("Sen düzelttin: kalori 130 kcal yerine bilinmiyor");
   updateFood(db, sen, { id: 1, default_portion_g: 45 });
@@ -80,7 +80,7 @@ test("hedef: konan, aynı günün düzeltileni, kaldırılan ve ileri tarihli", 
 
 test("profil: değişen alan adıyla ve birimiyle", () => {
   updateProfile(db, claude, { weight_kg: 78 });
-  expect(line()).toEqual(["edit", "Profil", "Claude değiştirdi: kilo bilinmiyor yerine 78 kg"]);
+  expect(line()).toEqual(["edit", "Profil", "Claude değiştirdi: kilo 78 kg"]);
   updateProfile(db, sen, { weight_kg: 76, birth_year: 1990 });
   expect(sentence()).toBe("Sen değiştirdin: kilo 78 kg yerine 76 kg");
   updateProfile(db, sen, { birth_year: 1991 });
@@ -101,7 +101,7 @@ describe("birden çok alan değişince satır en anlamlısını söyler", () => 
     [{ eaten_at: "2026-12-19T14:00:00+03:00", nutrients: { energy: 1 } }, "saat 13:00 yerine 14:00"],
     [{ eaten_at: "2026-12-19" }, "saat 13:00 yerine bilinmiyor"],
     [{ nutrients: { protein: 12, energy: 500 }, name: "Tarhana" }, "kalori 180 kcal yerine 500 kcal"],
-    [{ nutrients: { omega3_epa_dha: 250 } }, "omega-3 (EPA+DHA) bilinmiyor yerine 250 mg"],
+    [{ nutrients: { omega3_epa_dha: 250 } }, "omega-3 (EPA+DHA) 250 mg"],
     [{ name: "Tarhana", note: "x" }, "adını"],
     [{ note: "bol limonlu" }, "notunu"],
     [{ quantity_text: "1 kâse" }, "miktar notunu"],
@@ -110,6 +110,12 @@ describe("birden çok alan değişince satır en anlamlısını söyler", () => 
     start();
     edit(patch);
     expect(sentence()).toBe(`Sen düzelttin: ${expected}`);
+  });
+
+  test("ilk kez yazılan gram adıyla söylenir, öncesi söylenmez", () => {
+    createEntries(db, claude, { entries: [freeEntry()] });
+    edit({ grams: 200 });
+    expect(sentence()).toBe("Sen düzelttin: miktar 200 g");
   });
 
   test("görünen fark yoksa cümle fark uydurmaz", () => {

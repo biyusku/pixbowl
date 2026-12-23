@@ -179,7 +179,8 @@ function leadDetail({ changed: [lead] }: Change, context: Context): string {
     return OPTIONS[field] ? lowerFirst(written) : written;
   };
   const name = SELF_EVIDENT.has(field) && before !== null && after !== null ? "" : `${lowerFirst(fieldName(field, context.nutrients))} `;
-  return `${name}${text(before)} yerine ${text(after)}`;
+  // İlk kez doldurulan alanın öncesi bir şey söylemez: "kilo 78 kg".
+  return before === null ? `${name}${text(after)}` : `${name}${text(before)} yerine ${text(after)}`;
 }
 
 /** Günün başlığı: "Bugün", "Dün", sonra tarih. Hangi günün bugün olduğunu sunucu söyler. */
