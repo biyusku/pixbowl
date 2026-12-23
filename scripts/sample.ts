@@ -3,6 +3,7 @@
  * Yalnızca boş veritabanına yazar; gerçek kayıtların arasına örnek karışmasın.
  */
 import { createOwner } from "../src/server/auth/auth.ts";
+import { prepareDatabase } from "../src/server/db/client.ts";
 import { listEntries } from "../src/server/services/entries.ts";
 import { searchFoods } from "../src/server/services/foods.ts";
 import { getMeta } from "../src/server/services/meta.ts";
@@ -15,6 +16,7 @@ if (process.env.RAILWAY_ENVIRONMENT_NAME) throw new Error("Örnek veri yalnızca
 
 const claude = asClaude(url);
 try {
+  await prepareDatabase(url);
   // Kurulum daha yapılmadıysa sahip burada açılır; passkey sonradan da eklenebilir.
   await createOwner(claude.me.db);
   const isEmpty = (await searchFoods(claude.me, {})).total === 0 && (await listEntries(claude.me, { include_deleted: true })).total === 0;
