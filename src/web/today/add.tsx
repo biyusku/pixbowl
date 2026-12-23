@@ -98,15 +98,16 @@ function Library({ meta, query, onQuery, onPick }: LibraryProps) {
   useEffect(() => {
     let current = true;
     const search = setTimeout(
-      () =>
-        searchLibrary(query).then(
+      () => {
+        void searchLibrary(query).then(
           (found) => {
             if (!current) return;
             setResult(found);
             setError(undefined);
           },
           (failure) => current && setError(failure),
-        ),
+        );
+      },
       query === "" ? 0 : 150,
     );
     return () => {
