@@ -1,10 +1,16 @@
-import { asc, eq } from "drizzle-orm";
+import { type AnyColumn, asc, eq, sql } from "drizzle-orm";
 import * as z from "zod";
 import type { Reader } from "../db/client.ts";
 import { nutrients } from "../db/nutrition-schema.ts";
 import { type Problem, problem, ServiceError } from "./errors.ts";
 
 export type Nutrient = Omit<typeof nutrients.$inferSelect, "sort_order" | "active">;
+
+/**
+ * Besin anahtarına göre sıra. Metnin sırası sunucunun yerel ayarına bağlıdır; "C" her makinede aynıdır.
+ * Yanıtlardaki `nutrients` nesnesinin alan sırası da buradan gelir.
+ */
+export const byKey = (column: AnyColumn) => sql`${column} collate "C"`;
 
 /** Takip edilen besinler, görünme sırasıyla. */
 export function listNutrients(db: Reader): Promise<Nutrient[]> {
@@ -18,7 +24,7 @@ export function listNutrients(db: Reader): Promise<Nutrient[]> {
     })
     .from(nutrients)
     .where(eq(nutrients.active, true))
-    .orderBy(asc(nutrients.sort_order), asc(nutrients.key));
+    .orderBy(asc(nutrients.sort_order), byKey(nutrients.key));
 }
 
 /** Tabloda olmayan besin anahtarı için, geçerli anahtarları da söyleyen hata. Anahtar geçerliyse null. */

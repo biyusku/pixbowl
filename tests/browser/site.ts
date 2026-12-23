@@ -1,10 +1,8 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { type Browser, type BrowserContextOptions, chromium, type Page } from "playwright";
+import { createDatabase, databaseUrl, dropDatabase } from "../postgres.ts";
 
 async function freePort(): Promise<number> {
   const probe = createServer().listen(0);
@@ -21,8 +19,8 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, loc
 export async function openSite(options: BrowserContextOptions = {}, port?: number) {
   const setupToken = randomBytes(32).toString("hex");
   const secret = randomBytes(32).toString("base64");
-  const dataDir = mkdtempSync(join(tmpdir(), "beslenme-"));
-  const databasePath = join(dataDir, "app.db");
+  const database = `follow_test_site_${randomBytes(6).toString("hex")}`;
+  await createDatabase(database);
   const appUrl = `http://localhost:${port ?? (await freePort())}`;
   const pageErrors: string[] = [];
   let server: ChildProcess | undefined;
@@ -36,7 +34,7 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
         NODE_ENV: "production",
         APP_URL: appUrl,
         PORT: new URL(appUrl).port,
-        DATABASE_PATH: databasePath,
+        DATABASE_URL: databaseUrl(database),
         BETTER_AUTH_SECRET: secret,
         ...(clock && { CLOCK_START: clock }),
         ...env,
@@ -97,7 +95,7 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
   return {
     start,
     appUrl,
-    databasePath,
+    databaseUrl: databaseUrl(database),
     setupToken,
     page,
     pageErrors,
@@ -106,7 +104,7 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
     async close() {
       await browser.close();
       await stopServer();
-      rmSync(dataDir, { recursive: true, force: true });
+      await dropDatabase(database);
     },
   };
 }

@@ -142,7 +142,7 @@ test("araç içinde servisten gelen hata kendi koduyla döner", async () => {
 test.each([
   ["istisna", () => {
     throw new Error("insert into entries values ('gizli kebap') /home/app/data.db", {
-      cause: Object.assign(new TypeError("gizli kebap: /home/app/data.db"), { code: "SQLITE_FULL" }),
+      cause: Object.assign(new TypeError("gizli kebap: postgres://ad:parola@sunucu/veri"), { code: "53100" }),
     });
   }],
   ["şemaya uymayan çıktı", () => ({ ok: "gizli kebap" }) as unknown as { ok: boolean }],
@@ -152,7 +152,7 @@ test.each([
   const result = await call("try", { entries: [] });
   expect(result).toMatchObject({ isError: true, data: { code: "internal_error" } });
   expect(result.text).toContain("beklenmeyen bir hata");
-  expect(JSON.stringify(result)).not.toMatch(/gizli|insert|\/home|SQLITE|tool\.ts/);
+  expect(JSON.stringify(result)).not.toMatch(/gizli|insert|parola|53100|tool\.ts/);
   const logged = log.mock.calls.flat().join("\n");
   log.mockRestore();
   expect(logged).toContain('"event":"tool_error","tool":"try"');

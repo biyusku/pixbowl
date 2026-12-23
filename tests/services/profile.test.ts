@@ -25,7 +25,7 @@ describe("profil", () => {
   test("tohum yeniden çalışınca değişmiş profil ezilmez, ikinci satır açılamaz", async () => {
     const db = await openTestDatabase();
     await db.update(profile).set({ day_start: "05:00" }).where(eq(profile.id, 1));
-    seedDatabase(db);
+    await seedDatabase(db);
     expect((await getProfile(db)).day_start).toBe("05:00");
     await expect(async () => await db.insert(profile).values({ id: 2, time_zone: "UTC", day_start: "00:00" })).rejects.toThrow();
   });

@@ -50,16 +50,16 @@ beforeAll(async () => {
   site = await openSite({ viewport: { width: 390, height: 844 } });
   page = site.page;
   await site.start({ clock: NOW.toISOString() });
-  claude = asClaude(site.databasePath);
+  claude = asClaude(site.databaseUrl);
 });
 
 afterAll(async () => {
-  claude?.close();
+  await claude?.close();
   await site?.close();
 });
 
 beforeEach(async () => {
-  clear(claude);
+  await clear(claude);
   await mixedWeek();
 });
 
@@ -185,7 +185,7 @@ test("kart altı: kaç günün ortalaması olduğu, bugün, tahmin payı ve ≥;
     '"En az" işaretli değerin bazı kayıtlarda verisi yok, gerçeği daha yüksek olabilir.',
   ]);
   // Bugünün kaydı yokken "Bugün dahil" demez; başka hafta da demez.
-  clear(claude);
+  await clear(claude);
   await goals(claude, ["energy", 2000, "around", "2026-12-01"]);
   await eat(claude, "2026-12-18", { energy: 900 });
   await eat(claude, "2026-12-08", { energy: 900 });
@@ -271,7 +271,7 @@ test("hafta içinde hedef değişen besinin açılan satırı bunu ve her günü
 test("dikkat isteyen besin yokken üç hal ayrılır: hepsinin, bir kısmının, hiçbirinin verisi var", async () => {
   const sentence = () => card().locator("p").innerText();
   const set = async (nutrients: Record<string, number>) => {
-    clear(claude);
+    await clear(claude);
     await goals(claude, ["energy", 2000, "around", "2026-12-01"], ["iron", 10, "min", "2026-12-01"]);
     await eat(claude, "2026-12-18", nutrients);
   };
@@ -289,7 +289,7 @@ test("dikkat isteyen besin yokken üç hal ayrılır: hepsinin, bir kısmının,
 });
 
 test("hedefi hiç olmayan hafta ortalamaları gösterir, hücre ve lejant göstermez; boş haftada liste yoktur", async () => {
-  clear(claude);
+  await clear(claude);
   await eat(claude, "2026-12-18", { energy: 2000 });
   await open();
   await page.getByRole("heading", { name: "Besinler" }).waitFor();

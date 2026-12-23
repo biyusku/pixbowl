@@ -1,68 +1,12 @@
 {
   "version": "7",
-  "dialect": "sqlite",
+  "dialect": "postgresql",
   "entries": [
     {
       "idx": 0,
-      "version": "6",
-      "when": 1797661274768,
-      "tag": "0000_auth",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "6",
-      "when": 1797663002131,
-      "tag": "0001_nutrients",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1797663096256,
-      "tag": "0002_profile",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "6",
-      "when": 1797663177470,
-      "tag": "0003_audit_log",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "6",
-      "when": 1797663208657,
-      "tag": "0004_client_requests",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "6",
-      "when": 1797663249940,
-      "tag": "0005_targets",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "6",
-      "when": 1797663962516,
-      "tag": "0006_foods",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "6",
-      "when": 1797664065201,
-      "tag": "0007_entries",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "6",
-      "when": 1797847360292,
-      "tag": "0008_nutrient_decimals",
+      "version": "7",
+      "when": 1798068212775,
+      "tag": "0000_baslangic",
       "breakpoints": true
     }
   ]

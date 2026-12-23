@@ -1,0 +1,23 @@
+# Yerel geliştirmenin ve testlerin veritabanı: docker compose up -d --wait
+# Parola yalnızca bu bilgisayar içindir; port dışarıya açılmaz.
+name: follow
+services:
+  postgres:
+    # Railway'in verdiği sürüm.
+    image: postgres:18
+    environment:
+      POSTGRES_USER: follow
+      POSTGRES_PASSWORD: follow
+      POSTGRES_DB: follow
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+    mem_limit: 512m
+    memswap_limit: 512m
+    healthcheck:
+      test: pg_isready -U follow -h 127.0.0.1
+      interval: 2s
+      start_period: 30s
+volumes:
+  postgres:

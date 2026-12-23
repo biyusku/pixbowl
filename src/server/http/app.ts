@@ -1,5 +1,6 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { APIError } from "better-auth/api";
+import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
@@ -52,8 +53,13 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
   );
   app.use(bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: "payload_too_large" }, 413) }));
 
-  app.get("/health", (c) => {
-    db.$client.prepare("select 1").get();
+  app.get("/health", async (c) => {
+    try {
+      await db.execute(sql`select 1`);
+    } catch (error) {
+      unexpectedError("database_unreachable", { path: c.req.path }, error);
+      return c.json({ status: "database_unreachable" }, 503);
+    }
     return c.json({ status: "ok" });
   });
 

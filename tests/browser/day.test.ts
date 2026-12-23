@@ -30,11 +30,11 @@ beforeAll(async () => {
   site = await openSite();
   page = site.page;
   await site.start({ clock: "2026-12-19T12:00:00Z" });
-  claude = asClaude(site.databasePath);
+  claude = asClaude(site.databaseUrl);
 });
 
 afterAll(async () => {
-  claude?.close();
+  await claude?.close();
   await site?.close();
 });
 

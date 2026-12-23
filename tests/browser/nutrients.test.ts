@@ -36,7 +36,7 @@ beforeAll(async () => {
   site = await openSite();
   page = site.page;
   await site.start({ clock: "2026-12-19T17:30:00Z" });
-  claude = asClaude(site.databasePath);
+  claude = asClaude(site.databaseUrl);
   await addSampleDay(claude, DAY);
   // İki sınır birden aşılmış: sodyum %200, kafein %150.
   await claude.addEntries(at("2026-12-18", { energy: 500, sodium: 4600, caffeine: 600, zinc: 1, calcium: 100, iron: 1, folate: 40, vitamin_c: 4 }));
@@ -50,7 +50,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  claude?.close();
+  await claude?.close();
   await site?.close();
 });
 

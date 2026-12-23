@@ -35,16 +35,16 @@ beforeAll(async () => {
   site = await openSite({ viewport: { width: 390, height: 844 } });
   page = site.page;
   await site.start({ clock: "2026-12-19T17:30:00Z" });
-  claude = asClaude(site.databasePath);
+  claude = asClaude(site.databaseUrl);
 });
 
 afterAll(async () => {
-  claude?.close();
+  await claude?.close();
   await site?.close();
 });
 
 beforeEach(async () => {
-  clear(claude);
+  await clear(claude);
   await usualWeek();
 });
 
@@ -173,7 +173,7 @@ test("hafta içinde hedef değiştiyse kart bunu söyler, değişmediyse ya da a
   expect(await column("14 Aralık").getAttribute("aria-label")).toContain("%96’sı, tamam");
   expect(await column("18 Aralık").getAttribute("aria-label")).toContain("%120’si, aşıldı");
   // Haftadan sonra başlayan hedef bu haftayı ilgilendirmez.
-  clear(claude);
+  await clear(claude);
   await usualWeek();
   await goals(claude, ["energy", 2000, "around", "2026-12-20"]);
   await open();
@@ -192,7 +192,7 @@ test("kısmen eksik günde ve ortalamada 'en az' yazar; kalorisi hiç bilinmeyen
   expect(await column("14 Aralık").getAttribute("aria-label")).not.toContain("en az");
   expect(await scene().locator("strong").innerText()).toMatch(/^en az\s*1\.782$/);
   expect(await column("16 Aralık").locator("[data-column]").getAttribute("data-column")).toBe("verisi yok");
-  clear(claude);
+  await clear(claude);
   await eat(claude, TODAY, { protein: 20 });
   await open();
   await scene().getByText("Kalori verisi yok").waitFor();
@@ -207,14 +207,14 @@ test("beş kat yenen gün, tek günlü hafta, hedefsiz hafta ve boş hafta kart�
   expect(await height("18 Aralık")).toBeGreaterThan(45);
   expect(await height("16 Aralık")).toBeLessThanOrEqual(92);
 
-  clear(claude);
+  await clear(claude);
   await eat(claude, TODAY, { energy: 1800 });
   await open();
   expect(await scene().locator("p").first().innerText()).toBe("günlük ortalama, hedef yok");
   expect(await scene().locator("[data-band], [data-line]").count()).toBe(0);
   expect(await column("19 Aralık").getAttribute("aria-label")).toBe("19 Aralık Cumartesi: 1.800 kcal");
 
-  clear(claude);
+  await clear(claude);
   await goals(claude, ["energy", 2400, "around", "2026-12-01"]);
   await open();
   await scene().getByText("Bu haftada kayıt yok.").waitFor();
@@ -244,7 +244,7 @@ for (const width of [390, 360]) {
     await eat(claude, "2026-12-15", { energy: 60000 });
     await eat(claude, "2026-12-15", { protein: 1 });
     await check("beş haneli, aşılmış, hedefi değişmiş, eksik verili", 12);
-    clear(claude);
+    await clear(claude);
     await check("boş", 9);
     await page.setViewportSize({ width: 390, height: 844 });
   });

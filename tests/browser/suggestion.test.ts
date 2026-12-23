@@ -34,17 +34,17 @@ beforeAll(async () => {
   site = await openSite();
   page = site.page;
   await site.start({ clock: NOW.toISOString() });
-  claude = asClaude(site.databasePath);
+  claude = asClaude(site.databaseUrl);
 });
 
 afterAll(async () => {
-  claude?.close();
+  await claude?.close();
   await site?.close();
 });
 
 beforeEach(async () => {
   await updateProfile(claude.db, { actor: "claude" }, BODY);
-  claude.db.$client.exec("delete from targets where nutrient_key in ('energy', 'protein', 'carbs', 'fat')");
+  await claude.db.$client.query("delete from targets where nutrient_key in ('energy', 'protein', 'carbs', 'fat')");
 });
 
 test("eksik profilde öneri yoktur, satır profil penceresine götürür; tamamlanınca elle hesaplanan örnek çıkar", async () => {

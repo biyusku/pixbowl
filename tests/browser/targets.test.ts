@@ -34,19 +34,19 @@ beforeAll(async () => {
   site = await openSite();
   page = site.page;
   await site.start({ clock: NOW.toISOString() });
-  claude = asClaude(site.databasePath);
+  claude = asClaude(site.databaseUrl);
   await addSampleDay(claude, TODAY);
   await addSampleDay(claude, "2026-12-18");
 });
 
 afterAll(async () => {
-  claude?.close();
+  await claude?.close();
   await site?.close();
 });
 
 // Tohum hedefler kalır, testlerin koydukları silinir.
 beforeEach(async () => {
-  claude.db.$client.exec("delete from targets where valid_from <> '2000-01-01'");
+  await claude.db.$client.query("delete from targets where valid_from <> '2000-01-01'");
   await seed({ nutrient_key: "energy", amount: 2400, type: "around", valid_from: "2026-12-10" }, { nutrient_key: "carbs", amount: 290, type: "around", valid_from: "2026-12-10" });
 });
 
@@ -70,7 +70,7 @@ test("sayfa kalori hedefini ve tamam aralığını, makroları ve öteki hedefle
 });
 
 test("kalori hedefi yoksa kart bunu söyler, sayı uydurmaz; oradan hedef konur", async () => {
-  claude.db.$client.exec("delete from targets where nutrient_key in ('energy', 'carbs')");
+  await claude.db.$client.query("delete from targets where nutrient_key in ('energy', 'carbs')");
   await open();
   expect(await scene().innerText()).toContain("Kalori hedefi yok");
   expect(await scene().innerText()).not.toMatch(/kcal|tamam sayılır/);
@@ -279,7 +279,7 @@ for (const width of [390, 360]) {
       { nutrient_key: "protein", amount: 1234, type: "max", valid_from: TODAY },
     );
     await check("beş haneli");
-    claude.db.$client.exec("delete from targets where nutrient_key in ('energy', 'carbs')");
+    await claude.db.$client.query("delete from targets where nutrient_key in ('energy', 'carbs')");
     await check("hedefsiz", 10);
     await page.setViewportSize({ width: 390, height: 844 });
   });

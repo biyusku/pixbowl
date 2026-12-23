@@ -14,4 +14,4 @@ export const eat = (claude: Claude, day: string, nutrients: Record<string, numbe
   claude.addEntries({ eaten_at: day, meal: "lunch", name: "Öğün", source: "database", confidence: "medium", nutrients, ...extra } as never);
 
 /** Kaydı ve hedefi olmayan boş bir veritabanına döner. */
-export const clear = (claude: Claude) => claude.db.$client.exec("delete from entry_nutrients; delete from entries; delete from targets");
+export const clear = (claude: Claude) => claude.db.$client.query("delete from entry_nutrients; delete from entries; delete from targets");

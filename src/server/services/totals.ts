@@ -37,15 +37,13 @@ export const loggedBetween = (date_from: string, date_to: string) =>
 /** Kaydı olan her günün toplamları, gün sırasıyla. Kaydı olmayan gün yoktur. */
 export async function totalsByDay(db: Reader, date_from: string, date_to: string): Promise<Map<string, Totals>> {
   const inRange = loggedBetween(date_from, date_to);
-  const days = new Map<string, Totals>(
-    (await db
-      .select({ day: entries.day, entry_count: count() })
-      .from(entries)
-      .where(inRange)
-      .groupBy(entries.day)
-      .orderBy(asc(entries.day)))
-      .map(({ day, entry_count }) => [day, { entry_count, nutrients: new Map() }]),
-  );
+  const counts = await db
+    .select({ day: entries.day, entry_count: count() })
+    .from(entries)
+    .where(inRange)
+    .groupBy(entries.day)
+    .orderBy(asc(entries.day));
+  const days = new Map(counts.map(({ day, entry_count }): [string, Totals] => [day, { entry_count, nutrients: new Map() }]));
   // Değeri bilinmeyen besinin satırı olmadığı için toplam ve sayım yalnızca bilinenleri kapsar.
   const rows = await db
     .select({

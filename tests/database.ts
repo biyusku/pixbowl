@@ -1,6 +1,91 @@
-import { type Db, openDatabase } from "../src/server/db/client.ts";
+import { afterAll, onTestFinished } from "vitest";
+import { type Db, openPool } from "../src/server/db/client.ts";
+import { seedDatabase } from "../src/server/db/seed.ts";
+import { createDatabase, databaseUrl, onServer, TEMPLATE } from "./postgres.ts";
 
-/** Göçleri ve tohumu çalışmış, boş ve yalnızca bu teste ait veritabanı. */
-export async function openTestDatabase(): Promise<Db> {
-  return openDatabase(":memory:").db;
+type TestDatabase = { url: string; db: Db; max: number };
+
+/**
+ * Bir işlemin içinden yanlışlıkla `tx` yerine `db` kullanan sorgu, tek bağlantılı havuzda bağlantı bekler ve testi
+ * düşürür. Çok bağlantılı havuzda hiç belli olmazdı. Aynı anda gelen istekleri deneyen test `max` verir.
+ */
+const ONE_CONNECTION = 1;
+
+const free: TestDatabase[] = [];
+const ofThisFile: TestDatabase[] = [];
+let opened = 0;
+
+/**
+ * Yalnızca bu teste ait, göçleri ve tohumu çalışmış boş veritabanı.
+ *
+ * İlk kez istenen veritabanı şablondan kopyalanır, sonraki testlerde boşaltılıp yeniden kullanılır: kopyalayıp silmek
+ * testte yarım saniye tutuyordu, boşaltmak birkaç ms. Şemayı değiştiren test, değişikliğini kendisi geri alır.
+ */
+export async function openTestDatabase({ max = ONE_CONNECTION } = {}): Promise<Db> {
+  const index = free.findIndex((item) => item.max === max && !item.db.$client.ending);
+  const database = index >= 0 ? (free.splice(index, 1)[0] as TestDatabase) : await openNext(max);
+  await clear(database.db);
+  const giveBack = () => void free.push(database);
+  try {
+    onTestFinished(giveBack);
+  } catch {
+    // `beforeAll` içinde açıldı: dosya bitene kadar kullanılır.
+  }
+  return database.db;
 }
+
+/** Veritabanının adı dosyalar arasında yeniden kullanılır; aynı anda koşan işçilerinki ayrıdır. */
+async function openNext(max: number): Promise<TestDatabase> {
+  const name = `follow_test_${process.env.VITEST_POOL_ID}_${++opened}`;
+  const exists = await onServer((client) => client.query("select 1 from pg_database where datname = $1", [name]));
+  if (exists.rowCount === 0) {
+    await createDatabase(name, TEMPLATE);
+    // Her yazmada diskin beklenmesi testte bir şey göstermez.
+    await onServer((client) => client.query(`alter database ${name} set synchronous_commit = off`));
+  }
+  const url = databaseUrl(name);
+  const database = { url, db: openPool(url, { max }), max };
+  ofThisFile.push(database);
+  return database;
+}
+
+/** Bütün satırları siler, numaraları başa alır. `truncate` da aynısını yapar ama her tablo için diske dosya yazar. */
+async function clear(db: Db) {
+  const { rows } = await db.$client.query<{ name: string }>(
+    "select quote_ident(tablename) as name from pg_tables where schemaname = 'public'",
+  );
+  await db.$client.query(`
+    begin;
+    set local session_replication_role = replica;
+    ${rows.map(({ name }) => `delete from ${name};`).join(" ")}
+    select setval(oid, 1, false) from pg_class where relkind = 'S' and relnamespace = 'public'::regnamespace;
+    commit;
+  `);
+  await seedDatabase(db);
+}
+
+const NUTRITION_TABLES = [
+  "nutrients",
+  "foods",
+  "food_nutrients",
+  "entries",
+  "entry_nutrients",
+  "targets",
+  "profile",
+  "audit_log",
+  "client_requests",
+];
+
+/** Beslenme tablolarının bütün satırları, sütunlarının ham haliyle. */
+export async function contentsOf(db: Db): Promise<Record<string, string[]>> {
+  const contents: Record<string, string[]> = {};
+  for (const table of NUTRITION_TABLES) {
+    const { rows } = await db.$client.query<{ row: string }>(`select t::text as row from ${table} t order by 1`);
+    contents[table] = rows.map(({ row }) => row);
+  }
+  return contents;
+}
+
+afterAll(async () => {
+  for (const { db } of ofThisFile) if (!db.$client.ending) await db.$client.end();
+});

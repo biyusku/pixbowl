@@ -20,5 +20,5 @@ export async function startSite(existing?: TestApp) {
     });
     return { status: response.status, headers: response.headers, data: (await response.json()) as any };
   };
-  return { app, db: app.db, sqlite: app.sqlite, cookie, call };
+  return { app, db: app.db, cookie, call };
 }

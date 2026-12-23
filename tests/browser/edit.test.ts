@@ -30,12 +30,12 @@ beforeAll(async () => {
   site = await openSite();
   page = site.page;
   await site.start({ clock: "2026-12-19T12:00:00Z" });
-  claude = asClaude(site.databasePath);
+  claude = asClaude(site.databaseUrl);
   await claude.addFoods(PUMPKIN_SEEDS);
 });
 
 afterAll(async () => {
-  claude?.close();
+  await claude?.close();
   await site?.close();
 });
 
@@ -43,7 +43,7 @@ afterAll(async () => {
 let reads: string[] = [];
 
 beforeEach(async () => {
-  claude.db.$client.exec("delete from entry_nutrients; delete from entries");
+  await claude.db.$client.query("delete from entry_nutrients; delete from entries");
   [seeds = 0, soup = 0] = (await claude
     .addEntries(
       libraryEntry({ grams: 100, eaten_at: "2026-12-19T10:00:00+03:00" }),
@@ -193,7 +193,7 @@ test("reddedilen düzeltme açık kalır; değişiklik yoksa istek gitmez", asyn
 
   // Kayıt bu sırada Claude tarafından silindiyse form ne olduğunu söyler.
   await open("Kabak çekirdeği");
-  claude.db.$client.prepare("update entries set deleted_at = '2026-12-19T12:00:00.000Z' where id = ?").run(seeds);
+  await claude.db.$client.query("update entries set deleted_at = '2026-12-19T12:00:00.000Z' where id = $1", [seeds]);
   await field("Gram").fill("60");
   await dialog().getByRole("button", { name: "Kaydet" }).click();
   await dialog().getByRole("alert").getByText("Bu kayıt silinmiş; düzeltmek için önce geri getir.", { exact: true }).waitFor();

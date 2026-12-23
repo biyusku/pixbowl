@@ -1,6 +1,6 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import * as z from "zod";
-import { type Db, only, type Reader } from "../db/client.ts";
+import { type Db, only, type Reader, read } from "../db/client.ts";
 import { TARGET_TYPES, targets } from "../db/nutrition-schema.ts";
 import { dayOf } from "./day.ts";
 import { type Problem, problem, ServiceError } from "./errors.ts";
@@ -44,19 +44,21 @@ export type TargetList = {
 
 /** Bütün besinler, o günkü hedefleriyle. Hedefsiz besinde `target` null'dır. */
 export async function getTargets(db: Reader, input: z.input<typeof getTargetsInput> = {}, now = new Date()): Promise<TargetList> {
-  const { date = dayOf(now, await getProfile(db)) } = parseInput(getTargetsInput, input);
-  const current = (await readTargets(db))(date);
-  const nutrients = await listNutrients(db);
-  const round = nutrientRounder(nutrients);
-  return {
-    date,
-    targets: nutrients.map((nutrient) => {
-      const target = current.get(nutrient.key) ?? null;
-      const range = metRangeOf(target);
-      const amountAt = (percent: number) => round(nutrient.key, ((target?.amount ?? 0) * percent) / 100);
-      return { ...nutrient, target, met_amounts: range && { from: amountAt(range.from), to: amountAt(range.to) } };
-    }),
-  };
+  return read(db, async (tx) => {
+    const { date = dayOf(now, await getProfile(tx)) } = parseInput(getTargetsInput, input);
+    const current = (await readTargets(tx))(date);
+    const nutrients = await listNutrients(tx);
+    const round = nutrientRounder(nutrients);
+    return {
+      date,
+      targets: nutrients.map((nutrient) => {
+        const target = current.get(nutrient.key) ?? null;
+        const range = metRangeOf(target);
+        const amountAt = (percent: number) => round(nutrient.key, ((target?.amount ?? 0) * percent) / 100);
+        return { ...nutrient, target, met_amounts: range && { from: amountAt(range.from), to: amountAt(range.to) } };
+      }),
+    };
+  });
 }
 
 export const getTargetHistoryInput = strictObject({ nutrient_key: z.string("besin anahtarı olmalı") });
@@ -78,22 +80,24 @@ export async function getTargetHistory(
   now = new Date(),
 ): Promise<TargetHistory> {
   const { nutrient_key } = parseInput(getTargetHistoryInput, input);
-  const unknown = (await nutrientKeyChecker(db))(nutrient_key, { field: "nutrient_key", received: nutrient_key });
-  if (unknown) throw new ServiceError("invalid_input", [unknown]);
-  const today = dayOf(now, await getProfile(db));
-  const rows = await db
-    .select({ amount: targets.amount, type: targets.type, valid_from: targets.valid_from })
-    .from(targets)
-    .where(eq(targets.nutrient_key, nutrient_key))
-    .orderBy(desc(targets.valid_from));
-  const current = rows.find(({ valid_from }) => valid_from <= today);
-  return {
-    today,
-    history: rows.map((row) => ({
-      ...row,
-      state: row === current ? "current" : row.valid_from > today ? "upcoming" : "past",
-    })),
-  };
+  return read(db, async (tx) => {
+    const unknown = (await nutrientKeyChecker(tx))(nutrient_key, { field: "nutrient_key", received: nutrient_key });
+    if (unknown) throw new ServiceError("invalid_input", [unknown]);
+    const today = dayOf(now, await getProfile(tx));
+    const rows = await tx
+      .select({ amount: targets.amount, type: targets.type, valid_from: targets.valid_from })
+      .from(targets)
+      .where(eq(targets.nutrient_key, nutrient_key))
+      .orderBy(desc(targets.valid_from));
+    const current = rows.find(({ valid_from }) => valid_from <= today);
+    return {
+      today,
+      history: rows.map((row) => ({
+        ...row,
+        state: row === current ? "current" : row.valid_from > today ? "upcoming" : "past",
+      })),
+    };
+  });
 }
 
 const targetInput = strictObject({

@@ -21,7 +21,7 @@ beforeAll(async () => {
   site = await openSite();
   page = site.page;
   await site.start({ clock: "2026-12-19T17:30:00Z" });
-  claude = asClaude(site.databasePath);
+  claude = asClaude(site.databaseUrl);
   await setTargets(claude.db, { actor: "claude" }, {
     targets: [
       { nutrient_key: "energy", amount: 2400, type: "around", valid_from: "2026-12-10" },
@@ -44,7 +44,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  claude?.close();
+  await claude?.close();
   await site?.close();
 });
 

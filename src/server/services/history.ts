@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import * as z from "zod";
-import type { Reader } from "../db/client.ts";
+import { type Reader, read } from "../db/client.ts";
 import { AUDITED_ENTITIES, auditLog, entries, nutrients } from "../db/nutrition-schema.ts";
 import { clockTime, dayOf } from "./day.ts";
 import type { Entry } from "./entries.ts";
@@ -148,48 +148,48 @@ const isWithShell = (row: Snapshot | null) => row?.grams_basis === "with_shell";
  * hedef yoktur ve tahmin edilmez.
  */
 export async function getHistory(db: Reader, input: z.input<typeof getHistoryInput> = {}, now = new Date()): Promise<History> {
-  const { changes: rows, next_before_id } = await listChanges(db, parseInput(getHistoryInput, input));
-  const profile = await getProfile(db);
-  const fieldsOf = await fieldReader(db, profile.time_zone);
-  // Artık izlenmeyen besinin hedefi de adıyla görünür.
-  const nutrientOf = new Map(
-    (await db.select({ key: nutrients.key, name: nutrients.name, unit: nutrients.unit }).from(nutrients)).map((row) => [row.key, row]),
-  );
-  const entryIds = rows.filter(({ entity }) => entity === "entry").map(({ entity_id }) => Number(entity_id));
-  const entryDays = new Map(
-    (await db.select({ id: entries.id, day: entries.day }).from(entries).where(inArray(entries.id, entryIds))).map(({ id, day }) => [id, day]),
-  );
+  return read(db, async (tx) => {
+    const { changes: rows, next_before_id } = await listChanges(tx, parseInput(getHistoryInput, input));
+    const profile = await getProfile(tx);
+    const fieldsOf = await fieldReader(tx, profile.time_zone);
+    // Artık izlenmeyen besinin hedefi de adıyla görünür.
+    const names = await tx.select({ key: nutrients.key, name: nutrients.name, unit: nutrients.unit }).from(nutrients);
+    const nutrientOf = new Map(names.map((row) => [row.key, row]));
+    const entryIds = rows.filter(({ entity }) => entity === "entry").map(({ entity_id }) => Number(entity_id));
+    const days = await tx.select({ id: entries.id, day: entries.day }).from(entries).where(inArray(entries.id, entryIds));
+    const entryDays = new Map(days.map(({ id, day }) => [id, day]));
 
-  const changes = rows.map((row): HistoryChange => {
-    const { id, at, actor, entity, entity_id, action, before, after } = row;
-    const latest = after ?? before ?? {};
-    const nutrient = entity === "target" ? nutrientOf.get(entity_id) : undefined;
-    const subject = {
-      name: entity === "target" ? (nutrient?.name ?? entity_id) : ((latest.name as string | undefined) ?? null),
-      unit: nutrient?.unit ?? null,
-      day: entity === "target" ? (latest.valid_from as string) : entity === "entry" ? (entryDays.get(Number(entity_id)) ?? null) : null,
-    };
+    const changes = rows.map((row): HistoryChange => {
+      const { id, at, actor, entity, entity_id, action, before, after } = row;
+      const latest = after ?? before ?? {};
+      const nutrient = entity === "target" ? nutrientOf.get(entity_id) : undefined;
+      const subject = {
+        name: entity === "target" ? (nutrient?.name ?? entity_id) : ((latest.name as string | undefined) ?? null),
+        unit: nutrient?.unit ?? null,
+        day: entity === "target" ? (latest.valid_from as string) : entity === "entry" ? (entryDays.get(Number(entity_id)) ?? null) : null,
+      };
 
-    const shown = Object.entries(fieldsOf(row, latest))
-      .filter(([field]) => !SHELL_FIELDS.has(field) || isWithShell(before) || isWithShell(after))
-      .map(([field, value]) => ({ field, value: value ?? null }));
-    const previous = action === "update" && before ? fieldsOf(row, before) : undefined;
-    return {
-      id,
-      at,
-      day: dayOf(new Date(at), profile),
-      time: clockTime(new Date(at), profile.time_zone),
-      actor,
-      entity,
-      action,
-      subject,
-      changed: previous
-        ? shown
-            .map(({ field, value }) => ({ field, before: previous[field] ?? null, after: value }))
-            .filter((change) => !isDeepStrictEqual(change.before, change.after))
-        : [],
-      values: previous ? [] : shown.filter(({ field, value }) => value !== null || field === "target"),
-    };
+      const shown = Object.entries(fieldsOf(row, latest))
+        .filter(([field]) => !SHELL_FIELDS.has(field) || isWithShell(before) || isWithShell(after))
+        .map(([field, value]) => ({ field, value: value ?? null }));
+      const previous = action === "update" && before ? fieldsOf(row, before) : undefined;
+      return {
+        id,
+        at,
+        day: dayOf(new Date(at), profile),
+        time: clockTime(new Date(at), profile.time_zone),
+        actor,
+        entity,
+        action,
+        subject,
+        changed: previous
+          ? shown
+              .map(({ field, value }) => ({ field, before: previous[field] ?? null, after: value }))
+              .filter((change) => !isDeepStrictEqual(change.before, change.after))
+          : [],
+        values: previous ? [] : shown.filter(({ field, value }) => value !== null || field === "target"),
+      };
+    });
+    return { today: dayOf(now, profile), changes, next_before_id };
   });
-  return { today: dayOf(now, profile), changes, next_before_id };
 }

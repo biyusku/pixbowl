@@ -2,9 +2,9 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createAuth, OWNER_ID } from "../src/server/auth/auth.ts";
 import { loadConfig } from "../src/server/config.ts";
 import * as schema from "../src/server/db/auth-schema.ts";
-import { openDatabase } from "../src/server/db/client.ts";
 import { createApp } from "../src/server/http/app.ts";
 import type { RegisterTools } from "../src/server/mcp/handler.ts";
+import { openTestDatabase } from "./database.ts";
 
 export const APP_URL = "https://beslenme.test";
 export const MCP_URL = `${APP_URL}/mcp`;
@@ -35,17 +35,18 @@ export const CLAUDE_CODE_CLIENT = {
 
 const CLIENT_DOCUMENTS = new Map([CLAUDE_CLIENT, CLAUDE_CODE_CLIENT].map((doc) => [doc.client_id, doc]));
 
-type Options = { setupToken?: string; registerTools?: RegisterTools; webRoot?: string };
+type Options = { setupToken?: string; registerTools?: RegisterTools; webRoot?: string; connections?: number };
 
-/** Üretimdeki uygulamanın aynısı; yalnızca veritabanı bellekte ve istemci belgesi ağdan gelmiyor. */
-export async function startApp({ setupToken, registerTools, webRoot }: Options = {}) {
+/** Üretimdeki uygulamanın aynısı; yalnızca veritabanı teste ait ve istemci belgesi ağdan gelmiyor. */
+export async function startApp({ setupToken, registerTools, webRoot, connections }: Options = {}) {
   const config = loadConfig({
     APP_URL,
-    DATABASE_PATH: ":memory:",
+    // Uygulamaya bağlantı değil havuz verilir; adres yalnızca zorunlu olduğu için yazılı.
+    DATABASE_URL: "postgres://localhost/yok",
     BETTER_AUTH_SECRET: randomBytes(32).toString("base64"),
     SETUP_TOKEN: setupToken,
   });
-  const { db, sqlite } = openDatabase(config.databasePath);
+  const db = await openTestDatabase({ max: connections });
   const fetchedDocuments: string[] = [];
   const auth = createAuth({
     config,
@@ -76,7 +77,7 @@ export async function startApp({ setupToken, registerTools, webRoot }: Options =
     return `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${session.token}.${signature}`)}`;
   }
 
-  return { app, auth, config, db, sqlite, fetch: fetchApp, signIn, fetchedDocuments };
+  return { app, auth, config, db, fetch: fetchApp, signIn, fetchedDocuments };
 }
 
 export type TestApp = Awaited<ReturnType<typeof startApp>>;

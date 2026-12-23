@@ -54,7 +54,7 @@ try {
   rmSync(FOLDER, { recursive: true, force: true });
   mkdirSync(FOLDER, { recursive: true });
   await site.start({ clock: "2026-12-19T17:30:00Z" });
-  const claude = asClaude(site.databasePath);
+  const claude = asClaude(site.databaseUrl);
 
   // Kalori hedefi örnek ekrandaki gibi "yaklaşılacak" 2.400; 10 Aralık'tan önceki günlerin hedefi yok.
   await setTargets(claude.db, { actor: "claude" }, {
@@ -179,7 +179,7 @@ try {
   await shot("28-silindi-geri-al");
 
   // Hafta. Günler toptan yazılır: her besinin değeri kaloriyle orantılıdır, `extra` ondan ayrılanları söyler.
-  claude.db.$client.exec("delete from entry_nutrients; delete from entries; delete from targets where valid_from = '2026-12-10'");
+  await claude.db.$client.query("delete from entry_nutrients; delete from entries; delete from targets where valid_from = '2026-12-10'");
   const fullDay = (day: string, energy: number, extra: Record<string, number> = {}) =>
     eat(claude, day, {
       energy, protein: energy / 20, carbs: energy / 8.5, fat: energy / 30, fiber: energy / 90, vitamin_c: energy / 20, vitamin_a: energy / 3,
@@ -285,12 +285,12 @@ try {
   await inDialog("Kaydet").click();
   await dialog().getByText("Boş bırakılamaz.").waitFor();
   await shot("60-hedef-hatali");
-  claude.db.$client.exec("delete from targets where nutrient_key = 'energy'");
+  await claude.db.$client.query("delete from targets where nutrient_key = 'energy'");
   await openTargets();
   await shot("61-hedefler-kalori-hedefsiz");
 
   // Geçmiş: önce hiç değişiklik yokken, sonra örnek ekranın verisiyle.
-  clearHistory(claude);
+  await clearHistory(claude);
   await open("/gecmis");
   await shot("62-gecmis-bos");
   await addSampleHistory(claude);
@@ -334,7 +334,7 @@ try {
   await open("/hata?error=access_denied");
   await shot("78-hata");
 
-  claude.close();
+  await claude.close();
   if (site.pageErrors.length > 0) throw new Error(site.pageErrors.join("\n"));
 } finally {
   await site.close();

@@ -1,5 +1,5 @@
 import type * as z from "zod";
-import type { Reader } from "../db/client.ts";
+import { type Reader, read } from "../db/client.ts";
 import { problem, ServiceError } from "./errors.ts";
 import { isoDate, notBefore, parseInput, strictObject } from "./input.ts";
 import { listNutrients, type Nutrient, nutrientKeys, pickNutrients } from "./nutrients.ts";
@@ -43,29 +43,31 @@ export async function getSeries(db: Reader, input: z.input<typeof getSeriesInput
     const expected = `ile date_from arası en fazla ${MAX_SERIES_DAYS} gün olmalı, istenen ${dates.length} gün`;
     throw new ServiceError("invalid_input", [problem({ field: "date_to", received: date_to, expected })]);
   }
-  const nutrients = await pickNutrients(db, nutrient_keys);
-  const round = nutrientRounder(await listNutrients(db));
-  const logged = await totalsByDay(db, date_from, date_to);
-  const targetsOn = await readTargets(db);
+  return read(db, async (tx) => {
+    const nutrients = await pickNutrients(tx, nutrient_keys);
+    const round = nutrientRounder(await listNutrients(tx));
+    const logged = await totalsByDay(tx, date_from, date_to);
+    const targetsOn = await readTargets(tx);
 
-  return {
-    date_from,
-    date_to,
-    nutrients,
-    days: dates.map((date) => {
-      const { entry_count, nutrients: totals } = logged.get(date) ?? { entry_count: 0, nutrients: new Map() };
-      const targets = targetsOn(date);
-      const values = nutrients.map((nutrient) => {
-        const target = targets.get(nutrient.key) ?? null;
-        const { name: _n, unit: _u, group: _g, decimals: _d, daily_average: _a, ...value } = summarizeNutrient(nutrient, {
-          totals,
-          logged_days: 1,
-          target,
-          round,
+    return {
+      date_from,
+      date_to,
+      nutrients,
+      days: dates.map((date) => {
+        const { entry_count, nutrients: totals } = logged.get(date) ?? { entry_count: 0, nutrients: new Map() };
+        const targets = targetsOn(date);
+        const values = nutrients.map((nutrient) => {
+          const target = targets.get(nutrient.key) ?? null;
+          const { name: _n, unit: _u, group: _g, decimals: _d, daily_average: _a, ...value } = summarizeNutrient(nutrient, {
+            totals,
+            logged_days: 1,
+            target,
+            round,
+          });
+          return value;
         });
-        return value;
-      });
-      return { date, entry_count, values };
-    }),
-  };
+        return { date, entry_count, values };
+      }),
+    };
+  });
 }

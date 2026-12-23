@@ -1,13 +1,13 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import * as z from "zod";
-import type { Db, Reader } from "../db/client.ts";
+import { type Db, type Reader, read } from "../db/client.ts";
 import { CONFIDENCES, entries, entryNutrients, GRAMS_BASES, MEALS, SOURCES } from "../db/nutrition-schema.ts";
 import { type DaySettings, dayOf } from "./day.ts";
 import { notFound, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
 import { FIRST_DAY, isoDate, notBefore, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject, zonedTime } from "./input.ts";
 import { knownValues, nutrientValues, scaledValueProblems, unknownKeyProblems } from "./nutrient-values.ts";
-import { listNutrients, nutrientKeyChecker } from "./nutrients.ts";
+import { byKey, listNutrients, nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
 import { nutrientRounder, roundAmount } from "./round.ts";
 import { matchesWords, normalizeText } from "./text.ts";
@@ -117,7 +117,8 @@ export async function readEntries(db: Reader, ids: number[]): Promise<Entry[]> {
   for (const { entry_id, nutrient_key, amount } of await db
     .select()
     .from(entryNutrients)
-    .where(inArray(entryNutrients.entry_id, ids))) {
+    .where(inArray(entryNutrients.entry_id, ids))
+    .orderBy(byKey(entryNutrients.nutrient_key))) {
     const entry = byId.get(entry_id);
     if (entry) entry.nutrients[nutrient_key] = amount;
   }
@@ -382,6 +383,19 @@ export const listEntriesInput = strictObject({
   offset: pageOffset,
 }).refine(({ date_from, date_to }) => !date_from || !date_to || date_from <= date_to, notBefore);
 
+type Placed = Pick<Entry, "id" | "day" | "eaten_at">;
+const instantOf = ({ eaten_at }: Placed) => (eaten_at === null ? Number.POSITIVE_INFINITY : Date.parse(eaten_at));
+
+/**
+ * Zamanlar metin olarak değil an olarak karşılaştırılır, saat dilimi farkları değişebilir. Sıralama burada yapılır:
+ * Postgres 16 saatten büyük bir farkı ("+18:00") çevirirken hata verir ve bütün liste düşerdi.
+ */
+const newestDayFirst = (a: Placed, b: Placed) => {
+  if (a.day !== b.day) return a.day < b.day ? 1 : -1;
+  const [first, second] = [instantOf(a), instantOf(b)];
+  return first === second ? a.id - b.id : first - second;
+};
+
 /** Kayıtlar, en yeni gün başta; gün içinde yenme sırasıyla, saati bilinmeyenler sonda. */
 export async function listEntries(
   db: Reader,
@@ -391,23 +405,26 @@ export async function listEntries(
   const wanted = query === undefined ? undefined : normalizeText(query);
   if (wanted === "") return { entries: [], total: 0 };
 
-  const ids = (await db
-    .select({ id: entries.id, name: entries.name, quantity_text: entries.quantity_text, note: entries.note })
-    .from(entries)
-    .where(
-      and(
-        date_from === undefined ? undefined : gte(entries.day, date_from),
-        date_to === undefined ? undefined : lte(entries.day, date_to),
-        meal && eq(entries.meal, meal),
-        include_deleted ? undefined : isNull(entries.deleted_at),
-      ),
-    )
-    // unixepoch saat dilimi farkını hesaba katar; metin olarak sıralamak katmazdı.
-    .orderBy(desc(entries.day), sql`unixepoch(${entries.eaten_at}) asc nulls last`, asc(entries.id)))
-    .filter(
-      ({ name, quantity_text, note }) =>
-        wanted === undefined || matchesWords(wanted, normalizeText([name, quantity_text, note].join(" "))),
-    )
-    .map(({ id }) => id);
-  return { entries: (await readEntries(db, ids.slice(offset, offset + limit))).map(await entryRounder(db)), total: ids.length };
+  return read(db, async (tx) => {
+    const rows = await tx
+      .select({ id: entries.id, day: entries.day, eaten_at: entries.eaten_at, name: entries.name, quantity_text: entries.quantity_text, note: entries.note })
+      .from(entries)
+      .where(
+        and(
+          date_from === undefined ? undefined : gte(entries.day, date_from),
+          date_to === undefined ? undefined : lte(entries.day, date_to),
+          meal && eq(entries.meal, meal),
+          include_deleted ? undefined : isNull(entries.deleted_at),
+        ),
+      );
+    const ids = rows
+      .filter(
+        ({ name, quantity_text, note }) =>
+          wanted === undefined || matchesWords(wanted, normalizeText([name, quantity_text, note].join(" "))),
+      )
+      .sort(newestDayFirst)
+      .map(({ id }) => id);
+    const found = await readEntries(tx, ids.slice(offset, offset + limit));
+    return { entries: found.map(await entryRounder(tx)), total: ids.length };
+  });
 }

@@ -30,18 +30,18 @@ beforeAll(async () => {
   site = await openSite({ viewport: { width: 390, height: 844 } });
   page = site.page;
   await site.start({ clock: "2026-12-19T17:30:00Z" });
-  claude = asClaude(site.databasePath);
+  claude = asClaude(site.databaseUrl);
   await addSampleDay(claude, "2026-12-19");
 });
 
 afterAll(async () => {
-  claude?.close();
+  await claude?.close();
   await site?.close();
 });
 
 // Örnek gün kalır, yalnızca testlerin siteden ekledikleri silinir.
-beforeEach(() => {
-  claude.db.$client.exec("delete from entry_nutrients where entry_id in (select id from entries where created_by = 'manual'); delete from entries where created_by = 'manual'");
+beforeEach(async () => {
+  await claude.db.$client.query("delete from entry_nutrients where entry_id in (select id from entries where created_by = 'manual'); delete from entries where created_by = 'manual'");
 });
 
 test("390 × 844 pikselde ilk ekranda özet, dört besin ve ilk öğünün adı kaydırmadan görünür", async () => {

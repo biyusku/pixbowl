@@ -26,7 +26,7 @@ beforeAll(async () => {
   site = await openSite();
   page = site.page;
   await site.start({ clock: "2026-12-19T12:00:00Z" });
-  claude = asClaude(site.databasePath);
+  claude = asClaude(site.databaseUrl);
   await claude.addFoods(
     PUMPKIN_SEEDS,
     { name: "Yoğurt", brand: "Sütaş", source: "label", nutrients_per_100g: { energy: 60 } },
@@ -36,12 +36,12 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  claude?.close();
+  await claude?.close();
   await site?.close();
 });
 
 beforeEach(async () => {
-  claude.db.$client.exec("delete from entry_nutrients; delete from entries; delete from audit_log where entity = 'entry'");
+  await claude.db.$client.query("delete from entry_nutrients; delete from entries; delete from audit_log where entity = 'entry'");
   await page.goto(site.appUrl);
   await page.getByText("Bu günde kayıt yok.").waitFor();
 });

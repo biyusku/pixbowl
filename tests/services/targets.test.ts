@@ -80,7 +80,7 @@ describe("hedefleri okuma", () => {
     const db = await openTestDatabase();
     await db.update(targets).set({ amount: 10 }).where(eq(targets.nutrient_key, "iron"));
     const before = await db.select().from(targets);
-    seedDatabase(db);
+    await seedDatabase(db);
     expect(await db.select().from(targets)).toEqual(before);
     expect(targetOf(await getTargets(db), "iron")?.amount).toBe(10);
   });

@@ -35,7 +35,8 @@ export const zonedTime = [
 ] as const;
 export const requiredText = (max: number) => {
   const message = `1 ile ${max} karakter arasında metin olmalı`;
-  return z.string(message).trim().min(1, message).max(max, message);
+  // Postgres sıfır karakterini metinde saklayamaz; burada takılmazsa beklenmeyen hata olurdu.
+  return z.string(message).trim().min(1, message).max(max, message).refine((text) => !text.includes("\0"), message);
 };
 export const oneOf = <const Values extends readonly [string, ...string[]]>(values: Values) =>
   z.enum(values, `şunlardan biri olmalı: ${values.join(", ")}`);

@@ -1,6 +1,6 @@
 import { and, count, eq, sum } from "drizzle-orm";
 import type * as z from "zod";
-import type { Reader } from "../db/client.ts";
+import { type Reader, read } from "../db/client.ts";
 import { entries, entryNutrients, MEALS } from "../db/nutrition-schema.ts";
 import { dayOf } from "./day.ts";
 import { isoDate, oneOf, parseInput, strictObject } from "./input.ts";
@@ -51,60 +51,58 @@ export type MealSummary = {
 };
 
 export async function getSummary(db: Reader, input: z.input<typeof getSummaryInput> = {}, now = new Date()): Promise<Summary> {
-  const { period, date = dayOf(now, await getProfile(db)), nutrient_keys } = parseInput(getSummaryInput, input);
-  const nutrients = await pickNutrients(db, nutrient_keys);
-  const { date_from, date_to } = periodRange(period, date);
-  const inPeriod = loggedBetween(date_from, date_to);
+  return read(db, async (tx) => {
+    const { period, date = dayOf(now, await getProfile(tx)), nutrient_keys } = parseInput(getSummaryInput, input);
+    const nutrients = await pickNutrients(tx, nutrient_keys);
+    const { date_from, date_to } = periodRange(period, date);
+    const inPeriod = loggedBetween(date_from, date_to);
 
-  const days = await totalsByDay(db, date_from, date_to);
-  const logged_days = days.size;
-  const { entry_count, nutrients: totals } = addUp(days.values());
+    const days = await totalsByDay(tx, date_from, date_to);
+    const logged_days = days.size;
+    const { entry_count, nutrients: totals } = addUp(days.values());
 
-  const energy = totals.get("energy")?.total ?? null;
-  const [low] = await db
-    .select({ energy: sum(entryNutrients.amount).mapWith(Number) })
-    .from(entryNutrients)
-    .innerJoin(entries, eq(entries.id, entryNutrients.entry_id))
-    .where(and(inPeriod, eq(entries.confidence, "low"), eq(entryNutrients.nutrient_key, "energy")));
-  const uncertain = low?.energy ?? 0;
+    const energy = totals.get("energy")?.total ?? null;
+    const [low] = await tx
+      .select({ energy: sum(entryNutrients.amount).mapWith(Number) })
+      .from(entryNutrients)
+      .innerJoin(entries, eq(entries.id, entryNutrients.entry_id))
+      .where(and(inPeriod, eq(entries.confidence, "low"), eq(entryNutrients.nutrient_key, "energy")));
+    const uncertain = low?.energy ?? 0;
 
-  const mealCounts = new Map(
-    (await db.select({ meal: entries.meal, entry_count: count() }).from(entries).where(inPeriod).groupBy(entries.meal))
-      .map(({ meal, entry_count }) => [meal, entry_count]),
-  );
-  const mealEnergy = new Map(
-    (await db
+    const counts = await tx.select({ meal: entries.meal, entry_count: count() }).from(entries).where(inPeriod).groupBy(entries.meal);
+    const mealCounts = new Map(counts.map(({ meal, entry_count }) => [meal, entry_count]));
+    const energies = await tx
       .select({ meal: entries.meal, total: sum(entryNutrients.amount).mapWith(Number), known: count() })
       .from(entryNutrients)
       .innerJoin(entries, eq(entries.id, entryNutrients.entry_id))
       .where(and(inPeriod, eq(entryNutrients.nutrient_key, "energy")))
-      .groupBy(entries.meal))
-      .map((row) => [row.meal, row]),
-  );
+      .groupBy(entries.meal);
+    const mealEnergy = new Map(energies.map((row) => [row.meal, row]));
 
-  const target_date = [...days.keys()].at(-1) ?? date;
-  const targets = (await readTargets(db))(target_date);
-  const round = nutrientRounder(await listNutrients(db));
+    const target_date = [...days.keys()].at(-1) ?? date;
+    const targets = (await readTargets(tx))(target_date);
+    const round = nutrientRounder(await listNutrients(tx));
 
-  return {
-    period,
-    date_from,
-    date_to,
-    logged_days,
-    entry_count,
-    target_date,
-    low_confidence_energy: {
-      amount: energy === null ? null : round("energy", uncertain),
-      percent: energy ? roundPercent((uncertain / energy) * 100) : null,
-    },
-    nutrients: nutrients.map((nutrient) =>
-      summarizeNutrient(nutrient, { totals, logged_days, target: targets.get(nutrient.key) ?? null, round }),
-    ),
-    meals: MEALS.flatMap((meal) => {
-      const entry_count = mealCounts.get(meal);
-      if (entry_count === undefined) return [];
-      const energy = mealEnergy.get(meal);
-      return [{ meal, entry_count, energy: energy ? round("energy", energy.total) : null, energy_entries_with_data: energy?.known ?? 0 }];
-    }),
-  };
+    return {
+      period,
+      date_from,
+      date_to,
+      logged_days,
+      entry_count,
+      target_date,
+      low_confidence_energy: {
+        amount: energy === null ? null : round("energy", uncertain),
+        percent: energy ? roundPercent((uncertain / energy) * 100) : null,
+      },
+      nutrients: nutrients.map((nutrient) =>
+        summarizeNutrient(nutrient, { totals, logged_days, target: targets.get(nutrient.key) ?? null, round }),
+      ),
+      meals: MEALS.flatMap((meal) => {
+        const entry_count = mealCounts.get(meal);
+        if (entry_count === undefined) return [];
+        const energy = mealEnergy.get(meal);
+        return [{ meal, entry_count, energy: energy ? round("energy", energy.total) : null, energy_entries_with_data: energy?.known ?? 0 }];
+      }),
+    };
+  });
 }

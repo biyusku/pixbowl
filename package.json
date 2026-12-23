@@ -18,7 +18,7 @@
     "test:browser": "pnpm build && vitest run --config vitest.browser.config.ts",
     "sample": "tsx --env-file=.env scripts/sample.ts",
     "shots": "pnpm build && tsx scripts/shots.ts",
-    "db:generate": "auth generate --adapter drizzle --dialect sqlite --config scripts/auth-cli.ts --output src/server/db/auth-schema.ts -y && drizzle-kit generate --name"
+    "db:generate": "auth generate --adapter drizzle --dialect postgresql --config scripts/auth-cli.ts --output src/server/db/auth-schema.ts -y && drizzle-kit generate --name"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.30",
@@ -29,17 +29,17 @@
     "@hono/node-server": "^2.1.13",
     "@modelcontextprotocol/server": "^2.6.0",
     "better-auth": "1.7.30",
-    "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.3",
+    "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
     "@modelcontextprotocol/client": "^2.6.0",
     "@tailwindcss/vite": "^4.3.5",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

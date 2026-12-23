@@ -40,7 +40,7 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
     appName: "Beslenme Takibi",
     baseURL: config.appUrl,
     secret: config.secret,
-    database: drizzleAdapter(db, { provider: "sqlite", schema }),
+    database: drizzleAdapter(db, { provider: "pg", schema }),
     // Oturum JWT'leri erişim belirteçleriyle aynı anahtarla imzalanır; bu uç açık kalırsa
     // oturum JWT'si erişim belirteci yerine kullanılmaya çalışılabilir.
     disabledPaths: ["/token"],

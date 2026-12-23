@@ -41,7 +41,7 @@ describe("tekrar güvenliği", () => {
     await expect(() =>
       write(db, claude("istek-1"), "update_profile", { weight_kg: 80 }, async ({ tx, record }) => {
         await tx.insert(clientRequests)
-          .values({ client_request_id: "x", operation: "x", input_hash: "x", response: 1, created_at: "x" });
+          .values({ client_request_id: "x", operation: "x", input_hash: "x", response: 1, created_at: "2026-12-19T12:00:00.000Z" });
         await record({ entity: "profile", entity_id: "1", action: "update", before: { a: 1 }, after: { a: 2 } });
         throw new Error("yarıda kaldı");
       }),

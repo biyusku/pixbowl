@@ -12,12 +12,12 @@ beforeAll(async () => {
   site = await openSite({ timezoneId: "Pacific/Auckland" });
   await site.page.clock.install({ time: new Date("2026-12-26T09:00:00Z") });
   await site.start({ clock: "2026-12-19T00:30:00Z" });
-  claude = asClaude(site.databasePath);
+  claude = asClaude(site.databaseUrl);
   await claude.addFoods({ name: "Yoğurt", source: "label", default_portion_g: 100, nutrients_per_100g: { energy: 60 } });
 });
 
 afterAll(async () => {
-  claude?.close();
+  await claude?.close();
   await site?.close();
 });
 

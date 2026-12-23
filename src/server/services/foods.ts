@@ -1,12 +1,12 @@
 import { and, asc, count, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 import * as z from "zod";
-import { type Db, only, type Reader } from "../db/client.ts";
+import { type Db, only, type Reader, read, type Tx } from "../db/client.ts";
 import { entries, foodNutrients, foods, SOURCES } from "../db/nutrition-schema.ts";
 import { dayOf } from "./day.ts";
 import { notFound, ServiceError, type Warning } from "./errors.ts";
 import { notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject } from "./input.ts";
-import { knownValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
-import { nutrientKeyChecker } from "./nutrients.ts";
+import { knownValues, type NutrientValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
+import { byKey, nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
 import { matchesWords, normalizeText } from "./text.ts";
 import { type Measures, readMeasures, unusualAmounts } from "./unusual.ts";
@@ -58,7 +58,8 @@ export async function readFoods(db: Reader, ids: number[]): Promise<Food[]> {
   for (const { food_id, nutrient_key, amount } of await db
     .select()
     .from(foodNutrients)
-    .where(inArray(foodNutrients.food_id, ids))) {
+    .where(inArray(foodNutrients.food_id, ids))
+    .orderBy(byKey(foodNutrients.nutrient_key))) {
     const food = byId.get(food_id);
     if (food) food.nutrients_per_100g[nutrient_key] = amount;
   }
@@ -93,6 +94,11 @@ async function readFood(db: Reader, id: number): Promise<Food> {
   return food;
 }
 
+async function writeNutrients(tx: Tx, food_id: number, values: NutrientValues) {
+  const rows = knownValues(values).map(([nutrient_key, amount]) => ({ food_id, nutrient_key, amount }));
+  if (rows.length > 0) await tx.insert(foodNutrients).values(rows);
+}
+
 export async function createFood(db: Db, context: WriteContext, input: z.input<typeof createFoodInput>): Promise<FoodResult> {
   const { nutrients_per_100g, ...fields } = parseInput(createFoodInput, input);
   return write(db, context, "create_food", input, async ({ tx, now, record }) => {
@@ -100,8 +106,7 @@ export async function createFood(db: Db, context: WriteContext, input: z.input<t
     if (problems.length > 0) throw new ServiceError("invalid_input", problems);
 
     const { id } = only(await tx.insert(foods).values(fields).returning({ id: foods.id }));
-    const values = knownValues(nutrients_per_100g).map(([nutrient_key, amount]) => ({ food_id: id, nutrient_key, amount }));
-    if (values.length > 0) await tx.insert(foodNutrients).values(values);
+    await writeNutrients(tx, id, nutrients_per_100g);
     const food = await readFood(tx, id);
     await record({ entity: "food", entity_id: String(id), action: "create", before: null, after: food });
     const today = dayOf(now, await getProfile(tx));
@@ -122,11 +127,9 @@ export async function updateFood(db: Db, context: WriteContext, input: z.input<t
     if (problems.length > 0) throw new ServiceError("invalid_input", problems);
 
     if (notEmpty(fields)) await tx.update(foods).set(fields).where(eq(foods.id, id));
-    for (const [nutrient_key, amount] of Object.entries(nutrients_per_100g)) {
-      const row = and(eq(foodNutrients.food_id, id), eq(foodNutrients.nutrient_key, nutrient_key));
-      await tx.delete(foodNutrients).where(row);
-      if (amount !== null) await tx.insert(foodNutrients).values({ food_id: id, nutrient_key, amount });
-    }
+    const given = Object.keys(nutrients_per_100g);
+    await tx.delete(foodNutrients).where(and(eq(foodNutrients.food_id, id), inArray(foodNutrients.nutrient_key, given)));
+    await writeNutrients(tx, id, nutrients_per_100g);
     const food = await readFood(tx, id);
     await record({ entity: "food", entity_id: String(id), action: "update", before, after: food });
     const renamed = food.name !== before.name || food.brand !== before.brand;
@@ -163,7 +166,9 @@ async function usageScores(db: Reader, today: string): Promise<Map<number, numbe
     .select({ food_id: entries.food_id, day: entries.day, uses: count() })
     .from(entries)
     .where(and(isNotNull(entries.food_id), isNull(entries.deleted_at), gte(entries.day, from)))
-    .groupBy(entries.food_id, entries.day);
+    .groupBy(entries.food_id, entries.day)
+    // Küsuratlı ağırlıkların toplamı sıraya bağlıdır; eşit yiyecekler her aramada aynı sırada kalsın.
+    .orderBy(asc(entries.food_id), asc(entries.day));
   for (const { food_id, day, uses } of rows) {
     if (food_id === null) continue;
     const age = Math.max(0, daysBetween(day, today));
@@ -188,20 +193,21 @@ export async function searchFoods(
   const wanted = query === undefined ? undefined : normalizeText(query);
   if (wanted === "") return { foods: [], total: 0 };
 
-  const matches = (await db
-    .select({ id: foods.id, name: foods.name, brand: foods.brand, aliases: foods.aliases })
-    .from(foods))
-    .map(({ id, name, brand, aliases }) => {
-      const names = [name, ...aliases].map(normalizeText);
-      return { id, name, names, text: [...names, normalizeText(brand ?? "")].join(" ") };
-    })
-    .filter(({ text }) => wanted === undefined || matchesWords(wanted, text));
-  const scores = await usageScores(db, dayOf(now, await getProfile(db)));
-  const score = (id: number) => scores.get(id) ?? 0;
-  matches.sort((a, b) => {
-    const exact = wanted === undefined ? 0 : Number(b.names.includes(wanted)) - Number(a.names.includes(wanted));
-    return exact || score(b.id) - score(a.id) || a.name.localeCompare(b.name, "tr") || a.id - b.id;
+  return read(db, async (tx) => {
+    const library = await tx.select({ id: foods.id, name: foods.name, brand: foods.brand, aliases: foods.aliases }).from(foods);
+    const matches = library
+      .map(({ id, name, brand, aliases }) => {
+        const names = [name, ...aliases].map(normalizeText);
+        return { id, name, names, text: [...names, normalizeText(brand ?? "")].join(" ") };
+      })
+      .filter(({ text }) => wanted === undefined || matchesWords(wanted, text));
+    const scores = await usageScores(tx, dayOf(now, await getProfile(tx)));
+    const score = (id: number) => scores.get(id) ?? 0;
+    matches.sort((a, b) => {
+      const exact = wanted === undefined ? 0 : Number(b.names.includes(wanted)) - Number(a.names.includes(wanted));
+      return exact || score(b.id) - score(a.id) || a.name.localeCompare(b.name, "tr") || a.id - b.id;
+    });
+    const page = matches.slice(offset, offset + limit).map(({ id }) => id);
+    return { foods: await readFoods(tx, page), total: matches.length };
   });
-  const page = matches.slice(offset, offset + limit).map(({ id }) => id);
-  return { foods: await readFoods(db, page), total: matches.length };
 }

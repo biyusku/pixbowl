@@ -40,7 +40,7 @@ describe("besin listesi", () => {
     const db = await openTestDatabase();
     await db.update(nutrients).set({ name: "Enerji", active: false }).where(eq(nutrients.key, "energy"));
     const before = await db.select().from(nutrients);
-    seedDatabase(db);
+    await seedDatabase(db);
     expect(await db.select().from(nutrients)).toEqual(before);
   });
 });

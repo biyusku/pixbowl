@@ -1,4 +1,4 @@
-import type { Db } from "./client.ts";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { nutrients, profile, type TARGET_TYPES, targets } from "./nutrition-schema.ts";
 
 type SeedNutrient = Pick<typeof nutrients.$inferInsert, "key" | "name" | "unit" | "group" | "decimals"> & {
@@ -53,23 +53,20 @@ export const SEED_NUTRIENTS: readonly SeedNutrient[] = [
 export const SEED_TARGET_DATE = "2000-01-01";
 
 /** Her açılışta çalışır: yalnızca eksik satırları ekler, var olana dokunmaz. */
-export function seedDatabase(db: Db) {
-  db.transaction((tx) => {
-    tx.insert(nutrients)
+export async function seedDatabase(db: NodePgDatabase): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(nutrients)
       .values(SEED_NUTRIENTS.map(({ target: _target, ...nutrient }, index) => ({ ...nutrient, sort_order: (index + 1) * 10 })))
-      .onConflictDoNothing()
-      .run();
-    tx.insert(targets)
+      .onConflictDoNothing();
+    await tx
+      .insert(targets)
       .values(
         SEED_NUTRIENTS.flatMap(({ key, target }) =>
           target ? [{ nutrient_key: key, valid_from: SEED_TARGET_DATE, ...target }] : [],
         ),
       )
-      .onConflictDoNothing()
-      .run();
-    tx.insert(profile)
-      .values({ id: 1, time_zone: "Europe/Istanbul", day_start: "04:00" })
-      .onConflictDoNothing()
-      .run();
+      .onConflictDoNothing();
+    await tx.insert(profile).values({ id: 1, time_zone: "Europe/Istanbul", day_start: "04:00" }).onConflictDoNothing();
   });
 }

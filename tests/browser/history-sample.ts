@@ -14,9 +14,8 @@ export const senAt = at("manual");
 
 /** Kaydı, yiyeceği, hedefi ve geçmişi olmayan veritabanı; numaralar baştan başlar. */
 export const clearHistory = ({ db }: Claude) =>
-  db.$client.exec(`
-    delete from entry_nutrients; delete from entries; delete from food_nutrients; delete from foods; delete from targets;
-    delete from audit_log; delete from sqlite_sequence where name in ('entries', 'foods', 'audit_log', 'targets');
+  db.$client.query(`
+    truncate entries, entry_nutrients, foods, food_nutrients, targets, audit_log restart identity;
     update profile set birth_year = null, sex = null, height_cm = null, weight_kg = null, activity_level = null, goal = null,
       time_zone = 'Europe/Istanbul', day_start = '04:00';
   `);

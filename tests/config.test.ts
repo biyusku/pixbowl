@@ -3,7 +3,7 @@ import { loadConfig } from "../src/server/config.ts";
 
 const valid = {
   APP_URL: "https://beslenme.test",
-  DATABASE_PATH: "/data/app.db",
+  DATABASE_URL: "postgres://follow:follow@localhost:5432/follow",
   BETTER_AUTH_SECRET: "x".repeat(32),
 };
 
@@ -36,11 +36,22 @@ describe("loadConfig", () => {
     );
   });
 
-  test("Railway'de veritabanı volume dışında kalacaksa açılmaz", () => {
-    const railway = { ...valid, RAILWAY_ENVIRONMENT_NAME: "production" };
-    expect(() => loadConfig(railway)).toThrow("volume bağlı değil");
-    expect(() => loadConfig({ ...railway, RAILWAY_VOLUME_MOUNT_PATH: "/veri" })).toThrow("/veri/app.db");
-    expect(() => loadConfig({ ...railway, RAILWAY_VOLUME_MOUNT_PATH: "/dat" })).toThrow("/dat/app.db");
-    expect(loadConfig({ ...railway, RAILWAY_VOLUME_MOUNT_PATH: "/data" }).databasePath).toBe("/data/app.db");
+  test.each([
+    undefined,
+    "",
+    "./data/app.db",
+    "mysql://ad:gizli-parola@sunucu/veri",
+    "postgres://ad:gizli-parola@sunucu",
+    "postgres://ad:gizli-parola@sunucu:port/veri",
+    "postgres://ad:gizli-parola%@sunucu/veri",
+  ])("geçersiz DATABASE_URL reddedilir, adres iletide görünmez: %j", (DATABASE_URL) => {
+    const message = expect.not.stringMatching(/gizli-parola|sunucu\/veri$/) as string;
+    expect(() => loadConfig({ ...valid, DATABASE_URL })).toThrow("DATABASE_URL");
+    expect(() => loadConfig({ ...valid, DATABASE_URL })).toThrow(expect.objectContaining({ message }));
+  });
+
+  test("DATABASE_URL olduğu gibi kalır", () => {
+    const DATABASE_URL = "postgresql://ad:p%40rola@sunucu.internal:5432/veri?sslmode=disable";
+    expect(loadConfig({ ...valid, DATABASE_URL }).databaseUrl).toBe(DATABASE_URL);
   });
 });

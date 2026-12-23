@@ -1,8 +1,9 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { createEntries, deleteEntry, listEntries } from "../../src/server/services/entries.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
 import { createFood } from "../../src/server/services/foods.ts";
+import { contentsOf } from "../database.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { connect, newId } from "../tools/helpers.ts";
 import { startSite } from "./helpers.ts";
@@ -116,17 +117,18 @@ describe("POST /api/entries", () => {
   });
 
   test("başka kökenden gelen geçerli istek yazmaz", async () => {
-    const { sqlite, call } = await startSite();
-    const before = sqlite.serialize();
+    const { db, call } = await startSite();
+    const before = await contentsOf(db);
     const headers = { origin: "https://kotu.example" };
     const { status } = await call("POST", "/api/entries", { body: { entries: [freeEntry()] }, key: "k1", headers });
     expect(status).toBe(403);
-    expect(sqlite.serialize().equals(before)).toBe(true);
+    expect(await contentsOf(db)).toEqual(before);
   });
 
   test("beklenmeyen istisna 500 döner, ayrıntı ve girdi sızmaz", async () => {
-    const { db, sqlite, call } = await startSite();
-    sqlite.exec("create trigger dur before insert on entries begin select raise(abort, 'gizli tablo'); end");
+    const { db, call } = await startSite();
+    await db.$client.query(`alter table entries add constraint "gizli tablo" check (name not like '%kebap%')`);
+    onTestFinished(async () => void (await db.$client.query('alter table entries drop constraint "gizli tablo"')));
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const body = { entries: [freeEntry({ name: "gizli kebap" })] };
     const { status, data } = await call("POST", "/api/entries", { body, key: "k1" });

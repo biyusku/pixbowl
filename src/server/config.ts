@@ -1,4 +1,3 @@
-import { relative, resolve } from "node:path";
 import * as z from "zod";
 
 const LOOPBACK_HOSTS = new Set(["localhost"]);
@@ -6,6 +5,17 @@ const LOOPBACK_HOSTS = new Set(["localhost"]);
 /** Boş bırakılan değişken, hiç tanımlanmamış sayılır (Railway paneli boş değer kaydedebiliyor). */
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === "" ? undefined : value), schema);
+
+/** Sürücü bozuk adresi, içindeki parolayla birlikte hataya koyar; o yüzden adres ona gitmeden denetlenir. */
+function isDatabaseUrl(value: string): boolean {
+  try {
+    const { protocol, hostname, pathname, username, password } = new URL(value);
+    for (const part of [username, password, pathname]) decodeURIComponent(part);
+    return ["postgres:", "postgresql:"].includes(protocol) && hostname !== "" && pathname.length > 1;
+  } catch {
+    return false;
+  }
+}
 
 const envSchema = z.object({
   APP_URL: z.string({ error: "zorunlu, örnek: https://ornek.com" }).transform((value, ctx) => {
@@ -23,7 +33,10 @@ const envSchema = z.object({
     }
     return url.origin;
   }),
-  DATABASE_PATH: z.string({ error: "zorunlu, örnek: ./data/app.db" }).min(1),
+  // İletiler gelen değeri yazmaz: adres parola taşır.
+  DATABASE_URL: z
+    .string({ error: "zorunlu, örnek: postgres://kullanici:parola@sunucu:5432/veritabani" })
+    .refine(isDatabaseUrl, "postgres://kullanici:parola@sunucu:5432/veritabani biçiminde olmalı; paroladaki özel karakterler %xx diye yazılır"),
   BETTER_AUTH_SECRET: z
     .string({ error: "zorunlu, üretmek için: openssl rand -base64 32" })
     .min(32, "en az 32 karakter olmalı"),
@@ -38,7 +51,8 @@ export type Config = {
   mcpUrl: string;
   /** Passkey'in bağlı olduğu alan adı. */
   rpId: string;
-  databasePath: string;
+  /** Parola taşır: hata iletisine ve günlüğe yazılmaz. */
+  databaseUrl: string;
   secret: string;
   /** Tanımlı değilse passkey kaydı tamamen kapalıdır. */
   setupToken: string | undefined;
@@ -52,28 +66,14 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     const lines = parsed.error.issues.map((issue) => `  ${issue.path.join(".")}: ${issue.message}`);
     throw new Error(`Ortam değişkenleri hatalı:\n${lines.join("\n")}`);
   }
-  const { APP_URL, DATABASE_PATH, BETTER_AUTH_SECRET, SETUP_TOKEN, PORT } = parsed.data;
-  assertPersistentPath(DATABASE_PATH, env);
+  const { APP_URL, DATABASE_URL, BETTER_AUTH_SECRET, SETUP_TOKEN, PORT } = parsed.data;
   return {
     appUrl: APP_URL,
     mcpUrl: `${APP_URL}/mcp`,
     rpId: new URL(APP_URL).hostname,
-    databasePath: DATABASE_PATH,
+    databaseUrl: DATABASE_URL,
     secret: BETTER_AUTH_SECRET,
     setupToken: SETUP_TOKEN,
     port: PORT,
   };
-}
-
-/**
- * Railway'de volume dışına yazılan dosya bir sonraki yayında silinir. Her şey çalışıyor gibi
- * görünürken veri kaybetmektense açılışta dur. Değişkenleri Railway kendisi tanımlar.
- */
-function assertPersistentPath(databasePath: string, env: Record<string, string | undefined>) {
-  if (!env.RAILWAY_ENVIRONMENT_NAME) return;
-  const mount = env.RAILWAY_VOLUME_MOUNT_PATH;
-  if (!mount) throw new Error("Railway'de çalışıyor ama servise volume bağlı değil; veriler kalıcı olmazdı.");
-  if (relative(resolve(mount), resolve(databasePath)).startsWith("..")) {
-    throw new Error(`DATABASE_PATH volume'un içinde olmalı, örnek: ${mount}/app.db`);
-  }
 }
