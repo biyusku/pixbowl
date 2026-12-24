@@ -55,6 +55,7 @@ docker compose down --volumes
 | `pnpm test:browser` | Derler, gerçek Chrome'da sahte bir Google ile dener. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
 | `pnpm sample` | Dolu bir örnek hesap açar ve ona giren tek kullanımlık bir bağlantı yazar. `pnpm sample yeni` ilk açılışı bekleyen boş bir hesap verir. Yalnızca yerelde çalışır |
 | `pnpm shots` | Derler, örnek veriyle doldurulmuş sayfaların görüntülerini [docs/ekran](docs/ekran) altına yazar. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
+| `pnpm silinenler` | Yedekten dönen veritabanında, sonradan silinmiş hesapları bulur. Yalnızca [geri yüklemede](#yedek-ve-geri-yükleme) kullanılır |
 | `pnpm typecheck` | Sunucu ve site tip denetimi, beklenmesi unutulmuş işlem (Promise) denetimi |
 | `pnpm build`, `pnpm start` | Yayındaki hali. `start` ortam değişkenlerini kabuktan alır, `.env` okumaz |
 | `pnpm db:generate <ad>` | Better Auth şemasını yeniden üretir ve `drizzle/` altına göç yazar |
@@ -88,7 +89,7 @@ Yerel ve yayın için **iki ayrı istemci** aç. Biri sızarsa ötekini etkileme
 5. **İki değeri al:** Açılan pencerede Client ID ve Client secret görünür. **Secret yalnızca bu pencerede görünür**, kapatmadan kopyala. Kaybedersen aynı istemcinin sayfasından yenisini üretirsin.
 6. **Yerine yaz:** Yerel istemcininkileri `.env` dosyasında `GOOGLE_CLIENT_ID=` ve `GOOGLE_CLIENT_SECRET=` satırlarının sonuna, yayınınkileri Railway'de aynı adlı değişkenlere. Sunucuyu yeniden başlat.
 7. **Dene:** Siteyi aç, "Google ile devam et" düğmesine bas, hesabını seç. Bugün sayfası açılmalı.
-8. **Herkese açmadan önce:** https://console.cloud.google.com/auth/audience sayfasında durum "Testing" görünür. Bu üç izinle o durumda da herkes girebilir; yine de herkese açarken **Publish app** ile "In production" yap. Google orada ana sayfa ve gizlilik metni adresi ister ([Branding sayfası](https://console.cloud.google.com/auth/branding)); gizlilik metni sonraki parçada yazılacak. Uygulamanın adı Google'ın hesap seçme sayfasında ancak Google'ın onayından sonra görünür, o zamana kadar sitenin adresi yazar.
+8. **Herkese açmadan önce:** https://console.cloud.google.com/auth/audience sayfasında durum "Testing" görünür. Bu üç izinle o durumda da herkes girebilir; yine de herkese açarken **Publish app** ile "In production" yap. Google orada ana sayfa ve gizlilik metni adresi ister ([Branding sayfası](https://console.cloud.google.com/auth/branding)): ikisi de sitenin kendi adresleridir, `/` ve `/gizlilik`. Uygulamanın adı Google'ın hesap seçme sayfasında ancak Google'ın onayından sonra görünür, o zamana kadar sitenin adresi yazar.
 
 | Google'da görünen | Nedeni |
 |---|---|
@@ -116,7 +117,36 @@ Yapı tanımı kökteki `Dockerfile`'dır, Railway onu kendisi bulur. Geri kalan
 
 5. **Ayarlar:** Healthcheck Path `/health`; veritabanına ulaşılamıyorsa hata verir. Serverless kapalı kalsın: uyuyan servis Claude'un 10 saniyelik süre sınırını aşabilir.
 6. **Yayınla.**
-7. **Yedek:** Railway'in kendi yedeği yalnızca Pro planında açılır (Postgres servisi, Backups bölümü). Pro yoksa bugün yedek yoktur; veritabanının günlük kopyası [yayın parçasında](docs/kararlar.md#parça-planı) kurulacak. Gerçek kayıt girmeden önce biri hazır olmalı.
+7. **Yedek:** Postgres servisinde Backups bölümünü aç, **Enable PITR** düğmesine bas; veritabanı bir kez yeniden başlar. İlk tam yedek alınmadan gerçek kayıt girilmesin. Ayrıntısı [aşağıda](#yedek-ve-geri-yükleme).
+
+### Yedek ve geri yükleme
+
+Yedeği Railway alır, sitenin kendi yedek kodu yoktur. [Ana geri dönme](https://docs.railway.com/volumes/point-in-time-recovery) (PITR) açıkken değişiklikler sürekli arşivlenir, haftada bir tam yedek alınır ve son dört tam yedek durur: yaklaşık son dört haftanın herhangi bir anına dönülebilir. `/gizlilik` sayfası silinen verinin yedeklerden en geç 35 günde gittiğini söyler; saklama süresini uzatma, elle alınmış kopyayı da bundan uzun tutma.
+
+**Ne zaman yapılır:** Yalnızca veritabanı bozulduğunda ya da veri topluca silindiğinde. Seçilen andan sonra yazılan her şey kaybolur. Site hatalı bir yayın yüzünden çalışmıyorsa yedeğe dönme, önceki yayına dön. Tek kişinin sildiği kayıt için de yapılmaz, o kaydı Claude'dan geri getirir.
+
+1. **Yazmayı durdur:** Site servisinin çalışan yayınını kaldır (Deployments, yayının menüsü, **Remove**). Geri yükleme sürerken yazılanlar kaybolmasın, hesabını silen de olmasın. Postgres'i kapatma.
+2. **Geri yükle:** Postgres servisinde Backups bölümünde bozulmadan hemen önceki anı seç, **Restore to this moment** düğmesine bas. O anı saat dilimiyle not et. Railway `Postgres-restored-…` adlı **yeni** bir servis açar; eskisine dokunmaz.
+3. **Silinmiş hesapları yeniden sil:** Yedek, o andan sonra hesabını silmiş kişileri de geri getirir. Siteyi açmadan önce bu bilgisayarda çalıştır. Adresler iki Postgres servisinin `DATABASE_PUBLIC_URL` değişkenidir ve parola taşır: aşağıdaki gibi sorulunca yapıştır, komutun içine yazma.
+
+   ```bash
+   read -rsp "Eski adres: " ESKI_DATABASE_URL; export ESKI_DATABASE_URL
+   ```
+
+   ```bash
+   read -rsp "Yeni adres: " YENI_DATABASE_URL; export YENI_DATABASE_URL
+   ```
+
+   ```bash
+   pnpm silinenler --an 2026-12-24T10:00:00Z
+   ```
+
+   `--an` geri yüklediğin andır. Komut yalnızca listeler. Sayı beklediğin gibiyse aynı komutu sonuna `--sil <sayı>` ekleyerek çalıştır; yalnızca listelenen hesapları, yalnızca yeni veritabanından siler. Eski veritabanı artık açılmıyorsa kimin hesabını sildiği bilinemez: hesabı geri gelen kişi onu Hesap'tan yeniden siler.
+4. **Siteyi yeni veritabanına çevir:** Site servisinin `DATABASE_URL` değişkeninde servis adını değiştir: `${{Postgres.DATABASE_URL}}` yerine `${{Postgres-restored-….DATABASE_URL}}`. Öteki değişkenler aynı kalır; `BETTER_AUTH_SECRET` değişirse herkesin oturumu ve Claude bağlantısı kopar. Yayınla.
+5. **Denetle:** `/health` 200 veriyor. Kendi hesabınla giriliyor, seçtiğin andan önceki son kayıtlar yerinde. Claude'dan bir soru sorulabiliyor. Günlükte `"status":500` satırı yok. 3. adımdaki komut 0 yazıyor.
+6. **Haber ver:** O andan sonra yazılmış kayıtların yeniden girilmesi gerekir. O arada kesilmiş Claude bağlantıları ve değiştirilmiş hedefler de eski haline dönmüştür.
+7. **Yeni veritabanının yedeğini aç:** Kendiliğinden açılmaz. Yeni Postgres servisinde **Enable PITR**.
+8. **Eskisini sil:** Her şeyin yerinde olduğundan emin olunca, en geç bir ay içinde eski Postgres servisini ve onun yedek deposunu (`Postgres-PITR`) sil. İçlerinde silinmiş hesapların verisi durur.
 
 ### Claude'a bağlama
 
