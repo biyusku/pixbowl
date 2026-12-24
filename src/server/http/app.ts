@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
+import { createAttempts } from "../auth/attempts.ts";
 import type { Auth } from "../auth/auth.ts";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
@@ -68,7 +69,8 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
   app.all("/mcp", (c) => mcp(c.req.raw));
 
   app.all("/.well-known/*", (c) => auth.handler(c.req.raw));
-  app.route("/", createAuthEndpoints(auth, db));
+  const attempts = createAttempts();
+  app.route("/", createAuthEndpoints({ auth, config, db, attempts }));
   app.route("/api", createNutritionApi({ auth, config, db, siteVersion: site?.version }));
 
   if (webRoot && site) {

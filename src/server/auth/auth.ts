@@ -13,6 +13,7 @@ import { isClientDocumentAllowed } from "./client-origin.ts";
 import { googleProvider, keepEmailIfTaken, requireVerifiedEmail, WITHOUT_TOKENS } from "./google.ts";
 import { authLogger } from "./log.ts";
 import { newAccounts } from "./new-account.ts";
+import { createHasher } from "./password.ts";
 
 export type AuthDeps = {
   config: Config;
@@ -45,7 +46,8 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
     },
     databaseHooks: {
       user: {
-        create: { before: requireVerifiedEmail },
+        // Ad ve resim sorulmaz; istekle gelen de yazılmaz. E-postanın sahibi denenmediği için doğrulanmış sayılmaz.
+        create: { before: async (data, context) => (context?.path === "/sign-up/email" ? { data: { ...data, name: "", image: null, emailVerified: false } } : requireVerifiedEmail(data)) },
         update: { before: async (data) => keepEmailIfTaken(db, data) },
       },
       session: { create: { after: async () => deleteExpiredSessions(db) } },
@@ -58,6 +60,8 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
         },
       },
     },
+    // Kuralları ve iletileri auth/password.ts'tedir; buradaki sınırlar kütüphanenin UTF-16 sayımıyla onlardan geniştir.
+    emailAndPassword: { enabled: true, minPasswordLength: 1, maxPasswordLength: 1024, password: createHasher() },
     socialProviders: { google: googleProvider(config) },
     // Hesap birleştirme kapalı: aynı e-postayla gelen başka bir Google hesabı var olan hesaba bağlanmaz.
     account: { accountLinking: { enabled: false }, updateAccountOnSignIn: false },

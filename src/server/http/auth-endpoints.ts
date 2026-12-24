@@ -3,8 +3,11 @@ import type { Auth } from "../auth/auth.ts";
 import { forgetLeftovers } from "../auth/connections.ts";
 import { askEveryTime, readConsentRequest, shownUserId } from "../auth/consent.ts";
 import { GOOGLE_RETURN_PATH, returnFromGoogle } from "../auth/google.ts";
+import type { Attempts } from "../auth/attempts.ts";
+import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import { limitAuth } from "./limits.ts";
+import { addPasswordEndpoints } from "./password-endpoints.ts";
 
 /**
  * Kimlik kütüphanesinin dışarıya açık uçları. Kütüphanenin geri kalanı (e-posta ve ad değiştirme, hesap bağlama, oturum
@@ -22,7 +25,9 @@ const PLAIN_ENDPOINTS = [
   "/jwks",
 ] as const;
 
-export function createAuthEndpoints(auth: Auth, db: Db) {
+type Deps = { auth: Auth; config: Config; db: Db; attempts: Attempts };
+
+export function createAuthEndpoints({ auth, config, db, attempts }: Deps) {
   const endpoints = new Hono();
   const limit = limitAuth();
   endpoints.use("/api/auth/*", limit);
@@ -40,6 +45,7 @@ export function createAuthEndpoints(auth: Auth, db: Db) {
     await forgetLeftovers({ db, userId });
     return auth.handler(c.req.raw);
   });
+  addPasswordEndpoints(endpoints, { auth, config, db, attempts });
   for (const path of PLAIN_ENDPOINTS) endpoints.all(`/api/auth${path}`, (c) => auth.handler(c.req.raw));
   endpoints.all("/api/auth/*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));
   return endpoints;

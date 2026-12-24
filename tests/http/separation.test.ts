@@ -41,8 +41,16 @@ const STEPS: Step[] = [
   ["DELETE /api/account", "/api/account"],
 ];
 
-/** Beslenme verisi vermeyen uçlar: izin isteyen istemci kim, yetki ve onay, Google'dan dönüş. */
-const WITHOUT_DATA = new Set(["GET /api/consent", "GET /api/auth/callback/google", "GET /api/auth/oauth2/authorize", "POST /api/auth/oauth2/consent"]);
+/** Beslenme verisi vermeyen uçlar: izin isteyen istemci kim, yetki ve onay, giriş ve parola. */
+const WITHOUT_DATA = new Set([
+  "GET /api/consent",
+  "GET /api/auth/callback/google",
+  "GET /api/auth/oauth2/authorize",
+  "POST /api/auth/oauth2/consent",
+  "POST /api/auth/sign-in/email",
+  "POST /api/auth/sign-up/email",
+  "POST /api/auth/change-password",
+]);
 
 const routesOf = ({ app }: TestApp) =>
   new Set(

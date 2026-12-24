@@ -9,6 +9,12 @@ export type Limit = { max: number; seconds: number };
 export const LIMITS = {
   /** Adres başına. Bir giriş 2, Claude'u bağlamak 5 istektir; mobil ağda çok kişi aynı adresi paylaşır. */
   signIn: { max: 60, seconds: 60 },
+  /** Bir ağdan bir hesaba, yanlış parola. Doğru giriş sıfırlar. */
+  password: { max: 10, seconds: 15 * 60 },
+  /** Bir hesaba bütün ağlardan, yanlış parola. */
+  passwordAnywhere: { max: 100, seconds: 60 * 60 },
+  /** Adres başına, hesap açma isteği. Hem toplu hesap açmayı hem hangi e-postanın kayıtlı olduğunu tarayanı yavaşlatır. */
+  signUp: { max: 30, seconds: 60 * 60 },
   /** Adres başına. Bütün kullanıcıların belirtecini claude.ai kendi birkaç adresinden yeniler: girişle aynı sınıra girmez. */
   auth: { max: 600, seconds: 60 },
   /** Kullanıcı başına. En kalabalık sayfa açılırken 5 istek atar. */
@@ -24,10 +30,10 @@ export const LIMITS = {
  *
  * @returns Sınır aşıldıysa kaç saniye bekleneceği, aşılmadıysa 0. `count`: tek istekle gelen iş sayısı.
  */
-export function createLimiter({ max, seconds }: Limit): (key: string, count?: number) => number {
+export function createLimiter({ max, seconds }: Limit) {
   const windows = new Map<string, { count: number; until: number }>();
   let sweepAt = 0;
-  return (key, count = 1) => {
+  const take = (key: string, count = 1): number => {
     const now = Date.now();
     // Süresi dolanlar atılmazsa her yeni anahtar bellekte kalır.
     if (now >= sweepAt) {
@@ -39,6 +45,7 @@ export function createLimiter({ max, seconds }: Limit): (key: string, count?: nu
     current.count += count;
     return current.count > max ? Math.ceil((current.until - now) / 1000) : 0;
   };
+  return Object.assign(take, { /** Anahtarın sayacını sıfırlar. */ clear: (key: string) => void windows.delete(key) });
 }
 
 /**
@@ -58,7 +65,7 @@ export function networkOf(c: Context): string {
   return all.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, "")).join(":");
 }
 
-const SIGN_IN_PATHS = /^\/api\/auth\/(sign-in\/|callback\/|oauth2\/(authorize|consent)$)/;
+const SIGN_IN_PATHS = /^\/api\/auth\/(sign-in\/|sign-up\/|change-password$|callback\/|oauth2\/(authorize|consent)$)/;
 
 /** Giriş ve yetki uçlarının sınırı. Sayfa olarak açılan istek giriş sayfasına döner, kişi ham bir yanıt görmez. */
 export function limitAuth(): MiddlewareHandler {
@@ -75,12 +82,14 @@ export function limitAuth(): MiddlewareHandler {
   };
 }
 
+const again = (seconds: number) => `${seconds < 90 ? `${seconds} saniye` : `${Math.ceil(seconds / 60)} dakika`} sonra yeniden dene.`;
 /** Sitede de Claude'da da gösterilen cümle. */
-export const waitMessage = (seconds: number) =>
-  `Kısa sürede çok fazla istek geldi. ${seconds < 90 ? `${seconds} saniye` : `${Math.ceil(seconds / 60)} dakika`} sonra yeniden dene.`;
+export const waitMessage = (seconds: number) => `Kısa sürede çok fazla istek geldi. ${again(seconds)}`;
 
 export function refuse(c: Context, code: string, message: string, wait: number) {
   c.header("Retry-After", String(wait));
   return c.json({ code, message }, 429);
 }
+/** Hesap olsa da olmasa da aynı cümledir. */
+export const tooManyAttempts = (c: Context, wait: number) => refuse(c, "too_many_attempts", `Çok fazla yanlış deneme oldu. ${again(wait)}`, wait);
 export const tooManyRequests = (c: Context, wait: number) => refuse(c, "too_many_requests", waitMessage(wait), wait);

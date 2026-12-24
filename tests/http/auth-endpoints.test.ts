@@ -17,6 +17,7 @@ test("oturumu açık kişi bile listede olmayan hiçbir uca ulaşamaz", async ()
   }
   expect([...open].sort()).toEqual([
     "/callback/google",
+    "/change-password",
     "/get-session",
     "/jwks",
     "/oauth2/authorize",
@@ -24,8 +25,10 @@ test("oturumu açık kişi bile listede olmayan hiçbir uca ulaşamaz", async ()
     "/oauth2/introspect",
     "/oauth2/revoke",
     "/oauth2/token",
+    "/sign-in/email",
     "/sign-in/social",
     "/sign-out",
+    "/sign-up/email",
   ]);
   vi.restoreAllMocks();
 });

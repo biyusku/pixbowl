@@ -130,10 +130,10 @@ export async function requestToken(app: TestApp, params: Record<string, string>)
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };
 }
 
-/** Yetkilendirmeden belirtece kadar bütün akış. */
-export async function obtainTokens(app: TestApp, { userId, ...options }: { scope?: string; userId?: string } = {}) {
+/** Yetkilendirmeden belirtece kadar bütün akış; `cookie` verilmezse `userId` için oturum açılır. */
+export async function obtainTokens(app: TestApp, { userId, cookie, ...options }: { scope?: string; userId?: string; cookie?: string } = {}) {
   const { verifier, challenge } = pkce();
-  const callback = await approve(app, authorizeUrl({ ...options, challenge }), await app.signIn(userId));
+  const callback = await approve(app, authorizeUrl({ ...options, challenge }), cookie ?? (await app.signIn(userId)));
   const { status, body } = await requestToken(app, {
     grant_type: "authorization_code",
     code: callback.searchParams.get("code") ?? "",

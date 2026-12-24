@@ -8,8 +8,10 @@ const NAVIGATION = { accept: "text/html", "sec-fetch-mode": "navigate" };
 export function openVisitor(app: TestApp) {
   const jar = new Map<string, string>();
 
+  const cookieHeader = () => [...jar].map(([name, value]) => `${name}=${value}`).join("; ");
+
   async function visit(url: string | URL, init: RequestInit = {}) {
-    const cookie = [...jar].map(([name, value]) => `${name}=${value}`).join("; ");
+    const cookie = cookieHeader();
     const response = await app.fetch(url, {
       redirect: "manual",
       ...init,
@@ -35,8 +37,18 @@ export function openVisitor(app: TestApp) {
     return url;
   }
 
+  /** Yanıtın kodu ve gövdesi. */
+  async function ask(path: string, body: object, headers?: Record<string, string>) {
+    const { status, response } = await post(path, body, headers);
+    return { status, headers: response.headers, data: (await response.json()) as { code?: string; field?: string; message?: string; url?: string | null } };
+  }
+
   return {
     jar,
+    cookie: cookieHeader,
+    ask,
+    signUp: (email: string, password: string, more: object = {}, headers?: Record<string, string>) => ask("/api/auth/sign-up/email", { email, password, ...more }, headers),
+    enter: (email: string, password: string, more: object = {}, headers?: Record<string, string>) => ask("/api/auth/sign-in/email", { email, password, ...more }, headers),
     visit,
     post,
     startGoogle,
