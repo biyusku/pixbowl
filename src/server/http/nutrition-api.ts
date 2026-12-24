@@ -42,6 +42,9 @@ function writeContext(c: Context): WriteContext {
   return { actor: "manual", ...parseInput(strictObject({ client_request_id: clientRequestId }), { client_request_id }) };
 }
 
+/** Oturumu açık olan. Google hesabında ad boş olabilir. */
+export type Account = { name: string; email: string };
+
 /** Kaydın zamanı tarayıcının saatinden değil sunucununkinden çıksın diye sunucunun şu anı da gider. */
 async function readMeta(user: UserDb) {
   const now = new Date();
@@ -71,7 +74,7 @@ type Deps = {
 };
 
 export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
-  const api = new Hono<{ Variables: { user: UserDb } }>();
+  const api = new Hono<{ Variables: { user: UserDb; account: Account } }>();
 
   api.use(async (c, next) => {
     c.header("Cache-Control", "no-store");
@@ -88,10 +91,13 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
     }
     // Kullanıcı yalnızca oturumdan gelir; hiçbir uç onu girdi olarak almaz.
     c.set("user", { db, userId: session.user.id });
+    c.set("account", { name: session.user.name, email: session.user.email });
     await next();
   });
 
   api.get("/meta", (c) => send(c, readMeta(c.var.user)));
+
+  api.get("/account", (c) => c.json(c.var.account));
 
   const summaryQuery = queryReader(getSummaryInput);
   api.get("/summary", (c) => send(c, getSummary(c.var.user, summaryQuery(c))));

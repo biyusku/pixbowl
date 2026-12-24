@@ -1,4 +1,4 @@
-import type { MetaResponse } from "../server/http/nutrition-api.ts";
+import type { Account, MetaResponse } from "../server/http/nutrition-api.ts";
 import type {
   createEntries,
   deleteEntry,
@@ -119,6 +119,7 @@ export const getTargetPast = (nutrientKey: string) => request<TargetHistory>("GE
 export const writeTargets = (targets: NewTarget[], key: string) =>
   request<Awaited<ReturnType<typeof setTargets>>>("PUT", "/targets", { body: { targets }, key });
 
+export const readAccount = () => request<Account>("GET", "/account");
 export const readProfile = () => request<ProfileAnswer>("GET", "/profile");
 /** Yalnızca verilen alanlar değişir; `null` alanı boşaltır. Yanıt yenilenmiş öneriyi de taşır. */
 export const changeProfile = (patch: ProfilePatch, key: string) => request<ProfileAnswer>("PATCH", "/profile", { body: patch, key });

@@ -81,7 +81,7 @@ test("Hesap'taki bölüm: tarayıcı teklif etmedikçe yoktur; teklif Hesap aç�
   await section().waitFor({ state: "detached" });
 
   await page.reload();
-  await page.getByRole("region", { name: "Oturum" }).waitFor();
+  await page.getByRole("button", { name: "Çıkış yap" }).waitFor();
   expect(await section().count()).toBe(0);
 });
 
@@ -92,7 +92,7 @@ async function anotherPage(options: { userAgent?: string; script?: string }) {
   if (script) await context.addInitScript(script);
   const opened = await context.newPage();
   await opened.goto(`${site.appUrl}/hesap`);
-  await opened.getByRole("region", { name: "Oturum" }).waitFor();
+  await opened.getByRole("button", { name: "Çıkış yap" }).waitFor();
   return opened;
 }
 

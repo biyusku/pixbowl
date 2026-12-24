@@ -18,6 +18,7 @@ const STEPS: Step[] = [
   ["PUT /api/targets", "/api/targets", { targets: [{ nutrient_key: "iron", amount: 18, type: "min", valid_from: "2026-12-19" }] }],
   ["PATCH /api/profile", "/api/profile", { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "maintain" }],
   ["GET /api/meta", "/api/meta"],
+  ["GET /api/account", "/api/account"],
   ["GET /api/summary", "/api/summary"],
   ["GET /api/summary", "/api/summary?period=week&date=2026-12-19"],
   ["GET /api/series", "/api/series?date_from=2026-12-13&date_to=2026-12-19"],

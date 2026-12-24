@@ -1,12 +1,59 @@
 import { useState } from "react";
+import { readAccount } from "../api.ts";
 import { authClient } from "../auth-client.ts";
+import { ErrorMessage } from "../form.tsx";
 import { ChevronRightIcon } from "../icons.tsx";
 import { install, useWayToInstall } from "../install.ts";
 import { Link } from "../router.tsx";
 import { Shell } from "../shell.tsx";
-import { Button, cardClass, PageHeader, SectionHeading } from "../ui.tsx";
+import { Button, cardClass, ErrorText, PageHeader, SectionHeading } from "../ui.tsx";
+import { useLoaded } from "../use-loaded.ts";
+
+/** Karttaki dokunulur satır; yan yana gelince çizgiyle ayrılır. */
+const rowsClass = `${cardClass} divide-y-[1.5px] divide-line px-4`;
+const rowClass = "flex min-h-13 w-full items-center gap-2 py-1.5 text-left leading-tight font-semibold";
+const rowNoteClass = "ml-auto text-right text-sm font-normal text-muted";
 
 export function Account() {
+  return (
+    <Shell>
+      <div className="flex flex-col gap-7">
+        <div className="flex flex-col gap-2.5">
+          <PageHeader title="Hesap" />
+          <div className={rowsClass}>
+            <Who />
+            <Link href="/gecmis" className={rowClass}>
+              Geçmiş
+              <span className={rowNoteClass}>Ne değişti, kim yaptı</span>
+              <ChevronRightIcon />
+            </Link>
+          </div>
+        </div>
+        <ConnectorSection />
+        <InstallSection />
+        <SignOut />
+      </div>
+    </Shell>
+  );
+}
+
+/** Hangi hesapta olduğu. Adı olmayan hesapta yalnızca e-posta. */
+function Who() {
+  const { data: account, error } = useLoaded(readAccount);
+  return (
+    <div className="flex min-h-[71px] flex-col justify-center py-[13px]">
+      {account?.name && <p className="type-strong text-lg leading-tight wrap-anywhere">{account.name}</p>}
+      {account && <p className={account.name ? "text-[14.5px] text-muted wrap-anywhere" : "type-strong text-lg leading-tight wrap-anywhere"}>{account.email}</p>}
+      {!account && error && (
+        <p className="text-muted">
+          <ErrorMessage error={error} reading />
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ConnectorSection() {
   const address = `${location.origin}/mcp`;
   const [copied, setCopied] = useState<"yes" | "no">();
 
@@ -19,52 +66,46 @@ export function Account() {
     }
   }
 
+  return (
+    <section aria-labelledby="claude" className="flex flex-col gap-[11px]">
+      <SectionHeading id="claude">Claude bağlantısı</SectionHeading>
+      <div className={`${cardClass} flex flex-col gap-3 px-[18px] py-5`}>
+        <p>Claude’a özel bağlayıcı olarak bu adres eklenir; ilk bağlanışta izin sorulur.</p>
+        <code className="font-mono text-lg font-semibold break-all select-all">{address}</code>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button secondary className="" onClick={copy}>
+            Adresi kopyala
+          </Button>
+          <p role="status" className="text-sm font-semibold">
+            {copied === "yes" && "Kopyalandı."}
+            {copied === "no" && "Kopyalanamadı; adresi seçip kopyala."}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function SignOut() {
+  const [failed, setFailed] = useState(false);
+
   async function signOut() {
-    await authClient.signOut();
-    location.assign("/giris");
+    setFailed(false);
+    // Ağ hatasında istemci fırlatır.
+    const { error } = await authClient.signOut().catch(() => ({ error: true }));
+    if (error) setFailed(true);
+    else location.assign("/giris");
   }
 
   return (
-    <Shell>
-      <div className="flex flex-col gap-7">
-        <div className="flex flex-col gap-2.5">
-          <PageHeader title="Hesap" />
-          <div className={`${cardClass} px-4 py-1`}>
-            <Link href="/gecmis" className="flex min-h-12 items-center gap-2 py-1.5">
-              <span className="mr-auto leading-tight font-semibold">Geçmiş</span>
-              <span className="text-right text-sm text-muted">Ne değişti, kim yaptı</span>
-              <ChevronRightIcon />
-            </Link>
-          </div>
-        </div>
-        <InstallSection />
-        <section aria-labelledby="claude" className="flex flex-col gap-[11px]">
-          <SectionHeading id="claude">Claude bağlantısı</SectionHeading>
-          <div className={`${cardClass} flex flex-col gap-3 px-[18px] py-5`}>
-            <p>Claude’a özel bağlayıcı olarak bu adres eklenir; ilk bağlanışta izin sorulur.</p>
-            <code className="font-mono text-lg font-semibold break-all select-all">{address}</code>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <Button secondary className="" onClick={copy}>
-                Adresi kopyala
-              </Button>
-              <p role="status" className="text-sm font-semibold">
-                {copied === "yes" && "Kopyalandı."}
-                {copied === "no" && "Kopyalanamadı; adresi seçip kopyala."}
-              </p>
-            </div>
-          </div>
-        </section>
-        <section aria-labelledby="oturum" className="flex flex-col gap-[11px]">
-          <SectionHeading id="oturum">Oturum</SectionHeading>
-          <div className={`${cardClass} flex flex-col items-start gap-3 px-[18px] py-5`}>
-            <p>Bu cihazda açık. Çıkınca yeniden Google ile girersin.</p>
-            <Button secondary className="" onClick={signOut}>
-              Çıkış yap
-            </Button>
-          </div>
-        </section>
+    <div className="flex flex-col gap-2.5">
+      <div className={rowsClass}>
+        <button type="button" onClick={signOut} className={rowClass}>
+          Çıkış yap
+        </button>
       </div>
-    </Shell>
+      {failed && <ErrorText>Çıkış yapılamadı. Bağlantını denetleyip yeniden dene.</ErrorText>}
+    </div>
   );
 }
 
