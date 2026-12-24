@@ -103,13 +103,17 @@ export const consents = pgTable(
  * Bağlanan uygulamanın izni en son ne zaman kullanıldı. İznin satırına bağlıdır, izin silinince gider; satırı olmayan
  * izin daha hiç kullanılmamıştır.
  */
-export const connections = pgTable("connections", {
-  consent_id: text()
-    .primaryKey()
-    .references(() => oauthConsent.id, { onDelete: "cascade" }),
-  user_id: owner(),
-  last_used_at: instant().notNull(),
-});
+export const connections = pgTable(
+  "connections",
+  {
+    consent_id: text()
+      .primaryKey()
+      .references(() => oauthConsent.id, { onDelete: "cascade" }),
+    user_id: owner(),
+    last_used_at: instant().notNull(),
+  },
+  (table) => [index("connections_user_idx").on(table.user_id)],
+);
 
 export const ACTORS = ["claude", "manual"] as const;
 export const AUDITED_ENTITIES = ["entry", "food", "target", "profile"] as const;
@@ -258,6 +262,8 @@ export const entries = pgTable(
   },
   (table) => [
     index("entries_user_day_idx").on(table.user_id, table.day),
+    // Hesap silinirken her yiyecek için "bağlı kayıt kaldı mı" diye bakılır. Dizinsiz, dolu hesap süre sınırına takılırdı.
+    index("entries_user_food_idx").on(table.user_id, table.food_id).where(sql`${table.food_id} is not null`),
     // Başkasının yiyeceğine bağlı kaydı veritabanı da reddeder.
     foreignKey({ name: "entries_own_food", columns: [table.user_id, table.food_id], foreignColumns: [foods.user_id, foods.id] }),
     check("entries_grams_positive", sql`${table.grams} > 0 and ${table.edible_grams} > 0`),

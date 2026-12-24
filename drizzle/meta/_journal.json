@@ -36,6 +36,13 @@
       "when": 1798081495347,
       "tag": "0004_baglanti",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798088220785,
+      "tag": "0005_dizinler",
+      "breakpoints": true
     }
   ]
 }

@@ -27,7 +27,9 @@ export function openPool(url: string, { max = 10 } = {}): Db {
     max,
     application_name: "follow",
     // Better Auth zamanları dilimsiz saklar; varsayılan `now()` sunucunun yerel ayarına göre kaymasın.
-    options: "-c timezone=UTC",
+    // Postgres'in disk varsayımı (4) dönen disk içindir: dolu bir hesabın ayını okurken dizin yerine herkesin kayıtlarını
+    // taramayı seçiyordu. 1.1, SSD için önerilen değerdir.
+    options: "-c timezone=UTC -c random_page_cost=1.1",
     keepAlive: true,
     // Dolu havuzda sıra beklemek de bu süreye girer.
     connectionTimeoutMillis: 5_000,
