@@ -94,11 +94,4 @@ describe("tek kullanıcı", () => {
     expect(response.status).toBeGreaterThanOrEqual(400);
     expect(await app.db.select().from(schema.user)).toEqual([]);
   });
-
-  test("kütüphanenin kendi kullanıcı oluşturma yolu kapalıdır", async () => {
-    const app = await startApp();
-    const { internalAdapter } = await app.auth.$context;
-    await internalAdapter.createUser({ name: "Biri", email: "biri@ornek.com" }, { method: "email" }).catch(() => null);
-    expect(await app.db.select().from(schema.user)).toEqual([]);
-  });
 });

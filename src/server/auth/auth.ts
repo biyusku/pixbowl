@@ -13,6 +13,7 @@ import { OAUTH_SCOPES } from "../scopes.ts";
 import { startUser } from "../services/new-user.ts";
 import { isClientDocumentAllowed } from "./client-origin.ts";
 import { authLogger } from "./log.ts";
+import { newAccounts } from "./new-account.ts";
 import { isSetupAllowed } from "./setup-token.ts";
 
 /**
@@ -49,11 +50,13 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
     }
   };
 
+  const accounts = newAccounts(db);
+
   return betterAuth({
     appName: "Beslenme Takibi",
     baseURL: config.appUrl,
     secret: config.secret,
-    database: drizzleAdapter(db, { provider: "pg", schema }),
+    database: drizzleAdapter(accounts.database, { provider: "pg", schema, transaction: true }),
     // Oturum JWT'leri erişim belirteçleriyle aynı anahtarla imzalanır; bu uç açık kalırsa
     // oturum JWT'si erişim belirteci yerine kullanılmaya çalışılabilir.
     disabledPaths: ["/token"],
@@ -74,10 +77,9 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
       }),
     },
     databaseHooks: {
-      user: {
+      account: {
         create: {
-          // Kullanıcı yalnızca aşağıdaki passkey kaydında oluşur, başka hiçbir yoldan oluşamaz.
-          before: async () => false,
+          before: async ({ userId }) => accounts.start(userId),
         },
       },
     },
