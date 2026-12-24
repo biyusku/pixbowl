@@ -56,6 +56,7 @@ docker compose down --volumes
 | `pnpm sample` | Dolu bir örnek hesap açar ve ona giren tek kullanımlık bir bağlantı yazar. `pnpm sample yeni` ilk açılışı bekleyen boş bir hesap verir. Yalnızca yerelde çalışır |
 | `pnpm shots` | Derler, örnek veriyle doldurulmuş sayfaların görüntülerini [docs/ekran](docs/ekran) altına yazar. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
 | `pnpm prova` | Yayının provası: imajı derler, ayrı bir Postgres ile yayındaki ayarlarla dener. Docker gerekir, iki dakika kadar sürer; testlerle aynı anda koşma. `pnpm prova 3 6` yalnızca o denemeleri koşar. Yalnızca kendi açtığı, adı `follow-prova-` ile başlayan kapları ve imajları kaldırır |
+| `pnpm kalabalik` | Kalabalıkta hız: yerel Postgres'te ayrı bir veritabanını 500 hesap ve yarım milyon kayıtla doldurur, sayfaları ve araçları ölçer, sonunda siler. Bir buçuk dakika sürer, 1,5 GB geçici yer ister; testlerle aynı anda koşma |
 | `pnpm silinenler` | Yedekten dönen veritabanında, sonradan silinmiş hesapları bulur. Yalnızca [geri yüklemede](#yedek-ve-geri-yükleme) kullanılır |
 | `pnpm typecheck` | Sunucu ve site tip denetimi, beklenmesi unutulmuş işlem (Promise) denetimi |
 | `pnpm build`, `pnpm start` | Yayındaki hali. `start` ortam değişkenlerini kabuktan alır, `.env` okumaz |
