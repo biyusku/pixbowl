@@ -20,6 +20,7 @@ import { getSummary, getSummaryInput } from "../services/summary.ts";
 import { getTargetHistory, getTargets, getTargetsInput, setTargets } from "../services/targets.ts";
 import { clientRequestId, type WriteContext } from "../services/write.ts";
 import { unexpectedError } from "../unexpected-error.ts";
+import { createLimiter, LIMITS, tooManyRequests } from "./limits.ts";
 import { queryReader } from "./query.ts";
 import { SITE_VERSION_HEADER } from "./site.ts";
 
@@ -83,6 +84,8 @@ type Deps = {
 };
 
 export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
+  const limit = createLimiter(LIMITS.api);
+  const limitDownload = createLimiter(LIMITS.download);
   const api = new Hono<{ Variables: { user: UserDb; account: Account } }>();
 
   api.use(async (c, next) => {
@@ -98,6 +101,8 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
     if (!READS.has(c.req.method) && c.req.header("origin") !== config.appUrl) {
       return c.json({ code: "forbidden_origin", message: "İstek bu siteden gelmeli." }, 403);
     }
+    const wait = limit(session.user.id);
+    if (wait > 0) return tooManyRequests(c, wait);
     // Kullanıcı yalnızca oturumdan gelir; hiçbir uç onu girdi olarak almaz.
     c.set("user", { db, userId: session.user.id });
     c.set("account", { name: session.user.name, email: session.user.email, recent: isRecent(session.session) });
@@ -120,6 +125,8 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
   });
 
   api.get("/export", async (c) => {
+    const wait = limitDownload(c.var.user.userId);
+    if (wait > 0) return tooManyRequests(c, wait);
     const { day, json } = await exportData(c.var.user);
     c.header("Content-Type", "application/json; charset=UTF-8");
     c.header("Content-Disposition", `attachment; filename="beslenme-${day}.json"`);

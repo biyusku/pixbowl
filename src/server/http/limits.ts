@@ -11,29 +11,32 @@ export const LIMITS = {
   signIn: { max: 60, seconds: 60 },
   /** Adres başına. Bütün kullanıcıların belirtecini claude.ai kendi birkaç adresinden yeniler: girişle aynı sınıra girmez. */
   auth: { max: 600, seconds: 60 },
+  /** Kullanıcı başına. En kalabalık sayfa açılırken 5 istek atar. */
+  api: { max: 300, seconds: 60 },
+  /** Kullanıcı başına, araç çağrısı olarak; siteninkinden ayrı sayılır. Claude bir öğünü yazarken 5 ile 10 çağrı yapar. */
+  mcp: { max: 300, seconds: 60 },
+  /** Kullanıcı başına. Çok dolu bir hesabın dosyası sunucuyu 12 saniye çalıştırır. */
+  download: { max: 10, seconds: 60 * 60 },
 } as const satisfies Record<string, Limit>;
 
 /**
  * Anahtar başına sabit pencerede sayar. Sayaç süreçtedir: sunucu tek süreçtir, yeniden başlarsa sayım sıfırlanır.
  *
- * @returns Sınır aşıldıysa kaç saniye bekleneceği, aşılmadıysa 0.
+ * @returns Sınır aşıldıysa kaç saniye bekleneceği, aşılmadıysa 0. `count`: tek istekle gelen iş sayısı.
  */
-export function createLimiter({ max, seconds }: Limit): (key: string) => number {
+export function createLimiter({ max, seconds }: Limit): (key: string, count?: number) => number {
   const windows = new Map<string, { count: number; until: number }>();
   let sweepAt = 0;
-  return (key) => {
+  return (key, count = 1) => {
     const now = Date.now();
-    // Süresi dolanlar atılmazsa her yeni adres bellekte kalır.
+    // Süresi dolanlar atılmazsa her yeni anahtar bellekte kalır.
     if (now >= sweepAt) {
       for (const [old, { until }] of windows) if (until <= now) windows.delete(old);
       sweepAt = now + seconds * 1000;
     }
-    const current = windows.get(key);
-    if (!current || current.until <= now) {
-      windows.set(key, { count: 1, until: now + seconds * 1000 });
-      return 0;
-    }
-    current.count++;
+    let current = windows.get(key);
+    if (!current || current.until <= now) windows.set(key, (current = { count: 0, until: now + seconds * 1000 }));
+    current.count += count;
     return current.count > max ? Math.ceil((current.until - now) / 1000) : 0;
   };
 }
@@ -64,12 +67,19 @@ export function limitAuth(): MiddlewareHandler {
   return async (c, next) => {
     const wait = (SIGN_IN_PATHS.test(c.req.path) ? signIn : others)(networkOf(c));
     if (wait === 0) return next();
-    c.header("Retry-After", String(wait));
-    if (c.req.method === "GET" && c.req.header("accept")?.includes("text/html")) return c.redirect("/giris?error=too_many_requests");
-    return c.json({ code: "too_many_requests", message: waitMessage(wait) }, 429);
+    if (c.req.method === "GET" && c.req.header("accept")?.includes("text/html")) {
+      c.header("Retry-After", String(wait));
+      return c.redirect("/giris?error=too_many_requests");
+    }
+    return tooManyRequests(c, wait);
   };
 }
 
 /** Sitede de Claude'da da gösterilen cümle. */
 export const waitMessage = (seconds: number) =>
   `Kısa sürede çok fazla istek geldi. ${seconds < 90 ? `${seconds} saniye` : `${Math.ceil(seconds / 60)} dakika`} sonra yeniden dene.`;
+
+export function tooManyRequests(c: Context, wait: number) {
+  c.header("Retry-After", String(wait));
+  return c.json({ code: "too_many_requests", message: waitMessage(wait) }, 429);
+}

@@ -11,6 +11,7 @@ import type { Config } from "../config.ts";
 import { user } from "../db/auth-schema.ts";
 import type { Db } from "../db/client.ts";
 import type { UserDb } from "../db/user.ts";
+import { createLimiter, LIMITS, waitMessage } from "../http/limits.ts";
 import { NUTRITION_SCOPES } from "../scopes.ts";
 import { registerTools } from "./tools.ts";
 
@@ -27,21 +28,41 @@ export const INSTRUCTIONS = `Kullanıcının kişisel beslenme günlüğü: yene
 
 export type RegisterTools = (server: McpServer, user: UserDb) => void | Promise<void>;
 
-/** Hangi istemcinin hangi protokolle ne çağırdığını yazar. Araç girdileri kişisel veridir, yazılmaz. */
-async function logCall(request: Request, clientId: string) {
-  const body = (await request
+type Message = { id?: string | number; method?: string; params?: { name?: string; protocolVersion?: string } };
+
+/** İstekteki çağrılar. Protokolün eski sürümleri tek istekte bir liste dolusu çağrı kabul eder; her biri ayrı iştir. */
+async function readMessages(request: Request): Promise<Message[]> {
+  const body: unknown = await request
     .clone()
     .json()
-    .catch(() => null)) as { method?: string; params?: { name?: string; protocolVersion?: string } } | null;
-  console.log(
-    JSON.stringify({
-      event: "mcp",
-      method: body?.method ?? request.method,
-      tool: body?.method === "tools/call" ? body.params?.name : undefined,
-      protocol: request.headers.get("mcp-protocol-version") ?? body?.params?.protocolVersion,
-      client: clientId,
-      agent: request.headers.get("user-agent"),
-    }),
+    .catch(() => null);
+  // Biçimi SDK denetler; burada bozuk bir gövde yalnızca boş bir çağrı gibi sayılır.
+  return (Array.isArray(body) ? body : [body]).map((message) => (message ?? {}) as Message);
+}
+
+/** Hangi istemcinin hangi protokolle ne çağırdığını yazar. Araç girdileri kişisel veridir, yazılmaz. */
+function logCalls(request: Request, messages: Message[], clientId: string) {
+  for (const { method, params } of messages) {
+    console.log(
+      JSON.stringify({
+        event: "mcp",
+        method: method ?? request.method,
+        tool: method === "tools/call" ? params?.name : undefined,
+        protocol: request.headers.get("mcp-protocol-version") ?? params?.protocolVersion,
+        client: clientId,
+        agent: request.headers.get("user-agent"),
+      }),
+    );
+  }
+}
+
+/** Claude iletiyi okuyabilsin diye protokolün hata biçimiyle. */
+function tooManyCallsResponse(messages: Message[], wait: number): Response {
+  const message = `${waitMessage(wait)} Yazma aracında aynı client_request_id kullanılırsa iki kez yazılmaz.`;
+  const id = messages.length === 1 ? (messages[0]?.id ?? null) : null;
+  return Response.json(
+    { jsonrpc: "2.0", id, error: { code: -32000, message } },
+    { status: 429, headers: { "retry-after": String(wait) } },
   );
 }
 
@@ -65,6 +86,7 @@ export function createMcpEndpoint(
   db: Db,
   register: RegisterTools = registerTools,
 ): (request: Request) => Promise<Response> {
+  const limit = createLimiter(LIMITS.mcp);
   // `legacy` verilmedi: varsayılan değer 2025 protokolünü kullanan istemcileri de (yine oturumsuz)
   // kabul eder. Better Auth örneğindeki `legacy: "reject"` claude.ai'yi dışarıda bırakabilir.
   const handler = createMcpHandler(async ({ authInfo }) => {
@@ -81,6 +103,9 @@ export function createMcpEndpoint(
     async (request, claims) => {
       const userId = await existingUser(db, claims.sub);
       if (userId === undefined) return unknownUserResponse(config);
+      const messages = await readMessages(request);
+      const wait = limit(userId, Math.max(1, messages.length));
+      if (wait > 0) return tooManyCallsResponse(messages, wait);
       const clientId = String(claims.azp ?? claims.client_id ?? "");
       const authInfo: AuthInfo = {
         token: request.headers.get("authorization")?.replace(/^\S+\s+/, "") ?? "",
@@ -90,7 +115,7 @@ export function createMcpEndpoint(
         resource: new URL(config.mcpUrl),
         extra: { userId },
       };
-      await logCall(request, clientId);
+      logCalls(request, messages, clientId);
       return handler.fetch(request, { authInfo });
     },
     { resource: config.mcpUrl, challengeScopes: [...NUTRITION_SCOPES] },

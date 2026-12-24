@@ -67,7 +67,7 @@ export function problemsOf(error: ApiError | undefined, fields: string[], nutrie
  * kullanıcının yazdığı bir şey yoktur, "yazdıkların duruyor" denmez.
  */
 export function ErrorMessage({ error, nutrients = [], reading = false }: { error: ApiError; nutrients?: NutrientNames; reading?: boolean }) {
-  const { general } = reading && error.status === 0 ? { general: [error.message] } : problemsOf(error, [], nutrients);
+  const { general } = reading && (error.status === 0 || error.status === 429) ? { general: [error.message] } : problemsOf(error, [], nutrients);
   return (
     <>
       {general.map((text, index) => (
@@ -81,6 +81,7 @@ export function ErrorMessage({ error, nutrients = [], reading = false }: { error
 
 function failureText({ status, message }: ApiError): ReactNode {
   if (status === 0) return `${message} Yazdıkların duruyor; aynı haliyle yeniden gönderirsen iki kez kaydedilmez.`;
+  if (status === 429) return `${message} Yazdıkların duruyor.`;
   if (status !== 401) return message;
   return (
     <>

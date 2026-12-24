@@ -5,7 +5,6 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import type { Auth } from "../auth/auth.ts";
-import { readConsentRequest } from "../auth/consent.ts";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import { createMcpEndpoint, type RegisterTools } from "../mcp/handler.ts";
@@ -69,11 +68,6 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
 
   app.all("/.well-known/*", (c) => auth.handler(c.req.raw));
   app.route("/", createAuthEndpoints(auth));
-
-  app.get("/api/consent", async (c) => {
-    const request = await readConsentRequest(auth, new URL(c.req.url).searchParams, c.req.raw.headers);
-    return request ? c.json(request) : c.json({ error: "invalid_request" }, 400);
-  });
   app.route("/api", createNutritionApi({ auth, config, db, siteVersion: site?.version }));
 
   if (webRoot && site) {
