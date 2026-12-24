@@ -106,8 +106,19 @@ async function send(method: string, path: string, { query, body, key, headers, s
 }
 const UNREACHABLE = "Sunucuya ulaşılamadı.";
 
-const request = async <Result>(method: string, path: string, options?: Request) =>
-  (await (await send(method, path, options)).json()) as Result;
+/** Yanıtın gövdesi; bağlantı ortasında koparsa da başarısız istektir. */
+async function bodyOf<Body>(read: () => Promise<Body>): Promise<Body> {
+  try {
+    return await read();
+  } catch {
+    throw new ApiError(0, UNREACHABLE);
+  }
+}
+
+async function request<Result>(method: string, path: string, options?: Request) {
+  const response = await send(method, path, options);
+  return bodyOf(() => response.json() as Promise<Result>);
+}
 
 /** Kişi ilk açılışın neresinde. */
 export const readStart = () => request<Start>("GET", "/start");
@@ -162,12 +173,7 @@ export const deleteAccount = (email: string) => request<{ deleted: true }>("DELE
 export async function readExport(): Promise<File> {
   const response = await send("GET", "/export", { seconds: 120 });
   const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "beslenme.json";
-  try {
-    return new File([await response.blob()], name, { type: "application/json" });
-  } catch {
-    // Bağlantı dosyanın ortasında koptu.
-    throw new ApiError(0, UNREACHABLE);
-  }
+  return new File([await bodyOf(() => response.blob())], name, { type: "application/json" });
 }
 export const readProfile = () => request<ProfileAnswer>("GET", "/profile");
 /** Yalnızca verilen alanlar değişir; `null` alanı boşaltır. Yanıt yenilenmiş öneriyi de taşır. */

@@ -69,6 +69,13 @@ test("yarım kalan form bağlantı kopup dönünce kaybolmaz; aynı haliyle bir 
   expect((await listEntries(claude.me, { date_from: DAY, query: "yarım kalan" })).entries).toHaveLength(1);
 });
 
+test("yanıt yarıda kesilirse sayfa sessizce beklemez, ulaşılamadığını söyler", async () => {
+  await page.route("**/api/summary?**", (route) => route.fulfill({ contentType: "application/json", body: '{"period":"day","nutr' }));
+  await page.goto(site.appUrl);
+  await page.getByRole("heading", { name: "Gün açılamadı" }).waitFor();
+  await page.unroute("**/api/summary?**");
+});
+
 test("betik ya da içerik güvenliği hatası çıkmadı", () => {
   expect(site.pageErrors).toEqual([]);
 });
