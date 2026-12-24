@@ -5,14 +5,14 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import pg from "pg";
+import { createPasswordCode } from "../src/server/auth/new-password.ts";
 import { oauthClient, oauthConsent } from "../src/server/db/auth-schema.ts";
 import { connections } from "../src/server/db/nutrition-schema.ts";
 import { updateProfile } from "../src/server/services/profile.ts";
 import { setTargets } from "../src/server/services/targets.ts";
 import { addSampleHistory, clearHistory } from "../tests/browser/history-sample.ts";
 import { asClaude } from "../tests/browser/sample.ts";
-import { openSite } from "../tests/browser/site.ts";
+import { DENIZ, enter, openSite } from "../tests/browser/site.ts";
 import { eat, goals } from "../tests/browser/week-sample.ts";
 import { addSampleDay } from "./sample-data.ts";
 
@@ -59,6 +59,7 @@ async function connectClaude({ me }: ReturnType<typeof asClaude>, userId: string
   await me.db.insert(oauthConsent).values({ id: `izin-${userId}`, clientId: "goruntu", userId, scopes: [], createdAt: given, updatedAt: given });
   await me.db.insert(connections).values({ consent_id: `izin-${userId}`, user_id: userId, last_used_at: used });
 }
+const title = (name: string) => page.getByRole("heading", { name, exact: true }).waitFor();
 const addButton = () => page.getByRole("button", { name: "Ekle", exact: true });
 
 try {
@@ -350,7 +351,6 @@ try {
   await shot("77-onay-360-koyu", { whole: true, narrow: true, dark: true });
   await shot("78-onay-masaustu", { desktop: true });
 
-  const google = page.getByRole("button", { name: "Google ile devam et" });
   await open("/hesap");
   await shot("79-hesap-masaustu", { desktop: true });
   await page.getByRole("button", { name: "Hesabı sil", exact: true }).click();
@@ -358,15 +358,11 @@ try {
   await shot("80-hesap-sil");
   await shot("81-hesap-sil-360-koyu", { narrow: true, dark: true });
   await shot("82-hesap-sil-masaustu", { desktop: true });
-  // Girişin üstünden bir gün geçince silmeden önce yeniden giriş istenir.
-  const database = new pg.Client({ connectionString: site.databaseUrl });
-  await database.connect();
-  await database.query("update session set created_at = created_at - interval '25 hours'");
-  await database.end();
   await open("/hesap");
-  await page.getByRole("button", { name: "Hesabı sil", exact: true }).click();
-  await google.waitFor();
-  await shot("83-hesap-sil-yeniden-giris");
+  await page.getByRole("button", { name: /^Parolayı değiştir/ }).click();
+  await dialog().waitFor();
+  await shot("83-hesap-parola");
+  await shot("83-hesap-parola-360-koyu", { narrow: true, dark: true });
 
   // Claude bağlıyken Hesap ve bağlantıyı kesmek.
   await connectClaude(claude, site.userId);
@@ -386,24 +382,46 @@ try {
   await page.getByText(/Paylaş’a, sonra/).waitFor();
   await shot("75-hesap-iphone");
   await page.getByRole("button", { name: "Çıkış yap" }).click();
-  await google.waitFor();
+  await title("Giriş yap");
   await shot("84-giris");
   await shot("85-giris-360-koyu", { narrow: true, dark: true });
   await shot("86-giris-masaustu", { desktop: true });
-  await open("/giris?error=access_denied");
-  await shot("87-giris-vazgecildi");
+  await enter(page, DENIZ.email, { password: "yanlış parola" });
+  await page.getByRole("alert").waitFor();
+  await shot("87-giris-hata", { whole: true });
   await open("/giris?silindi");
   await shot("88-giris-hesap-silindi");
   await page.goto(fromClaude.href);
-  await google.waitFor();
+  await title("Giriş yap");
   await shot("89-giris-claude");
+  await page.getByRole("link", { name: "Hesap aç" }).click();
+  await title("Hesap aç");
+  await shot("kayit-04-claude");
   await open("/hata?error=access_denied");
   await shot("90-hata");
 
+  await open("/kayit");
+  await shot("kayit-01");
+  await shot("kayit-02-360-koyu", { narrow: true, dark: true });
+  await shot("kayit-03-masaustu", { desktop: true });
+  await enter(page, DENIZ.email, { button: "Hesap aç" });
+  await page.getByRole("alert").waitFor();
+  await shot("kayit-05-hesap-var", { whole: true });
+
+  // Parolasını unutan kişi: ne yapacağı, yollanan bağlantı ve artık geçmeyen bağlantı.
+  await open("/giris");
+  await page.getByRole("button", { name: "Parolamı unuttum" }).click();
+  await shot("parola-01-unuttum", { whole: true });
+  await open("/parola");
+  await shot("parola-04-gecmeyen-baglanti");
+  await open("/giris");
+  await open(`/parola#${await createPasswordCode(claude.me.db, DENIZ.email)}`);
+  await shot("parola-02-yeni");
+  await shot("parola-03-yeni-360-koyu", { narrow: true, dark: true });
+
   // İlk açılış: yeni bir kişi, tanıtımdan Claude'un bağlandığı ana kadar.
-  const step = (name: string) => page.getByRole("heading", { name, exact: true }).waitFor();
   await page.goto(site.appUrl);
-  await step("Yazman yeter");
+  await title("Yazman yeter");
   await shot("ilk-01-tanitim", { whole: true });
   await shot("ilk-02-tanitim-koyu", { whole: true, dark: true });
   await shot("ilk-03-tanitim-360", { whole: true, narrow: true });
@@ -412,16 +430,15 @@ try {
   await open("/gizlilik");
   await shot("ilk-05-gizlilik", { whole: true });
   await shot("ilk-06-gizlilik-360-koyu", { narrow: true, dark: true });
-  site.chooseInGoogle({ sub: "yeni", email: "yeni@example.com", name: "Yeni Kişi" });
-  await page.goto(site.appUrl);
-  await google.first().click();
-  await step("Başlamadan önce");
+  await open("/kayit");
+  await enter(page, "yeni@example.com", { button: "Hesap aç" });
+  await title("Başlamadan önce");
   await page.getByRole("checkbox").first().check();
   await shot("ilk-07-riza", { whole: true });
   await shot("ilk-08-riza-360-koyu", { whole: true, narrow: true, dark: true });
   await page.getByRole("checkbox").last().check();
   await page.getByRole("button", { name: "Devam et" }).click();
-  await step("Hedeflerin için");
+  await title("Hedeflerin için");
   const choose = (name: string) => page.locator("label").getByText(name, { exact: true }).click();
   await choose("Kadın");
   await page.getByLabel("Doğum yılı").fill("1994");
@@ -432,20 +449,20 @@ try {
   await shot("ilk-09-profil", { whole: true });
   await shot("ilk-10-profil-360-koyu", { whole: true, narrow: true, dark: true });
   await page.getByRole("button", { name: "Hedeflerimi hesapla" }).click();
-  await step("Hedeflerin hazır");
+  await title("Hedeflerin hazır");
   await shot("ilk-11-hedefler", { whole: true });
   await shot("ilk-12-hedefler-360-koyu", { whole: true, narrow: true, dark: true });
   await page.getByRole("button", { name: /^Öteki 13 hedef/ }).click();
   await shot("ilk-13-hedefler-hepsi", { whole: true });
   await page.getByRole("button", { name: "Bunlarla başla" }).click();
-  await step("Claude’unu bağla");
+  await title("Claude’unu bağla");
   await page.getByText("Bağlantı bekleniyor").waitFor();
   await shot("ilk-14-bagla", { whole: true });
   await shot("ilk-15-bagla-360-koyu", { whole: true, narrow: true, dark: true });
   const { rows: [newcomer] } = await claude.me.db.$client.query<{ id: string }>("select id from \"user\" where email = 'yeni@example.com'");
   await connectClaude(claude, newcomer!.id);
   await page.reload();
-  await step("Claude bağlandı");
+  await title("Claude bağlandı");
   await shot("ilk-16-baglandi", { whole: true });
   await shot("ilk-17-baglandi-koyu", { whole: true, dark: true });
   await shot("ilk-18-baglandi-masaustu", { desktop: true });

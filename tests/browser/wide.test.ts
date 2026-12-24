@@ -108,7 +108,10 @@ test("koyu görünümde ve iki kat yazıda yazılar resmin üstüne binmez, yata
       return { scrollWidth, clientWidth };
     });
     expect(scrollWidth, path).toBeLessThanOrEqual(clientWidth);
-    for (const text of await page.locator("main h1, main h2, main p, main button, main input, main a, main li").all()) {
+    // Kapalı duran satırın (parolamı unuttum) yeri yoktur; açılmış hâline de bakılır.
+    const forgotten = page.getByRole("button", { name: "Parolamı unuttum" });
+    if (path === "/giris") await forgotten.click();
+    for (const text of await page.locator(":is(main h1, main h2, main p, main button, main input, main a, main li):visible").all()) {
       const { x, width } = await box(text);
       expect([x >= 1024, x + width <= 2048], `${path}: ${await text.innerText()}`).toEqual([true, true]);
     }

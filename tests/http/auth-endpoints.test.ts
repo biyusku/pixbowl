@@ -7,7 +7,7 @@ test("oturumu açık kişi bile listede olmayan hiçbir uca ulaşamaz", async ()
   const app = await startApp();
   const cookie = await app.signIn();
   const paths = Object.values(app.auth.api as Record<string, { path?: string; options?: { method?: string | string[] } }>).flatMap(
-    ({ path, options }) => (path ? [options?.method ?? "GET"].flat().map((method) => ({ method, path: path.replaceAll(/:\w+/g, "google") })) : []),
+    ({ path, options }) => (path ? [options?.method ?? "GET"].flat().map((method) => ({ method, path: path.replaceAll(/:\w+/g, "x") })) : []),
   );
   expect(paths.length).toBeGreaterThan(50);
   const open = new Set<string>();
@@ -16,7 +16,6 @@ test("oturumu açık kişi bile listede olmayan hiçbir uca ulaşamaz", async ()
     if (response.status !== 404) open.add(path);
   }
   expect([...open].sort()).toEqual([
-    "/callback/google",
     "/change-password",
     "/get-session",
     "/jwks",
@@ -26,7 +25,6 @@ test("oturumu açık kişi bile listede olmayan hiçbir uca ulaşamaz", async ()
     "/oauth2/revoke",
     "/oauth2/token",
     "/sign-in/email",
-    "/sign-in/social",
     "/sign-out",
     "/sign-up/email",
   ]);

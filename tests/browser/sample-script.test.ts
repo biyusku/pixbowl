@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { afterAll, beforeAll, expect, onTestFinished, test } from "vitest";
-import { openSite, type Site } from "./site.ts";
+import { enter, openSite, type Site } from "./site.ts";
 
-// `pnpm sample` (docs/parca-5b.md, ölçüt 19): Google olmadan, sunucuda uç açmadan dolu bir hesaba girilir.
+// `pnpm sample` (docs/parca-5b.md, ölçüt 19): sunucuda uç açmadan dolu bir hesaba girilir.
 // `pnpm sample yeni` (docs/parca-5c.md, ölçüt 14): ilk açılışı bekleyen bir hesaba girilir.
 
 let site: Site;
@@ -47,6 +47,13 @@ test("betik örnek hesabı açar, bağlantısı bir kez girer; ikinci çalışt�
   await page.goto(second.link);
   await page.getByText("Soslu makarna").waitFor();
   expect(await cards()).toBe(entries);
+
+  // Yazdırdığı parolayla giriş sayfasından da girilir.
+  const [, email = "", password = ""] = /(\S+@\S+), parolası (\S+)/.exec(second.output) ?? [];
+  await page.context().clearCookies();
+  await page.goto(`${appUrl}/giris`);
+  await enter(page, email, { password });
+  await page.getByText("Soslu makarna").waitFor();
 });
 
 test("yeni: ilk açılıştaki hesabı verir, her çalıştırmada baştan başlatır, dolu hesaba dokunmaz", async () => {

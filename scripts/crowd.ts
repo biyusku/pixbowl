@@ -31,7 +31,7 @@ const print = (line: string) => void process.stdout.write(`${line}\n`);
 console.log = () => {};
 
 const config = loadConfig({
-  APP_URL, DATABASE_URL: URL_OF_DATA, BETTER_AUTH_SECRET: randomBytes(32).toString("base64"), GOOGLE_CLIENT_ID: "yok", GOOGLE_CLIENT_SECRET: "yok", ...CONTROLLER,
+  APP_URL, DATABASE_URL: URL_OF_DATA, BETTER_AUTH_SECRET: randomBytes(32).toString("base64"), ...CONTROLLER,
 });
 
 /** Yeni süreç gibi: boş havuz, sıfır sayaç. */

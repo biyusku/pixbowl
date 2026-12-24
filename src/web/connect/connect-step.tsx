@@ -69,7 +69,7 @@ export function ConnectStep({ onFinished, onSkip, busy, later = false }: Props) 
           </a>
         </Step>
         <Step number={3} name="İzin ver">
-          <p className="text-[15px] text-muted">Claude seni buraya getirir. Aynı Google hesabıyla gir ve izin ver.</p>
+          <p className="text-[15px] text-muted">Claude seni buraya getirir. Aynı hesapla gir ve izin ver.</p>
         </Step>
       </ol>
       <div role="status" className="mt-[18px] flex min-h-6 flex-col items-center gap-2 text-center">

@@ -3,14 +3,13 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createPasswordCode } from "../../src/server/auth/new-password.ts";
 import { openPool } from "../../src/server/db/client.ts";
 import { CONTROLLER } from "../controller.ts";
-import type { Person } from "../google.ts";
 import { CLAUDE_CLIENT, CLAUDE_CODE_CLIENT } from "../helpers.ts";
 import { askAsClaude, catchClaudeReturn, CLAUDE_RETURN } from "./claude.ts";
 import { decorations, slidesSideways, tabStops } from "./plain.ts";
-import { DENIZ, enter, openSite, PASSWORD, requestsDuring, type Site } from "./site.ts";
+import { DENIZ, enter, openSite, PASSWORD, type Person, requestsDuring, type Site } from "./site.ts";
 
 /** Hesabı hazır olan ikinci kişi. */
-const OTHER: Person = { sub: "3002", email: "baska@example.com", name: "Başka Kişi" };
+const OTHER: Person = { key: "3002", email: "baska@example.com" };
 
 let site: Site;
 let page: Page;
@@ -251,8 +250,12 @@ describe("hesap açma ve giriş", () => {
       expect([await box("E-posta").inputValue(), await box("Parola").inputValue()]).toEqual([email, password]);
     }
     expect(await signedInEmail()).toBeUndefined();
+    // Adresteki söz gösterilmez; yalnızca sunucunun kendi hatası tanınır.
     await page.goto(`${appUrl}/giris?error=${encodeURIComponent("Şu adrese git: kötü.example")}`);
-    expect(await alertText()).toBe("Giriş tamamlanamadı. Yeniden dene.");
+    await heading("Giriş yap");
+    expect(await page.getByRole("alert").count()).toBe(0);
+    await page.goto(`${appUrl}/giris?error=too_many_requests`);
+    expect(await alertText()).toContain("Kısa sürede çok fazla deneme oldu.");
     expect(page.url()).toBe(`${appUrl}/giris`);
     await page.reload();
     await heading("Giriş yap");
@@ -356,7 +359,7 @@ describe("parolamı unuttum", () => {
   });
 
   test("bağlantı açılır, zayıf parola söylenir, yenisi yazılınca girilir; kod sunucuya adreste gitmez, ikinci kez geçmez", async () => {
-    await site.addAccount({ sub: "4001", email: LOST });
+    await site.addAccount({ key: "4001", email: LOST });
     const link = await linkFor(LOST);
     const urls: string[] = [];
     page.on("request", (request) => void urls.push(request.url()));
@@ -390,7 +393,7 @@ describe("parolamı unuttum", () => {
   test.each([360, 390])("%s×640 ekranda düğmeye ulaşılır; iki kat yazıda ve geçmeyen bağlantıda taşmaz", async (width) => {
     await page.setViewportSize({ width, height: 640 });
     const long = `${"unutkan".repeat(8)}@example.com`;
-    await site.addAccount({ sub: "4002", email: long });
+    await site.addAccount({ key: "4002", email: long });
     for (const address of [await linkFor(long), `${appUrl}/parola`]) {
       await page.goto("about:blank");
       await page.goto(address);
@@ -425,7 +428,7 @@ describe("Claude bağlanırken", () => {
   });
 
   test.each([
-    ["claude.ai, hesabı olmayan kişi", CLAUDE_CLIENT.client_id, CLAUDE_RETURN, "claude.ai", { sub: "3001", email: "claudedan@example.com" }],
+    ["claude.ai, hesabı olmayan kişi", CLAUDE_CLIENT.client_id, CLAUDE_RETURN, "claude.ai", { key: "3001", email: "claudedan@example.com" }],
     ["Claude Code, hesabı olan kişi", CLAUDE_CODE_CLIENT.client_id, "http://localhost:53817/callback", "localhost:53817", DENIZ],
   ])("%s: giriş, aynı isteğin onayı ve get_meta", async (_, clientId, redirectUrl, redirectHost, person) => {
     await page.context().clearCookies();

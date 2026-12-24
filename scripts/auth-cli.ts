@@ -11,8 +11,6 @@ const config = loadConfig({
   // Üretim yalnızca şemaya bakar, veritabanına bağlanmaz.
   DATABASE_URL: "postgres://localhost/yok",
   BETTER_AUTH_SECRET: "yalnizca-sema-uretimi-icin-kullanilan-deger",
-  GOOGLE_CLIENT_ID: "yok",
-  GOOGLE_CLIENT_SECRET: "yok",
 });
 
 export const auth = createAuth({ config, db: openPool(config.databaseUrl) });

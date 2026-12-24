@@ -44,7 +44,6 @@ const STEPS: Step[] = [
 /** Beslenme verisi vermeyen uçlar: izin isteyen istemci kim, yetki ve onay, giriş ve parola. */
 const WITHOUT_DATA = new Set([
   "GET /api/consent",
-  "GET /api/auth/callback/google",
   "GET /api/auth/oauth2/authorize",
   "POST /api/auth/oauth2/consent",
   "POST /api/auth/sign-in/email",

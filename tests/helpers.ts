@@ -6,7 +6,6 @@ import { createApp } from "../src/server/http/app.ts";
 import type { RegisterTools } from "../src/server/mcp/handler.ts";
 import { CONTROLLER } from "./controller.ts";
 import { addUser, ME, openTestDatabase } from "./database.ts";
-import { GOOGLE_CLIENT } from "./google.ts";
 import { openSession } from "./session.ts";
 
 export const APP_URL = "https://beslenme.test";
@@ -46,7 +45,6 @@ export async function startApp({ registerTools, webRoot, connections }: Options 
     // Uygulamaya bağlantı değil havuz verilir; adres yalnızca zorunlu olduğu için yazılı.
     DATABASE_URL: "postgres://localhost/yok",
     BETTER_AUTH_SECRET: randomBytes(32).toString("base64"),
-    ...GOOGLE_CLIENT,
     ...CONTROLLER,
   });
   const db = await openTestDatabase({ max: connections });
@@ -66,7 +64,7 @@ export async function startApp({ registerTools, webRoot, connections }: Options 
   const fetchApp = async (url: string | URL, init?: RequestInit) =>
     app.fetch(new Request(new URL(url, APP_URL), init));
 
-  /** Google'a gitmeden oturum açar; kişi yoksa önce o açılır. Tarayıcının göndereceği çerez başlığını verir. */
+  /** Parola sormadan oturum açar; kişi yoksa önce o açılır. Tarayıcının göndereceği çerez başlığını verir. */
   async function signIn(userId: string = ME): Promise<string> {
     await addUser(db, userId);
     const { name, value } = await openSession(auth, config.secret, userId);

@@ -2,7 +2,6 @@ import { Hono } from "hono";
 import type { Auth } from "../auth/auth.ts";
 import { forgetLeftovers } from "../auth/connections.ts";
 import { askEveryTime, readConsentRequest, shownUserId } from "../auth/consent.ts";
-import { GOOGLE_RETURN_PATH, returnFromGoogle } from "../auth/google.ts";
 import type { Attempts } from "../auth/attempts.ts";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
@@ -15,7 +14,6 @@ import { addPasswordEndpoints } from "./password-endpoints.ts";
  * kapalı kalmalı: verdiği oturum belirteci Claude'un erişim belirteciyle aynı anahtarla imzalanır.
  */
 const PLAIN_ENDPOINTS = [
-  "/sign-in/social",
   "/sign-out",
   "/get-session",
   "/oauth2/token",
@@ -37,7 +35,6 @@ export function createAuthEndpoints({ auth, config, db, attempts }: Deps) {
     const request = await readConsentRequest(auth, db, new URL(c.req.url).searchParams, c.req.raw.headers);
     return request ? c.json(request) : c.json({ error: "invalid_request" }, 400);
   });
-  endpoints.get(GOOGLE_RETURN_PATH, (c) => returnFromGoogle(auth, c.req.raw));
   endpoints.get("/api/auth/oauth2/authorize", (c) => auth.handler(askEveryTime(c.req.raw)));
   endpoints.post("/api/auth/oauth2/consent", async (c) => {
     const userId = await shownUserId(auth, c.req.raw.headers);

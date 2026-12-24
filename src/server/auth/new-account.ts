@@ -3,7 +3,7 @@ import { type Db, type Tx, writeTransaction } from "../db/client.ts";
 import { startUser } from "../services/new-user.ts";
 
 /**
- * Better Auth yeni kullanıcıyı ve Google bağını tek işlemde yazar. Profil ile hedefler de o işleme girer: hesap ya bütün
+ * Better Auth yeni kullanıcıyı ve parolasını tek işlemde yazar. Profil de o işleme girer: hesap ya bütün
  * satırlarıyla açılır ya hiç açılmaz. Kütüphane kancalarına işlemi vermediği için işlem burada tutulur.
  *
  * `user.create.after` bu işe yaramaz: işlem bittikten sonra çalışır.

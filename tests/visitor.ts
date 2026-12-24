@@ -1,5 +1,4 @@
-/** Google ile giren bir tarayıcının hızlı testlerdeki hali: çerez tutar, yönlendirmeleri kendisi izlemez. */
-import { chooseAccount, type Person } from "./google.ts";
+/** Siteye giren bir tarayıcının hızlı testlerdeki hali: çerez tutar, yönlendirmeleri kendisi izlemez. */
 import { APP_URL, type TestApp } from "./helpers.ts";
 
 /** Tarayıcı her sayfa geçişinde bunları gönderir; kütüphane yanıtını (yönlendirme mi JSON mu) buna göre seçer. */
@@ -29,14 +28,6 @@ export function openVisitor(app: TestApp) {
   const post = (path: string, body: object, headers: Record<string, string> = {}) =>
     visit(path, { method: "POST", headers: { origin: APP_URL, accept: "application/json", "sec-fetch-mode": "cors", "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
 
-  /** "Google ile devam et": Google'ın adresini döndürür. */
-  async function startGoogle(options: object = {}) {
-    const { response } = await post("/api/auth/sign-in/social", { provider: "google", callbackURL: "/", errorCallbackURL: "/giris", ...options });
-    const { url } = (await response.clone().json()) as { url?: string };
-    if (!url) throw new Error(`Google adresi alınamadı: ${response.status} ${await response.text()}`);
-    return url;
-  }
-
   /** Yanıtın kodu ve gövdesi. */
   async function ask(path: string, body: object, headers?: Record<string, string>) {
     const { status, response } = await post(path, body, headers);
@@ -51,9 +42,6 @@ export function openVisitor(app: TestApp) {
     enter: (email: string, password: string, more: object = {}, headers?: Record<string, string>) => ask("/api/auth/sign-in/email", { email, password, ...more }, headers),
     visit,
     post,
-    startGoogle,
-    /** Girişin tamamı; Google'dan dönüşün yanıtı. */
-    signIn: async (person: Person, options?: object) => visit(chooseAccount(await startGoogle(options), person)),
     session: async () => {
       const { response } = await visit("/api/auth/get-session");
       return (await response.json()) as { user: { id: string; name: string; email: string }; session: { createdAt: string } } | null;

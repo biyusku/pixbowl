@@ -28,9 +28,6 @@ const PAIRS: [string, string, number][] = [
   ["on-ember", "ember", TEXT],
   // Hesabı kalıcı olarak silen düğme.
   ["on-over", "over-fill", TEXT],
-  ["on-google", "google", TEXT],
-  // Google düğmesini sayfadan ayıran: açık temada çerçevesi, koyu temada beyaz zemini de.
-  ["google-line", "paper", GRAPHIC],
   // Seçili ikili seçim parçası: mürekkep dolgunun üstünde zemin renginde yazı.
   ["paper", "ink", TEXT],
   // Çubuk dolgusu yolundan ve kartın kendisinden ayrılır.
@@ -74,7 +71,6 @@ describe("renkler tek yerden gelir", () => {
     const css = readFileSync(new URL("../../src/web/styles.css", import.meta.url), "utf8").toLowerCase();
     // Parça 4a'nın styles.css'indeki değerler. #c93a75 tasarim.md'nin koyu "aşıldı" dolgusudur ve
     // eski koyu "over" değeriyle aynı gelir; tasarım belgesi onu yeni dil için verdiği için listede yok.
-    // Beyaz da yok: Google düğmesinin zemini Google'ın kuralıyla beyazdır.
     const old = [
       "#f2f5f0", "#d5ddd3", "#16201a", "#56635a", "#0b6b54", "#095442", "#dfe6dd",
       "#7c8c81", "#c08400", "#faf0d8", "#f0d9a3", "#0f8b6d", "#cfe8df", "#9c0f4e", "#f7e3eb",

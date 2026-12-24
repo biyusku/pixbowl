@@ -7,7 +7,6 @@ import { account, user } from "../../src/server/db/auth-schema.ts";
 import { openPool, writeTransaction } from "../../src/server/db/client.ts";
 import { startUser } from "../../src/server/services/new-user.ts";
 import { CONTROLLER } from "../controller.ts";
-import { backFrom, chooseAccount, GOOGLE_CLIENT, type Person } from "../google.ts";
 import { createDatabase, databaseUrl, dropDatabase } from "../postgres.ts";
 import { settle } from "../settled.ts";
 
@@ -22,8 +21,10 @@ async function freePort(): Promise<number> {
 /** Türkçe telefon: tarih ve saat kutuları kullanıcının göreceği biçimde çıksın. */
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "tr-TR" } satisfies BrowserContextOptions;
 
+/** `key`: kimliğinin sonu, testte tektir. */
+export type Person = { key: string; email: string };
 /** Sitenin tarayıcı testlerindeki kullanıcısı. */
-export const DENIZ: Person = { sub: "1001", email: "deniz@example.com", name: "Deniz Yılmaz" };
+export const DENIZ: Person = { key: "1001", email: "deniz@example.com" };
 /** Testlerdeki herkesin parolası; başındaki ve ortasındaki boşluk da ondandır. */
 export const PASSWORD = " güneşli bir PAZAR";
 let passwordHash: Promise<string> | undefined;
@@ -36,30 +37,25 @@ export async function enter(page: Page, email: string, { button = "Giriş yap", 
 }
 
 /**
- * Derlenmiş sunucu, kendi veritabanı ve gerçek bir tarayıcı. Google'ın yerine `google.ts` geçer: sunucunun isteklerini
- * süreçten önce yüklenen `google-server.ts`, tarayıcının açtığı hesap seçme sayfasını buradaki yönlendirme karşılar.
- * `port` verilmezse boş olan bulunur.
+ * Derlenmiş sunucu, kendi veritabanı ve gerçek bir tarayıcı. `port` verilmezse boş olan bulunur.
  */
 export async function openSite(options: BrowserContextOptions = {}, port?: number) {
   const database = `follow_test_site_${randomBytes(6).toString("hex")}`;
   await createDatabase(database);
   const appUrl = `http://localhost:${port ?? (await freePort())}`;
-  /** Google dışındaki ortam değişkenleri. */
   const environment = { APP_URL: appUrl, DATABASE_URL: databaseUrl(database), BETTER_AUTH_SECRET: randomBytes(32).toString("base64"), ...CONTROLLER };
   const pageErrors: string[] = [];
   let server: ChildProcess | undefined;
 
   /** `clock` verilirse sunucunun saati o andan başlar. */
   async function startServer({ clock }: { clock?: string } = {}) {
-    const files = [...(clock ? ["clock.mjs"] : []), "google-server.ts"].map((file) => new URL(file, import.meta.url).href);
-    const preload = ["tsx", ...files].flatMap((file) => ["--import", file]);
+    const preload = clock ? ["--import", new URL("clock.mjs", import.meta.url).href] : [];
     const child = spawn("node", [...preload, "dist/server/main.js"], {
       env: {
         PATH: process.env.PATH,
         NODE_ENV: "production",
         ...environment,
         PORT: new URL(appUrl).port,
-        ...GOOGLE_CLIENT,
         ...(clock && { CLOCK_START: clock }),
       },
       stdio: ["ignore", "pipe", "inherit"],
@@ -93,27 +89,18 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
   page.on("console", (message) => {
     if (message.type() === "error" && !message.text().includes("Failed to load resource")) pageErrors.push(message.text());
   });
-  /** Google'ın sayfasında kim seçilir; null ise kişi vazgeçer. */
-  let chosen: Person | null = DENIZ;
-  await context.route("https://accounts.google.com/**", (route) => {
-    const asked = route.request().url();
-    const location = chosen ? chooseAccount(asked, chosen) : backFrom(asked, { error: "access_denied" });
-    return route.fulfill({ status: 302, headers: { location } });
-  });
 
   let userId: string | undefined;
 
   /** İlk açılışı çoktan bitirmiş bir hesap; bu kişi parolasıyla girince doğrudan Bugün'e gelir. Varsa dokunmaz. Sunucu çalışırken çağrılır. */
-  async function addAccount({ sub, email, name = email }: Person) {
+  async function addAccount({ key, email }: Person) {
     const db = openPool(environment.DATABASE_URL, { max: 1 });
-    const id = `kisi-${sub}`;
+    const id = `kisi-${key}`;
     const added = await writeTransaction(db, async (tx) => {
-      const rows = await tx.insert(user).values({ id, name, email, emailVerified: true }).onConflictDoNothing().returning({ id: user.id });
+      const rows = await tx.insert(user).values({ id, name: "", email }).onConflictDoNothing().returning({ id: user.id });
       if (rows.length === 0) return false;
-      await tx.insert(account).values([
-        { id: `hesap-${sub}`, accountId: sub, providerId: "google", userId: id, updatedAt: new Date() },
-        { id: `parola-${sub}`, accountId: id, providerId: "credential", userId: id, password: await (passwordHash ??= hashPassword(PASSWORD.normalize("NFC"))), updatedAt: new Date() },
-      ]);
+      const password = await (passwordHash ??= hashPassword(PASSWORD.normalize("NFC")));
+      await tx.insert(account).values({ id: `parola-${key}`, accountId: id, providerId: "credential", userId: id, password, updatedAt: new Date() });
       await startUser(tx, id);
       return true;
     });
@@ -142,7 +129,6 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
       if (!userId) throw new Error("Önce start çağrılmalı");
       return userId;
     },
-    chooseInGoogle: (person: Person | null) => void (chosen = person),
     page,
     pageErrors,
     startServer,

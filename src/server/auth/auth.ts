@@ -10,7 +10,6 @@ import { deleteExpiredSessions } from "../db/cleanup.ts";
 import type { Db } from "../db/client.ts";
 import { OAUTH_SCOPES } from "../scopes.ts";
 import { isClientDocumentAllowed } from "./client-origin.ts";
-import { googleProvider, keepEmailIfTaken, requireVerifiedEmail, WITHOUT_TOKENS } from "./google.ts";
 import { authLogger } from "./log.ts";
 import { newAccounts } from "./new-account.ts";
 import { createHasher } from "./password.ts";
@@ -47,24 +46,13 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
     databaseHooks: {
       user: {
         // Ad ve resim sorulmaz; istekle gelen de yazılmaz. E-postanın sahibi denenmediği için doğrulanmış sayılmaz.
-        create: { before: async (data, context) => (context?.path === "/sign-up/email" ? { data: { ...data, name: "", image: null, emailVerified: false } } : requireVerifiedEmail(data)) },
-        update: { before: async (data) => keepEmailIfTaken(db, data) },
+        create: { before: async (data) => ({ data: { ...data, name: "", image: null, emailVerified: false } }) },
       },
       session: { create: { after: async () => deleteExpiredSessions(db) } },
-      account: {
-        create: {
-          before: async ({ userId }) => {
-            await accounts.start(userId);
-            return { data: WITHOUT_TOKENS };
-          },
-        },
-      },
+      account: { create: { before: async ({ userId }) => accounts.start(userId) } },
     },
     // Kuralları ve iletileri auth/password.ts'tedir; buradaki sınırlar kütüphanenin UTF-16 sayımıyla onlardan geniştir.
     emailAndPassword: { enabled: true, minPasswordLength: 1, maxPasswordLength: 1024, password: createHasher() },
-    socialProviders: { google: googleProvider(config) },
-    // Hesap birleştirme kapalı: aynı e-postayla gelen başka bir Google hesabı var olan hesaba bağlanmaz.
-    account: { accountLinking: { enabled: false }, updateAccountOnSignIn: false },
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
       mcp({

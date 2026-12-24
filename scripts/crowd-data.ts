@@ -17,8 +17,8 @@ const known = `(select key, sort_order from nutrients order by sort_order, key l
 /** Kayıtlar gerçekte olduğu gibi iç içe yazılır: herkesin aynı günü yan yana durur, bir hesabın satırları dağınıktır. */
 const stepsFor = ({ people, entries, fullEntries }: Crowd) => [
   `insert into "user" (id, name, email, email_verified)
-   select ${personId("n")}, 'Kişi ' || n, 'kisi' || n || '@ornek.test', true from generate_series(1, ${people}) n`,
-  `insert into account (id, account_id, provider_id, user_id, updated_at) select 'hesap' || id, 'google' || id, 'google', id, now() from "user"`,
+   select ${personId("n")}, '', 'kisi' || n || '@ornek.test', false from generate_series(1, ${people}) n`,
+  `insert into account (id, account_id, provider_id, user_id, password, updated_at) select 'hesap' || id, id, 'credential', id, repeat('0', 161), now() from "user"`,
   `insert into profile (user_id, birth_year, sex, height_cm, weight_kg, activity_level, goal, time_zone, day_start)
    select id, 1990, 'male', 178, 80, 'moderate', 'maintain', 'Europe/Istanbul', '04:00' from "user"`,
   `insert into consents select id, '${CONSENT_VERSION}', '${NOTICE_VERSION}', now() from "user"`,

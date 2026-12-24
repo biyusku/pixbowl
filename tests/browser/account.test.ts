@@ -2,8 +2,7 @@ import pg from "pg";
 import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, onTestFinished, test } from "vitest";
 import { decorations, slidesSideways, tabStops } from "./plain.ts";
-import type { Person } from "../google.ts";
-import { DENIZ, enter, openSite, PASSWORD, type Site } from "./site.ts";
+import { DENIZ, enter, openSite, PASSWORD, type Person, type Site } from "./site.ts";
 
 // Hesap sayfası (docs/parca-5b.md): kim olduğu, verisini indirme, parola değiştirme, çıkış ve silme.
 
@@ -17,7 +16,7 @@ beforeAll(async () => {
 });
 afterAll(() => site?.close());
 
-const LINDA = { sub: "1002", email: "linda@example.com", name: "Linda Kaya" };
+const LINDA = { key: "1002", email: "linda@example.com" };
 const dialog = () => page.getByRole("dialog", { name: "Hesabı sil" });
 const askToDelete = () => page.getByRole("button", { name: "Hesabı sil", exact: true }).click();
 const finalButton = () => dialog().getByRole("button", { name: "Hesabı kalıcı olarak sil" });
@@ -48,7 +47,7 @@ test("e-posta en üsttedir, uzunu da taşmaz", async () => {
   expect(await main().innerText()).toMatch(/^Hesap\s+deniz@example\.com\s+Geçmiş/);
   expect(await decorations(page)).toEqual([]);
   const email = `${"uzun.bir.ad".repeat(5)}@example.com`;
-  await signIn({ sub: "4001", email });
+  await signIn({ key: "4001", email });
   await page.setViewportSize({ width: 360, height: 780 });
   await openAccount();
   expect((await main().innerText()).split(/\s+/).slice(0, 3)).toEqual(["Hesap", email, "Geçmiş"]);
@@ -120,7 +119,7 @@ async function changePassword(current: string, next: string) {
 }
 
 test("parolayı değiştir: öteki cihaz kapanır, burası açık kalır; eskisiyle girilemez, yenisiyle girilir", async () => {
-  const person = { sub: "4003", email: "degistiren@example.com" };
+  const person = { key: "4003", email: "degistiren@example.com" };
   await signIn(person);
   const laptop = await page.context().browser()!.newContext();
   onTestFinished(() => laptop.close());
@@ -189,7 +188,7 @@ test("pencere açıkken başka sekmede hesap değişirse silinmez ve söylenir",
 
 test("silme penceresi klavyeyle gezilir, 360 px'te uzun e-postayla da taşmaz; Escape kapatır ve odak satıra döner", async () => {
   await page.setViewportSize({ width: 360, height: 780 });
-  await signIn({ sub: "4002", email: `${"uzunbirad".repeat(6)}@example.com` });
+  await signIn({ key: "4002", email: `${"uzunbirad".repeat(6)}@example.com` });
   await openAccount();
   await page.getByRole("button", { name: "Hesabı sil", exact: true }).focus();
   await page.keyboard.press("Enter");

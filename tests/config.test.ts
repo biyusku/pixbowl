@@ -5,8 +5,6 @@ const valid = {
   APP_URL: "https://beslenme.test",
   DATABASE_URL: "postgres://follow:follow@localhost:5432/follow",
   BETTER_AUTH_SECRET: "x".repeat(32),
-  GOOGLE_CLIENT_ID: "istemci",
-  GOOGLE_CLIENT_SECRET: "gizli-google-anahtari",
   CONTROLLER_NAME: "Deneme İşletmesi",
   CONTACT_EMAIL: "iletisim@example.com",
 };
@@ -26,14 +24,6 @@ describe("loadConfig", () => {
       expect(() => loadConfig({ ...valid, APP_URL })).toThrow("APP_URL");
     },
   );
-
-  test.each(["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"])("%s eksikse sunucu açılmaz, iletide yalnızca adı geçer", (name) => {
-    for (const value of [undefined, ""]) {
-      expect(() => loadConfig({ ...valid, [name]: value })).toThrow(
-        expect.objectContaining({ message: `Ortam değişkenleri hatalı:\n  ${name}: zorunlu, Google Cloud'dan alınır; adımları README'de` }),
-      );
-    }
-  });
 
   test.each(["CONTROLLER_NAME", "CONTACT_EMAIL"])("yayında %s eksikse sunucu açılmaz; yerelde açılır", (name) => {
     for (const value of [undefined, ""]) {

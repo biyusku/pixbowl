@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import type { Auth } from "../src/server/auth/auth.ts";
 
 /**
- * Google'a gitmeden oturum açar ve tarayıcının taşıyacağı çerezi verir. Doğrudan veritabanına yazar, imza için sunucunun
+ * Parola sormadan oturum açar ve tarayıcının taşıyacağı çerezi verir. Doğrudan veritabanına yazar, imza için sunucunun
  * gizli anahtarını ister; üretim kodunda karşılığı yoktur. Testler ve `pnpm sample` kullanır.
  */
 export async function openSession(auth: Auth, secret: string, userId: string): Promise<{ name: string; value: string }> {

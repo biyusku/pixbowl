@@ -185,7 +185,7 @@ test("başka bir siteden kullanılamaz", async () => {
 describe("işletenin komutu", { timeout: 20_000 }, () => {
   const run = async (args: string[], env: Record<string, string> = {}) => {
     const [{ name } = {}] = await rows("select current_database() as name");
-    const settings = { APP_URL, DATABASE_URL: databaseUrl(name as string), BETTER_AUTH_SECRET: "x".repeat(32), GOOGLE_CLIENT_ID: "x", GOOGLE_CLIENT_SECRET: "x", ...CONTROLLER };
+    const settings = { APP_URL, DATABASE_URL: databaseUrl(name as string), BETTER_AUTH_SECRET: "x".repeat(32), ...CONTROLLER };
     return new Promise<{ code: number; out: string; err: string }>((resolve) =>
       execFile("node", ["--import", "tsx", "src/server/new-password-link.ts", ...args], { env: { PATH: process.env.PATH, ...settings, ...env } }, (error, out, err) =>
         resolve({ code: Number(error?.code ?? 0), out, err }),

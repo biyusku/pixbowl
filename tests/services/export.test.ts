@@ -85,7 +85,7 @@ const LEFT_OUT: Record<string, string> = {
   "audit_log.entity_id": "satırda adı yazar (subject)",
   client_requests: "yinelenen isteği tanımak içindir, 30 günde silinir; içeriği geçmişte vardır",
   session: "açık oturumların anahtarı: dosyayı ele geçiren hesaba girebilirdi",
-  account: "Google bağı; Google'ın verdiği numara giriş içindir",
+  account: "parolanın özeti: dosyayı ele geçiren parolayı deneyerek bulabilirdi",
   oauth_client: "bağlanan uygulamanın kaydı, kişiye bağlanmaz",
   oauth_refresh_token: "Claude'un anahtarı: dosyayı ele geçiren veriyi okuyabilirdi",
   oauth_access_token: "Claude'un anahtarı: dosyayı ele geçiren veriyi okuyabilirdi",

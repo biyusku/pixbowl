@@ -74,11 +74,12 @@ describe("giriş uçları", () => {
   });
   afterEach(() => void vi.restoreAllMocks());
 
+  /** E-postası olmayan giriş isteği: parolaya bakılmaz, sınıra kadar 400 alır. */
   const signIn = (headers: Record<string, string>) =>
-    app.fetch("/api/auth/sign-in/social", {
+    app.fetch("/api/auth/sign-in/email", {
       method: "POST",
       headers: { origin: APP_URL, "content-type": "application/json", ...headers },
-      body: JSON.stringify({ provider: "google", callbackURL: "/", errorCallbackURL: "/giris" }),
+      body: "{}",
     });
   const A = { "x-real-ip": "203.0.113.7" };
   const B = { "x-real-ip": "203.0.113.8" };
@@ -92,9 +93,9 @@ describe("giriş uçları", () => {
     const refused = await signIn(A);
     expect([refused.status, refused.headers.get("retry-after")]).toEqual([429, "45"]);
     expect(await refused.json()).toEqual({ code: "too_many_requests", message: "Kısa sürede çok fazla istek geldi. 45 saniye sonra yeniden dene." });
-    expect((await signIn(B)).status).toBe(200);
+    expect((await signIn(B)).status).toBe(400);
     pass(45);
-    expect((await signIn(A)).status).toBe(200);
+    expect((await signIn(A)).status).toBe(400);
   });
 
   test("istemcinin yazdığı X-Forwarded-For sınırı aşırtmaz", async () => {
@@ -105,10 +106,8 @@ describe("giriş uçları", () => {
   test("sayfa olarak açılan istek giriş sayfasına döner", async () => {
     await exhaust(A);
     const headers = { ...A, accept: "text/html,application/xhtml+xml" };
-    for (const url of [authorizeUrl({ challenge: "x" }), "/api/auth/callback/google?code=x&state=y"]) {
-      const response = await app.fetch(url, { headers, redirect: "manual" });
-      expect([response.status, response.headers.get("location")]).toEqual([302, "/giris?error=too_many_requests"]);
-    }
+    const response = await app.fetch(authorizeUrl({ challenge: "x" }), { headers, redirect: "manual" });
+    expect([response.status, response.headers.get("location")]).toEqual([302, "/giris?error=too_many_requests"]);
   });
 
   test("belirteç ucu girişle aynı sınırdan sayılmaz: claude.ai herkesin belirtecini aynı adresten yeniler", async () => {

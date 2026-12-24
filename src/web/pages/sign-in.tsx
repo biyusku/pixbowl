@@ -12,17 +12,15 @@ import { Contact, PrivacyLink } from "./privacy.tsx";
  * gider ve yanıt izin ekranının adresini söyler. Hesap açmanın kuralları ve iletileri server/http/password-endpoints.ts'te.
  */
 
-/** Sunucunun adresle geri gönderdiği hatalar (http/limits.ts). Ötekiler genel cümleyle söylenir. */
+/** Sunucunun sayfa isteğini buraya çevirdiği hata (http/limits.ts). Adresteki başka hiçbir söz gösterilmez. */
 const TOO_MANY = "Kısa sürede çok fazla deneme oldu. Bir dakika sonra yeniden dene; Claude’u bağlıyorsan oradan yeniden başla.";
-const FAILED = "Giriş tamamlanamadı. Yeniden dene.";
 
 /** Sayfaya neyle gelindiği; kalanı adresin kendisidir. */
 function readAddress() {
   const search = new URLSearchParams(location.search);
-  const code = search.get("error");
-  const problem = code === null ? undefined : code === "too_many_requests" ? TOO_MANY : FAILED;
+  const problem = search.get("error") === "too_many_requests" ? TOO_MANY : undefined;
   const deleted = search.has("silindi");
-  for (const name of ["error", "error_description", "silindi"]) search.delete(name);
+  for (const name of ["error", "silindi"]) search.delete(name);
   return { problem, deleted, address: `${location.pathname}${search.size > 0 ? `?${search}` : ""}` };
 }
 

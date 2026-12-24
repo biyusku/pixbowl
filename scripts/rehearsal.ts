@@ -2,7 +2,7 @@
  * Yayının yerelde provası: `pnpm prova`. Dockerfile'dan derlenen imajı ayrı bir PostgreSQL 18 ile, yayındaki ayarlarla
  * çalıştırıp dener; her deneme tek satır yazar. `pnpm prova 3 6` yalnızca o denemeleri koşar. Testlerin parçası değildir.
  *
- * Bütün değerler sahtedir ve burada üretilir, dosyaya yazılmaz. Hiçbir deneme Google'a ya da Railway'e gitmez.
+ * Bütün değerler sahtedir ve burada üretilir, dosyaya yazılmaz. Hiçbir deneme Railway'e gitmez.
  */
 import { randomBytes } from "node:crypto";
 import { readdirSync } from "node:fs";
@@ -21,18 +21,16 @@ import { buildImage, cleanUp, docker, IMAGE, openNetwork, PREFIX, type RunningCo
 const random = (length: number) => randomBytes(length).toString("hex");
 const PASSWORD = random(16);
 const APP_URL = "https://beslenme-provasi.example";
-const PERSON = { id: `prova-${random(4)}`, name: `Prova ${random(4)}`, email: `${random(6)}@example.com` };
+const PERSON = { id: `prova-${random(4)}`, email: `${random(6)}@example.com` };
 /** Yayındaki zorunlu değişkenler, veritabanı adresi dışında. */
 const VALUES = {
   APP_URL,
   BETTER_AUTH_SECRET: randomBytes(32).toString("base64"),
-  GOOGLE_CLIENT_ID: `${Date.now()}-${random(16)}.apps.googleusercontent.com`,
-  GOOGLE_CLIENT_SECRET: `GOCSPX-${random(14)}`,
   CONTROLLER_NAME: `Prova İşletmesi ${random(4)}`,
   CONTACT_EMAIL: `${random(6)}@example.com`,
 };
-/** Günlüğe düşmemesi gerekenler. Site adresi gizli değildir, açılış satırında yazar. */
-const SECRETS = [PASSWORD, PERSON.name, PERSON.email, ...Object.entries(VALUES).flatMap(([name, value]) => (name === "APP_URL" ? [] : [value]))];
+/** Günlüğe düşmemesi gerekenler; denemeler kendi ürettiklerini ekler. Site adresi gizli değildir, açılış satırında yazar. */
+const SECRETS = [PASSWORD, PERSON.email, ...Object.entries(VALUES).flatMap(([name, value]) => (name === "APP_URL" ? [] : [value]))];
 
 const MIGRATIONS = readdirSync(new URL("../drizzle", import.meta.url)).filter((file) => file.endsWith(".sql")).length;
 const HEALTHY_MS = 30_000;
@@ -99,7 +97,7 @@ async function addPerson(postgres: Postgres, database: string) {
   try {
     const me = { db, userId: PERSON.id };
     await writeTransaction(db, async (tx) => {
-      await tx.insert(user).values(PERSON);
+      await tx.insert(user).values({ ...PERSON, name: "" });
       await startUser(tx, PERSON.id);
     });
     await settle(me);
@@ -122,6 +120,20 @@ const migrated = async (postgres: Postgres, database: string) => {
   );
   check(row?.migrations === MIGRATIONS && row.nutrients === 24, `göç ${row?.migrations}/${MIGRATIONS}, besin ${row?.nutrients}/24`);
 };
+
+/** Hesap açacak kişi; parolası da günlüklerde aranır. */
+function newcomer() {
+  const person = { email: `${random(6)}@example.com`, password: random(8) };
+  SECRETS.push(person.email, person.password);
+  return person;
+}
+/** Tarayıcının hesap uçlarına yolladığı istek; yanıtın kodu ve verdiği çerezler. */
+async function send(site: Site, path: string, body: object, cookie = "") {
+  const headers = { "content-type": "application/json", origin: APP_URL, "x-real-ip": "203.0.113.9", cookie };
+  const response = await fetch(`http://127.0.0.1:${site.port}/api/auth/${path}`, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
+  await response.arrayBuffer();
+  return { status: response.status, cookie: response.headers.getSetCookie().map((line) => line.split(";")[0]).join("; ") };
+}
 
 /** Kapların günlükleri; en sonda hepsinde gizli değer aranır. */
 const logs: { from: string; text: string }[] = [];
@@ -313,10 +325,11 @@ const TRIALS: Trial[] = [
       const site = await startSite(postgres.inside(await postgres.create()));
       await healthy(site);
       const signIn = async (headers: Record<string, string>) => {
-        const response = await fetch(`http://127.0.0.1:${site.port}/api/auth/sign-in/social`, {
+        const response = await fetch(`http://127.0.0.1:${site.port}/api/auth/sign-in/email`, {
           method: "POST",
           headers: { "content-type": "application/json", origin: APP_URL, ...headers },
-          body: JSON.stringify({ provider: "google", callbackURL: "/", disableRedirect: true }),
+          // E-postası yok: parolaya bakılmaz, sınıra kadar 400 alır.
+          body: "{}",
         });
         await response.arrayBuffer();
         return response.status;
@@ -325,16 +338,56 @@ const TRIALS: Trial[] = [
       const fill = async (headers: Record<string, string>) => {
         const statuses = [];
         for (let index = 0; index <= max; index++) statuses.push(await signIn(headers));
-        check(statuses.slice(0, max).every((status) => status === 200) && statuses[max] === 429, `${JSON.stringify(headers)}: ${statuses.indexOf(429)}. istekte 429, ilk yanıt ${statuses[0]}`);
+        check(statuses.slice(0, max).every((status) => status === 400) && statuses[max] === 429, `${JSON.stringify(headers)}: ${statuses.indexOf(429)}. istekte 429, ilk yanıt ${statuses[0]}`);
       };
       await fill({ "x-real-ip": "203.0.113.7" });
-      check((await signIn({ "x-real-ip": "203.0.113.8" })) === 200, "komşu adres de sınıra takıldı");
+      check((await signIn({ "x-real-ip": "203.0.113.8" })) === 400, "komşu adres de sınıra takıldı");
       check((await signIn({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.1" })) === 429, "x-forwarded-for sınırı aştırdı");
       // Başlık yoksa bağlantının adresi sayılır: yayında bu, herkes için aynı vekil sunucudur.
       await fill({});
       check((await signIn({ "x-forwarded-for": "198.51.100.2" })) === 429, "başlıksız istek x-forwarded-for ile sınırı aştı");
-      check((await signIn({ "x-real-ip": "203.0.113.8" })) === 200, "başlıksız istekler başlıklıların hakkını yedi");
+      check((await signIn({ "x-real-ip": "203.0.113.8" })) === 400, "başlıksız istekler başlıklıların hakkını yedi");
       return `adres başına ${max} giriş, ${max + 1}. istek 429; başlıksız istekler tek adres sayıldı`;
+    },
+  },
+  {
+    name: "Hesap açma ve giriş",
+    async run(postgres) {
+      const site = await startSite(postgres.inside(await postgres.create()));
+      await healthy(site);
+      const { email, password } = newcomer();
+      const opened = await send(site, "sign-up/email", { email, password });
+      check(opened.status === 200 && opened.cookie !== "", `hesap açma ${opened.status}`);
+      const start = await site.get("/api/start", { cookie: opened.cookie });
+      check(start.status === 200, `açılan oturumla ilk açılış ${start.status}`);
+      check((await send(site, "sign-out", {}, opened.cookie)).status === 200, "çıkış yapılamadı");
+      check((await site.get("/api/start", { cookie: opened.cookie })).status === 401, "çıkıştan sonra oturum sürüyor");
+      check((await send(site, "sign-in/email", { email, password: random(8) })).status === 401, "yanlış parola kabul edildi");
+      const entered = await send(site, "sign-in/email", { email: email.toUpperCase(), password });
+      check((await site.get("/api/start", { cookie: entered.cookie })).status === 200, `giriş ${entered.status}`);
+      check((await send(site, "sign-up/email", { email, password })).status === 409, "aynı e-postayla ikinci hesap açıldı");
+      return "hesap açıldı, çıkıldı, yeniden girildi; yanlış parola ve ikinci hesap reddedildi";
+    },
+  },
+  {
+    name: "Parola bağlantısı komutu",
+    async run(postgres) {
+      const site = await startSite(postgres.inside(await postgres.create()));
+      await healthy(site);
+      const { email, password } = newcomer();
+      const { cookie } = await send(site, "sign-up/email", { email, password });
+      // README'deki komut; ayarlarını kabın kendi değişkenlerinden okur.
+      const output = await site.exec("node", "/app/dist/server/new-password-link.js", email);
+      const code = new RegExp(`^${APP_URL}/parola#([\\w-]{43})$`, "m").exec(output)?.[1];
+      check(code !== undefined, "komut bağlantı yazmadı");
+      const new_password = random(8);
+      SECRETS.push(code, new_password);
+      const changed = await send(site, "new-password", { code, new_password });
+      check(changed.status === 200 && (await site.get("/api/start", { cookie: changed.cookie })).status === 200, `yeni parola ${changed.status}`);
+      check((await site.get("/api/start", { cookie })).status === 401, "eski oturum sürüyor");
+      check((await send(site, "new-password", { code, new_password })).status === 400, "bağlantı ikinci kez geçti");
+      check((await send(site, "sign-in/email", { email, password })).status === 401, "eski parola hâlâ geçiyor");
+      return "komut imajın içinde çalıştı, bağlantı bir kez geçti, eski oturum ve parola kapandı";
     },
   },
 ];
@@ -369,7 +422,7 @@ try {
     }
   }
   const leaked = logs.filter(({ text }) => SECRETS.some((secret) => text.includes(secret)));
-  report("Günlüklerde gizli değer, ad ve e-posta", leaked.length > 0 ? `${leaked.map(({ from }) => from).join(", ")} günlüğünde var` : undefined, `${logs.length} günlük tarandı`);
+  report("Günlüklerde gizli değer ve e-posta", leaked.length > 0 ? `${leaked.map(({ from }) => from).join(", ")} günlüğünde var` : undefined, `${logs.length} günlük tarandı`);
 } finally {
   await cleanUp();
 }
