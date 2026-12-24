@@ -1,4 +1,5 @@
 /** Boş veritabanında açılış: göç ve tohum. Bu testler kendi veritabanlarını açar, şablondan kopyalamaz. */
+import { readdirSync } from "node:fs";
 import { expect, onTestFinished, test } from "vitest";
 import { openPool, prepareDatabase } from "../src/server/db/client.ts";
 import { createEntries } from "../src/server/services/entries.ts";
@@ -9,6 +10,7 @@ import { addUser, contentsOf } from "./database.ts";
 import { createDatabase, databaseUrl } from "./postgres.ts";
 import { THREE_ENTRIES } from "./services/helpers.ts";
 
+const MIGRATIONS = readdirSync("drizzle").filter((file) => file.endsWith(".sql")).length;
 const manual = { actor: "manual" } as const;
 
 async function emptyDatabase(suffix: string) {
@@ -52,5 +54,5 @@ test("aynı anda açılan süreçlerde göç ve tohum bir kez çalışır, hiçb
   const { url, count } = await emptyDatabase("together");
   await Promise.all(Array.from({ length: 4 }, () => prepareDatabase(url)));
   expect(await count("nutrients")).toBe(24);
-  expect(await count("drizzle.__drizzle_migrations")).toBe(1);
+  expect(await count("drizzle.__drizzle_migrations")).toBe(MIGRATIONS);
 });

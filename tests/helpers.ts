@@ -1,15 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import { createAuth, OWNER_ID } from "../src/server/auth/auth.ts";
+import { createAuth } from "../src/server/auth/auth.ts";
 import { loadConfig } from "../src/server/config.ts";
 import { createApp } from "../src/server/http/app.ts";
 import type { RegisterTools } from "../src/server/mcp/handler.ts";
-import { addUser, openTestDatabase } from "./database.ts";
+import { addUser, ME, openTestDatabase } from "./database.ts";
 import { GOOGLE_CLIENT } from "./google.ts";
 import { openSession } from "./session.ts";
 
 export const APP_URL = "https://beslenme.test";
 export const MCP_URL = `${APP_URL}/mcp`;
-export const SETUP_TOKEN = "dogru-kurulum-anahtari-en-az-32-karakter";
 
 /** https://claude.ai/oauth/mcp-oauth-client-metadata adresinden 2026-12-19'da alındığı haliyle. */
 export const CLAUDE_CLIENT = {
@@ -36,17 +35,16 @@ export const CLAUDE_CODE_CLIENT = {
 
 const CLIENT_DOCUMENTS = new Map([CLAUDE_CLIENT, CLAUDE_CODE_CLIENT].map((doc) => [doc.client_id, doc]));
 
-type Options = { setupToken?: string; registerTools?: RegisterTools; webRoot?: string; connections?: number };
+type Options = { registerTools?: RegisterTools; webRoot?: string; connections?: number };
 
 /** Üretimdeki uygulamanın aynısı; yalnızca veritabanı teste ait ve istemci belgesi ağdan gelmiyor. */
-export async function startApp({ setupToken, registerTools, webRoot, connections }: Options = {}) {
+export async function startApp({ registerTools, webRoot, connections }: Options = {}) {
   const config = loadConfig({
     APP_URL,
     // Uygulamaya bağlantı değil havuz verilir; adres yalnızca zorunlu olduğu için yazılı.
     DATABASE_URL: "postgres://localhost/yok",
     BETTER_AUTH_SECRET: randomBytes(32).toString("base64"),
     ...GOOGLE_CLIENT,
-    SETUP_TOKEN: setupToken,
   });
   const db = await openTestDatabase({ max: connections });
   const fetchedDocuments: string[] = [];
@@ -66,7 +64,7 @@ export async function startApp({ setupToken, registerTools, webRoot, connections
     app.fetch(new Request(new URL(url, APP_URL), init));
 
   /** Google'a gitmeden oturum açar; kişi yoksa önce o açılır. Tarayıcının göndereceği çerez başlığını verir. */
-  async function signIn(userId: string = OWNER_ID): Promise<string> {
+  async function signIn(userId: string = ME): Promise<string> {
     await addUser(db, userId);
     const { name, value } = await openSession(auth, config.secret, userId);
     return `${name}=${value}`;

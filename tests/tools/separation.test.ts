@@ -1,6 +1,6 @@
 /** Bir kullanıcının belirteciyle hiçbir araç ötekinin verisini göremez ve değiştiremez. Yeni araç, örneği yazılmadan bu dosyadan geçmez. */
 import { expect, test } from "vitest";
-import { OWNER_ID } from "../../src/server/auth/auth.ts";
+import { ME } from "../database.ts";
 import { startApp } from "../helpers.ts";
 import { addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, OWNED, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
 import { EXAMPLES, WRITE_TOOLS } from "./examples.ts";
@@ -10,11 +10,11 @@ import { connect } from "./helpers.ts";
 async function start({ neighbor: withNeighbor }: { neighbor: boolean }) {
   const app = await startApp();
   const neighbor = withNeighbor ? await addNeighbor(app.db) : undefined;
-  const { client, call } = await connect(app, { userId: OWNER_ID });
+  const { client, call } = await connect(app, { userId: ME });
   let writes = 0;
   const request = (name: string, args: object) =>
     call(name, WRITE_TOOLS.includes(name) ? { client_request_id: sharedKey(writes++), ...args } : args);
-  return { app, client, request, me: { db: app.db, userId: OWNER_ID }, neighbor: neighbor! };
+  return { app, client, request, me: { db: app.db, userId: ME }, neighbor: neighbor! };
 }
 
 test("her aracın ayrım denemesi var", async () => {
@@ -45,7 +45,7 @@ test("kişisel tabloya giden her sorgu belirtecin sahibini söyler", async () =>
   const queries = await queriesDuring(async () => {
     for (const [name, args] of EXAMPLES) await request(name, args);
   });
-  expect(expectOwned(queries, OWNER_ID)).toEqual(new Set(OWNED));
+  expect(expectOwned(queries, ME)).toEqual(new Set(OWNED));
 });
 
 test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır ve hiçbir şey yazılmaz", async () => {

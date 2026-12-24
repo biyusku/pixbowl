@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 // Geliştirirken de yayındaki gibi tek adres olsun diye 3000'i Vite dinler, gerisini sunucuya iletir.
-// Passkey ve OAuth adrese bağlı olduğu için iki ayrı adres kullanmak akışı bozardı.
+// OAuth adrese bağlı olduğu için iki ayrı adres kullanmak akışı bozardı.
 const server = "http://localhost:3001";
 
 export default defineConfig({

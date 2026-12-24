@@ -98,6 +98,6 @@ export function createMcpEndpoint(
 
   // MCP belirtimi tarayıcıdan gelen isteklerde Origin denetimini zorunlu tutar.
   // Origin göndermeyen istemciler (sunucular, komut satırı araçları) etkilenmez.
-  const allowedOrigins = [config.rpId, "claude.ai", "claude.com"];
+  const allowedOrigins = [new URL(config.appUrl).hostname, "claude.ai", "claude.com"];
   return async (request) => originValidationResponse(request, allowedOrigins) ?? protectedHandler(request);
 }

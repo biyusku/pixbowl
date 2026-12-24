@@ -50,8 +50,11 @@ export async function addUser(db: Db, userId: string): Promise<UserDb> {
   return { db, userId };
 }
 
+/** Testlerin kendi kullanıcısı. */
+export const ME = "ben";
+
 /** Boş veritabanı ve içinde yeni açılmış tek kullanıcı. */
-export const openTestUser = async (options?: { max?: number }): Promise<UserDb> => addUser(await openTestDatabase(options), "ben");
+export const openTestUser = async (options?: { max?: number }): Promise<UserDb> => addUser(await openTestDatabase(options), ME);
 
 /** Veritabanının adı dosyalar arasında yeniden kullanılır; aynı anda koşan işçilerinki ayrıdır. */
 async function openNext(max: number): Promise<TestDatabase> {

@@ -35,7 +35,7 @@ export function PageHeader({ title, back }: { title: string; back?: Back }) {
   );
 }
 
-/** Kabuğun dışındaki tek işlik sayfalar: giriş, kurulum, onay, hata. Gezinme yoktur; başlık kabuktakiyle aynı yerdedir. */
+/** Kabuğun dışındaki tek işlik sayfalar: onay, hata. Gezinme yoktur; başlık kabuktakiyle aynı yerdedir. */
 export function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-10">

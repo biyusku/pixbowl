@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import * as schema from "../src/server/db/auth-schema.ts";
+import { ME } from "./database.ts";
 import {
   APP_URL,
   approve,
@@ -141,7 +142,7 @@ describe("reddedilenler", () => {
       const now = Math.floor(Date.now() / 1000);
       const payload = {
         iss: `${APP_URL}/api/auth`,
-        sub: "owner",
+        sub: ME,
         azp: CLAUDE_CLIENT.client_id,
         scope: "nutrition:read",
         iat: now,

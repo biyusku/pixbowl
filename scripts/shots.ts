@@ -327,12 +327,10 @@ try {
   await shot("75-hesap-iphone");
 
   await page.getByRole("button", { name: "Çıkış yap" }).click();
-  await page.getByRole("button", { name: "Passkey ile giriş yap" }).waitFor();
+  await page.getByRole("button", { name: "Google ile devam et" }).waitFor();
   await shot("76-giris");
-  await open("/kurulum");
-  await shot("77-kurulum");
   await open("/hata?error=access_denied");
-  await shot("78-hata");
+  await shot("77-hata");
 
   await claude.close();
   if (site.pageErrors.length > 0) throw new Error(site.pageErrors.join("\n"));

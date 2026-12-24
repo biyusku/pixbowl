@@ -1,7 +1,7 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { OWNER_ID } from "../../src/server/auth/auth.ts";
 import type { UserDb } from "../../src/server/db/user.ts";
 import type { RegisterTools } from "../../src/server/mcp/handler.ts";
+import { ME } from "../database.ts";
 import { MCP_URL, obtainTokens, startApp, type TestApp } from "../helpers.ts";
 
 type ToolResult = { isError: boolean; text: string; data: any };
@@ -28,5 +28,5 @@ export const newId = () => ({ client_request_id: `istek-${++requests}` });
 export async function startTools(registerTools?: RegisterTools) {
   const app = await startApp({ registerTools });
   const tools = await connect(app);
-  return { app, me: { db: app.db, userId: OWNER_ID } satisfies UserDb, ...tools };
+  return { app, me: { db: app.db, userId: ME } satisfies UserDb, ...tools };
 }

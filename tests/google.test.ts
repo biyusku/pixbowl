@@ -76,6 +76,16 @@ describe("hesap ve giriş", () => {
   });
 });
 
+test("e-posta ve parolayla hesap açılamaz ve girilemez", async () => {
+  const visitor = openVisitor(app);
+  const body = { name: "Biri", email: "biri@ornek.test", password: "uzun-bir-parola-123" };
+  for (const path of ["sign-up/email", "sign-in/email"]) {
+    expect((await visitor.post(`/api/auth/${path}`, body)).status).toBeGreaterThanOrEqual(400);
+  }
+  expect(await visitor.session()).toBeNull();
+  expect(await counts()).toEqual([0, 0, 0, 0]);
+});
+
 describe("kimlik Google'ın numarasıdır", () => {
   const dataOf = async (visitor: ReturnType<typeof openVisitor>) => ({ db: app.db, userId: (await visitor.session())!.user.id });
 

@@ -14,15 +14,8 @@ describe("loadConfig", () => {
     expect(loadConfig({ ...valid, APP_URL: "https://Beslenme.Test/" })).toMatchObject({
       appUrl: "https://beslenme.test",
       mcpUrl: "https://beslenme.test/mcp",
-      rpId: "beslenme.test",
       port: 3000,
-      setupToken: undefined,
     });
-  });
-
-  test("boş SETUP_TOKEN tanımsız sayılır, kısa olan reddedilir", () => {
-    expect(loadConfig({ ...valid, SETUP_TOKEN: "" }).setupToken).toBeUndefined();
-    expect(() => loadConfig({ ...valid, SETUP_TOKEN: "kisa" })).toThrow("SETUP_TOKEN");
   });
 
   test.each(["http://ornek.com", "https://ornek.com/yol", "ornek.com", "", undefined])(

@@ -1,7 +1,7 @@
 /** Bir kullanıcı ötekinin verisini hiçbir uçtan göremez ve değiştiremez. Yeni uç eklenince denemesi yazılmadan bu dosya geçmez. */
 import { expect, test } from "vitest";
 import { createFood } from "../../src/server/services/foods.ts";
-import { OWNER_ID } from "../../src/server/auth/auth.ts";
+import { ME } from "../database.ts";
 import { startApp, type TestApp } from "../helpers.ts";
 import { addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, OWNED, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
@@ -31,8 +31,8 @@ const STEPS: Step[] = [
   ["GET /api/changes", "/api/changes"],
 ];
 
-/** Kullanıcının verisini vermeyen uçlar: kurulum açık mı, izin isteyen istemci kim, Google'dan dönüş. */
-const WITHOUT_DATA = new Set(["GET /api/setup", "GET /api/consent", "GET /api/auth/callback/google"]);
+/** Kullanıcının verisini vermeyen uçlar: izin isteyen istemci kim, Google'dan dönüş. */
+const WITHOUT_DATA = new Set(["GET /api/consent", "GET /api/auth/callback/google"]);
 
 const routesOf = ({ app }: TestApp) =>
   new Set(
@@ -42,7 +42,7 @@ const routesOf = ({ app }: TestApp) =>
       .filter((route) => !WITHOUT_DATA.has(route)),
   );
 
-/** Sitenin sahibi; istenirse komşusu da dolu veriyle aynı veritabanındadır. */
+/** Oturumu açık kullanıcı; istenirse komşusu da dolu veriyle aynı veritabanındadır. */
 async function start({ neighbor: withNeighbor }: { neighbor: boolean }) {
   const app = await startApp();
   const neighbor = withNeighbor ? await addNeighbor(app.db) : undefined;
@@ -82,7 +82,7 @@ test("kişisel tabloya giden her sorgu oturumdaki kullanıcıyı söyler", async
   const queries = await queriesDuring(async () => {
     for (const step of STEPS) await request(...step);
   });
-  expect(expectOwned(queries, OWNER_ID)).toEqual(new Set(OWNED));
+  expect(expectOwned(queries, ME)).toEqual(new Set(OWNED));
 });
 
 test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır ve hiçbir şey yazılmaz", async () => {
@@ -134,5 +134,5 @@ test("hiçbir uç kullanıcı kimliğini girdi olarak kabul etmez", async () => 
     if (body) expect(status, route).toBe(400);
   }
   expect(await rowsOf(neighbor)).toEqual(before);
-  expect(me.userId).toBe(OWNER_ID);
+  expect(me.userId).toBe(ME);
 });

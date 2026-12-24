@@ -73,7 +73,6 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
   app.get(GOOGLE_RETURN_PATH, (c) => returnFromGoogle(auth, c.req.raw));
   app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
 
-  app.get("/api/setup", (c) => c.json({ open: config.setupToken !== undefined }));
   app.get("/api/consent", async (c) => {
     const request = await readConsentRequest(auth, new URL(c.req.url).searchParams, c.req.raw.headers);
     return request ? c.json(request) : c.json({ error: "invalid_request" }, 400);

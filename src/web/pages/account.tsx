@@ -57,7 +57,7 @@ export function Account() {
         <section aria-labelledby="oturum" className="flex flex-col gap-[11px]">
           <SectionHeading id="oturum">Oturum</SectionHeading>
           <div className={`${cardClass} flex flex-col items-start gap-3 px-[18px] py-5`}>
-            <p>Bu cihazda açık. Çıkınca yeniden passkey ile girersin.</p>
+            <p>Bu cihazda açık. Çıkınca yeniden Google ile girersin.</p>
             <Button secondary className="" onClick={signOut}>
               Çıkış yap
             </Button>

@@ -36,7 +36,7 @@ const server = serve(
     },
   },
   ({ port }) => {
-    console.log(JSON.stringify({ event: "start", port, appUrl: config.appUrl, setupOpen: config.setupToken !== undefined }));
+    console.log(JSON.stringify({ event: "start", port, appUrl: config.appUrl }));
   },
 );
 

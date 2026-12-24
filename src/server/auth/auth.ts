@@ -2,40 +2,16 @@ import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { mcp } from "@better-auth/mcp";
-import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
-import { APIError, createAuthMiddleware } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
 import type { Config } from "../config.ts";
 import * as schema from "../db/auth-schema.ts";
-import { type Db, writeTransaction } from "../db/client.ts";
+import type { Db } from "../db/client.ts";
 import { OAUTH_SCOPES } from "../scopes.ts";
-import { startUser } from "../services/new-user.ts";
 import { isClientDocumentAllowed } from "./client-origin.ts";
 import { googleProvider, keepEmailIfTaken, requireVerifiedEmail, WITHOUT_TOKENS } from "./google.ts";
 import { authLogger } from "./log.ts";
 import { newAccounts } from "./new-account.ts";
-import { isSetupAllowed } from "./setup-token.ts";
-
-/**
- * Tek kullanıcının kimliği sabittir. Böylece "en fazla bir kullanıcı" kuralını uygulama kodu değil,
- * veritabanının birincil anahtarı sağlar.
- */
-export const OWNER_ID = "owner";
-const OWNER_NAME = "Sahip";
-
-/** Tek kullanıcıyı, yoksa, profili ve hedefleriyle birlikte açar. */
-export const createOwner = (db: Db): Promise<void> =>
-  writeTransaction(db, async (tx) => {
-    const created = await tx
-      .insert(schema.user)
-      .values({ id: OWNER_ID, name: OWNER_NAME, email: "owner@localhost" })
-      .onConflictDoNothing()
-      .returning({ id: schema.user.id });
-    if (created.length > 0) await startUser(tx, OWNER_ID);
-  });
-
-const REGISTRATION_PATHS = new Set(["/passkey/generate-register-options", "/passkey/verify-registration"]);
 
 export type AuthDeps = {
   config: Config;
@@ -45,12 +21,6 @@ export type AuthDeps = {
 };
 
 export function createAuth({ config, db, fetchClientMetadata = fetchClientMetadataResource }: AuthDeps) {
-  const assertSetupAllowed = (headers: Headers | undefined) => {
-    if (!isSetupAllowed(config.setupToken, headers)) {
-      throw new APIError("FORBIDDEN", { message: "Passkey kaydı kapalı ya da kurulum anahtarı yanlış" });
-    }
-  };
-
   const accounts = newAccounts(db);
 
   return betterAuth({
@@ -74,13 +44,6 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
       useSecureCookies: config.appUrl.startsWith("https:"),
       // Railway istemci adresini bu başlıkta verir. X-Forwarded-For'u istemci kendisi de yollayabilir.
       ipAddress: { ipAddressHeaders: ["x-real-ip"] },
-    },
-    hooks: {
-      // `resolveUser` yalnızca oturum yokken çağrılır. Kural oturum açıkken de geçerli olsun diye
-      // denetim burada, iki kayıt ucunun da önünde yapılır.
-      before: createAuthMiddleware(async (ctx) => {
-        if (REGISTRATION_PATHS.has(ctx.path)) assertSetupAllowed(ctx.headers);
-      }),
     },
     databaseHooks: {
       user: {
@@ -122,24 +85,6 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
         metadataProfile: "mcp-2026-07-28",
         // Belge indirilmeden ve `oauth_client`'a satır yazılmadan önce çağrılır.
         isMetadataDocumentUrlAllowed: isClientDocumentAllowed,
-      }),
-      passkey({
-        rpID: config.rpId,
-        rpName: "Beslenme Takibi",
-        origin: config.appUrl,
-        authenticatorSelection: { residentKey: "required", userVerification: "required" },
-        registration: {
-          requireSession: false,
-          resolveUser: async ({ ctx }) => {
-            assertSetupAllowed(ctx.headers);
-            return { id: OWNER_ID, name: OWNER_NAME };
-          },
-          // Kullanıcı, passkey doğrulandıktan sonra yazılır: yarım kalan kurulum iz bırakmaz.
-          afterVerification: async () => {
-            await createOwner(db);
-            return { userId: OWNER_ID };
-          },
-        },
       }),
     ],
   });
