@@ -84,11 +84,15 @@ Yapı tanımı kökteki `Dockerfile`'dır, Railway onu kendisi bulur. Geri kalan
 
 5. **Ayarlar:** Healthcheck Path `/health`; veritabanına ulaşılamıyorsa hata verir. Serverless kapalı kalsın: uyuyan servis Claude'un 10 saniyelik süre sınırını aşabilir.
 6. **Yayınla.**
-7. **Yedek:** Postgres servisinde Backups bölümünü aç, **Enable PITR** düğmesine bas; veritabanı bir kez yeniden başlar. İlk tam yedek alınmadan gerçek kayıt girilmesin. Ayrıntısı [aşağıda](#yedek-ve-geri-yükleme).
+7. **Yedek (isteğe bağlı, bugün açık değil):** Railway'de Pro plan ister. Açmadan önce `/gizlilik` metni değişir, çünkü bugün yedek tutulmadığını söylüyor. Sonra Postgres servisinde Backups bölümünü aç, **Enable PITR** düğmesine bas; veritabanı bir kez yeniden başlar. Ayrıntısı [aşağıda](#yedek-ve-geri-yükleme).
 
 ### Yedek ve geri yükleme
 
-Yedeği Railway alır, sitenin kendi yedek kodu yoktur. [Ana geri dönme](https://docs.railway.com/volumes/point-in-time-recovery) (PITR) açıkken değişiklikler sürekli arşivlenir, haftada bir tam yedek alınır ve son dört tam yedek durur: yaklaşık son dört haftanın herhangi bir anına dönülebilir. `/gizlilik` sayfası silinen verinin yedeklerden en geç 35 günde gittiğini söyler; saklama süresini uzatma, elle alınmış kopyayı da bundan uzun tutma.
+**Bugün açık değil.** Railway'de Pro plan ister, kullanıcı istemedi (24.12.2026). Veritabanı bozulursa ya da silinirse kayıtlar geri gelmez; aşağıdaki yönerge yedek açılırsa geçerlidir.
+
+**Açılırsa önce metin değişir:** `/gizlilik` ([notice.ts](src/server/legal/notice.ts)) ve hesap silme penceresi yedeği, kimin tuttuğunu ve silinen verinin ondan ne zaman gittiğini söylemeli. Sürümü değiştiği için herkesten rıza yeniden istenir. Yedek ancak yeni metin yayına çıkınca açılır.
+
+Yedeği Railway alır, sitenin kendi yedek kodu yoktur. [Ana geri dönme](https://docs.railway.com/volumes/point-in-time-recovery) (PITR) açıkken değişiklikler sürekli arşivlenir, haftada bir tam yedek alınır ve son dört tam yedek durur: yaklaşık son dört haftanın herhangi bir anına dönülebilir. En eski tam yedek 28 günlük olur; metne payıyla 35 gün yazılabilir. Saklama süresi metindekini aşmamalı, elle alınmış kopya da bundan uzun durmamalı.
 
 **Ne zaman yapılır:** Yalnızca veritabanı bozulduğunda ya da veri topluca silindiğinde. Seçilen andan sonra yazılan her şey kaybolur. Site hatalı bir yayın yüzünden çalışmıyorsa yedeğe dönme, önceki yayına dön. Tek kişinin sildiği kayıt için de yapılmaz, o kaydı Claude'dan geri getirir.
 

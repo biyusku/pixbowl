@@ -78,7 +78,7 @@ test("hesabı sil: pencere hesabı söyler, vazgeçilir; silinince giriş sayfas
   await openAccount();
   await askToDelete();
   expect(await dialog().locator("p").first().innerText()).toBe(
-    "deniz@example.com hesabındaki kayıtlar, besinler, hedefler ve geçmiş siteden hemen silinir, Claude’un erişimi kapanır. Yedeklerden en geç 35 gün içinde silinir. Bu işlem geri alınamaz.",
+    "deniz@example.com hesabındaki kayıtlar, besinler, hedefler ve geçmiş siteden hemen silinir, Claude’un erişimi kapanır. Bu işlem geri alınamaz.",
   );
   // Enter'a yanlışlıkla basan silmesin: odak kapatma düğmesindedir.
   expect(await page.evaluate("document.activeElement.getAttribute('aria-label')")).toBe("Kapat");
