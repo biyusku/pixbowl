@@ -12,21 +12,25 @@ import { CONSENT } from "./settled.ts";
 import { EXAMPLES, WRITE_TOOLS } from "./tools/examples.ts";
 import { connect } from "./tools/helpers.ts";
 
-/** Verisi olan ama rızası (artık) olmayan kullanıcı. `old`: rızayı eski bir metne vermiş. */
-async function start({ old = false } = {}) {
+type Text = "notice_version" | "consent_version";
+/** Rızanın geçmediği üç hal: hiç verilmemiş; aydınlatma metni ya da beyanın kendisi sonradan değişmiş. */
+const WITHOUT: { old?: Text }[] = [{}, { old: "notice_version" }, { old: "consent_version" }];
+
+/** Verisi olan ama rızası (artık) olmayan kullanıcı. `old`: o metnin eski sürümüne rıza vermiş. */
+async function start({ old }: { old?: Text } = {}) {
   const app = await startApp();
   const site = await startSite(app);
   const { client, call: callTool } = await connect(app);
   await createFood(site.me, { actor: "claude" }, PUMPKIN_SEEDS);
   await site.call("PATCH", "/api/profile", { body: { weight_kg: 71.3 }, key: "kilo" });
-  await app.db.$client.query(old ? "update consents set notice_version = '2025-01-01'" : "delete from consents");
+  await app.db.$client.query(old ? `update consents set ${old} = '2025-01-01'` : "delete from consents");
   return { ...site, client, callTool };
 }
 
 /** Rızadan önce de açık olanlar. Buraya eklenen uç, kişisel veri verse de kimseden rıza istemez. */
 const FREE = ["GET /api/start", "POST /api/start/consent", "GET /api/account", "DELETE /api/account", "GET /api/export", "GET /api/connections", "DELETE /api/connections/:id"];
 
-test.each([{ old: false }, { old: true }])("rızasız hesaba açık olanlar dışında her uç kapalıdır, hiçbir şey yazılmaz: %j", async ({ old }) => {
+test.each(WITHOUT)("rızasız hesaba açık olanlar dışında her uç kapalıdır, hiçbir şey yazılmaz: %j", async ({ old }) => {
   const { app, call } = await start({ old });
   const routes = app.app.routes
     .filter(({ method, path }) => method !== "ALL" && path.startsWith("/api/") && !path.startsWith("/api/auth/") && path !== "/api/consent")
@@ -43,8 +47,8 @@ test.each([{ old: false }, { old: true }])("rızasız hesaba açık olanlar dı�
   expect(await contentsOf(app.db)).toEqual(before);
 });
 
-test("rızasız hesapta her araç, kişiye siteyi açmasını söyler; çalışmaz ve yazmaz", async () => {
-  const { app, client, callTool, me } = await start();
+test.each(WITHOUT)("rızasız hesapta her araç, kişiye siteyi açmasını söyler; çalışmaz ve yazmaz: %j", async ({ old }) => {
+  const { app, client, callTool, me } = await start({ old });
   const before = await contentsOf(app.db);
   const { tools } = await client.listTools();
   const examples = new Map(EXAMPLES);
@@ -62,7 +66,7 @@ test("rızasız hesapta her araç, kişiye siteyi açmasını söyler; çalışm
 });
 
 test("rızasız hesap verisini indirebilir, hesabını silebilir; rıza kaydı da gider", async () => {
-  const { call, app } = await start({ old: true });
+  const { call, app } = await start({ old: "notice_version" });
   const file = await call("GET", "/api/export");
   expect(file.data).toMatchObject({ profile: { weight_kg: 71.3 }, consents: [{ notice_version: "2025-01-01" }] });
   expect((await call("DELETE", "/api/account", { headers: shownAccount("ben@ornek.test") })).status).toBe(200);
@@ -82,17 +86,18 @@ test("rıza yürürlükteki metinlere, zamanıyla yazılır; ikinci kez verilen 
   expect((await call("GET", "/api/meta")).status).toBe(200);
 });
 
-test("metin değişince rıza yeniden istenir, eski kaydı durur", async () => {
-  const { call, app } = await start({ old: true });
+test.each(["notice_version", "consent_version"] as const)("metin değişince rıza yeniden istenir, eski kaydı durur: %s", async (old) => {
+  const { call, app } = await start({ old });
   expect((await call("GET", "/api/start")).data).toEqual({ consent: "outdated", step: "done" });
   await call("POST", "/api/start/consent", { body: CONSENT });
   expect((await call("GET", "/api/start")).data).toEqual({ consent: "given", step: "done" });
-  const { rows } = await app.db.$client.query("select notice_version from consents order by 1");
-  expect(rows.map(({ notice_version }) => notice_version)).toEqual(["2025-01-01", CONSENT.notice_version]);
+  const { rows } = await app.db.$client.query(`select ${old} as version from consents order by 1`);
+  expect(rows.map(({ version }) => version)).toEqual(["2025-01-01", CONSENT[old]]);
 });
 
 test.each([
   ["kutulardan biri boş", { ...CONSENT, health_data: false }, 400],
+  ["yaş kutusu boş", { ...CONSENT, adult: false }, 400],
   ["yaş beyanı yok", { ...CONSENT, adult: undefined }, 400],
   ["görülen metin eskimiş", { ...CONSENT, notice_version: "2025-01-01" }, 409],
   ["görülen beyan eskimiş", { ...CONSENT, consent_version: "2025-01-01" }, 409],

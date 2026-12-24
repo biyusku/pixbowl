@@ -124,8 +124,10 @@ test("metin değişince yeniden sorulur; açık duran sayfa da oraya gider", asy
   await click("Şimdilik geç");
   await connectLater();
   await sql("update consents set notice_version = '2025-01-01'");
-  await page.getByRole("link", { name: "Hafta" }).click();
+  // Kişi başka sayfaya geçmez, yalnızca açık duran sekmeye döner.
+  await page.evaluate("dispatchEvent(new Event('focus'))");
   await heading("Metin yenilendi");
+  expect(path()).toBe("/basla");
   expect(await boxes().first().isChecked()).toBe(false);
   for (const box of await boxes().all()) await box.check();
   await next().click();
@@ -310,6 +312,17 @@ test("yazı iki katına çıkınca 360 px'te sayfalar kaymaz, seçenekler üst �
     const cut = await page.evaluate<string[]>(`[...document.querySelectorAll("main h1, main fieldset label, main li, main input:not(.sr-only), main button")]
       .filter((element) => element.scrollWidth > element.clientWidth + 1).map((element) => element.outerHTML.slice(0, 80))`);
     expect(cut, name).toEqual([]);
+    // Başlığın bir sözcüğü sığmazsa taşmaz, ortasından bölünür.
+    const split = await page.evaluate<string[]>(`[...document.querySelectorAll("main h1")].flatMap((title) => {
+      const text = title.firstChild;
+      return [...text.data.matchAll(/\\S+/g)].filter(({ 0: word, index }) => {
+        const range = document.createRange();
+        range.setStart(text, index);
+        range.setEnd(text, index + word.length);
+        return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1;
+      }).map(([word]) => word);
+    })`);
+    expect(split, name).toEqual([]);
     await page.evaluate("document.documentElement.style.fontSize = ''");
   };
   await arrive();

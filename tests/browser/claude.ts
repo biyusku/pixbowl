@@ -27,13 +27,17 @@ export async function askAsClaude(page: Page, appUrl: string, clientId: string =
 /** Yetki kodu gerçek claude.ai'ye gitmesin: dönüş adresi tarayıcıda yakalanır. */
 export const catchClaudeReturn = (page: Page) => page.context().route(`${CLAUDE_RETURN}**`, (route) => route.fulfill({ body: "geri döndü" }));
 
-/** Kişi Claude'da adresi ekler ve başka bir sekmede izin verir; Claude bağlanıp kullanmaya başlar. */
-export async function connectClaudeInTab(page: Page, appUrl: string) {
+/**
+ * Kişi Claude'da adresi ekler ve başka bir sekmede izin verir; Claude bağlanıp kullanmaya başlar. `allowed`, izin
+ * verildikten sonra Claude daha bağlanmadan çalışır.
+ */
+export async function connectClaudeInTab(page: Page, appUrl: string, allowed = async () => {}) {
   const tab = await page.context().newPage();
   const claude = await askAsClaude(tab, appUrl);
   await tab.goto(claude.address);
   await tab.getByRole("button", { name: "İzin ver" }).click();
   await claude.returned();
+  await allowed();
   const client = await claude.connect();
   await tab.close();
   return client;

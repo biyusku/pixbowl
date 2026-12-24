@@ -15,7 +15,7 @@ const button = (name: string) => page.getByRole("button", { name, exact: true })
 const section = () => page.getByRole("region", { name: "Claude bağlantısı" });
 const ASKED = "GET /api/connections";
 
-const connectClaude = () => connectClaudeInTab(page, appUrl);
+const connectClaude = (allowed?: () => Promise<void>) => connectClaudeInTab(page, appUrl, allowed);
 
 beforeAll(async () => {
   site = await openSite();
@@ -85,7 +85,12 @@ test("sayfa arada bir sorar, sekme arkadayken hiç sormaz, öne gelince hemen so
 test("Claude bağlanınca sayfa kendiliğinden döner; Hesap son kullanımı gösterir ve bağlantıyı keser", async () => {
   await page.goto(`${appUrl}/bagla`);
   await page.getByText("Bağlantı bekleniyor").waitFor();
-  const claude = await connectClaude();
+  const claude = await connectClaude(async () => {
+    // İzin vermek yetmez: Claude henüz bağlanmadı.
+    await page.reload();
+    await page.getByText("Bağlantı bekleniyor").waitFor();
+    expect(await page.getByText("Claude bağlandı").count()).toBe(0);
+  });
   // Kişi hiçbir şeye dokunmaz.
   await page.getByText("Claude bağlandı").waitFor();
   await page.getByText("Kahvaltıda iki yumurta ve bir dilim ekmek yedim").waitFor();
