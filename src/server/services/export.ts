@@ -29,8 +29,8 @@ async function* inBatches<Row>(rows: { id: number }[], readRows: (ids: number[])
 }
 
 /** JSON dosyası, alan alan. Listelerin her satırında bir kayıt vardır: düz metin olarak da okunur. */
-function jsonFile() {
-  const parts: Buffer[] = [];
+function jsonFile(stop?: AbortSignal) {
+  const parts: Buffer<ArrayBuffer>[] = [];
   const add = (text: string) => parts.push(Buffer.from(text));
   const name = (field: string) => `${parts.length === 0 ? "{" : ","}\n${JSON.stringify(field)}: `;
   return {
@@ -39,18 +39,25 @@ function jsonFile() {
       let separator = "\n";
       add(`${name(field)}[`);
       for await (const rows of batches) {
+        stop?.throwIfAborted();
         if (rows.length === 0) continue;
         add(separator + rows.map((row) => JSON.stringify(row)).join(",\n"));
         separator = ",\n";
       }
       add(separator === "\n" ? "]" : "\n]");
     },
-    end: () => Buffer.concat([...parts, Buffer.from("\n}\n")]),
+    end: () => [...parts, Buffer.from("\n}\n")],
   };
 }
 
-/** Kullanıcının bütün verisi, tek bir anın haliyle ve sitedeki yuvarlamayla. Kimliği ve istek kimlikleri girmez. */
-export async function exportData(user: UserData, now = new Date()): Promise<{ day: string; json: Buffer<ArrayBuffer> }> {
+type ExportOptions = { now?: Date; /** Dosyayı bekleyen kalmayınca okuma yarıda bırakılır, bağlantı havuza döner. */ stop?: AbortSignal };
+
+/**
+ * Kullanıcının bütün verisi, tek bir anın haliyle ve sitedeki yuvarlamayla. Kimliği ve istek kimlikleri girmez.
+ *
+ * @returns Dosyanın sırayla gönderilecek parçaları; birleştirmek belleği iki katına çıkarırdı.
+ */
+export async function exportData(user: UserData, { now = new Date(), stop }: ExportOptions = {}): Promise<{ day: string; parts: Buffer<ArrayBuffer>[] }> {
   return read(user, async (user) => {
     const profile = await getProfile(user);
     const day = dayOf(now, profile);
@@ -62,7 +69,7 @@ export async function exportData(user: UserData, now = new Date()): Promise<{ da
     const withUnknown = (known: Record<string, number>) =>
       Object.fromEntries(nutrients.map(({ key }): [string, number | null] => [key, known[key] ?? null]));
 
-    const file = jsonFile();
+    const file = jsonFile(stop);
     file.field("format_version", EXPORT_VERSION);
     file.field("exported_at", now.toISOString());
     file.field("day", day);
@@ -99,6 +106,6 @@ export async function exportData(user: UserData, now = new Date()): Promise<{ da
       }
     }
     await file.list("history", historyPages());
-    return { day, json: file.end() };
+    return { day, parts: file.end() };
   });
 }

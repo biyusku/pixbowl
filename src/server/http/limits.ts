@@ -15,7 +15,7 @@ export const LIMITS = {
   api: { max: 300, seconds: 60 },
   /** Kullanıcı başına, araç çağrısı olarak; siteninkinden ayrı sayılır. Claude bir öğünü yazarken 5 ile 10 çağrı yapar. */
   mcp: { max: 300, seconds: 60 },
-  /** Kullanıcı başına. Çok dolu bir hesabın dosyası sunucuyu 12 saniye çalıştırır. */
+  /** Kullanıcı başına. Çok dolu bir hesabın dosyası sunucuyu 12 saniye çalıştırır; aynı anda kaç tane süreceği downloads.ts'te. */
   download: { max: 10, seconds: 60 * 60 },
 } as const satisfies Record<string, Limit>;
 
@@ -79,7 +79,8 @@ export function limitAuth(): MiddlewareHandler {
 export const waitMessage = (seconds: number) =>
   `Kısa sürede çok fazla istek geldi. ${seconds < 90 ? `${seconds} saniye` : `${Math.ceil(seconds / 60)} dakika`} sonra yeniden dene.`;
 
-export function tooManyRequests(c: Context, wait: number) {
+export function refuse(c: Context, code: string, message: string, wait: number) {
   c.header("Retry-After", String(wait));
-  return c.json({ code: "too_many_requests", message: waitMessage(wait) }, 429);
+  return c.json({ code, message }, 429);
 }
+export const tooManyRequests = (c: Context, wait: number) => refuse(c, "too_many_requests", waitMessage(wait), wait);

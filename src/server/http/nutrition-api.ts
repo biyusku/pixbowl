@@ -8,7 +8,6 @@ import type { Db } from "../db/client.ts";
 import type { UserDb } from "../db/user.ts";
 import { createEntries, deleteEntry, listEntries, listEntriesInput, restoreEntry, updateEntry } from "../services/entries.ts";
 import { type ErrorCode, problem, ServiceError } from "../services/errors.ts";
-import { exportData } from "../services/export.ts";
 import { searchFoods, searchFoodsInput } from "../services/foods.ts";
 import { getHistory, getHistoryInput } from "../services/history.ts";
 import { parseInput, strictObject } from "../services/input.ts";
@@ -20,6 +19,7 @@ import { getSummary, getSummaryInput } from "../services/summary.ts";
 import { getTargetHistory, getTargets, getTargetsInput, setTargets } from "../services/targets.ts";
 import { clientRequestId, type WriteContext } from "../services/write.ts";
 import { unexpectedError } from "../unexpected-error.ts";
+import { createDownloads } from "./downloads.ts";
 import { createLimiter, LIMITS, tooManyRequests } from "./limits.ts";
 import { queryReader } from "./query.ts";
 import { SITE_VERSION_HEADER } from "./site.ts";
@@ -85,7 +85,6 @@ type Deps = {
 
 export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
   const limit = createLimiter(LIMITS.api);
-  const limitDownload = createLimiter(LIMITS.download);
   const api = new Hono<{ Variables: { user: UserDb; account: Account } }>();
 
   api.use(async (c, next) => {
@@ -124,14 +123,8 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
     return c.json({ deleted: true });
   });
 
-  api.get("/export", async (c) => {
-    const wait = limitDownload(c.var.user.userId);
-    if (wait > 0) return tooManyRequests(c, wait);
-    const { day, json } = await exportData(c.var.user);
-    c.header("Content-Type", "application/json; charset=UTF-8");
-    c.header("Content-Disposition", `attachment; filename="beslenme-${day}.json"`);
-    return c.body(json);
-  });
+  const download = createDownloads();
+  api.get("/export", (c) => download(c, c.var.user));
 
   const summaryQuery = queryReader(getSummaryInput);
   api.get("/summary", (c) => send(c, getSummary(c.var.user, summaryQuery(c))));

@@ -115,7 +115,7 @@ const READS: [name: string, read: (me: UserDb) => Promise<unknown>][] = [
   ["getTargetHistory", (me) => getTargetHistory(me, { nutrient_key: "energy" })],
   ["getHistory", (me) => getHistory(me)],
   ["getMeta", (me) => getMeta(me, new Date())],
-  ["exportData", async (me) => JSON.parse((await exportData(me)).json.toString())],
+  ["exportData", async (me) => JSON.parse(Buffer.concat((await exportData(me)).parts).toString())],
 ];
 
 test.each(READS)("%s: araya giren yazma yanıtı ikiye bölmez", async (_name, read) => {
