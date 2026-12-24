@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { BACKUP_DAYS } from "../server/legal/notice.ts";
 import { type Account, ApiError, deleteAccount } from "./api.ts";
 import { Dialog, ErrorMessage } from "./form.tsx";
 import { GoogleButton, returnedProblem, useGoogle } from "./google-sign-in.tsx";
@@ -69,8 +70,8 @@ function Confirm({ email, onStale }: { email: string; onStale: () => void }) {
   return (
     <>
       <p className="px-1">
-        <strong className="font-bold wrap-anywhere">{email}</strong> hesabındaki kayıtlar, besinler, hedefler ve geçmiş silinir, Claude’un erişimi
-        kapanır. Bu işlem geri alınamaz.
+        <strong className="font-bold wrap-anywhere">{email}</strong> hesabındaki kayıtlar, besinler, hedefler ve geçmiş siteden hemen silinir,
+        Claude’un erişimi kapanır. Yedeklerden en geç {BACKUP_DAYS} gün içinde silinir. Bu işlem geri alınamaz.
       </p>
       {failed && (
         <ErrorText>

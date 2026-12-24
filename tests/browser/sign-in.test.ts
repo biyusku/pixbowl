@@ -149,6 +149,7 @@ test("aydınlatma metni oturumsuz açılır, işleyeni ve adresini söyler; geri
   expect(text).toContain(`Verinin sorumlusu ${CONTROLLER.CONTROLLER_NAME}.`);
   expect(await page.getByRole("link", { name: CONTROLLER.CONTACT_EMAIL }).first().getAttribute("href")).toBe(`mailto:${CONTROLLER.CONTACT_EMAIL}`);
   expect(text).not.toMatch(/[{}]/);
+  expect(text).toMatch(/Bu metin \d+ \p{L}+ \d{4} tarihlidir/u);
   await click("Geri");
   await heading("Beslenme Takibi");
   expect(page.url()).toBe(`${appUrl}/giris?client_id=x&sig=imza`);

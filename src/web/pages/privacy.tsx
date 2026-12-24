@@ -54,7 +54,7 @@ export function Privacy() {
           {outro.length > 0 && <Paragraphs texts={outro} />}
         </section>
       ))}
-      <p className={noteClass}>Bu metin {shortDay(NOTICE_VERSION, "")} tarihlidir. Değişirse girişte yeniden gösterilir.</p>
+      <p className={noteClass}>Bu metin {shortDay(NOTICE_VERSION.slice(0, 10), "")} tarihlidir. Değişirse girişte yeniden gösterilir.</p>
     </main>
   );
 }
