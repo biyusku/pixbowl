@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
+import { PAGES } from "../../src/server/http/pages.ts";
 import { readSitePage } from "../../src/server/http/site.ts";
 import { startApp } from "../helpers.ts";
 import { startSite } from "./helpers.ts";
@@ -40,10 +41,29 @@ test("sayfa ve API aynı sürümü söyler; site değişince değişir, sunucu y
 
 test("aydınlatma metnindeki ad ve adres sayfaya sunucunun ayarından, zararsız biçimde yazılır; yoksa yazılmaz", () => {
   const webRoot = build("index-a.js");
-  const html = readSitePage(webRoot, { name: `Ada "Lale" & <b>$&</b>`, email: "ad@example.com" })!.html;
+  const html = readSitePage(webRoot, { appUrl: "https://ornek.app", controller: { name: `Ada "Lale" & <b>$&</b>`, email: "ad@example.com" } })!.html;
   expect(html).toContain(`<meta name="controller-name" content="Ada &#34;Lale&#34; &#38; &#60;b&#62;$&#38;&#60;/b&#62;" />`);
   expect(html).toContain(`<meta name="contact-email" content="ad@example.com" />`);
-  expect(readSitePage(webRoot, {})!.html).not.toMatch(/controller-name|contact-email/);
+  expect(readSitePage(webRoot, { appUrl: "https://ornek.app", controller: {} })!.html).not.toMatch(/controller-name|contact-email/);
+});
+
+test("paylaşım görselinin adresi sitenin tam adresiyle yazılır", () => {
+  const webRoot = build("index-a.js");
+  writeFileSync(join(webRoot, "index.html"), `<head><meta property="og:image" content="/paylasim.png" /></head>`);
+  const { html, signedOutHtml } = readSitePage(webRoot, { appUrl: "https://ornek.app", controller: {} })!;
+  for (const page of [html, signedOutHtml]) expect(page).toContain(`<meta property="og:image" content="https://ornek.app/paylasim.png" />`);
+});
+
+test("sayfa oturum çerezi olmayana bunu söyler; yalnızca tanıtım ve aydınlatma metni arama motorlarına açıktır", async () => {
+  const app = await startApp({ webRoot: build("index-a.js") });
+  const { cookie } = await startSite(app);
+  for (const path of PAGES) {
+    const visitor = await app.fetch(path);
+    expect(visitor.headers.get("x-robots-tag"), path).toBe(["/", "/gizlilik"].includes(path) ? null : "noindex");
+    expect(visitor.headers.get("vary"), path).toContain("Cookie");
+    expect(await visitor.text(), path).toContain(`<meta name="signed-out" content="true" />`);
+    expect(await (await app.fetch(path, { headers: { cookie } })).text(), path).not.toContain("signed-out");
+  }
 });
 
 test("MCP, sağlık denetimi ve kimlik yanıtları sürüm taşımaz", async () => {

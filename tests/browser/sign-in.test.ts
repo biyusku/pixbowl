@@ -5,7 +5,7 @@ import type { Person } from "../google.ts";
 import { CLAUDE_CLIENT, CLAUDE_CODE_CLIENT } from "../helpers.ts";
 import { askAsClaude, CLAUDE_RETURN } from "./claude.ts";
 import { decorations, slidesSideways, tabStops } from "./plain.ts";
-import { DENIZ, openSite, type Site } from "./site.ts";
+import { DENIZ, openSite, requestsDuring, type Site } from "./site.ts";
 
 /** Hesabı hazır olan ikinci kişi. */
 const OTHER: Person = { sub: "3002", email: "baska@example.com", name: "Başka Kişi" };
@@ -57,11 +57,89 @@ test("Google ile girince Bugün açılır; oturumsuz her sayfa girişe gider", a
   await page.goto(`${appUrl}/hesap`);
   await click("Çıkış yap");
   await heading("Beslenme Takibi");
-  for (const path of ["/", "/hafta", "/hedefler", "/gecmis", "/basla"]) {
+  for (const path of ["/hafta", "/hedefler", "/gecmis", "/basla", "/hesapla", "/bagla"]) {
     await page.goto(`${appUrl}${path}`);
     await heading("Beslenme Takibi");
-    expect(new URL(page.url()).pathname).toBe("/giris");
+    expect(new URL(page.url()).pathname, path).toBe("/giris");
+    expect(await page.getByRole("heading").count(), path).toBe(1);
   }
+});
+
+describe("tanıtım", () => {
+  const shown = ["Beslenme Takibi", "Yazman yeter", "Günün burada", "Verin senin"];
+
+  test("oturumu olmayana ana adreste açılır, veri çekmez; Gizlilik'e gidip dönülür", async () => {
+    await page.context().clearCookies();
+    const requests = await requestsDuring(page, async () => {
+      await page.goto(appUrl);
+      await heading("Verin senin");
+      await page.waitForLoadState("networkidle");
+    });
+    expect(requests.filter((request) => /\/api\/|\/mcp/.test(request))).toEqual([]);
+    expect(await page.getByRole("heading").allInnerTexts()).toEqual(shown);
+    expect(await decorations(page)).toEqual([]);
+    expect(await page.getByRole("navigation").count()).toBe(0);
+    // Gerçek kartın kendisi: ana sayı, hedef cümlesi ve makrolar.
+    const day = (await page.getByRole("region", { name: "Örnek gün" }).innerText()).replace(/\s+/g, " ");
+    expect(day).toContain("1.480 kcal 2.100 kcal hedefin %70’i");
+    expect(day).toMatch(/Protein 97 g.*142 g.*Yağ 32 g eksik.*Lif 19 g/i);
+
+    await page.getByRole("link", { name: "Gizlilik" }).click();
+    await heading("Gizlilik");
+    await click("Geri");
+    await heading("Yazman yeter");
+    expect(new URL(page.url()).pathname).toBe("/");
+  });
+
+  test("Google'da vazgeçen tanıtıma döner; alttaki düğme de girişi açar", async () => {
+    await page.context().clearCookies();
+    site.chooseInGoogle(null);
+    await page.goto(appUrl);
+    const buttons = page.getByRole("button", { name: "Google ile devam et" });
+    await buttons.last().click();
+    expect(await alertText()).toBe("Google’da vazgeçtin. Girmek için yeniden dene.");
+    await heading("Verin senin");
+    expect(page.url()).toBe(`${appUrl}/`);
+    site.chooseInGoogle(DENIZ);
+    await buttons.last().click();
+    await heading("Bugün");
+    await page.goto(appUrl);
+    await heading("Bugün");
+  });
+
+  test("çerezi duran ama oturumu bitmiş kişi girişe gider", async () => {
+    await arrive(DENIZ);
+    await withGoogle();
+    await heading("Bugün");
+    const [cookie] = (await page.context().cookies()).filter(({ name }) => name.includes("session_token"));
+    await page.context().clearCookies();
+    await page.context().addCookies([{ ...cookie!, value: "gecersiz" }]);
+    await page.goto(appUrl);
+    await heading("Beslenme Takibi");
+    expect(new URL(page.url()).pathname).toBe("/giris");
+  });
+
+  test.each([360, 390])("%s px'te ve iki kat yazıda yatay kaymaz; klavyeyle gezilir", async (width) => {
+    await page.context().clearCookies();
+    await page.setViewportSize({ width, height: 780 });
+    await page.goto(appUrl);
+    await heading("Beslenme Takibi");
+    expect(await tabStops(page, 3)).toEqual(["Google ile devam et", "Gizlilik", "Google ile devam et"]);
+    expect(await slidesSideways(page)).toBe(false);
+    await page.evaluate("document.documentElement.style.fontSize = '200%'");
+    expect(await slidesSideways(page)).toBe(false);
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
+
+  test("başlık, açıklama ve paylaşım görseli yazılı; görsel açılır", async () => {
+    await page.goto(appUrl);
+    expect(await page.title()).toBe("Beslenme Takibi");
+    const meta = (name: string) => page.locator(`meta[name="${name}"], meta[property="${name}"]`).getAttribute("content");
+    expect(await meta("description")).toContain("Ne yediğini Claude’a yaz.");
+    expect(await meta("og:image")).toBe(`${appUrl}/paylasim.png`);
+    const image = await page.request.get(`${appUrl}/paylasim.png`);
+    expect([image.status(), image.headers()["content-type"]]).toEqual([200, "image/png"]);
+  });
 });
 
 test("aydınlatma metni oturumsuz açılır, işleyeni ve adresini söyler; geri düğmesi Claude'un isteğini kaybetmez", async () => {

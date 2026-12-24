@@ -7,16 +7,19 @@ import { fit, MainNumber, reachesSun, SceneFrame } from "../scene.tsx";
 import { AtLeast, Mark, StatusText } from "../status.tsx";
 import { Bar, Button, ThinBar } from "../ui.tsx";
 
+/** Kartın özetten kullandığı kadarı; tanıtım sayfası örnek bir gün verir. */
+type SceneSummary = Pick<Summary, "nutrients" | "entry_count">;
+
 /**
  * Sahne kartı: günün ana cevabı. Kalori, altında hedefini açıklayan tek cümle ve çubuk, sonra dört sade sütunda
  * makrolar. Yüksekliği içeriği kadardır.
  */
-export function Scene({ summary }: { summary: Summary }) {
+export function Scene({ summary, label = "Günün özeti" }: { summary: SceneSummary; label?: string }) {
   const lead = leadOf(summary.nutrients);
   if (!lead) return null;
   const macros = summary.nutrients.filter((nutrient) => nutrient.group === lead.group && nutrient !== lead);
   return (
-    <SceneFrame label="Günün özeti" image={scene} dim={lead.total !== null && reachesSun(lead.total, isPartial(lead, summary))}>
+    <SceneFrame label={label} image={scene} dim={lead.total !== null && reachesSun(lead.total, isPartial(lead, summary))}>
       <div>
         <Energy lead={lead} summary={summary} />
         {lead.target && (
@@ -65,7 +68,7 @@ export function EmptyScene({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-function Energy({ lead, summary }: { lead: NutrientSummary; summary: Summary }) {
+function Energy({ lead, summary }: { lead: NutrientSummary; summary: SceneSummary }) {
   if (lead.total === null) {
     return <p className="type-display text-section">{lead.name} verisi yok</p>;
   }

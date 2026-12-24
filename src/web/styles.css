@@ -50,7 +50,8 @@
 
   --font-sans: "Archivo Variable", system-ui, sans-serif;
   /* Gösteri yazısının boyları: giriş sayfasındaki ad, sayfa adı, pencere başlığı, bölüm başlığı, miktar kutusu. Ana sayınınki ui.tsx'te. */
-  --text-welcome: clamp(1.9375rem, 9vw, 2.125rem);
+  /* 13vw: tarayıcıda yazı iki katına çıkınca "Beslenme" sözcüğü 360 px'e yine sığar. */
+  --text-welcome: min(clamp(1.9375rem, 9vw, 2.125rem), 13vw);
   --text-welcome--line-height: 1;
   --text-page: 1.6875rem;
   --text-page--line-height: 1;

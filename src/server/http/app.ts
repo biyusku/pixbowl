@@ -1,5 +1,6 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { APIError } from "better-auth/api";
+import { getSessionCookie } from "better-auth/cookies";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -11,7 +12,7 @@ import { createMcpEndpoint, type RegisterTools } from "../mcp/handler.ts";
 import { unexpectedError } from "../unexpected-error.ts";
 import { createAuthEndpoints } from "./auth-endpoints.ts";
 import { createNutritionApi } from "./nutrition-api.ts";
-import { PAGES } from "./pages.ts";
+import { PAGES, PUBLIC_PAGES } from "./pages.ts";
 import { readSitePage } from "./site.ts";
 
 export type AppDeps = {
@@ -26,7 +27,7 @@ export type AppDeps = {
 
 export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps) {
   const app = new Hono();
-  const site = webRoot === undefined ? undefined : readSitePage(webRoot, config.controller);
+  const site = webRoot === undefined ? undefined : readSitePage(webRoot, config);
 
   app.use(async (c, next) => {
     const start = performance.now();
@@ -83,11 +84,14 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
     // manifest her seferinde sorulur, simgeler bir gün saklanır.
     const named = (cache: string) => serveStatic({ root: webRoot, onFound: (_path, c) => c.header("Cache-Control", cache) });
     app.get("/manifest.webmanifest", named("no-cache"));
-    app.get("/simge/*", named("public, max-age=86400"));
+    for (const path of ["/simge/*", "/paylasim.png"]) app.get(path, named("public, max-age=86400"));
     for (const page of PAGES) {
       app.get(page, (c) => {
         c.header("Cache-Control", "no-cache");
-        return c.html(site.html);
+        c.header("Vary", "Cookie");
+        if (!PUBLIC_PAGES.includes(page)) c.header("X-Robots-Tag", "noindex");
+        // Çerezin geçerliliğine burada bakılmaz, yalnızca hangi sayfanın açılacağını seçer; veriyi uçlar korur.
+        return c.html(getSessionCookie(c.req.raw) ? site.html : site.signedOutHtml);
       });
     }
   }

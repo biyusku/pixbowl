@@ -10,16 +10,16 @@ import { Consent } from "./pages/consent.tsx";
 import { ErrorPage } from "./pages/error.tsx";
 import { Privacy } from "./pages/privacy.tsx";
 import { SignIn } from "./pages/sign-in.tsx";
+import { Home } from "./intro/intro.tsx";
 import { StartPage } from "./start/start.tsx";
 import { CalculateTargets } from "./start/target-setup.tsx";
 import { Targets } from "./targets/targets.tsx";
-import { Today } from "./today/today.tsx";
 import { WeekPage } from "./week/week.tsx";
 import { useAddress } from "./router.tsx";
 import "./styles.css";
 
 const pages: Record<PagePath, ComponentType> = {
-  "/": Today,
+  "/": Home,
   "/hafta": WeekPage,
   "/hedefler": Targets,
   "/hesap": Account,
