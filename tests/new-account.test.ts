@@ -1,4 +1,4 @@
-/** Yeni hesap: kullanıcı, Google bağı, profil ve hazır hedefler birlikte oluşur ya da hiçbiri oluşmaz. */
+/** Yeni hesap: kullanıcı, Google bağı ve profil birlikte oluşur ya da hiçbiri oluşmaz. */
 import { expect, onTestFinished, test } from "vitest";
 import type { Db } from "../src/server/db/client.ts";
 import { getProfile } from "../src/server/services/profile.ts";
@@ -10,7 +10,7 @@ const counts = async ({ db }: TestApp) =>
   Object.fromEntries(await Promise.all(["user", "account", "profile", "targets"].map(async (table) => [table, await count(db, table)])));
 
 const NONE = { user: 0, account: 0, profile: 0, targets: 0 };
-const ONE = { user: 1, account: 1, profile: 1, targets: 17 };
+const ONE = { user: 1, account: 1, profile: 1, targets: 0 };
 
 /** Google'dan dönen kişiyi Better Auth'un yazdığı yer. */
 async function openAccount(app: TestApp, subject: string, email = `${subject}@ornek.test`) {
@@ -22,17 +22,17 @@ async function openAccount(app: TestApp, subject: string, email = `${subject}@or
   return user;
 }
 
-test("hesap, profili ve hazır hedefleriyle birlikte açılır", async () => {
+test("hesap, profiliyle birlikte ve hedefsiz açılır", async () => {
   const app = await startApp();
   const user = await openAccount(app, "101");
   expect(await counts(app)).toEqual(ONE);
   expect(await getProfile({ db: app.db, userId: user.id })).toMatchObject({ time_zone: "Europe/Istanbul", day_start: "04:00", weight_kg: null });
 });
 
-test("başlangıç satırları yazılamazsa kullanıcı da oluşmaz; sonraki deneme hesabı açar", async () => {
+test("profil yazılamazsa kullanıcı da oluşmaz; sonraki deneme hesabı açar", async () => {
   const app = await startApp();
-  await app.db.$client.query("alter table targets add constraint patla check (nutrient_key <> 'iron') not valid");
-  const repair = () => app.db.$client.query("alter table targets drop constraint if exists patla");
+  await app.db.$client.query("alter table profile add constraint patla check (day_start <> '04:00') not valid");
+  const repair = () => app.db.$client.query("alter table profile drop constraint if exists patla");
   onTestFinished(async () => void (await repair()));
   await expect(openAccount(app, "101")).rejects.toThrow();
   expect(await counts(app)).toEqual(NONE);

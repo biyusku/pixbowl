@@ -2,8 +2,8 @@ import type { TargetHistory } from "../api.ts";
 import { addDays, dayInSentence, formatAmount, shortDay } from "../format.ts";
 import { targetTypeText } from "../labels.ts";
 
-/** Sunucunun kabul ettiği ilk gün (services/input.ts); tohum hedefler o gün başlar. */
-const FIRST_DAY = "2000-01-01";
+/** Sunucunun kabul ettiği ilk gün (services/input.ts). İlk açılışta konan hedefler o gün başlar: geçmişe yazılan kayıtlarda da geçerlidir. */
+export const FIRST_DAY = "2000-01-01";
 
 /*
  * Hedefi yazmadan önce neyin değişeceği. Hesap yoktur: seçilen gün, besinin öteki hedef satırlarının günleriyle
@@ -108,10 +108,10 @@ export function periodText(index: number, { today, history }: TargetHistory): st
   const newer = history[index - 1];
   const at = (date: string, role: "from" | "to") => dayInSentence(date, today, role);
   if (row.state === "upcoming") return `${at(row.valid_from, "from")} itibaren, henüz başlamadı`;
-  // Tohum hedefler sunucunun kabul ettiği ilk günden başlar; o gün kullanıcıya bir şey söylemez.
-  const isSeed = row.valid_from === FIRST_DAY;
-  if (row.state === "current") return isSeed ? "başlangıçtan beri" : `${at(row.valid_from, "from")} beri`;
+  // İlk açılışın hedefleri sunucunun kabul ettiği ilk günden başlar; o gün kullanıcıya bir şey söylemez.
+  const fromStart = row.valid_from === FIRST_DAY;
+  if (row.state === "current") return fromStart ? "başlangıçtan beri" : `${at(row.valid_from, "from")} beri`;
   const last = addDays(newer!.valid_from, -1);
-  if (isSeed) return `${at(last, "to")} kadar`;
+  if (fromStart) return `${at(last, "to")} kadar`;
   return last === row.valid_from ? `yalnızca ${dayInSentence(last, today, "at")}` : `${at(row.valid_from, "from")} ${at(last, "to")} kadar`;
 }

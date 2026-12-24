@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { listChanges } from "../../src/server/services/history.ts";
+import { referenceValues } from "../../src/server/services/reference-values.ts";
 import { startSite } from "./helpers.ts";
 
 const BODY = { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "maintain" };
@@ -8,7 +9,7 @@ test("eksik profil önerisiz ve eksik alanlarıyla gelir; tamamlanınca yanıt y
   const { me, call } = await startSite();
   const empty = await call("GET", "/api/profile");
   expect(empty.status).toBe(200);
-  expect(empty.data).toMatchObject({ profile: { weight_kg: null, day_start: "04:00" }, suggestion: null, basis: null });
+  expect(empty.data).toMatchObject({ profile: { weight_kg: null, day_start: "04:00" }, suggestion: null, reference_values: null, basis: null });
   expect(empty.data.missing_fields).toEqual(["birth_year", "sex", "height_cm", "weight_kg", "activity_level", "goal"]);
 
   const { status, data } = await call("PATCH", "/api/profile", { body: BODY, key: "p1" });
@@ -17,6 +18,7 @@ test("eksik profil önerisiz ve eksik alanlarıyla gelir; tamamlanınca yanıt y
     profile: { ...BODY, time_zone: "Europe/Istanbul", day_start: "04:00" },
     missing_fields: [],
     suggestion: { energy: 2375, protein: 122, carbs: 294, fat: 79 },
+    reference_values: referenceValues("male", 30),
     basis: { age: 30, basal_energy: 1728, maintenance_energy: 2375, goal: "maintain" },
   });
   expect((await call("GET", "/api/profile")).data).toEqual(data);

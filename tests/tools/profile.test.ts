@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { ACTIVITY, GOAL } from "../../src/server/services/profile-options.ts";
 import { getProfile, updateProfile } from "../../src/server/services/profile.ts";
+import { referenceValues } from "../../src/server/services/reference-values.ts";
 import { newId, startTools } from "./helpers.ts";
 
 const BODY = {
@@ -39,6 +40,7 @@ test("get_profile eksik profilde hangi alanların eksik olduğunu söyler, öner
     },
     missing_fields: ["birth_year", "weight_kg", "activity_level", "goal"],
     suggestion: null,
+    reference_values: null,
     basis: null,
   });
 });
@@ -46,7 +48,12 @@ test("get_profile eksik profilde hangi alanların eksik olduğunu söyler, öner
 test("get_profile dolu profilde elle hesaplanan öneriyi taşır", async () => {
   const { call, me } = await startTools();
   await updateProfile(me, { actor: "manual" }, BODY);
-  expect((await call("get_profile")).data).toMatchObject({ profile: BODY, ...SUGGESTED });
+  const { data } = await call("get_profile");
+  expect(data).toMatchObject({ profile: BODY, ...SUGGESTED });
+  // Resmî değerler set_targets'a olduğu gibi verilebilir; kimse vermedikçe hedef değildir.
+  expect(data.reference_values).toEqual(referenceValues("male", 30));
+  const targets = data.reference_values.map((value: object) => ({ ...value, valid_from: "2026-12-19" }));
+  expect((await call("set_targets", { ...newId(), targets })).isError).toBe(false);
 });
 
 test("update_profile yalnızca verilen alanı değiştirir, öneriyi yeni bilgilerle verir", async () => {

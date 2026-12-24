@@ -3,6 +3,7 @@ import { openTestUser } from "../database.ts";
 import { ACTIVITY_LEVELS, GOALS, SEXES } from "../../src/server/db/nutrition-schema.ts";
 import { ACTIVITY, GOAL } from "../../src/server/services/profile-options.ts";
 import { type Profile, updateProfile } from "../../src/server/services/profile.ts";
+import { referenceValues } from "../../src/server/services/reference-values.ts";
 import { roundAmount } from "../../src/server/services/round.ts";
 import { suggestFor, suggestTargets } from "../../src/server/services/suggestion.ts";
 import { getTargets } from "../../src/server/services/targets.ts";
@@ -26,6 +27,7 @@ test("elle hesaplanmış erkek örneği", async () => {
   expect(await suggestTargets(me, now)).toEqual({
     missing_fields: [],
     suggestion: { energy: 2372, protein: 128, carbs: 287, fat: 79 },
+    reference_values: referenceValues("male", 26),
     basis: { age: 26, basal_energy: 1800, maintenance_energy: 2790, goal: "lose" },
   });
 });
@@ -39,6 +41,7 @@ test("parça belgesindeki örnek: haftada 1–3 gün hareket, kiloyu korumak", a
   expect(await suggestTargets(me, now)).toEqual({
     missing_fields: [],
     suggestion: { energy: 2375, protein: 122, carbs: 294, fat: 79 },
+    reference_values: referenceValues("male", 30),
     basis: { age: 30, basal_energy: 1728, maintenance_energy: 2375, goal: "maintain" },
   });
 });
@@ -62,6 +65,7 @@ test("eksik profilde tahmin yürütmez, eksik alanları söyler", async () => {
   expect(await suggestTargets(me, now)).toEqual({
     missing_fields: ["weight_kg", "activity_level"],
     suggestion: null,
+    reference_values: null,
     basis: null,
   });
 });

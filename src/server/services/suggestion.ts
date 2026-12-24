@@ -2,6 +2,7 @@ import type { UserData } from "../db/user.ts";
 import { dayOf } from "./day.ts";
 import { getProfile, type Profile } from "./profile.ts";
 import { ACTIVITY, GOAL } from "./profile-options.ts";
+import { type ReferenceValue, referenceValues } from "./reference-values.ts";
 import { roundSuggestion } from "./round.ts";
 
 /** Önerinin öteki varsayılanları (kararlar.md, veri modeli kararları 6. madde). Kullanıcı onayı bekliyor. */
@@ -21,6 +22,8 @@ export type TargetSuggestion = {
   missing_fields: (typeof REQUIRED)[number][];
   /** Günlük kcal ve gram, besin anahtarlarıyla. Hedef olarak yazılmaz; kullanıcı isterse yazar. */
   suggestion: { energy: number; protein: number; carbs: number; fat: number } | null;
+  /** Yaşına ve cinsiyetine göre resmî günlük değerler. Bunlar da hedef olarak yazılmış değildir. */
+  reference_values: ReferenceValue[] | null;
   /**
    * Hesabın ara değerleri: bazal metabolizma ve amaç uygulanmadan önceki günlük harcama. `goal` hesapta kullanılan
    * amaçtır; boyuna göre kilosu düşük olan "lose" seçtiyse "maintain" olur.
@@ -36,7 +39,7 @@ export const suggestTargets = async (user: UserData, now = new Date()) => sugges
 /** Profilden kalori ve makro önerisi: Mifflin-St Jeor, hareket katsayısı ve amaç. */
 export function suggestFor(profile: Profile, now = new Date()): TargetSuggestion {
   const missing_fields = REQUIRED.filter((field) => profile[field] === null);
-  if (missing_fields.length > 0) return { missing_fields, suggestion: null, basis: null };
+  if (missing_fields.length > 0) return { missing_fields, suggestion: null, reference_values: null, basis: null };
   const { birth_year, sex, height_cm, weight_kg, activity_level, goal: wanted } = profile as Body;
   const underweight = weight_kg / (height_cm / 100) ** 2 < UNDERWEIGHT_BMI;
   const goal = wanted === "lose" && underweight ? "maintain" : wanted;
@@ -60,6 +63,7 @@ export function suggestFor(profile: Profile, now = new Date()): TargetSuggestion
       carbs: roundSuggestion(carbs),
       fat: roundSuggestion(fat),
     },
+    reference_values: referenceValues(sex, age),
     basis: {
       age,
       basal_energy: roundSuggestion(basal),

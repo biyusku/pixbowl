@@ -38,7 +38,7 @@ export function Targets() {
     apply((current) => ({ ...current, targets }));
     say(text);
   };
-  const { suggestion, basis } = data?.profile ?? {};
+  const { suggestion, reference_values, basis } = data?.profile ?? {};
 
   return (
     <Shell
@@ -70,10 +70,11 @@ export function Targets() {
           }}
         />
       )}
-      {open === "suggestion" && data && suggestion && basis && (
+      {open === "suggestion" && data && suggestion && reference_values && basis && (
         <SuggestionDialog
           profile={data.profile.profile}
           suggestion={suggestion}
+          referenceValues={reference_values}
           basis={basis}
           targets={data.targets.targets}
           today={data.targets.date}

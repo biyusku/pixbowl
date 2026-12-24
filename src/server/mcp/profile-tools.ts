@@ -19,6 +19,7 @@ const profileResult = z.object({
   }),
   missing_fields: z.array(z.string()),
   suggestion: z.object({ energy: z.number(), protein: z.number(), carbs: z.number(), fat: z.number() }).nullable(),
+  reference_values: z.array(z.object({ nutrient_key: z.string(), amount: z.number(), type: z.string() })).nullable(),
   basis: z.object({ age: z.number(), basal_energy: z.number(), maintenance_energy: z.number(), goal: z.string() }).nullable(),
 });
 
@@ -26,10 +27,11 @@ export function registerProfileTools(server: McpServer, user: UserDb) {
   addTool(server, "get_profile", {
     scope: "nutrition:read",
     title: "Profil ve kalori önerisi",
-    description: `Beden bilgilerini, saat ayarlarını ve bunlardan hesaplanan günlük kalori ve makro önerisini verir.
+    description: `Beden bilgilerini, saat ayarlarını, bunlardan hesaplanan günlük kalori ve makro önerisini ve öteki besinlerin yaşa ve cinsiyete göre resmî değerlerini verir.
 
 suggestion sunucunun hesabıdır (Mifflin-St Jeor, hareket ve amaç katsayısı): energy kcal, ötekiler gram. Hedef olarak yazılmış değildir; geçerli hedefler get_targets'tadır, öneri kullanıcı onaylarsa set_targets ile yazılır: kalori, karbonhidrat ve yağ type around, protein type min.
-missing_fields boş değilse öneri hesaplanamamıştır (null); eksik bilgiler kullanıcıdan alınıp update_profile ile yazılır, tahmin edilmez.
+reference_values: sağlıklı yetişkinin resmî günlük değerleri, set_targets'ın istediği biçimde; hamilelik ve emzirme için değildir. Bunlar da yazılmış hedef değildir. Kullanıcının get_targets'taki hedefi farklıysa onu kendisi koymuş olabilir, sormadan değiştirilmez.
+missing_fields boş değilse ikisi de hesaplanamamıştır (null); eksik bilgiler kullanıcıdan alınıp update_profile ile yazılır, tahmin edilmez.
 basis: yaş, bazal metabolizma, amaç uygulanmadan önceki günlük harcama (kcal) ve hesapta kullanılan amaç. Profilde lose, burada maintain ise kişinin kilosu boyuna göre düşüktür ve öneri kilo verdirmez.`,
     input: {},
     output: profileResult,

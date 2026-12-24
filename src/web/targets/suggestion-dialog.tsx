@@ -1,7 +1,7 @@
 import { type SubmitEvent, useCallback, useId, useState } from "react";
 import { ambiguousFields, amountText, parseAmount } from "../amount.ts";
 import { getTargetPast, type NewTarget, type NutrientTarget, type ProfileAnswer, type Target, type TargetList, writeTargets } from "../api.ts";
-import { DayField, Dialog, GeneralProblems, problemsOf } from "../form.tsx";
+import { Check, DayField, Dialog, GeneralProblems, problemsOf } from "../form.tsx";
 import { formatNumber } from "../format.ts";
 import { ChevronDownIcon } from "../icons.tsx";
 import { TARGET_TYPES } from "../labels.ts";
@@ -10,7 +10,7 @@ import { Button } from "../ui.tsx";
 import { useLoaded } from "../use-loaded.ts";
 import { useSubmit } from "../use-submit.ts";
 import { GOAL } from "../../server/services/profile-options.ts";
-import { jointEffectTexts } from "./effect.ts";
+import { jointEffectTexts, rowText } from "./effect.ts";
 import { Effects, HistoryState, startText } from "./target-dialog.tsx";
 
 type Suggestion = NonNullable<ProfileAnswer["suggestion"]>;
@@ -18,12 +18,16 @@ type Suggestion = NonNullable<ProfileAnswer["suggestion"]>;
 /** Türlerin ilk seçimi (docs/parca-4c.md): proteinin altı sorundur, ötekiler yaklaşılacak değerdir. */
 const FIRST_TYPES: Record<keyof Suggestion, Target["type"]> = { energy: "around", protein: "min", carbs: "around", fat: "around" };
 
+/** Resmî değerlerin gösterildiği her yerde yazar. */
+export const FOR_HEALTHY_ADULTS = "Sağlıklı yetişkinler için resmî günlük değerlerdir; hamilelik ve emzirme için değildir.";
+
 /** "Kilo vermek" seçildiği halde öneri verdirmiyorsa. */
 export const KEEPS_WEIGHT = "Boyuna göre kilon düşük olduğu için öneri kilonu korumaya göre hesaplandı.";
 
 type Props = {
   profile: ProfileAnswer["profile"];
   suggestion: Suggestion;
+  referenceValues: NonNullable<ProfileAnswer["reference_values"]>;
   basis: NonNullable<ProfileAnswer["basis"]>;
   targets: TargetList["targets"];
   today: string;
@@ -31,18 +35,30 @@ type Props = {
   onClose: () => void;
 };
 
-/** Öneri: dört değer görülür, istenirse değiştirilir, tek işlemle hedef olur. Kendiliğinden hiçbir şey yazılmaz. */
-export function SuggestionDialog({ profile, suggestion, basis, targets, today, onSaved, onClose }: Props) {
+/**
+ * Öneri: kalori ve makrolar görülür, istenirse değiştirilir. Bugünkü hedeften farklı olan resmî değerler altındadır ve
+ * işaretsiz başlar: kişinin elle koyduğu hedefin üstüne ancak kendisi isterse yazılır. Hepsi tek işlemle hedef olur.
+ */
+export function SuggestionDialog({ profile, suggestion, referenceValues, basis, targets, today, onSaved, onClose }: Props) {
   const items = targets.filter((item): item is NutrientTarget & { key: keyof Suggestion } => item.key in suggestion);
+  const others = referenceValues.flatMap((value) => {
+    const item = targets.find(({ key }) => key === value.nutrient_key);
+    const same = item?.target?.amount === value.amount && item.target.type === value.type;
+    return item && !same ? [{ ...item, value }] : [];
+  });
+  const [withMain, setWithMain] = useState(true);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const chosenOthers = others.filter(({ key }) => chosen.includes(key));
+  const written = [...(withMain ? items : []), ...chosenOthers];
   const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(items.map(({ key }) => [key, amountText(suggestion[key])])));
   const [types, setTypes] = useState(FIRST_TYPES);
   const [from, setFrom] = useState(today);
   const [unclear, setUnclear] = useState<Record<string, string>>({});
-  const keys = items.map(({ key }) => key).join();
-  const { data: past, error: pastError, reload } = useLoaded(useCallback(() => Promise.all(keys.split(",").map(getTargetPast)), [keys]));
+  const keys = [...items, ...others].map(({ key }) => key).join();
+  const { data: past, error: pastError, reload } = useLoaded(useCallback(async () => new Map(await Promise.all(keys.split(",").map(async (key) => [key, await getTargetPast(key)] as const))), [keys]));
   const { submit, busy, error } = useSubmit(async (changes: NewTarget[], key) => {
     const { current } = await writeTargets(changes, key);
-    onSaved(current, `Dört hedef yazıldı, ${startText(from, today)}.`);
+    onSaved(current, `${changes.length} hedef yazıldı, ${startText(from, today)}.`);
   });
   const { at: anywhere, general } = problemsOf(error, ["amount", "type", "valid_from"], items);
   /** Servis hatanın listede kaçıncı hedefte olduğunu söyler; o hedefin kutusunda görünür. */
@@ -53,11 +69,12 @@ export function SuggestionDialog({ profile, suggestion, basis, targets, today, o
 
   function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const questions = ambiguousFields(amounts);
+    const questions = withMain ? ambiguousFields(amounts) : {};
     setUnclear(questions);
     if (Object.keys(questions).length > 0) return;
     // Boş kutu null gitmez: null hedefi kaldırır.
-    const changes = items.map(({ key }) => ({ nutrient_key: key, amount: parseAmount(amounts[key] ?? "") ?? "", type: types[key], valid_from: from }) as NewTarget);
+    const main = withMain ? items.map(({ key }) => ({ nutrient_key: key, amount: parseAmount(amounts[key] ?? "") ?? "", type: types[key] })) : [];
+    const changes = [...main, ...chosenOthers.map(({ value }) => value)].map((change) => ({ ...change, valid_from: from }) as NewTarget);
     void submit(changes, (content) => content);
   }
 
@@ -72,7 +89,8 @@ export function SuggestionDialog({ profile, suggestion, basis, targets, today, o
             : basis.goal !== "maintain" && `Amacın ${GOAL[basis.goal].name.toLocaleLowerCase("tr")}: ${GOAL[basis.goal].meaning}. `}
           İstersen değerleri değiştir.
         </p>
-        <div className="grid grid-cols-2 items-start gap-2.5">
+        {others.length > 0 && <Check label="Kaloriyi ve makroları yaz" checked={withMain} onChange={setWithMain} />}
+        <div className="grid grid-cols-2 items-start gap-2.5" hidden={!withMain}>
           {items.map((item, index) => (
             <TargetBox
               key={item.key}
@@ -85,10 +103,25 @@ export function SuggestionDialog({ profile, suggestion, basis, targets, today, o
             />
           ))}
         </div>
+        {others.length > 0 && (
+          <fieldset>
+            <legend className="px-1 font-semibold">Yaşına ve cinsiyetine göre resmî değerler</legend>
+            <p className="px-1 text-sm text-muted">{FOR_HEALTHY_ADULTS} Bugünkü hedefinden farklı olanlar:</p>
+            {others.map(({ key, name, unit, target, value }) => (
+              <Check
+                key={key}
+                label={`${name}, ${rowText(value, unit)}`}
+                hint={target ? `Şimdi ${rowText(target, unit)}` : "Şimdi hedefi yok"}
+                checked={chosen.includes(key)}
+                onChange={(checked) => setChosen((current) => (checked ? [...current, key] : current.filter((other) => other !== key)))}
+              />
+            ))}
+          </fieldset>
+        )}
         <DayField label="Başlangıç" value={from} onChange={setFrom} error={anywhere("valid_from")} />
-        {past && <Effects texts={jointEffectTexts(from, items.map(({ name, unit }, index) => ({ name, unit, history: past[index]! })))} />}
-        <Button type="submit" disabled={busy || !past}>
-          Bu dördünü hedef yap
+        {past && <Effects texts={jointEffectTexts(from, written.map(({ key, name, unit }) => ({ name, unit, history: past.get(key)! })))} />}
+        <Button type="submit" disabled={busy || !past || written.length === 0}>
+          Hedef yap
         </Button>
       </form>
       {!past && <HistoryState error={pastError} onRetry={reload} />}

@@ -28,7 +28,7 @@ const count = async (table: string) => Number((await app.db.$client.query(`selec
 const counts = async () => [await count("user"), await count("account"), await count("profile"), await count("targets")];
 
 describe("hesap ve giriş", () => {
-  test("ilk giriş hesabı profili ve hedefleriyle açar, ikincisi aynı hesaba girer", async () => {
+  test("ilk giriş hesabı profiliyle açar, ikincisi aynı hesaba girer", async () => {
     const visitor = openVisitor(app);
     const back = await visitor.signIn(DENIZ);
     expect([back.status, back.location?.href]).toEqual([302, `${APP_URL}/`]);
@@ -36,12 +36,12 @@ describe("hesap ve giriş", () => {
     expect((await visitor.visit("/api/export")).status).toBe(200);
     // Rıza verilene kadar kişisel veri yoktur.
     expect((await visitor.visit("/api/profile")).status).toBe(403);
-    expect(await counts()).toEqual([1, 1, 1, 17]);
+    expect(await counts()).toEqual([1, 1, 1, 0]);
 
     const other = openVisitor(app);
     await other.signIn(DENIZ);
     expect((await other.session())?.user.id).toBe((await visitor.session())?.user.id);
-    expect(await counts()).toEqual([1, 1, 1, 17]);
+    expect(await counts()).toEqual([1, 1, 1, 0]);
   });
 
   test("Google'a yalnızca kimlik izinleri ve hesap seçtirme isteği gider", async () => {
@@ -53,20 +53,20 @@ describe("hesap ve giriş", () => {
     expect(searchParams.has("access_type")).toBe(false);
   });
 
-  test("aynı kişinin aynı anda iki ilk girişi tek hesap ve tek takım hedef bırakır; ikisi de sonunda aynı hesaptadır", async () => {
+  test("aynı kişinin aynı anda iki ilk girişi tek hesap ve tek profil bırakır; ikisi de sonunda aynı hesaptadır", async () => {
     const tabs = [openVisitor(app), openVisitor(app)];
     const addresses = await Promise.all(tabs.map((tab) => tab.startGoogle()));
     await Promise.all(tabs.map((tab, index) => tab.visit(chooseAccount(addresses[index]!, DENIZ))));
-    expect(await counts()).toEqual([1, 1, 1, 17]);
+    expect(await counts()).toEqual([1, 1, 1, 0]);
     // Yarışı kaybeden sekme olduysa yeniden denemesi yeter.
     for (const tab of tabs) if (!(await tab.session())) await tab.signIn(DENIZ);
     expect(new Set(await Promise.all(tabs.map(async (tab) => (await tab.session())?.user.id))).size).toBe(1);
-    expect(await counts()).toEqual([1, 1, 1, 17]);
+    expect(await counts()).toEqual([1, 1, 1, 0]);
   });
 
-  test("başlangıç satırları yazılamazsa hiçbir satır kalmaz, kişi giriş sayfasına döner; sonraki deneme hesabı açar", async () => {
-    await app.db.$client.query("alter table targets add constraint patla check (nutrient_key <> 'iron') not valid");
-    const repair = () => app.db.$client.query("alter table targets drop constraint if exists patla");
+  test("profil yazılamazsa hiçbir satır kalmaz, kişi giriş sayfasına döner; sonraki deneme hesabı açar", async () => {
+    await app.db.$client.query("alter table profile add constraint patla check (day_start <> '04:00') not valid");
+    const repair = () => app.db.$client.query("alter table profile drop constraint if exists patla");
     onTestFinished(async () => void (await repair()));
     const visitor = openVisitor(app);
     expect((await visitor.signIn(DENIZ)).location?.href).toBe(`${APP_URL}/giris?error=unable_to_create_user`);
@@ -74,7 +74,7 @@ describe("hesap ve giriş", () => {
     expect(await counts()).toEqual([0, 0, 0, 0]);
     await repair();
     await visitor.signIn(DENIZ);
-    expect(await counts()).toEqual([1, 1, 1, 17]);
+    expect(await counts()).toEqual([1, 1, 1, 0]);
   });
 });
 
@@ -106,7 +106,7 @@ describe("kimlik Google'ın numarasıdır", () => {
     await visitor.signIn({ ...DENIZ, email: "yeni@ornek.test" });
     expect((await visitor.session())?.user.email).toBe("yeni@ornek.test");
     expect((await listEntries(await dataOf(visitor))).total).toBe(1);
-    expect(await counts()).toEqual([1, 1, 1, 17]);
+    expect(await counts()).toEqual([1, 1, 1, 0]);
   });
 
   test("aynı e-postayla gelen başka bir Google hesabı ötekinin hesabına giremez ve ona bağlanmaz", async () => {
@@ -115,7 +115,7 @@ describe("kimlik Google'ın numarasıdır", () => {
     expect((await stranger.signIn({ ...BORA, email: DENIZ.email })).location?.href).toBe(`${APP_URL}/giris?error=account_not_linked`);
     expect(await stranger.session()).toBeNull();
     expect((await stranger.visit("/api/profile")).status).toBe(401);
-    expect(await counts()).toEqual([1, 1, 1, 17]);
+    expect(await counts()).toEqual([1, 1, 1, 0]);
   });
 
   test.each([
@@ -238,7 +238,7 @@ test("Claude'un isteğiyle gelen yeni ve eski kullanıcı Google'dan dönünce o
     expect([location?.pathname, location?.searchParams.get("state")]).toEqual(["/onay", state]);
     expect((await visitor.visit(`/api/consent${location!.search}`)).status).toBe(200);
   }
-  expect(await counts()).toEqual([1, 1, 1, 17]);
+  expect(await counts()).toEqual([1, 1, 1, 0]);
 });
 
 test("Claude'un isteğiyle gelip Google'da vazgeçen kişi aynı istekle giriş sayfasındadır ve yeniden deneyebilir", async () => {

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { listChanges } from "../../src/server/services/history.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { getTargets, setTargets } from "../../src/server/services/targets.ts";
+import { decorations } from "./plain.ts";
 import { asClaude } from "./sample.ts";
 import { openSite, requestsDuring, type Site } from "./site.ts";
 
@@ -27,7 +28,7 @@ const open = async () => {
   await page.goto(`${site.appUrl}/hedefler`);
   await suggestionRow().waitFor();
 };
-const approve = () => dialog().getByRole("button", { name: "Bu dördünü hedef yap" }).click();
+const approve = () => dialog().getByRole("button", { name: "Hedef yap" }).click();
 const closed = () => dialog().waitFor({ state: "detached" });
 
 beforeAll(async () => {
@@ -98,7 +99,7 @@ test("bir değer değiştirilip onaylanınca dört hedef tek işlemle yazılır"
   const count = (request: { method: () => string; postDataJSON: () => unknown }) => request.method() === "PUT" && sent.push(request.postDataJSON());
   page.on("request", count);
   await approve();
-  await page.getByRole("status").getByText("Dört hedef yazıldı, bugünden itibaren.").waitFor();
+  await page.getByRole("status").getByText("4 hedef yazıldı, bugünden itibaren.").waitFor();
   page.off("request", count);
   expect(sent).toHaveLength(1);
   expect(await four()).toEqual({
@@ -167,6 +168,44 @@ test("geçmiş günden başlatılırsa etkisi önceden yazar; besinler ayrılıy
   // Dördünde de aynı olan bir kez yazar.
   await dialog().getByLabel("Başlangıç").fill("2026-12-25");
   await dialog().getByText("Bu hedef 25 Aralık’ta başlar; o güne kadar bir şey değişmez.", { exact: true }).waitFor();
+});
+
+test("yaş ya da cinsiyet değişince farklı olan resmî değerler işaretsiz görünür; elle konan hedef ancak seçilirse değişir", async () => {
+  // Kişinin kendi koyduğu iki hedef: biri resmî değerle aynı, öteki farklı.
+  await setTargets(claude.me, { actor: "manual" }, {
+    targets: [["iron", 30, "min"], ["fiber", 25, "min"]].map(([nutrient_key, amount, type]) => ({ nutrient_key, amount, type, valid_from: "2026-12-10" }) as never),
+  });
+  await updateProfile(claude.me, { actor: "manual" }, { sex: "female", birth_year: 1980 });
+  const amounts = async () => {
+    const { targets } = await getTargets(claude.me, {}, NOW);
+    return Object.fromEntries(targets.flatMap(({ key, target }) => (target ? [[key, target.amount]] : [])));
+  };
+  const before = await amounts();
+  await open();
+  await suggestionRow().click();
+  const official = dialog().getByRole("group", { name: "Yaşına ve cinsiyetine göre resmî değerler" });
+  const rows = official.getByRole("checkbox");
+  const texts = (await official.locator("label").allInnerTexts()).map((text) => text.replace(/\s+/g, " ").trim());
+  expect(texts).toEqual([
+    "C vitamini, en az 75 mg Şimdi en az 90 mg",
+    "A vitamini, en az 700 mcg RAE Şimdi en az 900 mcg RAE",
+    "Demir, en az 18 mg Şimdi en az 30 mg",
+    "Magnezyum, en az 320 mg Şimdi en az 400 mg",
+    "Çinko, en az 8 mg Şimdi en az 11 mg",
+    "Potasyum, en az 2.600 mg Şimdi en az 3.400 mg",
+    "Kolin, en az 425 mg Şimdi en az 550 mg",
+  ]);
+  expect(await official.innerText()).toContain("hamilelik ve emzirme için değildir");
+  for (const row of await rows.all()) expect(await row.isChecked()).toBe(false);
+  expect(await decorations(page)).toEqual([]);
+
+  // Yalnızca magnezyum: kalori ve makrolar da, demir de olduğu gibi kalır.
+  await dialog().getByRole("checkbox", { name: "Kaloriyi ve makroları yaz" }).uncheck();
+  expect(await dialog().getByRole("button", { name: "Hedef yap" }).isDisabled()).toBe(true);
+  await official.getByRole("checkbox", { name: /^Magnezyum/ }).check();
+  await approve();
+  await page.getByRole("status").getByText("1 hedef yazıldı, bugünden itibaren.").waitFor();
+  expect(await amounts()).toEqual({ ...before, magnesium: 320 });
 });
 
 test("öneri penceresinde betik ya da içerik güvenliği hatası çıkmadı", () => {
