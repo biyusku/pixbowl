@@ -1,6 +1,9 @@
+import { is } from "drizzle-orm";
+import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { afterAll, onTestFinished } from "vitest";
 import { user } from "../src/server/db/auth-schema.ts";
 import { type Db, openPool, writeTransaction } from "../src/server/db/client.ts";
+import * as nutrition from "../src/server/db/nutrition-schema.ts";
 import { seedDatabase } from "../src/server/db/seed.ts";
 import type { UserDb } from "../src/server/db/user.ts";
 import { startUser } from "../src/server/services/new-user.ts";
@@ -80,24 +83,15 @@ async function clear(db: Db) {
   await seedDatabase(db);
 }
 
-const NUTRITION_TABLES = [
-  "nutrients",
-  "foods",
-  "food_nutrients",
-  "entries",
-  "entry_nutrients",
-  "targets",
-  "profile",
-  "audit_log",
-  "client_requests",
-];
+/** Beslenme şemasındaki bütün tablolar; yeni eklenen kendiliğinden girer. */
+export const TABLES = Object.values(nutrition).flatMap((value: unknown) => (is(value, PgTable) ? [getTableConfig(value)] : []));
 
 /** Beslenme tablolarının bütün satırları, sütunlarının ham haliyle. */
 export async function contentsOf(db: Db): Promise<Record<string, string[]>> {
   const contents: Record<string, string[]> = {};
-  for (const table of NUTRITION_TABLES) {
-    const { rows } = await db.$client.query<{ row: string }>(`select t::text as row from ${table} t order by 1`);
-    contents[table] = rows.map(({ row }) => row);
+  for (const { name } of TABLES) {
+    const { rows } = await db.$client.query<{ row: string }>(`select t::text as row from ${name} t order by 1`);
+    contents[name] = rows.map(({ row }) => row);
   }
   return contents;
 }

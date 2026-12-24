@@ -1,4 +1,5 @@
 /** İki kullanıcılı testlerin ortak parçaları: komşunun dolu verisi, bir kullanıcının ham satırları, atılan sorgular. */
+import { getTableName } from "drizzle-orm";
 import pg from "pg";
 import { expect, vi } from "vitest";
 import type { Db } from "../src/server/db/client.ts";
@@ -7,7 +8,7 @@ import { createEntries, deleteEntry } from "../src/server/services/entries.ts";
 import { createFood } from "../src/server/services/foods.ts";
 import { updateProfile } from "../src/server/services/profile.ts";
 import { setTargets } from "../src/server/services/targets.ts";
-import { addUser } from "./database.ts";
+import { addUser, TABLES } from "./database.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "./services/helpers.ts";
 
 export const NEIGHBOR_ID = "komsu-kimligi";
@@ -63,8 +64,18 @@ export async function addNeighbor(db: Db): Promise<UserDb> {
   return neighbor;
 }
 
-const OWNED = ["profile", "targets", "foods", "entries", "audit_log", "client_requests"];
-const CHILDREN = { food_nutrients: ["foods", "food_id"], entry_nutrients: ["entries", "entry_id"] } as const;
+/** `user_id` taşıyan bütün tablolar. Liste şemadan çıkar: yeni tablo ayrım testlerine kendiliğinden girer. */
+export const OWNED = TABLES.filter(({ columns }) => columns.some(({ name }) => name === "user_id")).map(({ name }) => name);
+/** Sahibi, bağlı olduğu satırın sahibi olan tablolar: tablo, üst tablo ve ona bağlayan sütun. */
+const CHILDREN = TABLES.filter(({ name }) => !OWNED.includes(name)).flatMap(({ name, foreignKeys }) =>
+  foreignKeys.flatMap((key) => {
+    const { columns, foreignTable } = key.reference();
+    const parent = getTableName(foreignTable);
+    return OWNED.includes(parent) ? [{ name, parent, key: columns[0]?.name }] : [];
+  }),
+);
+/** Kimsenin olmayan tablolar: ne sahibi yazar ne de sahibi olan bir satıra bağlıdır. */
+export const SHARED = TABLES.map(({ name }) => name).filter((name) => !OWNED.includes(name) && !CHILDREN.some((child) => child.name === name));
 
 /** Kullanıcının bütün kişisel satırları, ham haliyle. */
 export async function rowsOf({ db, userId }: UserDb): Promise<Record<string, string[]>> {
@@ -74,8 +85,8 @@ export async function rowsOf({ db, userId }: UserDb): Promise<Record<string, str
     rows[table] = result.rows.map(({ row }) => row);
   };
   for (const table of OWNED) await read(table, `${table} t where t.user_id = $1`);
-  for (const [table, [parent, key]] of Object.entries(CHILDREN)) {
-    await read(table, `${table} t join ${parent} p on p.id = t.${key} where p.user_id = $1`);
+  for (const { name, parent, key } of CHILDREN) {
+    await read(name, `${name} t join ${parent} p on p.id = t.${key} where p.user_id = $1`);
   }
   return rows;
 }

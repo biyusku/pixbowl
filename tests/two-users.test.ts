@@ -12,11 +12,16 @@ import { getSummary } from "../src/server/services/summary.ts";
 import { addUser, contentsOf, openTestUser } from "./database.ts";
 import { APP_URL, callMcp, callTool, CLAUDE_CLIENT, MCP_URL, obtainTokens, requestToken, startApp, type TestApp } from "./helpers.ts";
 import { startSite } from "./http/helpers.ts";
-import { rowsOf } from "./neighbor.ts";
+import { rowsOf, SHARED } from "./neighbor.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "./services/helpers.ts";
 import { connect } from "./tools/helpers.ts";
 
 const claude = (client_request_id?: string) => ({ actor: "claude" as const, client_request_id });
+
+test("sahibi belli olmayan tek tablo ortak besin listesidir", () => {
+  // Yeni bir tablo ne `user_id` taşıyor ne de taşıyan bir tabloya bağlıysa ayrım testleri onu göremez.
+  expect(SHARED).toEqual(["nutrients"]);
+});
 
 test("iki kullanıcının aynı kimlikli, farklı içerikli istekleri çakışmaz; yinelenince herkes kendi yanıtını alır", async () => {
   const ayla = await openTestUser({ max: 4 });

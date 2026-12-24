@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { createFood } from "../../src/server/services/foods.ts";
 import { OWNER_ID } from "../../src/server/auth/auth.ts";
 import { startApp, type TestApp } from "../helpers.ts";
-import { addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
+import { addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, OWNED, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { startSite } from "./helpers.ts";
 
@@ -82,7 +82,7 @@ test("kişisel tabloya giden her sorgu oturumdaki kullanıcıyı söyler", async
   const queries = await queriesDuring(async () => {
     for (const step of STEPS) await request(...step);
   });
-  expect(expectOwned(queries, OWNER_ID)).toEqual(new Set(["profile", "targets", "foods", "entries", "audit_log", "client_requests"]));
+  expect(expectOwned(queries, OWNER_ID)).toEqual(new Set(OWNED));
 });
 
 test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır ve hiçbir şey yazılmaz", async () => {
