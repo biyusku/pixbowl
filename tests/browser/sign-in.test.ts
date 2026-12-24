@@ -239,6 +239,12 @@ describe("girilemezse sayfa ne olduğunu ve ne yapılacağını söyler", () => 
 const claudeAsks = (clientId?: string, redirectUrl?: string) => askAsClaude(page, appUrl, clientId, redirectUrl);
 
 describe("Claude bağlanırken", () => {
+  // Giriş sınırının sayacı sunucunun belleğindedir; yukarıdaki girişler buradakilerin hakkını yemesin.
+  beforeAll(async () => {
+    await site.stopServer();
+    await site.startServer();
+  });
+
   test.each([
     ["claude.ai, hesabı olmayan kişi", CLAUDE_CLIENT.client_id, CLAUDE_RETURN, "claude.ai", { sub: "3001", email: "yeni@example.com" }],
     ["Claude Code, hesabı olan kişi", CLAUDE_CODE_CLIENT.client_id, "http://localhost:53817/callback", "localhost:53817", DENIZ],
@@ -262,7 +268,11 @@ describe("Claude bağlanırken", () => {
     expect(text.includes("İzin verirsen erişim şu adrese gönderilir")).toBe(elsewhere);
     expect(text.split("\n").includes(redirectHost)).toBe(true);
     expect(text.includes("Kendini “Claude Code” olarak tanıtıyor")).toBe(elsewhere);
-    expect(text).toContain("Beslenme kayıtlarını okuma");
+    for (const line of ["Günlüğünü, hedeflerini ve beden bilgilerini okuma", "Bunlara ekleme yapma, değiştirme ve silme", "Sen siteyi açmasan da bağlı kalma"]) {
+      expect(text.split("\n")).toContain(line);
+    }
+    // İkisinin kimliği de Claude'un alan adıyla kanıtlıdır.
+    expect(text).toContain("Okudukları Claude’un şirketi Anthropic’e gider.");
     expect(text).not.toMatch(/nutrition|offline/);
     expect(text.includes("Bağlantıyı az önce kendin başlatmadıysan reddet")).toBe(elsewhere);
 
@@ -272,6 +282,27 @@ describe("Claude bağlanırken", () => {
     const { structuredContent } = await client.callTool({ name: "get_meta", arguments: {} });
     expect(structuredContent).toMatchObject({ time_zone: "Europe/Istanbul", day_start: "04:00" });
     await client.close();
+  });
+
+  test("izin vermeden önce Gizlilik okunur; dönünce aynı istek durur ve izin verilir", async () => {
+    await page.context().clearCookies();
+    const claude = await claudeAsks();
+    await page.goto(claude.address);
+    await withGoogle();
+    await heading("Erişim izni isteniyor");
+    const request = page.url();
+    const opened = page.context().waitForEvent("page");
+    await page.getByRole("link", { name: "Gizlilik (yeni sekmede)" }).click();
+    const privacy = await opened;
+    await privacy.getByRole("heading", { name: "Gizlilik", exact: true }).waitFor();
+    // Bu sekmede geri dönülecek sayfa yoktur; düğme onu kapatır.
+    const closed = privacy.waitForEvent("close");
+    await privacy.getByRole("button", { name: "Geri" }).click();
+    await closed;
+    expect(page.url()).toBe(request);
+    await click("İzin ver");
+    await claude.returned();
+    await (await claude.connect()).close();
   });
 
   test("Google'da vazgeçse de istek kaybolmaz: yeniden deneyince onaya gelir; reddedince Claude'a access_denied döner", async () => {
@@ -311,7 +342,7 @@ describe("Claude bağlanırken", () => {
     await page.keyboard.press("Enter");
     await heading("Erişim izni isteniyor");
     expect(await slidesSideways(page)).toBe(false);
-    expect(await tabStops(page, 3)).toEqual(["Başka hesapla gir", "İzin ver", "Reddet"]);
+    expect((await tabStops(page, 4)).map((stop) => stop.replace("\n", " "))).toEqual(["Başka hesapla gir", "Gizlilik (yeni sekmede)", "İzin ver", "Reddet"]);
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Enter");
     await claude.returned();
@@ -319,9 +350,11 @@ describe("Claude bağlanırken", () => {
   });
 
   test.each([
-    ["farklıysa", { clientHost: "claude.ai", redirectHost: "kotu.example" }, ["claude.ai", "kotu.example"]],
-    ["isteyen bilinmiyorsa", { clientHost: null, redirectHost: "kotu.example" }, ["Bilinmiyor", "kotu.example"]],
-  ])("erişimin gideceği adres isteyenden %s ikisi de yazar", async (_, answer, lines) => {
+    ["farklıysa", { clientHost: "claude.ai", redirectHost: "kotu.example" }, ["claude.ai", "kotu.example"], "Okudukları Claude’un şirketi Anthropic’e gider."],
+    ["isteyen bilinmiyorsa", { clientHost: null, redirectHost: "kotu.example" }, ["Bilinmiyor", "kotu.example"], "Okudukları isteyen uygulamaya gider."],
+    // Kendine Claude diyen yabancı uygulama için de Anthropic yazılmaz.
+    ["Claude değilse", { clientHost: "claude.ai.example", redirectHost: "kotu.example" }, ["claude.ai.example", "kotu.example"], "Okudukları isteyen uygulamaya gider."],
+  ])("erişimin gideceği adres isteyenden %s ikisi de yazar", async (_, answer, lines, goesTo) => {
     await page.context().clearCookies();
     const claude = await claudeAsks();
     await page.route("**/api/consent?**", async (route) => {
@@ -333,6 +366,7 @@ describe("Claude bağlanırken", () => {
     await heading("Erişim izni isteniyor");
     const shown = (await page.locator("main").innerText()).split("\n");
     for (const line of [...lines, "Kendini “Claude” olarak tanıtıyor", "İzin verirsen erişim şu adrese gönderilir"]) expect(shown).toContain(line);
+    expect(shown.find((line) => line.startsWith("Okudukları"))).toContain(goesTo);
     await page.unroute("**/api/consent?**");
   });
 

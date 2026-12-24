@@ -7,6 +7,8 @@ import { cardClass, iconButtonClass, linkClass, noteClass, SectionHeading, title
 
 /** Sayfaya sitenin içinden gelindiğini geçmiş kaydında söyler: geri düğmesi o sayfaya, adresindeki istek bozulmadan döner. */
 const INSIDE = "siteden";
+/** İzin ekranından yeni sekmede açılır, oradaki imzalı istek yerinde kalır. Geri düğmesi sekmeyi kapatır. */
+export const PRIVACY_TAB = "/gizlilik?sekme";
 
 export function PrivacyLink({ className = linkClass, children }: { className?: string; children: ReactNode }) {
   return (
@@ -18,7 +20,12 @@ export function PrivacyLink({ className = linkClass, children }: { className?: s
 
 /** Aydınlatma metni; oturumsuz da açılır. Metnin kendisi server/legal/notice.ts'te. */
 export function Privacy() {
-  const back = () => (history.state === INSIDE ? history.back() : navigate("/"));
+  const back = () => {
+    if (history.state === INSIDE) return history.back();
+    // Tarayıcı izin vermezse sekme kapanmaz, ana sayfaya geçilir.
+    if (location.search === "?sekme") window.close();
+    navigate("/");
+  };
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-8 px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-10">
       <div className="flex flex-col gap-2">

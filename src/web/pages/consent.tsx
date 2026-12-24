@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react";
 import type { ConsentRequest } from "../../server/auth/consent.ts";
 import { shownAccount } from "../../server/auth/shown-account.ts";
+import { SCOPE_TEXTS } from "../../server/scopes.ts";
 import { START_PAGE } from "../api.ts";
 import { authClient } from "../auth-client.ts";
 import { navigate } from "../router.tsx";
 import { Button, cardClass, ErrorText, linkClass, Page, primaryClass } from "../ui.tsx";
+import { PRIVACY_TAB } from "./privacy.tsx";
 
-const SCOPE_LABELS: Record<string, string> = {
-  "nutrition:read": "Beslenme kayıtlarını okuma",
-  "nutrition:write": "Beslenme kaydı ekleme, değiştirme ve silme",
-  offline_access: "Sen siteyi açmasan da bağlı kalma",
-};
+/** Kimliği kendi alan adındaki belgeyle kanıtlanan Claude ve Claude Code. */
+const CLAUDE_HOSTS = ["claude.ai", "claude.com"];
 
 export function Consent() {
   const [request, setRequest] = useState<ConsentRequest>();
@@ -72,6 +71,7 @@ export function Consent() {
 
   // Kişiyi sahte uygulamadan koruyan bilgi, erişimin kime gittiğidir: isteyenle aynı yer değilse ikisi de açıkça yazar.
   const oneHost = request.clientHost !== null && request.clientHost === request.redirectHost;
+  const isClaude = request.clientHost !== null && CLAUDE_HOSTS.includes(request.clientHost);
   const row = "flex flex-col gap-1 px-[18px] py-4";
   return (
     <Page title="Erişim izni isteniyor">
@@ -102,12 +102,18 @@ export function Consent() {
           <dd>
             <ul className="mt-1 flex flex-col gap-2 font-semibold">
               {request.scopes.map((scope) => (
-                <li key={scope}>{SCOPE_LABELS[scope] ?? "Tanınmayan izin"}</li>
+                <li key={scope}>{(SCOPE_TEXTS as Record<string, string>)[scope] ?? "Tanınmayan izin"}</li>
               ))}
             </ul>
           </dd>
         </div>
       </dl>
+      <p className="px-1 text-[15px]">
+        {isClaude ? "Okudukları Claude’un şirketi Anthropic’e gider." : "Okudukları isteyen uygulamaya gider."}{" "}
+        <a href={PRIVACY_TAB} target="_blank" rel="noopener" className={`${linkClass} -my-3.5 inline-flex min-h-12 items-center`}>
+          Gizlilik<span className="sr-only"> (yeni sekmede)</span>
+        </a>
+      </p>
       {request.redirectIsLocal && (
         <ErrorText>
           Erişim, bu cihazda çalışan bir programa gidecek. Bağlantıyı az önce kendin başlatmadıysan reddet.

@@ -1,5 +1,7 @@
 /** Bütün araçların ortak güvenceleri: kapsam, tekrar güvenliği ve geçmişte kimin yazdığı. */
-import { expect, test } from "vitest";
+import pg from "pg";
+import { expect, test, vi } from "vitest";
+import { SCOPE_TEXTS } from "../../src/server/scopes.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { contentsOf } from "../database.ts";
 import { callTool } from "../helpers.ts";
@@ -63,4 +65,31 @@ test("client_request_id her yazma aracında zorunludur; yinelenen çağrı yazma
     expect(await call(name, request), name).toEqual(first);
     expect(await contentsOf(app.db), name).toEqual(after);
   }
+});
+
+/** İzin ekranının saydığı veri türleri ve tuttukları tablolar. */
+const DATA = {
+  "Günlüğünü": ["entries", "entry_nutrients", "foods", "food_nutrients"],
+  hedeflerini: ["targets"],
+  "beden bilgilerini": ["profile"],
+};
+/** Kişinin verisi olmayanlar: ortak besin listesi, rıza denetimi, bağlantının kendisi, tekrar güvenliği ve yazmanın geçmişe düşen izi. */
+const OTHER = ["nutrients", "consents", "connections", "client_requests", "audit_log", /^oauth_/, "jwks"];
+
+test("hiçbir araç, izin ekranının saymadığı bir veriye dokunmaz", async () => {
+  expect(SCOPE_TEXTS["nutrition:read"]).toBe(`${Object.keys(DATA).join(", ").replace(/, (?!.*, )/, " ve ")} okuma`);
+  const { app, call } = await startTools();
+  const tables = (await app.db.$client.query<{ name: string }>("select tablename as name from pg_tables where schemaname = 'public'")).rows.map(({ name }) => name);
+  const queries = vi.spyOn(pg.Client.prototype, "query");
+  for (const [name, args] of EXAMPLES) {
+    queries.mockClear();
+    expect((await call(name, WRITE_TOOLS.includes(name) ? { ...newId(), ...args } : args)).isError, name).toBe(false);
+    const texts = queries.mock.calls.map(([query]) => (typeof query === "string" ? query : ((query as { text?: string }).text ?? ""))).join("\n");
+    const touched = tables.filter((table) => texts.includes(`"${table}"`));
+    // Boş çıkarsa casus sorguları görmüyordur.
+    expect(touched, name).toContain("oauth_consent");
+    const allowed = [...Object.values(DATA).flat(), ...OTHER];
+    expect(touched.filter((table) => !allowed.some((one) => (typeof one === "string" ? one === table : one.test(table)))), name).toEqual([]);
+  }
+  queries.mockRestore();
 });

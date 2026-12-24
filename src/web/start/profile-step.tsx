@@ -89,8 +89,8 @@ export function ProfileStep({ profile, onSaved, skip }: Props) {
           <RowChoice label={PROFILE_FIELDS.activity_level} options={ACTIVITY} value={form.activity_level} onChange={(activity_level) => set({ activity_level })} />
         </section>
         <section aria-labelledby="amac" className="mt-6 flex flex-col gap-2.5">
-          <SectionHeading id="amac">{PROFILE_FIELDS.goal}</SectionHeading>
-          <Segmented label="Kilonla ilgili amacın" hideLabel options={GOALS} value={form.goal} onChange={(goal) => set({ goal })} />
+          <SectionHeading id="amac">Kilo amacın</SectionHeading>
+          <Segmented label="Kilo amacın" hideLabel options={GOALS} value={form.goal} onChange={(goal) => set({ goal })} />
         </section>
       </StepPage>
     </form>
