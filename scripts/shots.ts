@@ -1,10 +1,11 @@
 /**
- * Örnek veriyle doldurulmuş sayfaların telefon boyutundaki görüntülerini docs/ekran altına yazar: `pnpm shots`.
+ * Örnek veriyle doldurulmuş sayfaların görüntülerini docs/ekran altına yazar: `pnpm shots`.
  * Saat, veri ve pencere sabittir; tasarım değişmediyse dosyalar da değişmez. Klasör her çalıştırmada baştan kurulur.
  */
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import pg from "pg";
 import { updateProfile } from "../src/server/services/profile.ts";
 import { setTargets } from "../src/server/services/targets.ts";
 import { addSampleHistory, clearHistory } from "../tests/browser/history-sample.ts";
@@ -16,6 +17,7 @@ import { addSampleDay } from "./sample-data.ts";
 const FOLDER = fileURLToPath(new URL("../docs/ekran", import.meta.url));
 const PHONE = { width: 390, height: 844 };
 const NARROW = { width: 360, height: 780 };
+const DESKTOP = { width: 1280, height: 800 };
 
 // Bağlantı noktası Hesap sayfasında görünür; her çalıştırmada aynı kalsın.
 const PORT = 3210;
@@ -24,8 +26,8 @@ const site = await openSite({ viewport: PHONE, deviceScaleFactor: 2, colorScheme
 const { page } = site;
 
 /** `whole`: ekran sayfanın ya da açık pencerenin boyu kadar uzar, alt çubuk en altta kalır. `narrow`: 360 px. */
-async function shot(name: string, { whole = false, dark = false, narrow = false } = {}) {
-  const size = narrow ? NARROW : PHONE;
+async function shot(name: string, { whole = false, dark = false, narrow = false, desktop = false } = {}) {
+  const size = desktop ? DESKTOP : narrow ? NARROW : PHONE;
   await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });
   await page.setViewportSize(size);
   if (whole) {
@@ -320,17 +322,62 @@ try {
   await page.evaluate("dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => {} }))");
   await page.getByRole("button", { name: "Ana ekrana ekle" }).waitFor();
   await shot("74-hesap-telefona-ekle");
-  // iPhone'da aynı bölüm yolu söyleyen cümledir; site iPhone'u tarayıcının adından tanır.
+
+  // Claude'un izin isteği: önce girişliyken onay, çıkış yaptıktan sonra aynı istekle Giriş.
+  const fromClaude = new URL("/api/auth/oauth2/authorize", site.appUrl);
+  fromClaude.search = new URLSearchParams({
+    response_type: "code",
+    client_id: "https://claude.ai/oauth/mcp-oauth-client-metadata",
+    redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+    scope: "nutrition:read nutrition:write offline_access",
+    state: "goruntu",
+    resource: `${site.appUrl}/mcp`,
+    code_challenge: "a".repeat(43),
+    code_challenge_method: "S256",
+  }).toString();
+  await page.goto(fromClaude.href);
+  await page.getByText("Başka hesapla gir").waitFor();
+  await shot("76-onay", { whole: true });
+  await shot("77-onay-360-koyu", { whole: true, narrow: true, dark: true });
+  await shot("78-onay-masaustu", { desktop: true });
+
+  const google = page.getByRole("button", { name: "Google ile devam et" });
+  await open("/hesap");
+  await shot("79-hesap-masaustu", { desktop: true });
+  await page.getByRole("button", { name: "Hesabı sil", exact: true }).click();
+  await dialog().waitFor();
+  await shot("80-hesap-sil");
+  await shot("81-hesap-sil-360-koyu", { narrow: true, dark: true });
+  await shot("82-hesap-sil-masaustu", { desktop: true });
+  // Girişin üstünden bir gün geçince silmeden önce yeniden giriş istenir.
+  const database = new pg.Client({ connectionString: site.databaseUrl });
+  await database.connect();
+  await database.query("update session set created_at = created_at - interval '25 hours'");
+  await database.end();
+  await open("/hesap");
+  await page.getByRole("button", { name: "Hesabı sil", exact: true }).click();
+  await google.waitFor();
+  await shot("83-hesap-sil-yeniden-giris");
+
+  // iPhone'da Hesap'ın aynı bölümü yolu söyleyen cümledir; site iPhone'u tarayıcının adından tanır. Ad geri dönmez, o yüzden sonda.
   await page.addInitScript("Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1' })");
   await open("/hesap");
   await page.getByText(/Paylaş’a, sonra/).waitFor();
   await shot("75-hesap-iphone");
-
   await page.getByRole("button", { name: "Çıkış yap" }).click();
-  await page.getByRole("button", { name: "Google ile devam et" }).waitFor();
-  await shot("76-giris");
+  await google.waitFor();
+  await shot("84-giris");
+  await shot("85-giris-360-koyu", { narrow: true, dark: true });
+  await shot("86-giris-masaustu", { desktop: true });
+  await open("/giris?error=access_denied");
+  await shot("87-giris-vazgecildi");
+  await open("/giris?silindi");
+  await shot("88-giris-hesap-silindi");
+  await page.goto(fromClaude.href);
+  await google.waitFor();
+  await shot("89-giris-claude");
   await open("/hata?error=access_denied");
-  await shot("77-hata");
+  await shot("90-hata");
 
   await claude.close();
   if (site.pageErrors.length > 0) throw new Error(site.pageErrors.join("\n"));
