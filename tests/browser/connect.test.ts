@@ -1,6 +1,6 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { askAsClaude, CLAUDE_RETURN } from "./claude.ts";
+import { catchClaudeReturn, connectClaudeInTab } from "./claude.ts";
 import { decorations, tabStops } from "./plain.ts";
 import { openSite, requestsDuring, type Site } from "./site.ts";
 
@@ -15,23 +15,12 @@ const button = (name: string) => page.getByRole("button", { name, exact: true })
 const section = () => page.getByRole("region", { name: "Claude bağlantısı" });
 const ASKED = "GET /api/connections";
 
-/** Kişi Claude'da adresi ekler ve başka bir sekmede izin verir; Claude bağlanıp kullanmaya başlar. */
-async function connectClaude() {
-  const tab = await page.context().newPage();
-  const claude = await askAsClaude(tab, appUrl);
-  await tab.goto(claude.address);
-  await tab.getByRole("button", { name: "İzin ver" }).click();
-  await claude.returned();
-  const client = await claude.connect();
-  await tab.close();
-  return client;
-}
+const connectClaude = () => connectClaudeInTab(page, appUrl);
 
 beforeAll(async () => {
   site = await openSite();
   ({ page, appUrl } = site);
-  // Yetki kodu gerçek claude.ai'ye gitmesin; dönüş adresi tarayıcıda yakalanır.
-  await page.context().route(`${CLAUDE_RETURN}**`, (route) => route.fulfill({ body: "geri döndü" }));
+  await catchClaudeReturn(page);
   await site.start();
 });
 afterAll(() => site?.close());

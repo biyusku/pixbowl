@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest"
 import { CONTROLLER } from "../controller.ts";
 import type { Person } from "../google.ts";
 import { CLAUDE_CLIENT, CLAUDE_CODE_CLIENT } from "../helpers.ts";
-import { askAsClaude, CLAUDE_RETURN } from "./claude.ts";
+import { askAsClaude, catchClaudeReturn, CLAUDE_RETURN } from "./claude.ts";
 import { decorations, slidesSideways, tabStops } from "./plain.ts";
 import { DENIZ, openSite, requestsDuring, type Site } from "./site.ts";
 
@@ -40,8 +40,7 @@ beforeAll(async () => {
   await site.startServer();
   await site.addAccount(DENIZ);
   await site.addAccount(OTHER);
-  // Yetki kodu gerçek claude.ai'ye gitmesin; dönüş adresi tarayıcıda yakalanır.
-  await page.route(`${CLAUDE_RETURN}**`, (route) => route.fulfill({ body: "geri döndü" }));
+  await catchClaudeReturn(page);
   await page.route("http://localhost:53817/callback**", (route) => route.fulfill({ body: "geri döndü" }));
 });
 beforeEach(() => site.chooseInGoogle(DENIZ));
