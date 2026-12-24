@@ -5,6 +5,7 @@
  * Tarama sütunu Postgres'in kendi sayacıdır (`pg_stat_user_tables`), yabancı anahtarların tetiklediği sorguları da sayar.
  */
 import { randomBytes, randomUUID } from "node:crypto";
+import { hashPassword } from "better-auth/crypto";
 import type { Client } from "pg";
 import { createAuth } from "../src/server/auth/auth.ts";
 import { useConnection } from "../src/server/auth/connections.ts";
@@ -23,6 +24,8 @@ const CROWD: Crowd = { people: 500, entries: 1_000, fullEntries: 5_000 };
 const NAME = "follow_kalabalik";
 const URL_OF_DATA = databaseUrl(NAME);
 const APP_URL = "https://beslenme.test";
+/** Herkesin parolası; her koşuda değişir. */
+const PASSWORD = randomBytes(12).toString("hex");
 /** Kimseye ait olmayan küçük tablolar; baştan sona okunmaları olağandır. */
 const SHARED = ["nutrients", "jwks", "oauth_client", "oauth_resource", "oauth_client_resource"];
 
@@ -53,8 +56,9 @@ async function meet(app: App, { id, email }: Pick<Person, "id" | "email">): Prom
   return { id, email, cookie: `${name}=${value}`, token };
 }
 
-async function site<Body>(app: App, person: Person, path: string, method = "GET"): Promise<Body> {
-  const response = await app.fetch(`/api${path}`, { method, headers: { cookie: person.cookie, origin: APP_URL, ...shownAccount(person.email) } });
+async function site<Body>(app: App, person: Person, path: string, method = "GET", body?: object): Promise<Body> {
+  const headers = { cookie: person.cookie, origin: APP_URL, ...shownAccount(person.email), ...(body && { "content-type": "application/json" }) };
+  const response = await app.fetch(`/api${path}`, { method, headers, body: body && JSON.stringify(body) });
   if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
   return (await response.json()) as Body;
 }
@@ -101,12 +105,17 @@ const CHECKS: Record<string, Visit> = {
     const passed = await useConnection(db, { userId: id, clientId: CLIENT_ID, issuedAt: Math.floor(Date.now() / 1000) });
     if (!passed || (await consentState({ db, userId: id })) !== "given") throw new Error("İzin ya da rıza yok");
   },
-  "Giriş (oturum açma)": (app, me) => openSession(app.auth, config.secret, me.id),
+  // Ağ adresi okunamadığı için herkes tek adres sayılır; ayrı adresler girişin dakikalık sınırını aşırmaz.
+  "Giriş, parolayla": async (app, me) => {
+    const headers = { origin: APP_URL, "content-type": "application/json", "x-real-ip": me.id };
+    const { status } = await app.fetch("/api/auth/sign-in/email", { method: "POST", headers, body: JSON.stringify({ email: me.email, password: PASSWORD }) });
+    if (status !== 200) throw new Error(`Giriş: ${status}`);
+  },
 };
 /** Kişi başına bir kez yapılabilen işler; en sonda, bu sırayla. */
 const LAST: Record<string, Visit> = {
   "Bağlantıyı kesme": (app, me) => site(app, me, `/connections/izin${me.id}`, "DELETE"),
-  "Hesabı silme": (app, me) => site(app, me, "/account", "DELETE"),
+  "Hesabı silme": (app, me) => site(app, me, "/account", "DELETE", { password: PASSWORD }),
 };
 
 type Counts = Map<string, { scans: number; rows: number }>;
@@ -164,7 +173,10 @@ async function run() {
   await dropDatabase(NAME);
   await createDatabase(NAME);
   await prepareDatabase(URL_OF_DATA);
-  await onServer((client) => fillCrowd(client, CROWD), URL_OF_DATA);
+  await onServer(async (client) => {
+    await fillCrowd(client, CROWD);
+    await client.query("update account set password = $1", [await hashPassword(PASSWORD)]);
+  }, URL_OF_DATA);
   // Bu iki sorgu tabloları baştan sona okur; sayaca karışmasın diye bağlantıları ölçümden önce kapanır.
   const { size, rows } = await onServer(async (client) => {
     const { rows: sizes } = await client.query(`select pg_size_pretty(pg_database_size('${NAME}')) as size, (select count(*) from entries) as entries, (select count(*) from entry_nutrients) as amounts`);
