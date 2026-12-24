@@ -163,10 +163,16 @@ test("hesap silinince o kullanıcının hiçbir satırı kalmaz; ötekinin veris
   expect((await tracesOf(app, ayla.site.me.userId)).length).toBeGreaterThan(8);
   const kept = await rowsOf(bora.site.me);
 
-  // Öteki cihazındaki oturum ve Claude'a verilmiş ama henüz belirtece çevrilmemiş yetki kodu.
+  /** Claude'a verilmiş ama henüz belirtece çevrilmemiş yetki kodu. Dönen fonksiyon onu çevirir, durumu verir. */
+  const startConnecting = async (cookie: string) => {
+    const { verifier, challenge } = pkce();
+    const code = (await approve(app, authorizeUrl({ challenge }), cookie)).searchParams.get("code") ?? "";
+    const exchange = { grant_type: "authorization_code", code, redirect_uri: CLAUDE_CLIENT.redirect_uris[0] ?? "", code_verifier: verifier, resource: MCP_URL };
+    return async () => (await requestToken(app, exchange)).status;
+  };
   const phone = await startSite(app, ayla.site.me.userId);
-  const { verifier, challenge } = pkce();
-  const code = (await approve(app, authorizeUrl({ challenge }), phone.cookie)).searchParams.get("code") ?? "";
+  const finishAyla = await startConnecting(phone.cookie);
+  const finishBora = await startConnecting(bora.site.cookie);
   expect(await tracesOf(app, ayla.site.me.userId)).toContain("verification");
 
   const deleted = await ayla.site.call("DELETE", "/api/account", { headers: shownAccount("ayla-kimligi@ornek.test") });
@@ -186,8 +192,8 @@ test("hesap silinince o kullanıcının hiçbir satırı kalmaz; ötekinin veris
   const refresh = (token = "") => requestToken(app, { grant_type: "refresh_token", refresh_token: token, resource: MCP_URL });
   expect((await refresh(ayla.tokens.refresh_token)).status).toBeGreaterThanOrEqual(400);
 
-  const exchange = { grant_type: "authorization_code", code, redirect_uri: CLAUDE_CLIENT.redirect_uris[0] ?? "", code_verifier: verifier, resource: MCP_URL };
-  expect((await requestToken(app, exchange)).status).toBeGreaterThanOrEqual(400);
+  expect(await finishAyla()).toBeGreaterThanOrEqual(400);
+  expect(await finishBora()).toBe(200);
 
   expect(await rowsOf(bora.site.me)).toEqual(kept);
   expect((await bora.site.call("GET", "/api/profile")).data.profile.weight_kg).toBe(70);

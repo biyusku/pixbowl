@@ -37,6 +37,18 @@ describe("sayaç", () => {
   });
 });
 
+test("süresi dolan sayaçlar bellekten atılır", () => {
+  const set = vi.spyOn(Map.prototype, "set");
+  const take = createLimiter({ max: 1, seconds: 60 });
+  for (let index = 0; index < 100; index++) take(`adres-${index}`);
+  const windows = set.mock.contexts[set.mock.calls.findIndex(([key]) => key === "adres-0")] as Map<string, unknown>;
+  set.mockRestore();
+  expect(windows.size).toBe(100);
+  pass(60);
+  take("yeni");
+  expect([...windows.keys()]).toEqual(["yeni"]);
+});
+
 describe("isteğin geldiği ağ", () => {
   async function network(address: string) {
     const response = await new Hono().get("/", (c) => c.text(networkOf(c))).request("/", { headers: { "x-real-ip": address } });
@@ -105,6 +117,9 @@ describe("giriş uçları", () => {
     expect((await token()).status).toBe(400);
     for (let index = 0; index < LIMITS.auth.max; index++) await token();
     expect((await token()).status).toBe(429);
+    // Onay sayfasının verisi `/api/auth` altında değildir ama aynı sınırdadır.
+    const consent = async (headers: Record<string, string>) => (await app.fetch("/api/consent", { headers })).status;
+    expect([await consent(A), await consent(B)]).toEqual([429, 401]);
   });
 });
 
@@ -178,6 +193,7 @@ describe("kullanıcının sınırı", () => {
     expect([refused.status, refused.headers.get("retry-after")]).toEqual([429, "3600"]);
     expect(refused.data.message).toBe("Kısa sürede çok fazla istek geldi. 60 dakika sonra yeniden dene.");
     expect((await call("GET", "/api/profile")).status).toBe(200);
+    expect((await (await startSite(app, "bora")).call("GET", "/api/export")).status).toBe(200);
     pass(3600);
     expect((await call("GET", "/api/export")).status).toBe(200);
   });

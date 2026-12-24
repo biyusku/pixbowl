@@ -17,7 +17,8 @@ const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 20
 const KEY = { kid: "sahte", alg: "RS256", use: "sig" };
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
-function idToken(person: Person, nonce: string | null) {
+/** Google'ın gerçekten imzaladığı kimlik belirteci. */
+export function idToken(person: Person, nonce: string | null = null) {
   const now = Math.floor(Date.now() / 1000);
   const body = `${encode({ ...KEY, typ: "JWT" })}.${encode({
     iss: "https://accounts.google.com",

@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, onTestFinished, test, vi } from
 import * as schema from "../src/server/db/auth-schema.ts";
 import { createEntries, listEntries } from "../src/server/services/entries.ts";
 import { APP_URL, authorizeUrl, pkce, startApp, type TestApp } from "./helpers.ts";
-import { backFrom, chooseAccount, fetchWithFakeGoogle, GOOGLE_TOKENS, type Person } from "./google.ts";
+import { backFrom, chooseAccount, fetchWithFakeGoogle, GOOGLE_TOKENS, idToken, type Person } from "./google.ts";
 import { freeEntry } from "./services/helpers.ts";
 import { openVisitor } from "./visitor.ts";
 
@@ -82,6 +82,14 @@ test("e-posta ve parolayla hesap açılamaz ve girilemez", async () => {
   for (const path of ["sign-up/email", "sign-in/email"]) {
     expect((await visitor.post(`/api/auth/${path}`, body)).status).toBeGreaterThanOrEqual(400);
   }
+  expect(await visitor.session()).toBeNull();
+  expect(await counts()).toEqual([0, 0, 0, 0]);
+});
+
+test("Google'ın başka bir yerde verdiği kimlik belirteciyle, sayfadan geçmeden girilemez", async () => {
+  const visitor = openVisitor(app);
+  const { status } = await visitor.post("/api/auth/sign-in/social", { provider: "google", callbackURL: "/", idToken: { token: idToken(DENIZ) } });
+  expect(status).toBeGreaterThanOrEqual(400);
   expect(await visitor.session()).toBeNull();
   expect(await counts()).toEqual([0, 0, 0, 0]);
 });

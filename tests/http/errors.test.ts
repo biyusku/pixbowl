@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test, vi } from "vitest";
+import { authLogger } from "../../src/server/auth/log.ts";
 import { MCP_URL, obtainTokens, requestToken, startApp } from "../helpers.ts";
 
 test("beklenmeyen istisna 500 ve genel ileti döner; ayrıntısı ne yanıta ne günlüğe yazılır", async () => {
@@ -46,4 +47,11 @@ test("hesap tablolarındaki hata da genel ileti döner; oturum anahtarı, ad ve 
     expect(secret.length).toBeGreaterThan(5);
     expect(logged).not.toContain(secret);
   }
+});
+
+test("kimlik kütüphanesinin iletisinden yalnızca ilk satır, adresler silinerek yazılır", () => {
+  const written = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => void vi.restoreAllMocks());
+  authLogger?.log?.("error", "Hesap bağlanamadı: deniz@ornek.test\nparams: gizli-oturum", { email: "deniz@ornek.test" });
+  expect(written.mock.calls).toEqual([[JSON.stringify({ event: "auth", level: "error", message: "Hesap bağlanamadı: [adres]" })]]);
 });
