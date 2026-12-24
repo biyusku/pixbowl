@@ -75,6 +75,7 @@ const IN_FILE: Record<string, Record<string, string>> = {
 
 /** Dosyaya girmiyor, çünkü… */
 const LEFT_OUT: Record<string, string> = {
+  "profile.first_run_step": "ilk açılışta hangi sayfada kalındığı; beslenme bilgisi değildir",
   "targets.id": "yalnızca veritabanının işine yarar",
   "food_nutrients.food_id": "değerler yiyeceğin satırındadır",
   "entry_nutrients.entry_id": "değerler kaydın satırındadır",

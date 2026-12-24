@@ -7,5 +7,5 @@ import { profile } from "../db/nutrition-schema.ts";
  * açma da hiç iz bırakmaz.
  */
 export async function startUser(tx: Tx, userId: string): Promise<void> {
-  await tx.insert(profile).values({ user_id: userId, time_zone: "Europe/Istanbul", day_start: "04:00" });
+  await tx.insert(profile).values({ user_id: userId, time_zone: "Europe/Istanbul", day_start: "04:00", first_run_step: "targets" });
 }

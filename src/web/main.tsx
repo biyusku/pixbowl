@@ -10,6 +10,7 @@ import { ErrorPage } from "./pages/error.tsx";
 import { Privacy } from "./pages/privacy.tsx";
 import { SignIn } from "./pages/sign-in.tsx";
 import { StartPage } from "./start/start.tsx";
+import { CalculateTargets } from "./start/target-setup.tsx";
 import { Targets } from "./targets/targets.tsx";
 import { Today } from "./today/today.tsx";
 import { WeekPage } from "./week/week.tsx";
@@ -24,6 +25,7 @@ const pages: Record<PagePath, ComponentType> = {
   "/gecmis": HistoryPage,
   "/giris": SignIn,
   "/basla": StartPage,
+  "/hesapla": CalculateTargets,
   "/onay": Consent,
   "/gizlilik": Privacy,
   "/hata": ErrorPage,

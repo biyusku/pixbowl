@@ -13,6 +13,7 @@ import { searchFoods, searchFoodsInput } from "../services/foods.ts";
 import { getHistory, getHistoryInput } from "../services/history.ts";
 import { parseInput, strictObject } from "../services/input.ts";
 import { getMeta } from "../services/meta.ts";
+import { finishStep, type FirstRunStep, firstRunStep } from "../services/first-run.ts";
 import { getProfile, type Profile, updateProfile } from "../services/profile.ts";
 import { getSeries, getSeriesInput } from "../services/series.ts";
 import { withSuggestion } from "../services/suggestion.ts";
@@ -57,7 +58,7 @@ export type Account = {
 };
 
 /** Siteyi açan kişinin nerede kaldığı. */
-export type Start = { consent: ConsentState };
+export type Start = { consent: ConsentState; step: FirstRunStep };
 
 /** Kaydın zamanı tarayıcının saatinden değil sunucununkinden çıksın diye sunucunun şu anı da gider. */
 async function readMeta(user: UserDb) {
@@ -119,7 +120,7 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
    * Rızadan önce de açık olanlar: rızanın kendisi, hesabın adı, veriyi indirmek ve hesabı silmek (çıkış kimlik
    * kütüphanesinin ucudur). Kişisel veri veren ya da yazan uç buraya değil, aşağıdaki denetimin altına eklenir.
    */
-  const readStart = async (user: UserDb): Promise<Start> => ({ consent: await consentState(user) });
+  const readStart = async (user: UserDb): Promise<Start> => ({ consent: await consentState(user), step: await firstRunStep(user) });
   api.get("/start", (c) => send(c, readStart(c.var.user)));
   api.post("/start/consent", async (c) => {
     await giveConsent(c.var.user, await readBody(c));
@@ -175,6 +176,11 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
   api.get("/targets/:nutrient_key/history", (c) =>
     send(c, getTargetHistory(c.var.user, { nutrient_key: c.req.param("nutrient_key") })),
   );
+
+  api.post("/start/step", async (c) => {
+    await finishStep(c.var.user, await readBody(c));
+    return send(c, readStart(c.var.user));
+  });
 
   api.get("/profile", (c) => send(c, suggested(getProfile(c.var.user))));
   api.patch("/profile", async (c) => send(c, suggested(updateProfile(c.var.user, writeContext(c), await readBody(c)))));

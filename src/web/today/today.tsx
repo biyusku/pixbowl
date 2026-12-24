@@ -7,7 +7,9 @@ import { Shell } from "../shell.tsx";
 import { NextIcon, PreviousIcon } from "../icons.tsx";
 import { Notice, type NoticeContent } from "../notice.tsx";
 import { Failed, Loading, StaleNotice } from "../page-state.tsx";
-import { headerClass, iconButtonClass, linkClass, titleClass, underlinedClass } from "../ui.tsx";
+import { hasTarget } from "../start/target-setup.tsx";
+import { CalculateLink } from "../targets/calculate-link.tsx";
+import { cardClass, headerClass, iconButtonClass, linkClass, titleClass, underlinedClass } from "../ui.tsx";
 import { AddDialog } from "./add.tsx";
 import { EditDialog } from "./edit.tsx";
 import { EntryList } from "./entries.tsx";
@@ -106,6 +108,11 @@ function DayContent({ day, error, onRetry, onAdd, onOpen }: DayContentProps) {
       <DayHeader day={day} />
       <div className="mt-2.5 flex flex-col gap-7">
         {error && <StaleNotice error={error} nutrients={meta.nutrients} onRetry={onRetry} />}
+        {!hasTarget(summary.nutrients) && (
+          <div className={`${cardClass} order-1 px-4`}>
+            <CalculateLink />
+          </div>
+        )}
         {summary.entry_count === 0 ? (
           <EmptyScene onAdd={onAdd} />
         ) : (

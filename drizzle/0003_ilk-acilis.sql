@@ -1,0 +1,1 @@
+ALTER TABLE "profile" ADD COLUMN "first_run_step" text DEFAULT 'done' NOT NULL;

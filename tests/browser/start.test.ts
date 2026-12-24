@@ -2,9 +2,9 @@ import type { Page } from "playwright";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { openPool } from "../../src/server/db/client.ts";
 import { decorations, slidesSideways } from "./plain.ts";
-import { openSite, type Site } from "./site.ts";
+import { openSite, requestsDuring, type Site } from "./site.ts";
 
-// İlk açılış (docs/parca-5c.md): yeni kişi rızadan başlar.
+// İlk açılış (docs/parca-5c.md): yeni kişi rızadan başlar, hedeflerini hesaplar ya da geçer.
 
 let site: Site;
 let page: Page;
@@ -14,6 +14,7 @@ let people = 0;
 const heading = (name: string) => page.getByRole("heading", { name, exact: true }).waitFor();
 const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
 const boxes = () => page.getByRole("checkbox");
+const choose = (name: string) => page.locator("label").getByText(name, { exact: true }).click();
 const next = () => page.getByRole("button", { name: "Devam et", exact: true });
 const path = () => new URL(page.url()).pathname;
 
@@ -25,10 +26,30 @@ async function arrive() {
   await click("Google ile devam et");
   await heading("Başlamadan önce");
 }
+/** Rızasını da verir: sıradaki sayfa profildir. */
+async function consent() {
+  await arrive();
+  for (const box of await boxes().all()) await box.check();
+  await next().click();
+  await heading("Hedeflerin için");
+}
 async function sql(query: string) {
   const db = openPool(site.databaseUrl, { max: 1 });
-  await db.$client.query(query);
+  const { rows } = await db.$client.query(query);
   await db.$client.end();
+  return rows;
+}
+const myTargets = () =>
+  sql(`select nutrient_key, amount, type, valid_from::text from targets where user_id = (select id from "user" where email = 'yeni${people}@example.com') order by nutrient_key`);
+
+/** Örnek ekrandaki kişi: 1994 doğumlu kadın, 165 cm, 62 kg, haftada 1–3 gün hareket, kiloyu korumak. */
+async function fillProfile() {
+  await choose("Kadın");
+  await page.getByLabel("Doğum yılı").fill("1994");
+  await page.getByLabel("Boy, cm").fill("165");
+  await page.getByLabel("Kilo, kg").fill("62");
+  await choose("Az hareketli");
+  await choose("Korumak");
 }
 
 beforeAll(async () => {
@@ -69,10 +90,13 @@ test("rıza: kutular ayrı ve boştur, ikisi de işaretlenmeden ilerlenmez, meti
   }
   for (const box of await boxes().all()) await box.check();
   await next().click();
+  await heading("Hedeflerin için");
+  await click("Şimdilik geç");
   await heading("Bugün");
-  // Bitmiş rıza sayfası geri tuşuyla da adresiyle de açılmaz.
+  // Bitmiş ilk açılış adresiyle de açılmaz.
   await page.goto(`${appUrl}/basla`);
   await heading("Bugün");
+  expect(path()).toBe("/");
 });
 
 test("vazgeçen çıkar; rızası olmayan da verisini indirip hesabını silebilir", async () => {
@@ -90,9 +114,8 @@ test("vazgeçen çıkar; rızası olmayan da verisini indirip hesabını silebil
 });
 
 test("metin değişince yeniden sorulur; açık duran sayfa da oraya gider", async () => {
-  await arrive();
-  for (const box of await boxes().all()) await box.check();
-  await next().click();
+  await consent();
+  await click("Şimdilik geç");
   await heading("Bugün");
   await sql("update consents set notice_version = '2025-01-01'");
   await page.getByRole("link", { name: "Hafta" }).click();
@@ -111,14 +134,155 @@ test("rıza yazılamazsa sayfa söyler, işaretler durur", async () => {
   expect(await page.getByRole("alert").innerText()).toContain("Sunucuya ulaşılamadı");
   await page.context().setOffline(false);
   await next().click();
-  await heading("Bugün");
+  await heading("Hedeflerin için");
 });
 
-test("360 px'te kaymaz; dokunulan her satır en az 48 px'tir", async () => {
+test("profil: eksik ve hatalı bilgi söylenir, hiçbir şey hesaplanmaz; sayfa sayaçsız ve menüsüzdür", async () => {
+  await consent();
+  expect(await decorations(page)).toEqual([]);
+  expect(await page.getByRole("navigation").count()).toBe(0);
+  expect(await page.locator("main").innerText()).not.toMatch(/adım|\d\s*\/\s*\d/i);
+
+  await page.getByLabel("Boy, cm").fill("165");
+  await click("Hedeflerimi hesapla");
+  expect(await page.getByRole("alert").innerText()).toBe("Hesaplamak için eksik: cinsiyet, doğum yılı, kilo, hareket, amaç.");
+  await fillProfile();
+  await page.getByLabel("Doğum yılı").fill("2012");
+  await click("Hedeflerimi hesapla");
+  await page.getByText(/^Doğum yılı: .*18/).waitFor();
+  expect(await page.getByLabel("Doğum yılı").getAttribute("aria-invalid")).toBe("true");
+  expect(await myTargets()).toEqual([]);
+});
+
+test("hedefler: ekrandaki her sayı yazılanın kendisidir, çift dokunuş bir kez yazar", async () => {
+  await consent();
+  await fillProfile();
+  await click("Hedeflerimi hesapla");
+  await heading("Hedeflerin hazır");
+  expect(await decorations(page)).toEqual([]);
+  // Bu sayılar elle hesaplandı: 10×62 + 6,25×165 − 5×32 − 161 = 1.330,25; ×1,375 = 1.829.
+  const text = await page.locator("main").innerText();
+  expect(text).toMatch(/1\.829\s*kcal\s*günde, kilonu korumak için/);
+  expect(text).toContain("hamilelik ve emzirme için değildir");
+  expect(await myTargets()).toEqual([]);
+
+  await page.getByRole("button", { name: /^Öteki 13 hedef/ }).click();
+  const shown = await page.locator("main").innerText();
+  const start = page.getByRole("button", { name: "Bunlarla başla", exact: true });
+  const writes = await requestsDuring(page, async () => {
+    await start.dblclick();
+    await heading("Bugün");
+  });
+  expect(writes.filter((request) => request.startsWith("PUT"))).toHaveLength(1);
+
+  const written = await myTargets();
+  expect(written).toHaveLength(21);
+  expect(new Set(written.map(({ valid_from }) => valid_from))).toEqual(new Set(["2000-01-01"]));
+  const number = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
+  for (const { nutrient_key, amount } of written) expect(shown, nutrient_key).toMatch(new RegExp(`(^|\\s)${number.format(Number(amount)).replaceAll(".", "\\.")}\\s`));
+  expect(Object.fromEntries(written.map(({ nutrient_key, amount }) => [nutrient_key, Number(amount)]))).toMatchObject({ energy: 1829, protein: 99, iron: 18, calcium: 1000, vitamin_d: 15 });
+  expect(await page.getByRole("link", { name: "Hedeflerini hesapla" }).count()).toBe(0);
+});
+
+test("yarıda bırakan kaldığı yerden sürer; geri dönünce yazdıkları durur", async () => {
+  await consent();
+  await fillProfile();
+  await click("Hedeflerimi hesapla");
+  await heading("Hedeflerin hazır");
+  // Kapatıp siteyi yeniden açar: rıza ve profil bir daha sorulmaz.
+  await page.goto(`${appUrl}/`);
+  await heading("Hedeflerin hazır");
+  await click("Geri");
+  await heading("Hedeflerin için");
+  expect(await page.getByLabel("Kilo, kg").inputValue()).toBe("62");
+  await choose("Vermek");
+  await click("Hedeflerimi hesapla");
+  await heading("Hedeflerin hazır");
+  await page.getByText("günde, kilo vermek için").waitFor();
+  await page.goBack();
+  await heading("Hedeflerin için");
+  await page.goForward();
+  await heading("Hedeflerin hazır");
+});
+
+test("kilosu düşük olan vermek isterse hesap kiloyu korur ve nedenini söyler", async () => {
+  await consent();
+  await fillProfile();
+  await page.getByLabel("Kilo, kg").fill("45");
+  await choose("Vermek");
+  await click("Hedeflerimi hesapla");
+  await page.getByText("günde, kilonu korumak için").waitFor();
+  await page.getByText(/Boyuna göre kilon düşük/).waitFor();
+});
+
+test("geçen kişi sayfaları hedefsiz kullanır, hedeflerini sonradan hesaplar", async () => {
+  await consent();
+  await click("Şimdilik geç");
+  await heading("Bugün");
+  for (const [tab, title] of [["Hafta", "Hafta"], ["Hedefler", "Hedefler"]] as const) {
+    await page.getByRole("link", { name: tab, exact: true }).click();
+    await heading(title);
+    expect(await page.getByRole("alert").count()).toBe(0);
+  }
+  expect(await page.getByRole("button", { name: /^Profiline göre öneri/ }).count()).toBe(0);
+  await page.getByRole("link", { name: "Bugün", exact: true }).click();
+  await heading("Bugün");
+  await page.getByRole("link", { name: "Hedeflerini hesapla" }).click();
+  await heading("Hedeflerin için");
+  expect(path()).toBe("/hesapla");
+  await click("Vazgeç");
+  await heading("Hedefler");
+  await page.getByRole("link", { name: "Hedeflerini hesapla" }).click();
+  await fillProfile();
+  await click("Hedeflerimi hesapla");
+  await heading("Hedeflerin hazır");
+  await click("Bunlarla başla");
+  await heading("Hedefler");
+  expect(await myTargets()).toHaveLength(21);
+  // Hedefi olan bu sayfayı adresiyle açsa da kendi hedeflerinin üstüne yazdırılmaz.
+  await page.goto(`${appUrl}/hesapla`);
+  await heading("Hedefler");
+});
+
+test("ilk açılış bitmeden Claude'a bir hedef yazdıran kişinin hedefine dokunulmaz", async () => {
+  await consent();
+  await sql(`insert into targets (user_id, nutrient_key, amount, type, valid_from) select id, 'protein', 140, 'min', '2026-12-01' from "user" where email = 'yeni${people}@example.com'`);
+  await page.goto(`${appUrl}/`);
+  await heading("Bugün");
+  expect(await myTargets()).toHaveLength(1);
+});
+
+test("hedefler yazılamazsa sayfa söyler, yeniden denenince bir kez yazılır", async () => {
+  await consent();
+  await fillProfile();
+  await click("Hedeflerimi hesapla");
+  await heading("Hedeflerin hazır");
+  await page.context().setOffline(true);
+  await click("Bunlarla başla");
+  expect(await page.getByRole("alert").innerText()).toContain("Sunucuya ulaşılamadı");
+  await page.context().setOffline(false);
+  await click("Bunlarla başla");
+  await heading("Bugün");
+  expect(await myTargets()).toHaveLength(21);
+});
+
+test("360 px'te hiçbir sayfa kaymaz; dokunulan her satır en az 48 px'tir", async () => {
   await page.setViewportSize({ width: 360, height: 780 });
+  const check = async (rows: string) => {
+    expect(await slidesSideways(page)).toBe(false);
+    for (const row of await page.locator(rows).all()) expect((await row.boundingBox())!.height, await row.innerText()).toBeGreaterThanOrEqual(48);
+  };
   await arrive();
-  expect(await slidesSideways(page)).toBe(false);
-  for (const row of await page.locator("main label, main [href='/gizlilik'], main button").all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  await check("main label, main [href='/gizlilik'], main button");
+  for (const box of await boxes().all()) await box.check();
+  await next().click();
+  await heading("Hedeflerin için");
+  await check("main fieldset:has([type=radio]) label, main button");
+  await fillProfile();
+  await click("Hedeflerimi hesapla");
+  await heading("Hedeflerin hazır");
+  await page.getByRole("button", { name: /^Öteki 13 hedef/ }).click();
+  await check("main button, main li");
 });
 
 test("betik ya da içerik güvenliği hatası çıkmadı", () => {

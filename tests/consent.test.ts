@@ -71,9 +71,9 @@ test("rızasız hesap verisini indirebilir, hesabını silebilir; rıza kaydı d
 
 test("rıza yürürlükteki metinlere, zamanıyla yazılır; ikinci kez verilen ilk zamanını korur", async () => {
   const { call, app } = await start();
-  expect((await call("GET", "/api/start")).data).toEqual({ consent: "none" });
+  expect((await call("GET", "/api/start")).data).toEqual({ consent: "none", step: "done" });
   const given = await call("POST", "/api/start/consent", { body: CONSENT });
-  expect([given.status, given.data]).toEqual([200, { consent: "given" }]);
+  expect([given.status, given.data]).toEqual([200, { consent: "given", step: "done" }]);
   vi.setSystemTime("2026-12-20T12:00:00Z");
   await call("POST", "/api/start/consent", { body: CONSENT });
   const { rows } = await app.db.$client.query("select * from consents");
@@ -84,9 +84,9 @@ test("rıza yürürlükteki metinlere, zamanıyla yazılır; ikinci kez verilen 
 
 test("metin değişince rıza yeniden istenir, eski kaydı durur", async () => {
   const { call, app } = await start({ old: true });
-  expect((await call("GET", "/api/start")).data).toEqual({ consent: "outdated" });
+  expect((await call("GET", "/api/start")).data).toEqual({ consent: "outdated", step: "done" });
   await call("POST", "/api/start/consent", { body: CONSENT });
-  expect((await call("GET", "/api/start")).data).toEqual({ consent: "given" });
+  expect((await call("GET", "/api/start")).data).toEqual({ consent: "given", step: "done" });
   const { rows } = await app.db.$client.query("select notice_version from consents order by 1");
   expect(rows.map(({ notice_version }) => notice_version)).toEqual(["2025-01-01", CONSENT.notice_version]);
 });
@@ -100,13 +100,13 @@ test.each([
 ])("rıza yazılmaz: %s", async (_, body, status) => {
   const { call } = await start();
   expect((await call("POST", "/api/start/consent", { body })).status).toBe(status);
-  expect((await call("GET", "/api/start")).data).toEqual({ consent: "none" });
+  expect((await call("GET", "/api/start")).data).toEqual({ consent: "none", step: "done" });
 });
 
 test("bir kişinin rızası ötekine geçmez", async () => {
   const { app } = await start();
   const neighbor = await startSite(app, "komsu");
-  expect((await neighbor.call("GET", "/api/start")).data).toEqual({ consent: "given" });
+  expect((await neighbor.call("GET", "/api/start")).data).toEqual({ consent: "given", step: "done" });
   const { call } = await startSite(app);
   await app.db.$client.query("delete from consents where user_id = 'ben'");
   expect((await call("GET", "/api/meta")).status).toBe(403);

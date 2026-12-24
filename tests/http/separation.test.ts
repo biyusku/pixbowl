@@ -15,6 +15,7 @@ type Step = [route: string, path: string, body?: object];
 const STEPS: Step[] = [
   ["GET /api/start", "/api/start"],
   ["POST /api/start/consent", "/api/start/consent", CONSENT],
+  ["POST /api/start/step", "/api/start/step", { step: "targets" }],
   ["POST /api/entries", "/api/entries", { entries: [libraryEntry(), freeEntry(), freeEntry({ eaten_at: "2026-12-18", nutrients: { iron: 90 } })] }],
   ["PATCH /api/entries/:id", "/api/entries/1", { grams: 90, note: "evde" }],
   ["DELETE /api/entries/:id", "/api/entries/2"],

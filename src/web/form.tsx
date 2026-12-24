@@ -149,6 +149,35 @@ export function Field({ label, unit, hint, error, onChange, ...props }: FieldPro
   );
 }
 
+/** Yan yana duran küçük kutu: adı içinde üstte, sayısı ve birimi altında. Hatasını satırın altında sayfa yazar. */
+export function BoxField({ label, unit, error, onChange, ...props }: Omit<FieldProps, "hint">) {
+  const id = useId();
+  return (
+    <label
+      className={`block cursor-text rounded-field border-[1.5px] bg-card px-3.5 pt-[11px] pb-2.5 outline-offset-2 has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid ${error ? "border-over" : "border-line"}`}
+    >
+      <span className="block text-sm leading-snug text-muted">{label}</span>
+      <span className="mt-0.5 flex items-baseline gap-1">
+        <input
+          autoComplete="off"
+          {...props}
+          onChange={(event) => onChange(event.target.value)}
+          aria-label={unit ? `${label}, ${unit}` : label}
+          aria-invalid={error !== undefined}
+          aria-describedby={error ? id : undefined}
+          className="max-w-full min-w-[1ch] shrink bg-transparent type-strong text-[21px] field-sizing-content leading-snug tabular-nums focus-visible:outline-none"
+        />
+        {unit && <span className="text-[15px] text-muted">{unit}</span>}
+      </span>
+      {error && (
+        <span id={id} className="sr-only">
+          {error}
+        </span>
+      )}
+    </label>
+  );
+}
+
 /**
  * Miktar kutusu: tek sayılık ana kutu. Sayı gösteri yazısıyla, birimi yanında, etiketi kutunun içinde sağda;
  * 2 px mürekkep çerçeve. Kutu genişliği yazılan sayıya göre büyür; kutunun her yerine dokunmak odağı verir.
@@ -325,6 +354,30 @@ export function DescribedChoice<Value extends string>({ label, hideLabel, option
           {error}
         </p>
       )}
+    </fieldset>
+  );
+}
+
+type RowChoiceProps<Value extends string> = Omit<DescribedChoiceProps<Value>, "error" | "hideLabel">;
+
+/** Açıklamalı seçimin sıkışık hali: tek kartta satır satır; solda işareti ve adı, sağda ne demek olduğu. Adı ekran okuyucuyadır. */
+export function RowChoice<Value extends string>({ label, options, value, onChange }: RowChoiceProps<Value>) {
+  const name = useId();
+  const entries = Object.entries(options) as [Value, { name: string; meaning: string }][];
+  return (
+    <fieldset className="divide-y divide-line rounded-card border-[1.5px] border-line bg-card px-4">
+      <legend className="sr-only">{label}</legend>
+      {entries.map(([option, { name: text, meaning }]) => (
+        <label
+          key={option}
+          className="group flex min-h-12 cursor-pointer items-center gap-3 py-1.5 outline-offset-2 has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid"
+        >
+          <input type="radio" name={name} checked={option === value} onChange={() => onChange(option)} className="sr-only" />
+          <span aria-hidden className="size-5 shrink-0 rounded-full border-2 border-rest group-has-checked:border-[6px] group-has-checked:border-ember" />
+          <span className="leading-tight font-bold">{text}</span>
+          <span className="ml-auto text-right text-sm leading-tight text-muted first-letter:uppercase">{meaning}</span>
+        </label>
+      ))}
     </fieldset>
   );
 }

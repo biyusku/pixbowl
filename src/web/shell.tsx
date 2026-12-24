@@ -23,7 +23,7 @@ type Props = {
   children: ReactNode;
   /** Ekle'ye basılınca ne olacağı. Verilmezse Bugün sayfası bugünün ekleme penceresiyle açılır. */
   onAdd?: () => void;
-  /** Rızası olmayana da açık sayfa: verisini indirebilsin, hesabını silebilsin. */
+  /** Rızası olmayana ve ilk açılışı bitmeyene de açık sayfa: verisini indirebilsin, hesabını silebilsin. */
   beforeConsent?: boolean;
   /** Son işlemin sonucu; gezinmenin hemen üstünde. */
   notice?: ReactNode;
@@ -35,8 +35,9 @@ export function Shell({ children, onAdd = openAddToday, beforeConsent = false, n
 
   useEffect(() => {
     readStart().then(
-      ({ consent }) => {
-        if (consent !== "given" && !beforeConsent) location.replace(START_PAGE);
+      ({ consent, step }) => {
+        // İlk açılışı yarıda kalan da kaldığı yere döner.
+        if ((consent !== "given" || step !== "done") && !beforeConsent) navigate(START_PAGE, { replace: true });
       },
       (failure: unknown) => {
         // Yanıt gelmediyse (bağlantı yok) oturumun kapandığı söylenemez; sayfa ulaşılamadığını kendi söyler.

@@ -1,17 +1,31 @@
 import type { ComponentProps, ReactNode } from "react";
-import { PageHeader, primaryClass } from "../ui.tsx";
+import { PreviousIcon } from "../icons.tsx";
+import { IconButton, PageHeader, primaryClass, titleClass } from "../ui.tsx";
 
 /**
  * İlk açılışın bir sayfası: tek iş, sayfanın sonunda tek ana düğme. Gezinme çubuğu ve "adım 2/4" gibi sayaç yoktur.
  * `actions` ekranın altına iner; içerik uzunsa onun ardından gelir.
  */
-export function StepPage({ title, lead, children, actions }: { title: string; lead: string; children: ReactNode; actions: ReactNode }) {
+export function StepPage({ title, lead, onBack, children, actions }: { title: string; lead?: string; onBack?: () => void; children: ReactNode; actions: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-      <PageHeader title={title} />
-      <div className="mt-1 mb-[18px]">
-        <p className="px-1">{lead}</p>
-      </div>
+      {onBack ? (
+        <header className="mb-2.5 flex min-h-13 items-center">
+          <span className="-mr-2 -ml-2.5">
+            <IconButton label="Geri" onClick={onBack}>
+              <PreviousIcon />
+            </IconButton>
+          </span>
+          <h1 className={titleClass}>{title}</h1>
+        </header>
+      ) : (
+        <PageHeader title={title} />
+      )}
+      {lead && (
+        <div className="mt-1 mb-[18px]">
+          <p className="px-1">{lead}</p>
+        </div>
+      )}
       {children}
       <div className="mt-auto flex flex-col gap-2 pt-[18px]">{actions}</div>
     </main>

@@ -109,6 +109,8 @@ const request = async <Result>(method: string, path: string, options?: Request) 
 
 /** Kişi ilk açılışın neresinde. */
 export const readStart = () => request<Start>("GET", "/start");
+/** İlk açılışın bir sayfası bitti ya da geçildi; yanıt sıradakini söyler. */
+export const finishStep = (step: Start["step"]) => request<Start>("POST", "/start/step", { body: { step } });
 export const giveConsent = (body: input<typeof giveConsentInput>) => request<Start>("POST", "/start/consent", { body });
 
 /** Sunucunun saati ile tarayıcınınki arasındaki fark. Kayıt sunucunun saatiyle yazılır, telefonunki yanlış olabilir. */

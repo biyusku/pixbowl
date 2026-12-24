@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { ApiError, readStart, type Start } from "../api.ts";
+import { ApiError, finishStep, readStart, type Start } from "../api.ts";
 import { ErrorMessage } from "../form.tsx";
 import { isFromClaude } from "../google-sign-in.tsx";
 import { navigate } from "../router.tsx";
 import { ErrorText, Page } from "../ui.tsx";
 import { ConsentStep } from "./consent-step.tsx";
+import { TargetSetup } from "./target-setup.tsx";
 
 /**
  * İlk açılış: kişi nerede kaldıysa o sayfa. Nerede kaldığını sunucu bilir, yarıda bırakan ertesi gün oradan sürer.
@@ -22,10 +23,11 @@ export function StartPage() {
     });
   }, []);
 
-  const finished = start?.consent === "given";
+  const consented = start?.consent === "given";
+  const leaveTo = !consented ? null : isFromClaude() ? `/onay${location.search}` : start.step === "done" ? "/" : null;
   useEffect(() => {
-    if (finished) navigate(isFromClaude() ? `/onay${location.search}` : "/", { replace: true });
-  }, [finished]);
+    if (leaveTo) navigate(leaveTo, { replace: true });
+  }, [leaveTo]);
 
   if (error) {
     return (
@@ -36,6 +38,8 @@ export function StartPage() {
       </Page>
     );
   }
-  if (!start || finished) return null;
-  return <ConsentStep outdated={start.consent === "outdated"} onGiven={setStart} />;
+  if (!start || leaveTo) return null;
+  if (!consented) return <ConsentStep outdated={start.consent === "outdated"} onGiven={setStart} />;
+  const finish = async () => setStart(await finishStep(start.step));
+  return <TargetSetup onFinished={finish} skip={{ text: "Şimdilik geç", act: () => void finish().catch(setError) }} />;
 }

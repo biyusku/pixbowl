@@ -7,6 +7,8 @@ import { targetTypeText } from "../labels.ts";
 import { Notice, type NoticeContent } from "../notice.tsx";
 import { Failed, Loading, StaleNotice } from "../page-state.tsx";
 import { Shell } from "../shell.tsx";
+import { hasTarget } from "../start/target-setup.tsx";
+import { CalculateLink } from "./calculate-link.tsx";
 import { cardClass, PageHeader, SectionHeading } from "../ui.tsx";
 import { useLoaded } from "../use-loaded.ts";
 import { ProfileDialog } from "./profile-dialog.tsx";
@@ -93,12 +95,16 @@ export function Targets() {
             <TargetScene targets={data.targets.targets} onOpen={setEditing} />
             <div className={`${cardClass} divide-y divide-line px-4 py-1`}>
               <ProfileRow profile={data.profile.profile} onOpen={() => setOpen("profile")} />
-              {/* Eksik profilde sayı yoktur; satır neyin eksik olduğunun yazdığı yere götürür. */}
-              <LinkRow
-                name="Profiline göre öneri"
-                value={suggestion ? `${formatNumber(suggestion.energy)} kcal` : "Profil eksik"}
-                onOpen={() => setOpen(suggestion ? "suggestion" : "profile")}
-              />
+              {hasTarget(data.targets.targets) ? (
+                // Eksik profilde sayı yoktur; satır neyin eksik olduğunun yazdığı yere götürür.
+                <LinkRow
+                  name="Profiline göre öneri"
+                  value={suggestion ? `${formatNumber(suggestion.energy)} kcal` : "Profil eksik"}
+                  onOpen={() => setOpen(suggestion ? "suggestion" : "profile")}
+                />
+              ) : (
+                <CalculateLink />
+              )}
             </div>
             <OtherTargets targets={data.targets.targets} onOpen={setEditing} />
           </div>

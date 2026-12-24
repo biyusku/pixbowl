@@ -63,6 +63,9 @@ export const SEXES = ["male", "female"] as const;
 export const ACTIVITY_LEVELS = ["sedentary", "light", "moderate", "active", "very_active"] as const;
 export const GOALS = ["lose", "maintain", "gain"] as const;
 
+/** İlk açılışın rızadan sonraki sayfaları, sırasıyla. */
+export const FIRST_RUN_STEPS = ["targets", "done"] as const;
+
 /**
  * Kullanıcı başına bir satır, hesapla birlikte açılır. Beden bilgileri doldurulana kadar boştur; saat ayarları hep doludur.
  * Kullanıcının yazmaları bu satırın kilidiyle sıraya girer.
@@ -77,6 +80,8 @@ export const profile = pgTable("profile", {
   goal: text({ enum: GOALS }),
   time_zone: text().notNull(),
   day_start: text().notNull(),
+  /** İlk açılışta sıradaki sayfa. Beslenme bilgisi değildir: profil yanıtına, geçmişe ve indirilen dosyaya girmez. */
+  first_run_step: text({ enum: FIRST_RUN_STEPS }).notNull().default("done"),
 });
 
 /**

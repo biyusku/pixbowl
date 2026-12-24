@@ -6,6 +6,7 @@ import { startSite } from "./helpers.ts";
 const ENDPOINTS: [method: string, path: string][] = [
   ["GET", "/api/start"],
   ["POST", "/api/start/consent"],
+  ["POST", "/api/start/step"],
   ["GET", "/api/account"],
   ["DELETE", "/api/account"],
   ["GET", "/api/export"],

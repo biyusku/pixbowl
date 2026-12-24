@@ -11,18 +11,10 @@ import { useLoaded } from "../use-loaded.ts";
 import { useSubmit } from "../use-submit.ts";
 import { GOAL } from "../../server/services/profile-options.ts";
 import { jointEffectTexts, rowText } from "./effect.ts";
+import { FIRST_TYPES, FOR_HEALTHY_ADULTS, KEEPS_WEIGHT } from "./suggested.ts";
 import { Effects, HistoryState, startText } from "./target-dialog.tsx";
 
 type Suggestion = NonNullable<ProfileAnswer["suggestion"]>;
-
-/** Türlerin ilk seçimi (docs/parca-4c.md): proteinin altı sorundur, ötekiler yaklaşılacak değerdir. */
-const FIRST_TYPES: Record<keyof Suggestion, Target["type"]> = { energy: "around", protein: "min", carbs: "around", fat: "around" };
-
-/** Resmî değerlerin gösterildiği her yerde yazar. */
-export const FOR_HEALTHY_ADULTS = "Sağlıklı yetişkinler için resmî günlük değerlerdir; hamilelik ve emzirme için değildir.";
-
-/** "Kilo vermek" seçildiği halde öneri verdirmiyorsa. */
-export const KEEPS_WEIGHT = "Boyuna göre kilon düşük olduğu için öneri kilonu korumaya göre hesaplandı.";
 
 type Props = {
   profile: ProfileAnswer["profile"];

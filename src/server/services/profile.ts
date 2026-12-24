@@ -4,7 +4,8 @@ import { ACTIVITY_LEVELS, GOALS, profile, SEXES } from "../db/nutrition-schema.t
 import { notEmpty, numberBetween, oneOf, parseInput, strictObject } from "./input.ts";
 import { type WriteContext, write } from "./write.ts";
 
-export type Profile = Omit<typeof profile.$inferSelect, "user_id">;
+export type Profile = Omit<typeof profile.$inferSelect, "user_id" | "first_run_step">;
+const { first_run_step: _firstRunStep, ...PROFILE_FIELDS } = withoutOwner(profile);
 
 /** Profil kullanıcı başına tektir; geçmişteki satır numarası hep budur. */
 const PROFILE_ID = "1";
@@ -46,7 +47,7 @@ export const updateProfileInput = strictObject({
 
 export const getProfile = (user: UserData): Promise<Profile> =>
   read(user, async (user) => {
-    const [row] = await user.tx.select(withoutOwner(profile)).from(profile).where(mine(profile, user));
+    const [row] = await user.tx.select(PROFILE_FIELDS).from(profile).where(mine(profile, user));
     if (!row) throw new Error("Kullanıcının profil satırı yok");
     return row;
   });

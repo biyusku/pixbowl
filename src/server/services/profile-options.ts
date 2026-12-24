@@ -9,9 +9,9 @@ type Option = { factor: number; name: string; meaning: string };
 
 export const ACTIVITY: Record<(typeof ACTIVITY_LEVELS)[number], Option> = {
   sedentary: { factor: 1.2, name: "Hareketsiz", meaning: "düzenli hareket yok" },
-  light: { factor: 1.375, name: "Az hareketli", meaning: "haftada 1–3 gün hareket" },
-  moderate: { factor: 1.55, name: "Orta hareketli", meaning: "haftada 3–5 gün hareket" },
-  active: { factor: 1.725, name: "Hareketli", meaning: "haftada 6–7 gün hareket" },
+  light: { factor: 1.375, name: "Az hareketli", meaning: "haftada 1–3 gün" },
+  moderate: { factor: 1.55, name: "Orta hareketli", meaning: "haftada 3–5 gün" },
+  active: { factor: 1.725, name: "Hareketli", meaning: "haftada 6–7 gün" },
   very_active: { factor: 1.9, name: "Çok hareketli", meaning: "her gün ağır çalışma" },
 };
 
