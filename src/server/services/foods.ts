@@ -3,6 +3,7 @@ import * as z from "zod";
 import { only } from "../db/client.ts";
 import { mine, read, type UserData, type UserDb, type UserTx, withoutOwner } from "../db/user.ts";
 import { entries, foodNutrients, foods, SOURCES } from "../db/nutrition-schema.ts";
+import { requireRoom } from "./capacity.ts";
 import { dayOf } from "./day.ts";
 import { notFound, ServiceError, type Warning } from "./errors.ts";
 import { notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject } from "./input.ts";
@@ -107,6 +108,7 @@ async function writeNutrients(user: UserTx, food_id: number, values: NutrientVal
 export async function createFood(user: UserDb, context: WriteContext, input: z.input<typeof createFoodInput>): Promise<FoodResult> {
   const { nutrients_per_100g, ...fields } = parseInput(createFoodInput, input);
   return write(user, context, "create_food", input, async ({ user, now, record }) => {
+    await requireRoom(user, "foods", 1);
     const problems = unknownKeyProblems(await nutrientKeyChecker(user.tx), nutrients_per_100g, { field: "nutrients_per_100g" });
     if (problems.length > 0) throw new ServiceError("invalid_input", problems);
 

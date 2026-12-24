@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { openTestUser } from "../database.ts";
+import { addUser, openTestUser } from "../database.ts";
+import { CAPACITY } from "../../src/server/services/capacity.ts";
 import { createEntries, deleteEntry, restoreEntry, updateEntry } from "../../src/server/services/entries.ts";
 import type { Problem, Warning } from "../../src/server/services/errors.ts";
 import { createFood } from "../../src/server/services/foods.ts";
@@ -22,6 +23,12 @@ const [free, fromLibrary, removed] = (await createEntries(me, claude, {
 })).entries.map(({ id }) => id);
 await deleteEntry(me, claude, { id: removed! });
 await createEntries(me, { ...manual, client_request_id: "aynı-kimlik" }, { entries: [freeEntry()] });
+
+const full = await addUser(me.db, "dolu");
+await me.db.$client.query(
+  "insert into foods (user_id, name, aliases, source, verified) select $1, 'Dolgu', '[]', 'label', false from generate_series(1, $2::int)",
+  [full.userId, CAPACITY.foods],
+);
 
 const nutrients = await listNutrients(me.db);
 const add = (entry: object) => () => createEntries(me, manual, { entries: [entry as never] });
@@ -50,6 +57,7 @@ const CASES: [string, () => unknown][] = [
   ["hesaplanan değer çok büyük", add(libraryEntry({ grams: 500_000 }))],
   ["kabuk oranı olmayan yiyecek", add(libraryEntry({ food_id: 2, grams_basis: "with_shell" }))],
   ["kütüphanede olmayan yiyecek", add(libraryEntry({ food_id: 99 }))],
+  ["hesabı dolu", () => createFood(full, manual, PUMPKIN_SEEDS)],
   ["öğün seçilmemiş", add(freeEntry({ meal: undefined }))],
   ["olmayan öğün", add(freeEntry({ meal: "brunch" }))],
   ["gerçek olmayan gün", add(freeEntry({ eaten_at: "2026-02-30" }))],

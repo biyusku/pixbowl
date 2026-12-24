@@ -2,6 +2,7 @@ import { eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import * as z from "zod";
 import { mine, read, type UserData, type UserDb, type UserTx, withoutOwner } from "../db/user.ts";
 import { CONFIDENCES, entries, entryNutrients, GRAMS_BASES, MEALS, SOURCES } from "../db/nutrition-schema.ts";
+import { requireRoom } from "./capacity.ts";
 import { type DaySettings, dayOf } from "./day.ts";
 import { notFound, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
@@ -211,6 +212,7 @@ export async function createEntries(
 ): Promise<{ entries: Entry[]; warnings: Warning[]; day_summaries: Summary[] }> {
   const list = parseInput(createEntriesInput, input).entries;
   return write(user, context, "create_entries", input, async ({ user, now, actor, record }) => {
+    await requireRoom(user, "entries", list.length);
     const settings = await getProfile(user);
     const today = dayOf(now, settings);
     const checkKey = await nutrientKeyChecker(user.tx);
