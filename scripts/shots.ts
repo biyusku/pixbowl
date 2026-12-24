@@ -6,6 +6,8 @@ import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { oauthClient, oauthConsent } from "../src/server/db/auth-schema.ts";
+import { connections } from "../src/server/db/nutrition-schema.ts";
 import { updateProfile } from "../src/server/services/profile.ts";
 import { setTargets } from "../src/server/services/targets.ts";
 import { addSampleHistory, clearHistory } from "../tests/browser/history-sample.ts";
@@ -50,6 +52,13 @@ const open = async (path: string) => {
   await page.goto(`${site.appUrl}${path}`);
   await page.locator("main h1").waitFor();
 };
+/** Kişinin Claude'a verdiği izin ve onun son kullanımı; gerçek bağlanma `connect` testlerindedir. */
+async function connectClaude({ me }: ReturnType<typeof asClaude>, userId: string) {
+  const [given, used] = [new Date("2026-12-19T11:00:00Z"), "2026-12-19T11:20:00Z"];
+  await me.db.insert(oauthClient).values({ id: "goruntu", clientId: "goruntu", name: "Claude", redirectUris: [] }).onConflictDoNothing();
+  await me.db.insert(oauthConsent).values({ id: `izin-${userId}`, clientId: "goruntu", userId, scopes: [], createdAt: given, updatedAt: given });
+  await me.db.insert(connections).values({ consent_id: `izin-${userId}`, user_id: userId, last_used_at: used });
+}
 const addButton = () => page.getByRole("button", { name: "Ekle", exact: true });
 
 try {
@@ -359,6 +368,18 @@ try {
   await google.waitFor();
   await shot("83-hesap-sil-yeniden-giris");
 
+  // Claude bağlıyken Hesap ve bağlantıyı kesmek.
+  await connectClaude(claude, site.userId);
+  await open("/hesap");
+  await page.getByText("Claude bağlı", { exact: true }).waitFor();
+  await shot("91-hesap-claude-bagli");
+  await shot("92-hesap-claude-bagli-360-koyu", { narrow: true, dark: true });
+  await page.getByRole("button", { name: "Bağlantıyı kes" }).click();
+  await dialog().waitFor();
+  await shot("93-hesap-baglanti-kesme");
+  await inDialog("Bağlantıyı kes").click();
+  await dialog().waitFor({ state: "detached" });
+
   // iPhone'da Hesap'ın aynı bölümü yolu söyleyen cümledir; site iPhone'u tarayıcının adından tanır. Ad geri dönmez, o yüzden sonda.
   await page.addInitScript("Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1' })");
   await open("/hesap");
@@ -378,6 +399,54 @@ try {
   await shot("89-giris-claude");
   await open("/hata?error=access_denied");
   await shot("90-hata");
+
+  // İlk açılış: yeni bir kişi, tanıtımdan Claude'un bağlandığı ana kadar.
+  const step = (name: string) => page.getByRole("heading", { name, exact: true }).waitFor();
+  await page.goto(site.appUrl);
+  await step("Yazman yeter");
+  await shot("ilk-01-tanitim", { whole: true });
+  await shot("ilk-02-tanitim-koyu", { whole: true, dark: true });
+  await shot("ilk-03-tanitim-360", { whole: true, narrow: true });
+  await shot("ilk-04-tanitim-masaustu", { desktop: true });
+  await open("/gizlilik");
+  await shot("ilk-05-gizlilik", { whole: true });
+  await shot("ilk-06-gizlilik-360-koyu", { narrow: true, dark: true });
+  site.chooseInGoogle({ sub: "yeni", email: "yeni@example.com", name: "Yeni Kişi" });
+  await page.goto(site.appUrl);
+  await google.first().click();
+  await step("Başlamadan önce");
+  await page.getByRole("checkbox").first().check();
+  await shot("ilk-07-riza", { whole: true });
+  await shot("ilk-08-riza-360-koyu", { whole: true, narrow: true, dark: true });
+  await page.getByRole("checkbox").last().check();
+  await page.getByRole("button", { name: "Devam et" }).click();
+  await step("Hedeflerin için");
+  const choose = (name: string) => page.locator("label").getByText(name, { exact: true }).click();
+  await choose("Kadın");
+  await page.getByLabel("Doğum yılı").fill("1994");
+  await page.getByLabel("Boy, cm").fill("165");
+  await page.getByLabel("Kilo, kg").fill("62");
+  await choose("Az hareketli");
+  await choose("Korumak");
+  await shot("ilk-09-profil", { whole: true });
+  await shot("ilk-10-profil-360-koyu", { whole: true, narrow: true, dark: true });
+  await page.getByRole("button", { name: "Hedeflerimi hesapla" }).click();
+  await step("Hedeflerin hazır");
+  await shot("ilk-11-hedefler", { whole: true });
+  await shot("ilk-12-hedefler-360-koyu", { whole: true, narrow: true, dark: true });
+  await page.getByRole("button", { name: /^Öteki 13 hedef/ }).click();
+  await shot("ilk-13-hedefler-hepsi", { whole: true });
+  await page.getByRole("button", { name: "Bunlarla başla" }).click();
+  await step("Claude’unu bağla");
+  await page.getByText("Bağlantı bekleniyor").waitFor();
+  await shot("ilk-14-bagla", { whole: true });
+  await shot("ilk-15-bagla-360-koyu", { whole: true, narrow: true, dark: true });
+  const { rows: [newcomer] } = await claude.me.db.$client.query<{ id: string }>("select id from \"user\" where email = 'yeni@example.com'");
+  await connectClaude(claude, newcomer!.id);
+  await page.reload();
+  await page.getByText("Claude bağlandı").waitFor();
+  await shot("ilk-16-baglandi", { whole: true });
+  await shot("ilk-17-baglandi-koyu", { whole: true, dark: true });
 
   await claude.close();
   if (site.pageErrors.length > 0) throw new Error(site.pageErrors.join("\n"));
