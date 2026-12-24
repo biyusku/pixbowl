@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { openTestUser } from "../database.ts";
+import { addUser, openTestUser } from "../database.ts";
 import { clientRequests } from "../../src/server/db/nutrition-schema.ts";
+import type { UserDb } from "../../src/server/db/user.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { getProfile, updateProfile } from "../../src/server/services/profile.ts";
 import { write } from "../../src/server/services/write.ts";
@@ -58,4 +59,20 @@ describe("tekrar güvenliği", () => {
     expect(await me.db.select().from(clientRequests)).toEqual([]);
     expect((await errorOf(() => updateProfile(me, claude(" "), { weight_kg: 82 }))).problems[0]?.field).toBe("client_request_id");
   });
+});
+
+test("yazma, sahibinin 30 günden eski istek kayıtlarını siler; yenisine ve başkasınınkine dokunmaz", async () => {
+  const me = await openTestUser();
+  const other = await addUser(me.db, "oteki");
+  const at = (days: number, hours = 0) => new Date(Date.parse("2026-12-19T12:00:00Z") - (days * 24 + hours) * 3_600_000);
+  const save = (person: UserDb, id: string, now: Date) => updateProfile(person, { actor: "claude", client_request_id: id, now }, { weight_kg: 80 });
+  await save(other, "ötekinin eskisi", at(90));
+  await save(me, "çok eski", at(60));
+  await save(me, "sınırın dışında", at(30, 1));
+  await save(me, "sınırın içinde", at(30, -1));
+  await save(me, "şimdi", at(0));
+  const { rows } = await me.db.$client.query("select client_request_id as id from client_requests order by created_at");
+  expect(rows.map(({ id }) => id)).toEqual(["ötekinin eskisi", "sınırın içinde", "şimdi"]);
+  // Kayıtlar ve geçmiş durur; silinen yalnızca yinelemeyi tanıyan satırdır.
+  expect((await listChanges(me)).changes).toHaveLength(1);
 });

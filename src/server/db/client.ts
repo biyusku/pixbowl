@@ -4,6 +4,7 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import type { PgTransactionConfig } from "drizzle-orm/pg-core";
 import { Client, Pool } from "pg";
+import { deleteOldRequests } from "./old-requests.ts";
 import { seedDatabase } from "./seed.ts";
 
 // src/server/db ve dist/server/db köke aynı uzaklıkta olduğu için ikisinde de doğru çıkar.
@@ -47,7 +48,7 @@ export function openPool(url: string, { max = 10 } = {}): Db {
 const STARTUP_LOCK = 7_301_946_112;
 
 /**
- * Göçleri ve tohumu çalıştırır. Yayında eski ve yeni süreç bir süre birlikte ayaktadır: aynı anda açılan iki süreçten
+ * Göçleri ve tohumu çalıştırır, eski istek kayıtlarını siler. Yayında eski ve yeni süreç bir süre birlikte ayaktadır: aynı anda açılan iki süreçten
  * ikincisi birincinin bitmesini bekler ve yapacak iş bulmaz. Süreç yarıda ölürse kilit bağlantıyla birlikte kalkar.
  */
 export async function prepareDatabase(url: string): Promise<void> {
@@ -60,6 +61,7 @@ export async function prepareDatabase(url: string): Promise<void> {
     await db.execute(sql`select pg_advisory_lock(${STARTUP_LOCK})`);
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
     await seedDatabase(db);
+    await deleteOldRequests(db);
   } finally {
     await client.end();
   }

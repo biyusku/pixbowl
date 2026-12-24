@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { eq } from "drizzle-orm";
 import * as z from "zod";
 import { type ACTORS, auditLog, clientRequests, profile } from "../db/nutrition-schema.ts";
+import { isOldRequest } from "../db/old-requests.ts";
 import { mine, type UserDb, type UserTx, writeAs } from "../db/user.ts";
 import { problem, ServiceError } from "./errors.ts";
 import { parseInput, requiredText } from "./input.ts";
@@ -93,6 +94,7 @@ export async function write<Result>(
     if (id) {
       const row = { user_id: user.userId, client_request_id: id, operation, input_hash, response, created_at: at };
       await user.tx.insert(clientRequests).values(row);
+      await user.tx.delete(clientRequests).where(mine(clientRequests, user, isOldRequest(now)));
     }
     return response;
   });

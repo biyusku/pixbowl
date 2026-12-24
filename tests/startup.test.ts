@@ -50,6 +50,17 @@ test("boş veritabanında ilk açılış göçleri ve tohumu çalıştırır; ik
   });
 });
 
+test("açılış 30 günden eski istek kayıtlarını siler: artık yazmayan kullanıcınınki de kalmaz", async () => {
+  const { url, db } = await emptyDatabase("old_requests");
+  await prepareDatabase(url);
+  const me = await addUser(db, "ben");
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  for (const days of [29, 31]) await updateProfile(me, { ...manual, client_request_id: `${days}`, now: daysAgo(days) }, { weight_kg: days + 50 });
+  await prepareDatabase(url);
+  const { rows } = await db.$client.query("select client_request_id as id from client_requests");
+  expect(rows).toEqual([{ id: "29" }]);
+});
+
 test("aynı anda açılan süreçlerde göç ve tohum bir kez çalışır, hiçbiri hata almaz", async () => {
   const { url, count } = await emptyDatabase("together");
   await Promise.all(Array.from({ length: 4 }, () => prepareDatabase(url)));
