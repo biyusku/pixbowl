@@ -1,5 +1,6 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { openPool } from "../../src/server/db/client.ts";
 import { catchClaudeReturn, connectClaudeInTab } from "./claude.ts";
 import { decorations, tabStops } from "./plain.ts";
 import { openSite, requestsDuring, type Site } from "./site.ts";
@@ -162,6 +163,16 @@ test("bağlı kişi adımları Hesap'tan açar; yalnızca sayfa açıkken kurula
   });
   await heading("Claude bağlandı");
   await claude.close();
+});
+
+test("ilk açılışta Claude'u bağlayıp sayfadan çıkmış kişi dönünce adımları değil 'bağlandı' ekranını görür", async () => {
+  const db = openPool(site.databaseUrl, { max: 1 });
+  await db.$client.query("update profile set first_run_step = 'connect'");
+  await db.$client.end();
+  await page.goto(`${appUrl}/basla`);
+  await heading("Claude bağlandı");
+  await button("Bugüne geç").click();
+  await heading("Bugün");
 });
 
 test("bağlantı durumu okunamazsa sayfa söyler, adımlar durur", async () => {

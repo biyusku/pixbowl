@@ -23,6 +23,8 @@ const open = async (path: string) => {
 };
 const box = async (locator: ReturnType<Page["locator"]>) => (await locator.boundingBox())!;
 
+const titleSize = () => page.evaluate("getComputedStyle(document.querySelector('h1')).fontSize");
+
 /** Sol yarıda güneşin ve ocaktaki ateşin kapladığı yer, yarının genişliğine ve boyuna oranla. Renkler görselin kendisindendir. */
 async function scene(width: number, height: number) {
   const { data, channels } = decodePng(await page.screenshot({ clip: { x: 0, y: 0, width: width / 2, height } }));
@@ -58,6 +60,8 @@ test.each(SIZES)("%s×%s: güneş ve ocak sol yarıda görünür, yazılar sağ 
     expect(button.x + button.width / 2, path).toBe(width * 0.75);
     expect(await slidesSideways(page), path).toBe(false);
   }
+  // Sitenin adı resmin yanında telefondakinden (34 piksel) büyüktür.
+  expect(await titleSize()).toBe("46px");
   // Girişte yazılar dikeyde de ortadadır.
   const [title, last] = [await box(page.getByRole("heading")), await box(page.getByRole("link", { name: "Gizlilik" }))];
   expect(Math.abs(title.y + last.y + last.height - height)).toBeLessThan(40);
@@ -119,6 +123,9 @@ test("1024 pikselin altında resim üstte, yazı altında kalır", async () => {
     const [title, picture] = [await box(page.getByRole("heading")), await box(page.locator("main > div").first())];
     expect(title.y, String(width)).toBeGreaterThanOrEqual(picture.y + picture.height);
     expect(picture.y, String(width)).toBe(0);
+    // Sayfa ortadadır ve telefondan geniş değildir.
+    expect([picture.x + picture.width / 2, picture.width], String(width)).toEqual([width / 2, Math.min(width, 448)]);
+    expect(await titleSize(), String(width)).toBe(width === 360 ? "32.4px" : "34px");
   }
 });
 
