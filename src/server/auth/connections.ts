@@ -23,7 +23,7 @@ type Use = { userId: string; clientId: string; /** Belirtecin kesildiği an, san
  */
 export async function useConnection(db: Db, { userId, clientId, issuedAt }: Use, now = new Date()): Promise<boolean> {
   const [consent] = await db
-    .select({ id: oauthConsent.id, since: oauthConsent.createdAt })
+    .select({ id: oauthConsent.id, since: oauthConsent.createdAt, granted: oauthConsent.updatedAt })
     .from(oauthConsent)
     .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)))
     .orderBy(asc(oauthConsent.createdAt))
@@ -33,7 +33,8 @@ export async function useConnection(db: Db, { userId, clientId, issuedAt }: Use,
 
   const user = { db, userId };
   const [used] = await db.select({ at: connections.last_used_at }).from(connections).where(mine(connections, user, eq(connections.consent_id, consent.id)));
-  const stale = new Date(now.getTime() - WRITE_EVERY_MS).toISOString();
+  // Yeniden izin verildikten sonraki ilk kullanım beklemeden yazılır: açık duran bağlama sayfası onu bekler.
+  const stale = new Date(Math.max(now.getTime() - WRITE_EVERY_MS, consent.granted.getTime())).toISOString();
   if (used && used.at >= stale) return true;
   const last_used_at = now.toISOString();
   await db
@@ -49,25 +50,31 @@ export type Connection = {
   name: string;
   /** null: izin verilmiş ama uygulama daha hiç bağlanmamış. */
   last_used_at: string | null;
+  /** Uygulama son izinden sonra bağlandıysa o iznin anı. Yeniden bağlanan kişide eski kullanım "bağlandı" sayılmasın. */
+  connected_since: string | null;
 };
 
 export async function readConnections(user: UserData): Promise<Connection[]> {
   return read(user, async (me) => {
     const consents = await me.tx
-      .select({ id: oauthConsent.id, name: oauthClient.name })
+      .select({ id: oauthConsent.id, name: oauthClient.name, granted: oauthConsent.updatedAt })
       .from(oauthConsent)
       .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
       .where(eq(oauthConsent.userId, me.userId))
       .orderBy(asc(oauthConsent.createdAt), asc(oauthConsent.id));
     const uses = await me.tx.select({ id: connections.consent_id, at: connections.last_used_at }).from(connections).where(mine(connections, me));
-    return consents.map(({ id, name }) => ({ id, name: name ?? "Claude", last_used_at: uses.find((use) => use.id === id)?.at ?? null }));
+    return consents.map(({ id, name, granted }) => {
+      const last_used_at = uses.find((use) => use.id === id)?.at ?? null;
+      const since = granted.toISOString();
+      return { id, name: name ?? "Claude", last_used_at, connected_since: last_used_at !== null && last_used_at >= since ? since : null };
+    });
   });
 }
 
 export type ConnectionList = {
   today: string;
   /** Son kullanımın günü ve yerel saati, geçmiştekiyle aynı gün sınırıyla. */
-  connections: (Pick<Connection, "id" | "name"> & { last_used: { day: string; time: string } | null })[];
+  connections: (Omit<Connection, "last_used_at"> & { last_used: { day: string; time: string } | null })[];
 };
 
 export const listConnections = (user: UserData, now = new Date()): Promise<ConnectionList> =>
@@ -77,7 +84,7 @@ export const listConnections = (user: UserData, now = new Date()): Promise<Conne
     const rows = await readConnections(me);
     return {
       today: dayOf(now, profile),
-      connections: rows.map(({ id, name, last_used_at }) => ({ id, name, last_used: last_used_at === null ? null : local(new Date(last_used_at)) })),
+      connections: rows.map(({ last_used_at, ...row }) => ({ ...row, last_used: last_used_at === null ? null : local(new Date(last_used_at)) })),
     };
   });
 

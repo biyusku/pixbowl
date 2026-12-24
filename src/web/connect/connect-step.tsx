@@ -1,48 +1,61 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { readConnections } from "../api.ts";
+import { type ConnectionList, readConnections } from "../api.ts";
 import { navigate } from "../router.tsx";
-import { QuietButton, StepButton, StepPage } from "../start/step.tsx";
+import { QuietButton, StepPage } from "../start/step.tsx";
 import { Button, cardClass, secondaryClass } from "../ui.tsx";
 import { useLoaded } from "../use-loaded.ts";
-import { CLAUDE_CONNECTORS, FIRST_MESSAGE, HOW_TO_ADD } from "./claude.ts";
+import { CLAUDE_CONNECTORS, HOW_TO_ADD } from "./claude.ts";
+import { Connected } from "./connected.tsx";
 
 /** Sayfa önde dururken bağlantının kurulup kurulmadığı bu arayla sorulur. */
 const ASK_EVERY_MS = 10_000;
 
+/** Her bağlantının son bağlandığı izin; hiç bağlanmamış olanlar yoktur. */
+const connectedOf = ({ connections }: ConnectionList) => connections.flatMap(({ id, connected_since }) => (connected_since ? [`${id} ${connected_since}`] : []));
+
 /**
- * Claude hesabı kullanmaya başladı mı. Yanıt "evet" olana kadar arada bir sorulur; sekme arkadayken hiç sorulmaz, öne
- * gelince hemen sorulur (`useLoaded`). İzin verilmiş olması yetmez: Claude'un gerçekten bağlanması beklenir.
+ * Claude hesabı kullanmaya başladı mı. Bağlanana kadar arada bir sorulur; sekme arkadayken hiç sorulmaz, öne gelince hemen
+ * sorulur (`useLoaded`). İzin verilmiş olması yetmez: Claude'un gerçekten bağlanması beklenir.
+ *
+ * @param fresh Yalnızca sayfa açıkken kurulan bağlantı sayılır; önceden bağlı olan kişi adımları görmeye gelmiştir.
  */
-function useConnected() {
+function useConnected(fresh: boolean) {
   const { data, error, reload } = useLoaded(readConnections);
-  const connected = data?.connections.some(({ last_used }) => last_used !== null);
+  const [before, setBefore] = useState<string[]>();
+  const now = data && connectedOf(data);
+  if (now && !before) setBefore(fresh ? now : []);
+  const connected = now !== undefined && before !== undefined && now.some((one) => !before.includes(one));
   useEffect(() => {
     if (connected) return;
     const timer = setInterval(() => document.visibilityState === "visible" && void reload(), ASK_EVERY_MS);
     return () => clearInterval(timer);
   }, [connected, reload]);
-  return { connected, unknown: data === undefined && error !== undefined };
+  return { connected, loading: data === undefined && error === undefined, unknown: data === undefined && error !== undefined, hadOne: fresh && before !== undefined && before.length > 0 };
 }
 
-type Props = { /** Bağlanan kişi Bugün'e geçer. */ onFinished: () => void; onSkip: () => void; busy?: boolean };
+type Props = {
+  /** Bağlanan kişi Bugün'e geçer. */
+  onFinished: () => void;
+  onSkip: () => void;
+  busy?: boolean;
+  /** Sayfa ilk açılışta değil, sonradan açıldı. */
+  later?: boolean;
+};
 
 /** Claude'u bağlamanın üç adımı. İlk açılışın son sayfasıdır, sonra Hesap'tan da açılır. */
-export function ConnectStep({ onFinished, onSkip, busy }: Props) {
-  const { connected, unknown } = useConnected();
+export function ConnectStep({ onFinished, onSkip, busy, later = false }: Props) {
+  const { connected, loading, unknown, hadOne } = useConnected(later);
+  if (connected) return <Connected onFinished={onFinished} busy={busy} />;
+  // Claude'dan gelip bağlanmış kişi ilk açılışta adımları bir an görüp kaybetmesin.
+  if (loading) return null;
   return (
     <StepPage
       title="Claude’unu bağla"
       lead="Bir kez yapılır. Claude’un ücretsiz hesabı da olur. Bilgisayardan daha kolaydır; sonra telefonundaki Claude’da da çalışır."
       actions={
-        connected ? (
-          <StepButton type="button" onClick={onFinished} disabled={busy}>
-            Bugüne geç
-          </StepButton>
-        ) : (
-          <QuietButton onClick={onSkip} disabled={busy}>
-            Sonra bağlarım
-          </QuietButton>
-        )
+        <QuietButton onClick={onSkip} disabled={busy}>
+          {hadOne ? "Hesaba dön" : "Sonra bağlarım"}
+        </QuietButton>
       }
     >
       <ol className={`${cardClass} divide-y divide-line px-4`}>
@@ -60,22 +73,14 @@ export function ConnectStep({ onFinished, onSkip, busy }: Props) {
         </Step>
       </ol>
       <div role="status" className="mt-[18px] flex min-h-6 flex-col items-center gap-2 text-center">
-        {connected === false && (
+        {unknown ? (
+          <p className="text-muted">Bağlantının durumu şu an okunamıyor.</p>
+        ) : (
           <p className="flex items-center gap-2 font-bold">
             <span className="size-[11px] shrink-0 rounded-full border-[2.5px] border-rest" />
-            Bağlantı bekleniyor
+            {hadOne ? "Claude zaten bağlı, yeni bağlantı bekleniyor" : "Bağlantı bekleniyor"}
           </p>
         )}
-        {connected && (
-          <>
-            <p className="flex items-center gap-2 font-bold text-met">
-              <span className="size-[11px] shrink-0 rounded-full bg-met" />
-              Claude bağlandı
-            </p>
-            <p className="text-balance">Şimdi Claude’a yaz: “{FIRST_MESSAGE}”</p>
-          </>
-        )}
-        {unknown && <p className="text-muted">Bağlantının durumu şu an okunamıyor.</p>}
       </div>
     </StepPage>
   );
@@ -115,4 +120,4 @@ function Address() {
 }
 
 /** Aynı sayfa, sonradan Hesap'tan açılınca. */
-export const ConnectClaude = () => <ConnectStep onFinished={() => navigate("/")} onSkip={() => navigate("/hesap", { replace: true })} />;
+export const ConnectClaude = () => <ConnectStep later onFinished={() => navigate("/")} onSkip={() => navigate("/hesap", { replace: true })} />;

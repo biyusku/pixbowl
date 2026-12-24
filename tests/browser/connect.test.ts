@@ -91,17 +91,22 @@ test("Claude bağlanınca sayfa kendiliğinden döner; Hesap son kullanımı gö
     await page.getByText("Bağlantı bekleniyor").waitFor();
     expect(await page.getByText("Claude bağlandı").count()).toBe(0);
   });
-  // Kişi hiçbir şeye dokunmaz.
-  await page.getByText("Claude bağlandı").waitFor();
+  // Kişi hiçbir şeye dokunmaz: adımların yerine yeni ekran gelir, odak başlığına geçer ve kaybolmaz.
+  await heading("Claude bağlandı");
   await page.getByText("Kahvaltıda iki yumurta ve bir dilim ekmek yedim").waitFor();
-  expect(await button("Sonra bağlarım").count()).toBe(0);
+  expect(await page.evaluate("document.activeElement.innerText")).toBe("Claude bağlandı");
+  expect(await page.getByRole("heading").allInnerTexts()).toEqual(["Claude bağlandı"]);
+  expect(await page.getByRole("listitem").count()).toBe(0);
+  expect(await decorations(page)).toEqual([]);
+  expect(await tabStops(page, 1)).toEqual(["Bugüne geç"]);
   await button("Bugüne geç").click();
   await heading("Bugün");
 
   await page.goto(`${appUrl}/hesap`);
   await section().getByText("Claude bağlı").waitFor();
   expect(await section().innerText()).toMatch(/Son kullanım bugün \d\d:\d\d/);
-  expect(await section().getByRole("link").count()).toBe(0);
+  // Adres ve adımlar bağlıyken de bulunur (test sırada).
+  expect(await section().getByRole("link").allInnerTexts()).toEqual(["Bağlama adımları"]);
   expect(await decorations(page)).toEqual([]);
 
   // Vazgeçen kişinin bağlantısı durur, odak açan düğmeye döner.
@@ -131,6 +136,32 @@ test("kesilen bağlantı yeniden kurulurken izin baştan sorulur", async () => {
   await claude.close();
   await page.goto(`${appUrl}/hesap`);
   await section().getByText("Claude bağlı").waitFor();
+});
+
+test("bağlı kişi adımları Hesap'tan açar; yalnızca sayfa açıkken kurulan bağlantı 'bağlandı' ekranını getirir", async () => {
+  await page.goto(`${appUrl}/hesap`);
+  await section().getByRole("link", { name: "Bağlama adımları" }).click();
+  await heading("Claude’unu bağla");
+  await page.getByText("Claude zaten bağlı, yeni bağlantı bekleniyor").waitFor();
+  expect(await page.getByRole("listitem").count()).toBe(3);
+  expect(await page.locator("code").innerText()).toBe(`${appUrl}/mcp`);
+  await button("Hesaba dön").click();
+  await heading("Hesap");
+
+  // Kopan kişi yeniden izin verir. Eski kullanımı yeni bağlantı sayılmaz, izin vermesi de yetmez.
+  await page.goto(`${appUrl}/bagla`);
+  await page.getByText("yeni bağlantı bekleniyor").waitFor();
+  // İznin anı saniyeye yuvarlı saklanır; önceki test az önce izin verdi.
+  await page.waitForTimeout(1000);
+  const claude = await connectClaude(async () => {
+    const answered = page.waitForResponse((response) => response.url().endsWith("/api/connections"));
+    await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+    await answered;
+    expect(await page.getByText("Claude bağlandı").count()).toBe(0);
+    await page.getByText("bağlantı bekleniyor").waitFor();
+  });
+  await heading("Claude bağlandı");
+  await claude.close();
 });
 
 test("bağlantı durumu okunamazsa sayfa söyler, adımlar durur", async () => {

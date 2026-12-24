@@ -42,8 +42,7 @@ test.each([360, 390])("tanıtımdan başlayan yeni kişi rıza, profil, hedefler
 
   await arriveAt("Claude’unu bağla");
   const claude = await connectClaudeInTab(page, appUrl);
-  await page.getByText("Claude bağlandı").waitFor();
-  expect(await slidesSideways(page)).toBe(false);
+  await arriveAt("Claude bağlandı");
   await click("Bugüne geç");
 
   await arriveAt("Bugün");

@@ -408,6 +408,7 @@ try {
   await shot("ilk-02-tanitim-koyu", { whole: true, dark: true });
   await shot("ilk-03-tanitim-360", { whole: true, narrow: true });
   await shot("ilk-04-tanitim-masaustu", { desktop: true });
+  await shot("ilk-04-tanitim-masaustu-koyu", { desktop: true, dark: true });
   await open("/gizlilik");
   await shot("ilk-05-gizlilik", { whole: true });
   await shot("ilk-06-gizlilik-360-koyu", { narrow: true, dark: true });
@@ -444,9 +445,13 @@ try {
   const { rows: [newcomer] } = await claude.me.db.$client.query<{ id: string }>("select id from \"user\" where email = 'yeni@example.com'");
   await connectClaude(claude, newcomer!.id);
   await page.reload();
-  await page.getByText("Claude bağlandı").waitFor();
+  await step("Claude bağlandı");
   await shot("ilk-16-baglandi", { whole: true });
   await shot("ilk-17-baglandi-koyu", { whole: true, dark: true });
+  await shot("ilk-18-baglandi-masaustu", { desktop: true });
+  await open("/bagla");
+  await page.getByText("yeni bağlantı bekleniyor").waitFor();
+  await shot("ilk-19-bagla-zaten-bagli");
 
   await claude.close();
   if (site.pageErrors.length > 0) throw new Error(site.pageErrors.join("\n"));

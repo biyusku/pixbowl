@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ApiError, type Connection, type ConnectionList, disconnect, readConnections } from "../api.ts";
 import { Dialog, ErrorMessage } from "../form.tsx";
 import { addDays, shortDay } from "../format.ts";
@@ -7,7 +7,10 @@ import { Link } from "../router.tsx";
 import { Button, cardClass, ErrorText, rowClass, rowsClass, SectionHeading } from "../ui.tsx";
 import { useLoaded } from "../use-loaded.ts";
 
-/** Hesap'taki bölüm: bağlı uygulamalar ve son kullanımları; hiçbiri yoksa bağlama sayfasının yolu. */
+/**
+ * Hesap'taki bölüm: bağlı uygulamalar, son kullanımları ve bağlama sayfasının yolu. Yol bağlıyken de durur: bağlayıcıyı
+ * Claude'da silen ya da izin verip bağlanamamış kişi adresi yeniden arar.
+ */
 export function ClaudeSection() {
   const { data, error, apply } = useLoaded(readConnections);
   const [asked, setAsked] = useState<Connection>();
@@ -16,21 +19,21 @@ export function ClaudeSection() {
   return (
     <section aria-labelledby="claude" className="flex flex-col gap-[11px]">
       <SectionHeading id="claude">Claude bağlantısı</SectionHeading>
-      {data?.connections.map((connection) => (
-        <div key={connection.id} className={rowsClass}>
-          <div className="flex min-h-[71px] flex-col justify-center py-[13px]">
-            <p className="type-strong text-lg leading-tight wrap-anywhere">{connection.name} bağlı</p>
-            <p className="text-[14.5px] text-muted">{usedText(connection, data.today)}</p>
-          </div>
-          <button type="button" aria-haspopup="dialog" onClick={() => setAsked(connection)} className={`${rowClass} text-over`}>
-            Bağlantıyı kes
-          </button>
-        </div>
-      ))}
-      {data?.connections.length === 0 && (
+      {data && (
         <div className={rowsClass}>
+          {data.connections.map((connection) => (
+            <Fragment key={connection.id}>
+              <div className="flex min-h-[71px] flex-col justify-center py-[13px]">
+                <p className="type-strong text-lg leading-tight wrap-anywhere">{connection.name} bağlı</p>
+                <p className="text-[14.5px] text-muted">{usedText(connection, data.today)}</p>
+              </div>
+              <button type="button" aria-haspopup="dialog" onClick={() => setAsked(connection)} className={`${rowClass} text-over`}>
+                Bağlantıyı kes
+              </button>
+            </Fragment>
+          ))}
           <Link href="/bagla" className={`${rowClass} justify-between`}>
-            Claude’unu bağla
+            {data.connections.length === 0 ? "Claude’unu bağla" : "Bağlama adımları"}
             <ChevronRightIcon />
           </Link>
         </div>
@@ -79,7 +82,8 @@ function Disconnect({ connection: { id, name }, onClose, onDone }: Props) {
   return (
     <Dialog title="Bağlantıyı kes" onClose={onClose}>
       <p className="px-1">
-        {name} artık kayıtlarını göremez, yeni kayıt yazamaz. Yazılmış kayıtların durur. Yeniden bağlarken izin baştan sorulur.
+        {name} artık günlüğünü, hedeflerini ve beden bilgilerini göremez, değiştiremez. Yazılmış kayıtların durur. Yeniden bağlarken izin baştan
+        sorulur.
       </p>
       {error && (
         <ErrorText>

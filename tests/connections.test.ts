@@ -16,7 +16,7 @@ const works = async (app: TestApp, token: string) => (await callTool(app, token,
 async function start(app: TestApp, userId: string) {
   const site = await startSite(app, userId);
   const tokens = await obtainTokens(app, { userId });
-  const list = async () => (await site.call("GET", "/api/connections")).data.connections as { id: string; name: string; last_used: unknown }[];
+  const list = async () => (await site.call("GET", "/api/connections")).data.connections as { id: string; name: string; last_used: unknown; connected_since: string | null }[];
   const cut = async (name = "Claude") => {
     const connection = (await list()).find((item) => item.name === name);
     return site.call("DELETE", `/api/connections/${connection?.id}`);
@@ -42,7 +42,7 @@ async function getCode(app: TestApp, cookie: string, client = CLAUDE_CLIENT) {
 test("izin verilince bağlantı görünür, ilk istekle kullanılmış sayılır; son kullanım en çok beş dakikada bir yazılır", async () => {
   const app = await startApp();
   const { call, access, list } = await start(app, "ayla");
-  expect(await list()).toEqual([{ id: expect.any(String), name: "Claude", last_used: null }]);
+  expect(await list()).toEqual([{ id: expect.any(String), name: "Claude", connected_since: null, last_used: null }]);
   await works(app, access);
   expect((await call("GET", "/api/connections")).data).toMatchObject({
     today: "2026-12-19",
@@ -58,6 +58,28 @@ test("izin verilince bağlantı görünür, ilk istekle kullanılmış sayılır
   vi.setSystemTime("2026-12-19T12:05:01Z");
   await works(app, access);
   expect((await list())[0]?.last_used).toEqual({ day: "2026-12-19", time: "15:05" });
+});
+
+test("yeniden izin verilen bağlantı, eski kullanımına bakılıp bağlanmış sayılmaz; ilk istek beklemeden yazılır", async () => {
+  const app = await startApp();
+  const { access, cookie, list } = await start(app, "ayla");
+  await works(app, access);
+  const [first] = await list();
+  expect(first?.connected_since).toBe("2026-12-19T12:00:00.000Z");
+
+  // Bir dakika sonra: son kullanım beş dakikadan yeni, izin ondan da yeni.
+  vi.setSystemTime("2026-12-19T12:01:00Z");
+  const exchange = await getCode(app, cookie);
+  expect(await list()).toEqual([{ ...first, connected_since: null }]);
+  const { body } = await exchange();
+  expect(await works(app, String(body.access_token))).toBe(200);
+  expect(await list()).toEqual([{ id: first?.id, name: "Claude", connected_since: "2026-12-19T12:01:00.000Z", last_used: { day: "2026-12-19", time: "15:01" } }]);
+
+  // Belirtecin yenilenmesi yeni bir bağlantı değildir.
+  vi.setSystemTime("2026-12-19T12:30:00Z");
+  const renewed = await refresh(app, String(body.refresh_token));
+  expect(await works(app, String(renewed.body.access_token))).toBe(200);
+  expect((await list())[0]?.connected_since).toBe("2026-12-19T12:01:00.000Z");
 });
 
 test("son kullanım, geçmişteki gibi profilin saatiyle ve gün sınırıyla yazar", async () => {
