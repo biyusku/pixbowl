@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { readAccount } from "../api.ts";
+import { ApiError, readAccount, readExport } from "../api.ts";
 import { authClient } from "../auth-client.ts";
 import { ErrorMessage } from "../form.tsx";
 import { ChevronRightIcon } from "../icons.tsx";
@@ -31,7 +31,7 @@ export function Account() {
         </div>
         <ConnectorSection />
         <InstallSection />
-        <SignOut />
+        <Actions />
       </div>
     </Shell>
   );
@@ -86,27 +86,69 @@ function ConnectorSection() {
   );
 }
 
-function SignOut() {
-  const [failed, setFailed] = useState(false);
+/** Hesapla ilgili işler: verinin kopyası, çıkış. */
+function Actions() {
+  const { download, busy, error } = useDownload();
+  const [signOutFailed, setSignOutFailed] = useState(false);
 
   async function signOut() {
-    setFailed(false);
+    setSignOutFailed(false);
     // Ağ hatasında istemci fırlatır.
     const { error } = await authClient.signOut().catch(() => ({ error: true }));
-    if (error) setFailed(true);
+    if (error) setSignOutFailed(true);
     else location.assign("/giris");
   }
 
   return (
     <div className="flex flex-col gap-2.5">
       <div className={rowsClass}>
+        <button type="button" onClick={download} disabled={busy} className={rowClass}>
+          Verilerimi indir
+          <span className={rowNoteClass}>{busy ? "Hazırlanıyor…" : "Hepsi tek dosyada"}</span>
+          <ChevronRightIcon />
+        </button>
         <button type="button" onClick={signOut} className={rowClass}>
           Çıkış yap
         </button>
       </div>
-      {failed && <ErrorText>Çıkış yapılamadı. Bağlantını denetleyip yeniden dene.</ErrorText>}
+      {error && (
+        <ErrorText>
+          <ErrorMessage error={error} reading />
+        </ErrorText>
+      )}
+      {signOutFailed && <ErrorText>Çıkış yapılamadı. Bağlantını denetleyip yeniden dene.</ErrorText>}
     </div>
   );
+}
+
+/** Verinin dosyasını alır ve tarayıcıya kaydettirir. Bağlantı yerine istek: hata olursa sayfada söylenebilsin. */
+function useDownload() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError>();
+
+  async function download() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      save(await readExport());
+    } catch (failure) {
+      if (!(failure instanceof ApiError)) throw failure;
+      if (failure.status === 401) location.assign("/giris");
+      else setError(failure);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { download, busy, error };
+}
+
+function save(file: File) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
+  link.click();
+  // Kaydetme sürerken adres geçerli kalmalı; iPhone önce kişiye sorar.
+  setTimeout(() => URL.revokeObjectURL(link.href), 5 * 60_000);
 }
 
 /** Telefona ekle: tarayıcı sunuyorsa düğme, iPhone'da yolu söyleyen cümle. Eklenmişse ya da yolu yoksa bölüm yoktur. */

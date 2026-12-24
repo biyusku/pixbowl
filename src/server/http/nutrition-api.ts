@@ -5,6 +5,7 @@ import type { Db } from "../db/client.ts";
 import type { UserDb } from "../db/user.ts";
 import { createEntries, deleteEntry, listEntries, listEntriesInput, restoreEntry, updateEntry } from "../services/entries.ts";
 import { type ErrorCode, problem, ServiceError } from "../services/errors.ts";
+import { exportData } from "../services/export.ts";
 import { searchFoods, searchFoodsInput } from "../services/foods.ts";
 import { getHistory, getHistoryInput } from "../services/history.ts";
 import { parseInput, strictObject } from "../services/input.ts";
@@ -98,6 +99,13 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
   api.get("/meta", (c) => send(c, readMeta(c.var.user)));
 
   api.get("/account", (c) => c.json(c.var.account));
+
+  api.get("/export", async (c) => {
+    const { day, json } = await exportData(c.var.user);
+    c.header("Content-Type", "application/json; charset=UTF-8");
+    c.header("Content-Disposition", `attachment; filename="beslenme-${day}.json"`);
+    return c.body(json);
+  });
 
   const summaryQuery = queryReader(getSummaryInput);
   api.get("/summary", (c) => send(c, getSummary(c.var.user, summaryQuery(c))));

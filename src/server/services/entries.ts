@@ -131,7 +131,7 @@ async function writeNutrients(user: UserTx, byEntry: Map<number, [key: string, a
 }
 
 /** Dışarı verilen hali: besinler kendi ondalık sayısıyla. */
-async function entryRounder(user: UserTx) {
+export async function entryRounder(user: UserTx) {
   const round = nutrientRounder(await listNutrients(user.tx));
   return (entry: Entry): Entry => ({
     ...entry,

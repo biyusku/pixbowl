@@ -57,9 +57,10 @@ export class ApiError extends Error {
 }
 
 type ErrorBody = { code: ErrorCode; problems: Problem[] } | { code: string; message: string };
-type Request = { query?: Record<string, string>; body?: unknown; key?: string };
+type Request = { query?: Record<string, string>; body?: unknown; key?: string; /** Beklenecek en uzun süre. */ seconds?: number };
 
-async function request<Result>(method: string, path: string, { query, body, key }: Request = {}): Promise<Result> {
+/** Başarısız her yanıt `ApiError` olur. */
+async function send(method: string, path: string, { query, body, key, seconds = 20 }: Request = {}): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`/api${path}${query ? `?${new URLSearchParams(query)}` : ""}`, {
@@ -69,19 +70,23 @@ async function request<Result>(method: string, path: string, { query, body, key 
         ...(key !== undefined && { "idempotency-key": key }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(seconds * 1000),
     });
   } catch {
-    throw new ApiError(0, "Sunucuya ulaşılamadı.");
+    throw new ApiError(0, UNREACHABLE);
   }
   noteServedVersion(response);
-  if (response.ok) return (await response.json()) as Result;
+  if (response.ok) return response;
   const error = (await response.json().catch(() => null)) as ErrorBody | null;
   if (error && "problems" in error) {
     throw new ApiError(response.status, error.problems.map(({ message }) => message).join("\n"), error.problems);
   }
   throw new ApiError(response.status, error?.message ?? `Sunucu yanıt veremedi (${response.status}).`);
 }
+const UNREACHABLE = "Sunucuya ulaşılamadı.";
+
+const request = async <Result>(method: string, path: string, options?: Request) =>
+  (await (await send(method, path, options)).json()) as Result;
 
 /** Sunucunun saati ile tarayıcınınki arasındaki fark. Kayıt sunucunun saatiyle yazılır, telefonunki yanlış olabilir. */
 let clockOffset = 0;
@@ -120,6 +125,17 @@ export const writeTargets = (targets: NewTarget[], key: string) =>
   request<Awaited<ReturnType<typeof setTargets>>>("PUT", "/targets", { body: { targets }, key });
 
 export const readAccount = () => request<Account>("GET", "/account");
+/** Bütün veri tek dosyada; adını (tarihli) sunucu verir. Dolu bir hesapta dosyanın hazırlanması uzun sürer. */
+export async function readExport(): Promise<File> {
+  const response = await send("GET", "/export", { seconds: 120 });
+  const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "beslenme.json";
+  try {
+    return new File([await response.blob()], name, { type: "application/json" });
+  } catch {
+    // Bağlantı dosyanın ortasında koptu.
+    throw new ApiError(0, UNREACHABLE);
+  }
+}
 export const readProfile = () => request<ProfileAnswer>("GET", "/profile");
 /** Yalnızca verilen alanlar değişir; `null` alanı boşaltır. Yanıt yenilenmiş öneriyi de taşır. */
 export const changeProfile = (patch: ProfilePatch, key: string) => request<ProfileAnswer>("PATCH", "/profile", { body: patch, key });

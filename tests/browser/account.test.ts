@@ -37,11 +37,30 @@ test("ad ve e-posta en üsttedir; adı olmayan hesapta yalnızca e-posta görün
   expect(await page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")).toBe(true);
 });
 
+test("verilerimi indir: tarihli tek dosya, sayfadan ayrılmadan; bağlantı yoksa söylenir ve yeniden denenir", async () => {
+  await openAccount();
+  const button = page.getByRole("button", { name: /^Verilerimi indir/ });
+  await page.context().setOffline(true);
+  await button.click();
+  await main().getByText("Sunucuya ulaşılamadı.").last().waitFor();
+  await page.context().setOffline(false);
+  const [file] = await Promise.all([page.waitForEvent("download"), button.click()]);
+  expect(file.suggestedFilename()).toMatch(/^beslenme-\d{4}-\d\d-\d\d\.json$/);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+  const text = Buffer.concat(chunks).toString();
+  expect(JSON.parse(text)).toMatchObject({ format_version: 1, entries: [], profile: { time_zone: "Europe/Istanbul" } });
+  // Düz metin olarak da okunur: Türkçe harfler kaçışsız, satırlar ayrı.
+  expect(text).toContain('\n{"key":"energy","name":"Kalori","unit":"kcal"}');
+  expect(new URL(page.url()).pathname).toBe("/hesap");
+  expect(await page.getByRole("alert").count()).toBe(0);
+});
+
 test("bağlantı yokken çıkış yapılamadığı söylenir", async () => {
   await openAccount();
   await page.context().setOffline(true);
   await page.getByRole("button", { name: "Çıkış yap" }).click();
-  expect(await page.getByRole("alert").innerText()).toBe("Çıkış yapılamadı. Bağlantını denetleyip yeniden dene.");
+  expect(await page.getByRole("alert").last().innerText()).toBe("Çıkış yapılamadı. Bağlantını denetleyip yeniden dene.");
   await page.context().setOffline(false);
   await page.getByRole("button", { name: "Çıkış yap" }).click();
   await page.waitForURL(`${site.appUrl}/giris`);

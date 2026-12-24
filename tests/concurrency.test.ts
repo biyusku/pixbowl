@@ -5,6 +5,7 @@ import { profile } from "../src/server/db/nutrition-schema.ts";
 import { mine, type UserDb, writeAs } from "../src/server/db/user.ts";
 import { createEntries, listEntries, updateEntry } from "../src/server/services/entries.ts";
 import { ServiceError } from "../src/server/services/errors.ts";
+import { exportData } from "../src/server/services/export.ts";
 import { createFood, searchFoods, updateFood } from "../src/server/services/foods.ts";
 import { getHistory, listChanges } from "../src/server/services/history.ts";
 import { getMeta } from "../src/server/services/meta.ts";
@@ -114,6 +115,7 @@ const READS: [name: string, read: (me: UserDb) => Promise<unknown>][] = [
   ["getTargetHistory", (me) => getTargetHistory(me, { nutrient_key: "energy" })],
   ["getHistory", (me) => getHistory(me)],
   ["getMeta", (me) => getMeta(me, new Date())],
+  ["exportData", async (me) => JSON.parse((await exportData(me)).json.toString())],
 ];
 
 test.each(READS)("%s: araya giren yazma yanıtı ikiye bölmez", async (_name, read) => {
