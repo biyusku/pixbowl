@@ -253,13 +253,13 @@ export function Segmented<Value extends string>({ label, hideLabel, options, val
     <fieldset>
       <Legend hidden={hideLabel} chosen={value !== undefined}>{label}</Legend>
       <div
-        className="grid gap-1 rounded-control border-[1.5px] border-line bg-card p-1"
-        style={{ gridTemplateColumns: `repeat(${entries.length}, minmax(0, 1fr))` }}
+        // Eşit genişlik; yazı büyütülünce sığmayan seçenek üst üste binmez, alt satıra iner.
+        className="flex flex-wrap gap-1 rounded-control border-[1.5px] border-line bg-card p-1"
       >
         {entries.map(([option, text]) => (
           <label
             key={option}
-            className="flex min-h-12 cursor-pointer items-center justify-center rounded-[10px] px-2 text-center type-strong text-muted outline-offset-2 has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid"
+            className="flex min-h-12 min-w-max flex-1 cursor-pointer items-center justify-center rounded-[10px] px-2 text-center type-strong text-muted outline-offset-2 has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-[2.5px] has-focus-visible:outline-ink has-focus-visible:outline-solid"
           >
             <input
               type="radio"
@@ -374,8 +374,10 @@ export function RowChoice<Value extends string>({ label, options, value, onChang
         >
           <input type="radio" name={name} checked={option === value} onChange={() => onChange(option)} className="sr-only" />
           <span aria-hidden className="size-5 shrink-0 rounded-full border-2 border-rest group-has-checked:border-[6px] group-has-checked:border-ember" />
-          <span className="leading-tight font-bold">{text}</span>
-          <span className="ml-auto text-right text-sm leading-tight text-muted first-letter:uppercase">{meaning}</span>
+          <span className="flex min-w-0 grow flex-wrap items-center gap-x-3">
+            <span className="leading-tight font-bold">{text}</span>
+            <span className="ml-auto text-right text-sm leading-tight text-muted first-letter:uppercase">{meaning}</span>
+          </span>
         </label>
       ))}
     </fieldset>

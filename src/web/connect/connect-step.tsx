@@ -51,7 +51,7 @@ export function ConnectStep({ onFinished, onSkip, busy }: Props) {
         </Step>
         <Step number={2} name="Claude’da bağlayıcı ekle">
           <p className="text-[15px] text-muted">{HOW_TO_ADD}</p>
-          <a href={CLAUDE_CONNECTORS} target="_blank" rel="noopener" className={secondaryClass}>
+          <a href={CLAUDE_CONNECTORS} target="_blank" rel="noopener" className={`${secondaryClass} max-w-full`}>
             Claude’u aç<span className="sr-only"> (yeni sekmede)</span>
           </a>
         </Step>

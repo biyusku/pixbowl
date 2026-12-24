@@ -47,8 +47,10 @@ export function ConsentStep({ outdated, onGiven }: { outdated: boolean; onGiven:
       >
         <div className={`${cardClass} px-4`}>
           <PrivacyLink className={rowClass}>
-            Aydınlatma metni
-            <span className={rowNoteClass}>Neyi, neden saklıyoruz</span>
+            <span className="flex min-w-0 grow flex-wrap items-center gap-x-2">
+              Aydınlatma metni
+              <span className={rowNoteClass}>Neyi, neden saklıyoruz</span>
+            </span>
             <ChevronRightIcon />
           </PrivacyLink>
         </div>

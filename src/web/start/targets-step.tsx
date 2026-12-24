@@ -81,9 +81,11 @@ function targetsOf({ suggestion, reference_values }: Suggested): NewTarget[] {
 
 const Row = ({ item: { name, unit, target } }: { item: NutrientTarget }) =>
   target && (
-    <li className="flex min-h-12 items-center gap-2 py-1.5">
+    <li className="flex min-h-12 flex-wrap items-center gap-x-2 py-1.5">
       <span className="mr-auto min-w-0 leading-tight font-semibold break-words">{name}</span>
-      <span className="shrink-0 text-sm text-muted">{targetTypeText(target.type)}</span>
-      <span className="shrink-0 type-strong tabular-nums">{formatAmount(target.amount, unit)}</span>
+      <span className="ml-auto flex items-center gap-2">
+        <span className="text-sm text-muted">{targetTypeText(target.type)}</span>
+        <span className="type-strong tabular-nums">{formatAmount(target.amount, unit)}</span>
+      </span>
     </li>
   );

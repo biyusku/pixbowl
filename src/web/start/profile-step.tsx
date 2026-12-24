@@ -71,7 +71,7 @@ export function ProfileStep({ profile, onSaved, skip }: Props) {
         }
       >
         <Segmented label={PROFILE_FIELDS.sex} hideLabel options={{ female: SEXES.female, male: SEXES.male }} value={form.sex} onChange={(sex) => set({ sex })} />
-        <div className="mt-3 grid grid-cols-3 items-start gap-2.5">
+        <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] items-start gap-2.5">
           {boxes.map(({ field, ...props }) => (
             <BoxField key={field} {...props} label={PROFILE_FIELDS[field]} value={form[field]} onChange={(value) => set({ [field]: value })} error={at(field)} />
           ))}

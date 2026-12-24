@@ -48,7 +48,7 @@ export function Page({ title, children }: { title: string; children: ReactNode }
 /** Sayfa başının yeri: en az 52 px, altında çizgi yok. */
 export const headerClass = "flex min-h-13 items-center justify-between gap-3 pl-1";
 /** Sayfa adı: gösteri yazısı, 27 px. */
-export const titleClass = "type-display text-page text-balance break-words";
+export const titleClass = "min-w-0 type-display text-page text-balance break-words";
 
 /** Düğme görünüşü; başka sayfaya götüren bağlantı da düğme gibi görünecekse bunlarla. */
 const pillClass = "inline-flex min-h-14 items-center justify-center rounded-full px-6 text-center type-display text-lg";

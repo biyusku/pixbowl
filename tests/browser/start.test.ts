@@ -302,6 +302,32 @@ test("360 px'te hiçbir sayfa kaymaz; dokunulan her satır en az 48 px'tir", asy
   await check("main button, main li a");
 });
 
+test("yazı iki katına çıkınca 360 px'te sayfalar kaymaz, seçenekler üst üste binmez, yazılan sayı kesilmez", async () => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  const check = async (name: string) => {
+    await page.evaluate("document.documentElement.style.fontSize = '200%'");
+    expect(await slidesSideways(page), name).toBe(false);
+    const cut = await page.evaluate<string[]>(`[...document.querySelectorAll("main h1, main fieldset label, main li, main input:not(.sr-only), main button")]
+      .filter((element) => element.scrollWidth > element.clientWidth + 1).map((element) => element.outerHTML.slice(0, 80))`);
+    expect(cut, name).toEqual([]);
+    await page.evaluate("document.documentElement.style.fontSize = ''");
+  };
+  await arrive();
+  await check("rıza");
+  for (const box of await boxes().all()) await box.check();
+  await next().click();
+  await heading("Hedeflerin için");
+  await fillProfile();
+  await check("profil");
+  await click("Hedeflerimi hesapla");
+  await heading("Hedeflerin hazır");
+  await page.getByRole("button", { name: /^Öteki 13 hedef/ }).click();
+  await check("hedefler");
+  await click("Bunlarla başla");
+  await heading("Claude’unu bağla");
+  await check("bağla");
+});
+
 test("betik ya da içerik güvenliği hatası çıkmadı", () => {
   expect(site.pageErrors).toEqual([]);
 });
