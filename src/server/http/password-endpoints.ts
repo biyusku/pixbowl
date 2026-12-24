@@ -17,6 +17,7 @@ const refuseField = (c: Context, problem: FieldProblem, status: 400 | 401 | 403 
 const wrongSignIn = (c: Context) => c.json({ code: "wrong_credentials", message: "E-posta ya da parola yanlış." }, 401);
 const EMAIL_TAKEN: FieldProblem = { code: "email_taken", field: "email", message: "Bu e-postayla bir hesap var." };
 export const WRONG_PASSWORD: FieldProblem = { code: "wrong_password", field: "password", message: "Parola yanlış." };
+export const PASSWORD_MISSING: FieldProblem = { code: "password_missing", field: "password", message: "Parolanı yaz." };
 export const ACCOUNT_CHANGED = { code: "account_changed", message: "Artık başka bir hesaptasın. Hiçbir şey değişmedi; sayfayı yenile." };
 
 /**
@@ -61,7 +62,7 @@ export function addPasswordEndpoints(endpoints: Hono, { auth, config, db, attemp
     if (body instanceof Response) return body;
     const [email, password] = [cleanEmail(body.email), cleanPassword(body.password)];
     if (!isEmail(email)) return refuseField(c, EMAIL_INVALID);
-    if (password === "") return refuseField(c, { code: "password_missing", field: "password", message: "Parolanı yaz." });
+    if (password === "") return refuseField(c, PASSWORD_MISSING);
     const network = networkOf(c);
     const wait = attempts.count(email, network);
     if (wait > 0) return tooManyAttempts(c, wait);
@@ -96,7 +97,7 @@ export function addPasswordEndpoints(endpoints: Hono, { auth, config, db, attemp
     const { email } = session.user;
     if (!isShown(c.req.raw.headers, email)) return c.json(ACCOUNT_CHANGED, 409);
     const [currentPassword, newPassword] = [cleanPassword(body.current_password), cleanPassword(body.new_password)];
-    if (currentPassword === "") return refuseField(c, { code: "password_missing", field: "password", message: "Şimdiki parolanı yaz." });
+    if (currentPassword === "") return refuseField(c, { ...PASSWORD_MISSING, message: "Şimdiki parolanı yaz." });
     const problem = passwordProblem(newPassword, email, "new_password");
     if (problem) return refuseField(c, problem);
     const network = networkOf(c);

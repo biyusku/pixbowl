@@ -3,9 +3,10 @@ import { expect, test } from "vitest";
 import { fillCrowd } from "../scripts/crowd-data.ts";
 import { shownAccount } from "../src/server/auth/shown-account.ts";
 import type { Db } from "../src/server/db/client.ts";
-import { ME, openTestDatabase } from "./database.ts";
+import { givePassword, ME, openTestDatabase, PASSWORD } from "./database.ts";
 import { APP_URL, callMcp, obtainTokens, startApp } from "./helpers.ts";
 import { queriesDuring, SHARED } from "./neighbor.ts";
+import { openVisitor } from "./visitor.ts";
 
 /** Kimseye ait olmayan, birkaç satırlık tablolar. */
 const SMALL = [...SHARED, "jwks", "oauth_client", "oauth_resource", "oauth_client_resource"];
@@ -57,8 +58,8 @@ test("sitenin ve araçların hiçbir sorgusu herkesin satırlarını okumaz", as
   const queries = await queriesDuring(async () => {
     const { access_token: token } = await obtainTokens(app);
     const headers = { cookie: await app.signIn(), origin: APP_URL, ...shownAccount(`${ME}@ornek.test`) };
-    const site = async (path: string, method = "GET") => {
-      const response = await app.fetch(`/api${path}`, { method, headers });
+    const site = async (path: string, method = "GET", body?: object) => {
+      const response = await app.fetch(`/api${path}`, { method, headers: { ...headers, ...(body && { "content-type": "application/json" }) }, body: body && JSON.stringify(body) });
       expect(response.status, path).toBe(200);
       return response.json();
     };
@@ -73,10 +74,17 @@ test("sitenin ve araçların hiçbir sorgusu herkesin satırlarını okumaz", as
     await site(`/connections/${connections[0]?.id}`, "DELETE");
     // Kütüphane yarım kalmış girişleri her yeni girişte siler: `verification` yalnızca o an sürenleri tutar.
     expect((await app.db.$client.query("select id from verification")).rows).toEqual([]);
-    await site("/account", "DELETE");
+    const visitor = openVisitor(app);
+    expect((await visitor.signUp("yeni@ornek.test", PASSWORD)).status).toBe(200);
+    expect((await visitor.enter("yeni@ornek.test", PASSWORD)).status).toBe(200);
+    const change = { current_password: PASSWORD, new_password: "yepyeni bir parola" };
+    expect((await visitor.ask("/api/auth/change-password", change, shownAccount("yeni@ornek.test"))).status).toBe(200);
+    await givePassword({ db: app.db, userId: ME });
+    await site("/account", "DELETE", { password: PASSWORD });
   });
 
   const { $client: client } = app.db;
+  await client.query('delete from "user"');
   // Boş tabloda bütün yollar birdir. Yolu, dolu tablonun istatistiği seçsin.
   const connection = await client.connect();
   await fillCrowd(connection, { people: 200, entries: 20, fullEntries: 200 }).finally(() => connection.release());

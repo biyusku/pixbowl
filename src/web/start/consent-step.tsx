@@ -7,7 +7,7 @@ import { ChevronRightIcon } from "../icons.tsx";
 import { PrivacyLink } from "../pages/privacy.tsx";
 import { Link } from "../router.tsx";
 import { SIGN_OUT_FAILED, useSignOut } from "../sign-out.ts";
-import { cardClass, ErrorText, linkClass, noteClass, rowClass, rowNoteClass } from "../ui.tsx";
+import { cardClass, ErrorText, linkClass, noteClass, RowText, rowClass } from "../ui.tsx";
 import { useSubmit } from "../use-submit.ts";
 import { QuietButton, StepButton, StepPage } from "./step.tsx";
 
@@ -47,10 +47,7 @@ export function ConsentStep({ outdated, onGiven }: { outdated: boolean; onGiven:
       >
         <div className={`${cardClass} px-4`}>
           <PrivacyLink className={rowClass}>
-            <span className="flex min-w-0 grow flex-wrap items-center gap-x-2">
-              Aydınlatma metni
-              <span className={rowNoteClass}>Neyi, neden saklıyoruz</span>
-            </span>
+            <RowText note="Neyi, neden saklıyoruz">Aydınlatma metni</RowText>
             <ChevronRightIcon />
           </PrivacyLink>
         </div>

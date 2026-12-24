@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 import { shownAccount } from "../../src/server/auth/shown-account.ts";
 import { createFood } from "../../src/server/services/foods.ts";
-import { ME } from "../database.ts";
+import { givePassword, ME, PASSWORD } from "../database.ts";
 import { CONSENT } from "../settled.ts";
 import { startApp, type TestApp } from "../helpers.ts";
 import { addConnection, addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_CONNECTION, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, OWNED, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
@@ -38,7 +38,7 @@ const STEPS: Step[] = [
   ["GET /api/changes", "/api/changes"],
   ["GET /api/connections", "/api/connections"],
   ["DELETE /api/connections/:id", "/api/connections/1"],
-  ["DELETE /api/account", "/api/account"],
+  ["DELETE /api/account", "/api/account", { password: PASSWORD }],
 ];
 
 /** Beslenme verisi vermeyen uçlar: izin isteyen istemci kim, yetki ve onay, giriş ve parola. */
@@ -67,6 +67,7 @@ async function start({ neighbor: withNeighbor }: { neighbor: boolean }) {
   const site = await startSite(app);
   await createFood(site.me, { actor: "claude" }, PUMPKIN_SEEDS);
   await addConnection(site.me, "1");
+  await givePassword(site.me);
   let writes = 0;
   const request = (route: string, path: string, body?: object) => {
     const [method = ""] = route.split(" ");

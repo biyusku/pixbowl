@@ -59,7 +59,7 @@
   /* vw sınırları tarayıcıda yazısını büyüten içindir: uzun sözcük dar ekrandan taşmasın. */
   --text-page: min(1.6875rem, 9.5vw);
   --text-page--line-height: 1;
-  --text-sheet: 1.5rem;
+  --text-sheet: min(1.5rem, 8.5vw);
   --text-sheet--line-height: 1;
   --text-section: 1.25rem;
   --text-section--line-height: 1.05;

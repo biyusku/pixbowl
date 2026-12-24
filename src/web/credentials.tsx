@@ -27,6 +27,7 @@ export function useCredentials<Name extends string>(send: (values: Record<Name, 
       // Başka sayfaya geçiliyor; düğme o sırada yeniden basılabilir olmasın.
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
+      if (error.code === "unauthorized") return location.replace("/giris");
       setFailure((last) => ({ error, attempt: (last?.attempt ?? 0) + 1 }));
       setBusy(false);
     }
@@ -114,15 +115,23 @@ export function EmailField({ help, problem }: { help?: string; problem?: ReactNo
   );
 }
 
-type PasswordProps = { label?: string; name?: string; /** Yeni belirlenen parola: yöneticiler öneri sunar. */ isNew?: boolean; help?: string; problem?: ReactNode };
+/** Parola yöneticisi hangi hesabın parolası olduğunu bundan anlar; görünmez. */
+export const AccountName = ({ email }: { email: string }) => <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />;
 
-export function PasswordField({ label = "Parola", name = "password", isNew = false, help, problem }: PasswordProps) {
+type PasswordProps = { label?: string; name?: string; /** Yeni belirlenen parola: yöneticiler öneri sunar. */ isNew?: boolean; help?: string; problem?: ReactNode; /** Pencere açılınca yazmaya buradan başlanır. */ focused?: boolean };
+
+export function PasswordField({ label = "Parola", name = "password", isNew = false, help, problem, focused = false }: PasswordProps) {
   const [shown, setShown] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focused) input.current?.focus();
+  }, [focused]);
   return (
     <CredentialBox label={label} help={help} problem={problem}>
       {(id, helpId) => (
         <>
           <input
+            ref={input}
             id={id}
             name={name}
             type={shown ? "text" : "password"}

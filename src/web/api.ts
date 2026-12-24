@@ -179,8 +179,12 @@ export const readConnections = () => request<ConnectionList>("GET", "/connection
 export const disconnect = (id: string) => request<{ disconnected: true }>("DELETE", `/connections/${encodeURIComponent(id)}`);
 
 export const readAccount = () => request<Account>("GET", "/account");
-/** Geri alınamaz. `email`: kişinin gördüğü hesap; oturumdaki o değilse sunucu silmez. */
-export const deleteAccount = (email: string) => request<{ deleted: true }>("DELETE", "/account", { headers: shownAccount(email) });
+/** `email`: kişinin gördüğü hesap; oturumdaki o değilse sunucu dokunmaz. */
+export const changePassword = (email: string, body: { current_password: string; new_password: string }) =>
+  request<{ changed: true }>("POST", "/auth/change-password", { body, headers: shownAccount(email) });
+/** Geri alınamaz. `email`: yukarıdaki gibi. */
+export const deleteAccount = (email: string, password: string) =>
+  request<{ deleted: true }>("DELETE", "/account", { body: { password }, headers: shownAccount(email) });
 /** Bütün veri tek dosyada; adını (tarihli) sunucu verir. Dolu bir hesapta dosyanın hazırlanması uzun sürer. */
 export async function readExport(): Promise<File> {
   const response = await send("GET", "/export", { seconds: 120 });

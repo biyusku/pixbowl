@@ -71,7 +71,7 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
   app.all("/.well-known/*", (c) => auth.handler(c.req.raw));
   const attempts = createAttempts();
   app.route("/", createAuthEndpoints({ auth, config, db, attempts }));
-  app.route("/api", createNutritionApi({ auth, config, db, siteVersion: site?.version }));
+  app.route("/api", createNutritionApi({ auth, config, db, attempts, siteVersion: site?.version }));
 
   if (webRoot && site) {
     // Derlenen dosyaların adında içerik özeti var; içerik değişince ad da değişir.

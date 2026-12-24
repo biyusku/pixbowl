@@ -1,94 +1,104 @@
-/** Hesabın silinmesi: hangi oturumla, hangi hesap. Hiçbir satır kalmadığını two-users.test.ts denetler. */
-import { afterAll, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+/** Hesabın silinmesi: hangi parolayla, hangi hesap. Hiçbir satır kalmadığını two-users.test.ts denetler. */
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { deleteAccount } from "../src/server/auth/delete-account.ts";
+import { TooBusy } from "../src/server/auth/password.ts";
 import { shownAccount } from "../src/server/auth/shown-account.ts";
 import { mine, writeAs } from "../src/server/db/user.ts";
 import { profile } from "../src/server/db/nutrition-schema.ts";
+import { LIMITS } from "../src/server/http/limits.ts";
 import { createEntries, listEntries } from "../src/server/services/entries.ts";
-import { addUser, openTestUser } from "./database.ts";
-import { fetchWithFakeGoogle, type Person } from "./google.ts";
+import { addUser, openTestUser, PASSWORD } from "./database.ts";
 import { APP_URL, startApp, type TestApp } from "./helpers.ts";
 import { freeEntry } from "./services/helpers.ts";
 import { openVisitor } from "./visitor.ts";
 
-const DENIZ: Person = { sub: "1001", email: "deniz@ornek.test", name: "Deniz Yıldız" };
-const BORA: Person = { sub: "1002", email: "bora@ornek.test", name: "Bora Kaya" };
-const DAY = 24 * 60 * 60 * 1000;
-
-vi.stubGlobal("fetch", fetchWithFakeGoogle);
-afterAll(() => void vi.unstubAllGlobals());
+const DENIZ = "deniz@ornek.test";
+const BORA = "bora@ornek.test";
 
 let app: TestApp;
 beforeEach(async () => {
   app = await startApp();
-  onTestFinished(() => void vi.useRealTimers());
 });
 
 type Visitor = ReturnType<typeof openVisitor>;
-const remove = async (visitor: Visitor, email: string, headers: Record<string, string> = {}) => {
+const remove = async (visitor: Visitor, email: string, password: unknown = PASSWORD, headers: Record<string, string> = {}) => {
   const { status, response } = await visitor.visit("/api/account", {
     method: "DELETE",
-    headers: { origin: APP_URL, accept: "application/json", ...shownAccount(email), ...headers },
+    headers: { origin: APP_URL, accept: "application/json", "content-type": "application/json", ...shownAccount(email), ...headers },
+    body: JSON.stringify({ password }),
   });
   return { status, code: ((await response.json()) as { code?: string }).code };
 };
-const readAccount = async (visitor: Visitor) => (await visitor.visit("/api/account")).response.json();
 const emails = async () => (await app.db.$client.query<{ email: string }>("select email from \"user\" order by email")).rows.map(({ email }) => email);
 
-async function signIn(person: Person) {
+async function open(email: string) {
   const visitor = openVisitor(app);
-  await visitor.signIn(person);
+  await visitor.signUp(email, PASSWORD);
   return visitor;
 }
-const later = (ms: number) => vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + ms });
 
-test("silinen hesabın sahibi aynı Google hesabıyla girince boş bir hesap açılır", async () => {
-  const visitor = await signIn(DENIZ);
+test("silinen hesabın e-postasıyla girilemez; yeniden hesap açılınca boştur", async () => {
+  const visitor = await open(DENIZ);
   const first = (await visitor.session())!.user.id;
   await createEntries({ db: app.db, userId: first }, { actor: "claude" }, { entries: [freeEntry()] });
-  expect(await remove(visitor, DENIZ.email)).toMatchObject({ status: 200 });
+  expect(await remove(visitor, DENIZ)).toMatchObject({ status: 200 });
   expect(visitor.jar.size).toBe(0);
   expect(await emails()).toEqual([]);
 
-  await visitor.signIn(DENIZ);
+  expect((await visitor.enter(DENIZ, PASSWORD)).status).toBe(401);
+  await visitor.signUp(DENIZ, PASSWORD);
   const { user } = (await visitor.session())!;
   expect(user.id).not.toBe(first);
   expect((await listEntries({ db: app.db, userId: user.id })).total).toBe(0);
 });
 
-test("bir günden eski oturumla silinmez; her gün kullanılıp uzayan oturum da eskidir, yeniden giriş yeter", async () => {
-  const visitor = await signIn(DENIZ);
-  later(DAY - 60_000);
-  expect(await readAccount(visitor)).toMatchObject({ recent: true });
-  later(2 * 60_000);
-  for (let day = 0; day < 3; day++) {
-    expect(await readAccount(visitor), `${day}. gün`).toMatchObject({ recent: false });
-    expect(await remove(visitor, DENIZ.email)).toEqual({ status: 403, code: "sign_in_again" });
-    later(DAY);
+test("parolasız ya da yanlış parolayla silinmez; ayrık harfli yazılışı doğru sayılır", async () => {
+  const visitor = await open(DENIZ);
+  await openVisitor(app).signUp(BORA, "boranın parolası");
+  for (const missing of ["", null, 7, { length: 9 }]) expect(await remove(visitor, DENIZ, missing)).toEqual({ status: 400, code: "password_missing" });
+  // Başka bir hesabın parolası da işe yaramaz.
+  for (const wrong of ["yanlış parola", "boranın parolası"]) expect(await remove(visitor, DENIZ, wrong)).toEqual({ status: 403, code: "wrong_password" });
+  expect(await emails()).toEqual([BORA, DENIZ]);
+  expect(await remove(visitor, DENIZ, PASSWORD.normalize("NFD"))).toMatchObject({ status: 200 });
+  expect(await emails()).toEqual([BORA]);
+});
+
+test("silmede yanlış parola girişle aynı sınıra girer; sınırdan sonra doğrusuyla da silinmez", async () => {
+  const visitor = await open(DENIZ);
+  for (let index = 0; index < LIMITS.password.max; index++) {
+    if (index % 2 === 0) expect((await remove(visitor, DENIZ, "yanlış parola")).status).toBe(403);
+    else expect((await openVisitor(app).enter(DENIZ, "yanlış parola")).status).toBe(401);
   }
-  expect(await emails()).toEqual([DENIZ.email]);
-  await visitor.signIn(DENIZ);
-  expect(await remove(visitor, DENIZ.email)).toMatchObject({ status: 200 });
+  expect(await remove(visitor, DENIZ)).toEqual({ status: 429, code: "too_many_attempts" });
+  expect(await emails()).toEqual([DENIZ]);
+});
+
+test("sunucu yoğunken silinmez, yeniden denemesi söylenir", async () => {
+  const visitor = await open(DENIZ);
+  vi.spyOn((await app.auth.$context).password, "verify").mockRejectedValueOnce(new TooBusy());
+  onTestFinished(() => void vi.restoreAllMocks());
+  expect(await remove(visitor, DENIZ)).toEqual({ status: 503, code: "busy" });
+  expect(await emails()).toEqual([DENIZ]);
 });
 
 test("pencere bir hesabı gösterirken başka hesap oturumdaysa ikisi de silinmez", async () => {
-  const visitor = await signIn(DENIZ);
-  await visitor.signIn(BORA);
-  expect(await remove(visitor, DENIZ.email)).toEqual({ status: 409, code: "account_changed" });
+  const visitor = await open(DENIZ);
+  await visitor.signUp(BORA, PASSWORD);
+  expect(await remove(visitor, DENIZ)).toEqual({ status: 409, code: "account_changed" });
   // Hangi hesabı gösterdiğini söylemeyen istek de silmez.
   expect(await remove(visitor, "")).toEqual({ status: 409, code: "account_changed" });
-  expect(await emails()).toEqual([BORA.email, DENIZ.email]);
-  expect(await remove(visitor, BORA.email)).toMatchObject({ status: 200 });
-  expect(await emails()).toEqual([DENIZ.email]);
+  expect(await emails()).toEqual([BORA, DENIZ]);
+  expect(await remove(visitor, BORA)).toMatchObject({ status: 200 });
+  expect(await emails()).toEqual([DENIZ]);
 });
 
 test("başka siteden gelen ya da oturumu olmayan silme isteği reddedilir", async () => {
-  const visitor = await signIn(DENIZ);
-  expect(await remove(visitor, DENIZ.email, { origin: "https://kotu.example" })).toEqual({ status: 403, code: "forbidden_origin" });
-  const { response } = await visitor.visit("/api/account", { method: "DELETE", headers: shownAccount(DENIZ.email) });
+  const visitor = await open(DENIZ);
+  expect(await remove(visitor, DENIZ, PASSWORD, { origin: "https://kotu.example" })).toEqual({ status: 403, code: "forbidden_origin" });
+  const { response } = await visitor.visit("/api/account", { method: "DELETE", headers: shownAccount(DENIZ), body: JSON.stringify({ password: PASSWORD }) });
   expect(response.status).toBe(403);
-  expect(await remove(openVisitor(app), DENIZ.email)).toEqual({ status: 401, code: "unauthorized" });
-  expect(await emails()).toEqual([DENIZ.email]);
+  expect(await remove(openVisitor(app), DENIZ)).toEqual({ status: 401, code: "unauthorized" });
+  expect(await emails()).toEqual([DENIZ]);
 });
 
 test("yazma sürerken silinince ikisi kilitlenmez: yazma biter, sonra hesap silinir", async () => {

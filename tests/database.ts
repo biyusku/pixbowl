@@ -1,7 +1,8 @@
+import { hashPassword } from "better-auth/crypto";
 import { is } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { afterAll, onTestFinished } from "vitest";
-import { user } from "../src/server/db/auth-schema.ts";
+import { account, user } from "../src/server/db/auth-schema.ts";
 import { type Db, openPool, writeTransaction } from "../src/server/db/client.ts";
 import * as nutrition from "../src/server/db/nutrition-schema.ts";
 import { seedDatabase } from "../src/server/db/seed.ts";
@@ -50,6 +51,14 @@ export async function addUser(db: Db, userId: string, { settled = true } = {}): 
   });
   if (settled) await settle({ db, userId });
   return { db, userId };
+}
+
+export const PASSWORD = "ıhlamur çayı 7";
+
+/** Kullanıcıya e-postasıyla girebileceği bir parola verir. */
+export async function givePassword({ db, userId }: UserDb, password = PASSWORD) {
+  const row = { id: `parola-${userId}`, accountId: userId, providerId: "credential", userId, updatedAt: new Date() };
+  await db.insert(account).values({ ...row, password: await hashPassword(password.normalize("NFC")) });
 }
 
 /** Testlerin kendi kullanıcısı. */

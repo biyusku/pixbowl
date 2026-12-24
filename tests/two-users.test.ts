@@ -9,7 +9,7 @@ import { createFood } from "../src/server/services/foods.ts";
 import { listChanges } from "../src/server/services/history.ts";
 import { getProfile, updateProfile } from "../src/server/services/profile.ts";
 import { getSummary } from "../src/server/services/summary.ts";
-import { addUser, contentsOf, openTestUser } from "./database.ts";
+import { addUser, contentsOf, givePassword, openTestUser, PASSWORD } from "./database.ts";
 import { APP_URL, approve, authorizeUrl, callMcp, callTool, CLAUDE_CLIENT, MCP_URL, obtainTokens, pkce, requestToken, startApp, type TestApp } from "./helpers.ts";
 import { startSite } from "./http/helpers.ts";
 import { addConnection, rowsOf, SHARED } from "./neighbor.ts";
@@ -175,7 +175,8 @@ test("hesap silinince o kullanıcının hiçbir satırı kalmaz; ötekinin veris
   const finishBora = await startConnecting(bora.site.cookie);
   expect(await tracesOf(app, ayla.site.me.userId)).toContain("verification");
 
-  const deleted = await ayla.site.call("DELETE", "/api/account", { headers: shownAccount("ayla-kimligi@ornek.test") });
+  await givePassword(ayla.site.me);
+  const deleted = await ayla.site.call("DELETE", "/api/account", { headers: shownAccount("ayla-kimligi@ornek.test"), body: { password: PASSWORD } });
   expect([deleted.status, deleted.data]).toEqual([200, { deleted: true }]);
   // Tarayıcıda işe yaramaz bir oturum çerezi kalmaz.
   expect(deleted.headers.getSetCookie()).toEqual([expect.stringMatching(/^__Secure-better-auth\.session_token=; Max-Age=0; Path=\/; Secure$/)]);

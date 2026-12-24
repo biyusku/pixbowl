@@ -1,80 +1,78 @@
-import { useEffect, useState } from "react";
-import { type Account as SignedIn, readAccount } from "../api.ts";
+import { useState } from "react";
+import { readAccount } from "../api.ts";
+import { ChangePassword } from "../change-password.tsx";
 import { ClaudeSection } from "../connect/claude-section.tsx";
-import { DeleteAccount, useReturnToDelete } from "../delete-account.tsx";
+import { DeleteAccount } from "../delete-account.tsx";
 import { ErrorMessage } from "../form.tsx";
 import { ChevronRightIcon } from "../icons.tsx";
 import { install, useWayToInstall } from "../install.ts";
 import { Link } from "../router.tsx";
 import { Shell } from "../shell.tsx";
 import { SIGN_OUT_FAILED, useSignOut } from "../sign-out.ts";
-import { Button, cardClass, ErrorText, PageHeader, rowClass, rowNoteClass, rowsClass, SectionHeading } from "../ui.tsx";
+import { Button, cardClass, ErrorText, PageHeader, RowText, rowClass, rowsClass, SectionHeading } from "../ui.tsx";
 import { useDownload } from "../use-download.ts";
 import { useLoaded } from "../use-loaded.ts";
 import { PrivacyLink } from "./privacy.tsx";
 
-type Asked = { account: SignedIn; problem?: string };
-
 export function Account() {
   const { data: account, error } = useLoaded(readAccount);
-  const [asked, setAsked] = useState<Asked>();
-  const [returned, forgetReturn] = useReturnToDelete();
-  /** Silmek için yeniden girerken Google'da başka bir hesap seçildi: silinmek istenen, silinmeyen hesap. */
-  const [kept, setKept] = useState<string>();
-
-  useEffect(() => {
-    if (!returned || !account) return;
-    forgetReturn();
-    if (returned.expected === account.email) setAsked({ account, problem: returned.problem });
-    else setKept(returned.expected);
-  }, [returned, account, forgetReturn]);
+  /** Açık pencere ve açıldığı andaki hesap. */
+  const [asked, setAsked] = useState<{ about: "password" | "delete"; email: string }>();
+  const [changed, setChanged] = useState(false);
+  const ask = (about: "password" | "delete") =>
+    account &&
+    (() => {
+      setChanged(false);
+      setAsked({ about, email: account.email });
+    });
+  const close = () => setAsked(undefined);
   return (
     <Shell beforeConsent>
       <div className="flex flex-col gap-7">
         <div className="flex flex-col gap-2.5">
           <PageHeader title="Hesap" />
-          {kept && account && (
-            <ErrorText>
-              Hiçbir şey silinmedi. Google’da {account.email} hesabını seçtin; {kept} hesabını silmek için çıkış yapıp onunla gir.
-            </ErrorText>
-          )}
           <div className={rowsClass}>
-            <Who account={account} />
+            {account && <p className="flex min-h-[71px] items-center py-[13px] type-strong text-lg leading-tight wrap-anywhere">{account.email}</p>}
             {!account && error && (
               <p className="py-[13px] text-muted">
                 <ErrorMessage error={error} reading />
               </p>
             )}
             <Link href="/gecmis" className={rowClass}>
-              Geçmiş
-              <span className={rowNoteClass}>Ne değişti, kim yaptı</span>
+              <RowText note="Ne değişti, kim yaptı">Geçmiş</RowText>
               <ChevronRightIcon />
             </Link>
           </div>
         </div>
         <ClaudeSection />
         <InstallSection />
-        <Actions onDelete={account && (() => setAsked({ account }))} />
+        <Actions onPassword={ask("password")} onDelete={ask("delete")} changed={changed} />
       </div>
-      {asked && <DeleteAccount {...asked} onClose={() => setAsked(undefined)} />}
+      {asked?.about === "delete" && <DeleteAccount email={asked.email} onClose={close} />}
+      {asked?.about === "password" && (
+        <ChangePassword
+          email={asked.email}
+          onChanged={() => {
+            close();
+            setChanged(true);
+          }}
+          onClose={close}
+        />
+      )}
     </Shell>
   );
 }
 
-/** Hangi hesapta olduğu. Adı olmayan hesapta yalnızca e-posta. */
-function Who({ account }: { account?: SignedIn }) {
-  if (!account) return null;
-  const [first, second] = account.name ? [account.name, account.email] : [account.email];
-  return (
-    <div className="flex min-h-[71px] flex-col justify-center py-[13px]">
-      <p className="type-strong text-lg leading-tight wrap-anywhere">{first}</p>
-      {second && <p className="text-[14.5px] text-muted wrap-anywhere">{second}</p>}
-    </div>
-  );
-}
+type ActionsProps = {
+  /** Hangi hesap olduğu okunana kadar yok; `onDelete` de öyle. */
+  onPassword?: () => void;
+  onDelete?: () => void;
+  /** Parola az önce değişti. */
+  changed: boolean;
+};
 
-/** Hesapla ilgili işler: aydınlatma metni, verinin kopyası, çıkış, silme. */
-function Actions({ onDelete }: { /** Hangi hesap olduğu okunana kadar yok. */ onDelete?: () => void }) {
+/** Hesapla ilgili işler: aydınlatma metni, verinin kopyası, parola, çıkış, silme. */
+function Actions({ onPassword, onDelete, changed }: ActionsProps) {
   const { download, busy, error } = useDownload();
   const { signOut, failed } = useSignOut();
 
@@ -82,14 +80,15 @@ function Actions({ onDelete }: { /** Hangi hesap olduğu okunana kadar yok. */ o
     <div className="flex flex-col gap-2.5">
       <div className={rowsClass}>
         <PrivacyLink className={rowClass}>
-          Gizlilik
-          <span className={rowNoteClass}>Neyi, neden saklıyoruz</span>
+          <RowText note="Neyi, neden saklıyoruz">Gizlilik</RowText>
           <ChevronRightIcon />
         </PrivacyLink>
         <button type="button" onClick={download} disabled={busy} className={rowClass}>
-          Verilerimi indir
-          <span className={rowNoteClass}>{busy ? "Hazırlanıyor…" : "Hepsi tek dosyada"}</span>
+          <RowText note={busy ? "Hazırlanıyor…" : "Hepsi tek dosyada"}>Verilerimi indir</RowText>
           <ChevronRightIcon />
+        </button>
+        <button type="button" onClick={onPassword} disabled={!onPassword} className={rowClass}>
+          <RowText note={<span role="status">{changed && "Parolan değişti."}</span>}>Parolayı değiştir</RowText>
         </button>
         <button type="button" onClick={signOut} className={rowClass}>
           Çıkış yap

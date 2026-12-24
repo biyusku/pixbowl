@@ -2,7 +2,10 @@ import { type Context, Hono } from "hono";
 import { deleteCookie } from "hono/cookie";
 import type { Auth } from "../auth/auth.ts";
 import { disconnect, listConnections } from "../auth/connections.ts";
-import { deleteAccount, isRecent } from "../auth/delete-account.ts";
+import type { Attempts } from "../auth/attempts.ts";
+import { deleteAccount } from "../auth/delete-account.ts";
+import { isOwnPassword } from "../auth/own-password.ts";
+import { cleanPassword, TooBusy } from "../auth/password.ts";
 import { isShown } from "../auth/shown-account.ts";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
@@ -23,7 +26,8 @@ import { getTargetHistory, getTargets, getTargetsInput, setTargets } from "../se
 import { clientRequestId, type WriteContext } from "../services/write.ts";
 import { unexpectedError } from "../unexpected-error.ts";
 import { createDownloads } from "./downloads.ts";
-import { createLimiter, LIMITS, tooManyRequests } from "./limits.ts";
+import { createLimiter, LIMITS, networkOf, tooManyAttempts, tooManyRequests } from "./limits.ts";
+import { ACCOUNT_CHANGED, PASSWORD_MISSING, WRONG_PASSWORD } from "./password-endpoints.ts";
 import { queryReader } from "./query.ts";
 import { SITE_VERSION_HEADER } from "./site.ts";
 
@@ -50,13 +54,7 @@ function writeContext(c: Context): WriteContext {
   return { actor: "manual", ...parseInput(strictObject({ client_request_id: clientRequestId }), { client_request_id }) };
 }
 
-export type Account = {
-  /** Google hesabında ad boş olabilir. */
-  name: string;
-  email: string;
-  /** Girişin üstünden bir gün geçmemiş; hesap ancak o zaman silinebilir. */
-  recent: boolean;
-};
+export type Account = { email: string };
 
 /** Siteyi açan kişinin nerede kaldığı. */
 export type Start = { consent: ConsentState; step: FirstRunStep };
@@ -88,11 +86,12 @@ type Deps = {
   auth: Auth;
   config: Config;
   db: Db;
+  attempts: Attempts;
   /** Sunulan sitenin sürümü. Açık duran site, eskidiğini her yanıttan anlar. */
   siteVersion?: string;
 };
 
-export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
+export function createNutritionApi({ auth, config, db, attempts, siteVersion }: Deps) {
   const limit = createLimiter(LIMITS.api);
   const api = new Hono<{ Variables: { user: UserDb; account: Account } }>();
 
@@ -113,12 +112,12 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
     if (wait > 0) return tooManyRequests(c, wait);
     // Kullanıcı yalnızca oturumdan gelir; hiçbir uç onu girdi olarak almaz.
     c.set("user", { db, userId: session.user.id });
-    c.set("account", { name: session.user.name, email: session.user.email, recent: isRecent(session.session) });
+    c.set("account", { email: session.user.email });
     await next();
   });
 
   /*
-   * Rızadan önce de açık olanlar: rızanın kendisi, hesabın adı, Claude bağlantısı, veriyi indirmek ve hesabı
+   * Rızadan önce de açık olanlar: rızanın kendisi, hesabın e-postası, Claude bağlantısı, veriyi indirmek ve hesabı
    * silmek (çıkış kimlik kütüphanesinin ucudur). Kişisel veri veren ya da yazan uç buraya değil, aşağıdaki denetimin altına eklenir.
    */
   const readStart = async (user: UserDb): Promise<Start> => ({ consent: await consentState(user), step: await firstRunStep(user) });
@@ -130,11 +129,19 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
 
   api.get("/account", (c) => c.json(c.var.account));
   api.delete("/account", async (c) => {
-    // Kişi başka sekmede ya da yeniden girişte başka bir hesap seçmiş olabilir: yalnızca pencerede yazan hesap silinir.
-    if (!isShown(c.req.raw.headers, c.var.account.email)) {
-      return c.json({ code: "account_changed", message: "Artık başka bir hesaptasın. Hiçbir şey silinmedi; sayfayı yenile." }, 409);
-    }
-    if (!c.var.account.recent) return c.json({ code: "sign_in_again", message: "Önce yeniden giriş yapmalısın." }, 403);
+    const { email } = c.var.account;
+    // Kişi başka sekmede başka bir hesaba geçmiş olabilir: yalnızca pencerede yazan hesap silinir.
+    if (!isShown(c.req.raw.headers, email)) return c.json(ACCOUNT_CHANGED, 409);
+    // Açık unutulmuş bir telefonu eline alan geri alınamayacak bir iş yapamasın diye parola her zaman sorulur.
+    const { password: given, ...others } = (await readBody<{ password?: unknown } | null>(c)) ?? {};
+    if (Object.keys(others).length > 0) return c.json({ code: "invalid_request", message: "Yalnızca parola beklenir." }, 400);
+    const password = cleanPassword(given);
+    if (password === "") return c.json(PASSWORD_MISSING, 400);
+    const network = networkOf(c);
+    const wait = attempts.count(email, network);
+    if (wait > 0) return tooManyAttempts(c, wait);
+    if (!(await isOwnPassword(auth, c.var.user, password))) return c.json(WRONG_PASSWORD, 403);
+    attempts.clear(email, network);
     await deleteAccount(c.var.user);
     const { name, attributes } = (await auth.$context).authCookies.sessionToken;
     deleteCookie(c, name, { path: attributes.path ?? "/", secure: attributes.secure ?? false });
@@ -196,6 +203,7 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
   api.all("*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));
   api.onError((error, c: Context) => {
     if (error instanceof ServiceError) return c.json({ code: error.code, problems: error.problems }, STATUS[error.code]);
+    if (error instanceof TooBusy) return c.json(error.body, 503);
     return c.json(unexpectedError("http_error", { method: c.req.method, path: c.req.path }, error), 500);
   });
   return api;

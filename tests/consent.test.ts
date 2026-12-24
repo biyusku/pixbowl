@@ -4,7 +4,7 @@ import { shownAccount } from "../src/server/auth/shown-account.ts";
 import { giveConsent } from "../src/server/services/consents.ts";
 import { createFood } from "../src/server/services/foods.ts";
 import { lastBirthYear } from "../src/server/services/profile.ts";
-import { contentsOf, ME } from "./database.ts";
+import { contentsOf, givePassword, ME, PASSWORD } from "./database.ts";
 import { authorizeUrl, pkce, startApp } from "./helpers.ts";
 import { startSite } from "./http/helpers.ts";
 import { PUMPKIN_SEEDS } from "./services/helpers.ts";
@@ -69,7 +69,8 @@ test("rızasız hesap verisini indirebilir, hesabını silebilir; rıza kaydı d
   const { call, app } = await start({ old: "notice_version" });
   const file = await call("GET", "/api/export");
   expect(file.data).toMatchObject({ profile: { weight_kg: 71.3 }, consents: [{ notice_version: "2025-01-01" }] });
-  expect((await call("DELETE", "/api/account", { headers: shownAccount("ben@ornek.test") })).status).toBe(200);
+  await givePassword({ db: app.db, userId: ME });
+  expect((await call("DELETE", "/api/account", { headers: shownAccount("ben@ornek.test"), body: { password: PASSWORD } })).status).toBe(200);
   expect((await contentsOf(app.db)).consents).toEqual([]);
 });
 

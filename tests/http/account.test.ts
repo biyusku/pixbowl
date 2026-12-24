@@ -11,10 +11,10 @@ import { startSite } from "./helpers.ts";
 
 const claude = (client_request_id?: string) => ({ actor: "claude" as const, client_request_id });
 
-test("oturumu açık kişinin adı ve e-postası; başka hiçbir alan verilmez", async () => {
+test("oturumu açık kişinin e-postası; başka hiçbir alan verilmez", async () => {
   const { call } = await startSite();
   const { status, data } = await call("GET", "/api/account");
-  expect([status, data]).toEqual([200, { name: "Ad ben", email: "ben@ornek.test", recent: true }]);
+  expect([status, data]).toEqual([200, { email: "ben@ornek.test" }]);
 });
 
 /** Bilinmeyeni null olan değerlerden yalnızca bilinenler: sitenin uçları bilinmeyeni hiç yazmaz. */

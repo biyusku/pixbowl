@@ -1,11 +1,11 @@
 import pg from "pg";
 import type { Page } from "playwright";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, onTestFinished, test } from "vitest";
 import { decorations, slidesSideways, tabStops } from "./plain.ts";
 import type { Person } from "../google.ts";
-import { DENIZ, enter, openSite, type Site } from "./site.ts";
+import { DENIZ, enter, openSite, PASSWORD, type Site } from "./site.ts";
 
-// Hesap sayfası (docs/parca-5b.md): kim olduğu, verisini indirme, çıkış ve silme.
+// Hesap sayfası (docs/parca-5b.md): kim olduğu, verisini indirme, parola değiştirme, çıkış ve silme.
 
 let site: Site;
 let page: Page;
@@ -21,7 +21,7 @@ const LINDA = { sub: "1002", email: "linda@example.com", name: "Linda Kaya" };
 const dialog = () => page.getByRole("dialog", { name: "Hesabı sil" });
 const askToDelete = () => page.getByRole("button", { name: "Hesabı sil", exact: true }).click();
 const finalButton = () => dialog().getByRole("button", { name: "Hesabı kalıcı olarak sil" });
-const google = () => page.getByRole("button", { name: "Google ile devam et" });
+const password = (label = "Parola") => page.getByRole("dialog").getByLabel(label, { exact: true });
 async function query<Row extends pg.QueryResultRow>(text: string) {
   const client = new pg.Client({ connectionString: site.databaseUrl });
   await client.connect();
@@ -30,7 +30,6 @@ async function query<Row extends pg.QueryResultRow>(text: string) {
   return rows;
 }
 const emails = async () => (await query<{ email: string }>('select email from "user" order by email')).map(({ email }) => email);
-const ageSessions = () => query("update session set created_at = created_at - interval '25 hours'");
 async function signIn(person: Person) {
   await site.addAccount(person);
   await page.goto(`${site.appUrl}/giris`);
@@ -44,17 +43,16 @@ async function openAccount() {
   await main().getByText("@").first().waitFor();
 }
 
-test("ad ve e-posta en üsttedir; adı olmayan hesapta yalnızca e-posta görünür", async () => {
+test("e-posta en üsttedir, uzunu da taşmaz", async () => {
   await openAccount();
-  expect(await main().innerText()).toMatch(/^Hesap\s+Deniz Yılmaz\s+deniz@example\.com\s+Geçmiş/);
+  expect(await main().innerText()).toMatch(/^Hesap\s+deniz@example\.com\s+Geçmiş/);
   expect(await decorations(page)).toEqual([]);
-  // Google'da adı boş, e-postası uzun olan kişi.
   const email = `${"uzun.bir.ad".repeat(5)}@example.com`;
-  await signIn({ sub: "4001", email, name: "" });
+  await signIn({ sub: "4001", email });
   await page.setViewportSize({ width: 360, height: 780 });
   await openAccount();
   expect((await main().innerText()).split(/\s+/).slice(0, 3)).toEqual(["Hesap", email, "Geçmiş"]);
-  expect(await page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")).toBe(true);
+  expect(await slidesSideways(page)).toBe(false);
 });
 
 test("verilerimi indir: tarihli tek dosya, sayfadan ayrılmadan; bağlantı yoksa söylenir ve yeniden denenir", async () => {
@@ -93,10 +91,17 @@ test("hesabı sil: pencere hesabı söyler, vazgeçilir; silinince giriş sayfas
 
   await askToDelete();
   await page.context().setOffline(true);
+  await password().fill("yanlış parola");
   await finalButton().click();
-  expect(await dialog().getByRole("alert").innerText()).toBe("Sunucuya ulaşılamadı.");
+  expect(await dialog().getByRole("alert").innerText()).toBe("Sunucuya ulaşılamadı. Bağlantını denetleyip yeniden dene.");
   await page.context().setOffline(false);
   await finalButton().click();
+  await dialog().getByText("Parola yanlış.").waitFor();
+  expect(await page.evaluate("document.activeElement.innerText")).toBe("Parola yanlış.");
+  expect(await password().inputValue()).toBe("yanlış parola");
+  expect(await emails()).toContain(DENIZ.email);
+  await password().fill(PASSWORD);
+  await page.keyboard.press("Enter");
   await page.waitForURL("**/giris");
   expect(await page.getByRole("status").innerText()).toBe("Hesabın silindi.");
   expect(await emails()).not.toContain(DENIZ.email);
@@ -107,44 +112,60 @@ test("hesabı sil: pencere hesabı söyler, vazgeçilir; silinince giriş sayfas
   await page.waitForURL("**/giris");
 });
 
-test("eski oturumda önce yeniden giriş istenir, sonra pencereye dönülür; vazgeçilirse nedeni söylenir", async () => {
-  await signIn(DENIZ);
-  await ageSessions();
-  await openAccount();
-  await askToDelete();
-  expect(await finalButton().count()).toBe(0);
-  site.chooseInGoogle(null);
-  const [toGoogle] = await Promise.all([page.waitForRequest("https://accounts.google.com/**"), google().click()]);
-  expect(new URL(toGoogle.url()).searchParams.get("login_hint")).toBe(DENIZ.email);
-  expect(await dialog().getByRole("alert").innerText()).toMatch(/^Google’da vazgeçtin/);
-  expect(page.url()).toBe(`${site.appUrl}/hesap`);
+const change = () => page.getByRole("dialog", { name: "Parolayı değiştir" });
+async function changePassword(current: string, next: string) {
+  await password("Şimdiki parola").fill(current);
+  await password("Yeni parola").fill(next);
+  await change().getByRole("button", { name: "Parolayı değiştir" }).click();
+}
 
-  site.chooseInGoogle(DENIZ);
-  await google().click();
-  await finalButton().waitFor();
-  expect(page.url()).toBe(`${site.appUrl}/hesap`);
-  expect(await dialog().innerText()).toContain(DENIZ.email);
-  // Yenilenen sayfa pencereyi kendiliğinden açmaz.
+test("parolayı değiştir: öteki cihaz kapanır, burası açık kalır; eskisiyle girilemez, yenisiyle girilir", async () => {
+  const person = { sub: "4003", email: "degistiren@example.com" };
+  await signIn(person);
+  const laptop = await page.context().browser()!.newContext();
+  onTestFinished(() => laptop.close());
+  const far = await laptop.newPage();
+  await far.goto(`${site.appUrl}/giris`);
+  await enter(far, person.email);
+  await far.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
+
+  await openAccount();
+  const row = page.getByRole("button", { name: /^Parolayı değiştir/ });
+  await row.click();
+  expect(await change().locator("p").first().innerText()).toBe("Öteki cihazlardaki oturumların kapanır, burada açık kalırsın. Claude’un bağlantısı sürer.");
+  expect(await page.evaluate("document.activeElement.name")).toBe("current_password");
+  await changePassword("yanlış parola", "yepyeni bir parola");
+  await change().getByText("Parola yanlış.").waitFor();
+  expect([await password("Şimdiki parola").inputValue(), await password("Yeni parola").inputValue()]).toEqual(["yanlış parola", "yepyeni bir parola"]);
+  await changePassword(PASSWORD, "12345678");
+  await change().getByText(/^Bu parola çok yaygın/).waitFor();
+  expect(await password("Yeni parola").getAttribute("aria-invalid")).toBe("true");
+  await changePassword(PASSWORD, "yepyeni bir parola");
+  await page.getByRole("status").getByText("Parolan değişti.").waitFor();
+  expect(await change().count()).toBe(0);
+
   await page.reload();
-  await main().getByText(DENIZ.email).waitFor();
-  expect(await dialog().count()).toBe(0);
-  expect(await emails()).toContain(DENIZ.email);
+  await main().getByText(person.email).waitFor();
+  await far.reload();
+  await far.getByRole("heading", { name: "Giriş yap" }).waitFor();
+  await enter(far, person.email);
+  await far.getByText("E-posta ya da parola yanlış.").waitFor();
+  await enter(far, person.email, { password: "yepyeni bir parola" });
+  await far.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
 });
 
-test("yeniden girişte başka hesap seçilirse pencere açılmaz, iki hesap da durur", async () => {
-  await signIn(DENIZ);
-  await ageSessions();
+test("parola penceresi 360 px'te ve iki kat yazıda taşmaz, klavyeyle gezilir", async () => {
+  await page.setViewportSize({ width: 360, height: 780 });
   await openAccount();
-  await askToDelete();
-  await site.addAccount(LINDA);
-  site.chooseInGoogle(LINDA);
-  await google().click();
-  await page.getByRole("alert").waitFor();
-  expect(await page.getByRole("alert").innerText()).toBe(
-    "Hiçbir şey silinmedi. Google’da linda@example.com hesabını seçtin; deniz@example.com hesabını silmek için çıkış yapıp onunla gir.",
-  );
-  expect(await dialog().count()).toBe(0);
-  expect(await emails()).toEqual(expect.arrayContaining([DENIZ.email, LINDA.email]));
+  await page.getByRole("button", { name: /^Parolayı değiştir/ }).click();
+  await change().waitFor();
+  expect((await tabStops(page, 4)).map((stop) => stop.replace(" (odağı görünmüyor)", ""))).toEqual(["Şimdiki parola: Göster", "", "Yeni parola: Göster", "Parolayı değiştir"]);
+  expect(await decorations(page)).toEqual([]);
+  await page.evaluate("document.documentElement.style.fontSize = '200%'");
+  expect(await slidesSideways(page)).toBe(false);
+  await page.keyboard.press("Escape");
+  await change().waitFor({ state: "detached" });
+  await page.setViewportSize({ width: 390, height: 844 });
 });
 
 test("pencere açıkken başka sekmede hesap değişirse silinmez ve söylenir", async () => {
@@ -160,8 +181,9 @@ test("pencere açıkken başka sekmede hesap değişirse silinmez ve söylenir",
   await page.evaluate("dispatchEvent(new Event('focus'))");
   await main().getByText(LINDA.email).waitFor();
   expect(await dialog().innerText()).toContain(DENIZ.email);
+  await password().fill(PASSWORD);
   await finalButton().click();
-  expect(await dialog().getByRole("alert").innerText()).toBe("Artık başka bir hesaptasın. Hiçbir şey silinmedi; sayfayı yenile.");
+  expect(await dialog().getByRole("alert").innerText()).toBe("Artık başka bir hesaptasın. Hiçbir şey değişmedi; sayfayı yenile.");
   expect(await emails()).toEqual(expect.arrayContaining([DENIZ.email, LINDA.email]));
 });
 
@@ -173,17 +195,10 @@ test("silme penceresi klavyeyle gezilir, 360 px'te uzun e-postayla da taşmaz; E
   await page.keyboard.press("Enter");
   await finalButton().waitFor();
   expect(await slidesSideways(page)).toBe(false);
-  expect(await tabStops(page, 3)).toEqual(["Önce verilerimi indir", "Hesabı kalıcı olarak sil", "Vazgeç"]);
+  expect((await tabStops(page, 5)).map((stop) => stop.replace(" (odağı görünmüyor)", ""))).toEqual(["Önce verilerimi indir", "", "Parola: Göster", "Hesabı kalıcı olarak sil", "Vazgeç"]);
   await page.keyboard.press("Escape");
   await dialog().waitFor({ state: "detached" });
   expect(await page.evaluate("document.activeElement.innerText")).toBe("Hesabı sil");
-
-  await ageSessions();
-  await openAccount();
-  await askToDelete();
-  await dialog().getByRole("button", { name: "Google ile devam et" }).waitFor();
-  expect(await slidesSideways(page)).toBe(false);
-  expect(await tabStops(page, 2)).toEqual(["Google ile devam et", "Vazgeç"]);
   await page.setViewportSize({ width: 390, height: 844 });
 });
 
