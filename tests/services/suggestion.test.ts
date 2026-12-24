@@ -112,6 +112,18 @@ test("boyuna göre kilosu düşük olan vermek seçerse öneri korumaya göredir
   expect(suggestFor({ ...BODY, weight_kg: 45, goal: "gain" }, now).basis?.goal).toBe("gain");
 });
 
+test("protein, beden kitle indeksi 30'a denk gelen kiloyla sınırlıdır; o kiloya kadar 1,6 g/kg değişmez", () => {
+  const at = (height_cm: number, weight_kg: number) => suggestFor({ ...BODY, height_cm, weight_kg, goal: "maintain" }, now).suggestion;
+  // 175 cm: 30 × 1,75² = 91,875 kg, 1,6 katı tam 147 g.
+  expect([70, 85, 91, 91.875].map((weight) => at(175, weight)?.protein)).toEqual([112, 136, 146, 147]);
+  expect([91.9, 92.5, 120, 250].map((weight) => at(175, weight)?.protein)).toEqual([147, 147, 147, 147]);
+  // Sınır boyla değişir: 160 cm'de 76,8 kg, 190 cm'de 108,3 kg.
+  expect([at(160, 120)?.protein, at(190, 120)?.protein, at(190, 100)?.protein]).toEqual([123, 173, 160]);
+  // Kalan enerji karbonhidrata geçer. Bazal: 1200 + 1093,75 − 150 − 161 = 1982,75. ×1,375 = 2726,28.
+  // Yağ 817,88 kcal = 90,88 g, karbonhidrat (2726,28 − 588 − 817,88) / 4 = 330,1 g.
+  expect(at(175, 120)).toEqual({ energy: 2726, protein: 147, carbs: 330, fat: 91 });
+});
+
 test("uç bedenlerde öneri bazal metabolizmanın altına inmez, karbonhidrat sıfırın altına düşmez, makrolar kaloriyi tutar", () => {
   const extremes = SEXES.flatMap((sex) =>
     [2008, 1931].flatMap((birth_year) =>
@@ -130,6 +142,8 @@ test("uç bedenlerde öneri bazal metabolizmanın altına inmez, karbonhidrat s�
     const name = JSON.stringify(profile);
     expect(energy, name).toBeGreaterThanOrEqual(basis.basal_energy);
     expect(energy, name).toBeLessThan(10_000);
+    // 210 cm'de sınır 132,3 kg'dır.
+    expect(protein, name).toBeLessThanOrEqual(212);
     expect(Math.min(protein, carbs, fat), name).toBeGreaterThan(0);
     // Yuvarlama payı: protein ve karbonhidratta yarım gram 2 kcal, yağda 4,5 kcal.
     expect(Math.abs(protein * 4 + carbs * 4 + fat * 9 - energy), name).toBeLessThanOrEqual(9);

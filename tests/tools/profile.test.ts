@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { ACTIVITY, GOAL } from "../../src/server/services/profile-options.ts";
 import { getProfile, updateProfile } from "../../src/server/services/profile.ts";
 import { referenceValues } from "../../src/server/services/reference-values.ts";
+import { startSite } from "../http/helpers.ts";
 import { newId, startTools } from "./helpers.ts";
 
 const BODY = {
@@ -63,6 +64,14 @@ test("update_profile yalnızca verilen alanı değiştirir, öneriyi yeni bilgil
   const { data } = await call("update_profile", { ...newId(), goal: "lose" });
   expect(data).toMatchObject({ profile: { ...BODY, goal: "lose" }, suggestion: { energy: 2345, protein: 128 } });
   expect(await getProfile(me)).toMatchObject({ ...BODY, goal: "lose", day_start: "04:00" });
+});
+
+test("protein sınırını aşan bedende Claude ile site aynı öneriyi verir", async () => {
+  const { app, call } = await startTools();
+  const { data } = await call("update_profile", { ...newId(), ...BODY, height_cm: 175, weight_kg: 120 });
+  expect(data.suggestion.protein).toBe(147);
+  expect((await call("get_profile")).data).toEqual(data);
+  expect((await (await startSite(app)).call("GET", "/api/profile")).data).toEqual(data);
 });
 
 test("birimi yanlış boy, boş çağrı ve bilinmeyen alan araç hatasıdır", async () => {
