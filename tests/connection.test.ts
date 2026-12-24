@@ -1,8 +1,9 @@
 /** Veritabanı bağlantısı kopar ve geri gelir: sunucu yeniden başlatılmadan toparlanmalıdır. */
 import { connect, createServer, type Socket } from "node:net";
+import { sql } from "drizzle-orm";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { createApp } from "../src/server/http/app.ts";
-import { type Db, openPool, prepareDatabase } from "../src/server/db/client.ts";
+import { type Db, openPool, prepareDatabase, writeTransaction } from "../src/server/db/client.ts";
 import { user } from "../src/server/db/auth-schema.ts";
 import { createEntries, listEntries } from "../src/server/services/entries.ts";
 import { addUser, openTestDatabase } from "./database.ts";
@@ -110,6 +111,16 @@ test("işlemin başında ve ortasında kopan bağlantı iz bırakmaz, havuzu tü
   expect((await listEntries({ db: direct, userId: "ben" })).total).toBe(1);
   expect((await add()).entries).toHaveLength(2);
   expect((await listEntries(me)).total).toBe(3);
+});
+
+test("süresi dolan işlemin bağlantısı atılır: sonraki yazma yarım kalan işlemin içine düşmez", async () => {
+  const { db, direct } = await openBehindProxy(1);
+  // İstemci vazgeçer ama sorgu sunucuda sürer; `rollback` da sırada beklerken vazgeçilir. İşlem bağlantıda açık kalmıştır.
+  db.$client.options.query_timeout = 200;
+  await expect(writeTransaction(db, (tx) => tx.execute(sql`select pg_sleep(0.8)`))).rejects.toThrow();
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  await db.insert(user).values({ id: "yeni", name: "Yeni", email: "yeni@ornek.test" });
+  expect((await direct.select().from(user)).map(({ id }) => id)).toEqual(["yeni"]);
 });
 
 test("boştaki bağlantıyı sunucu kapatınca sıradaki istek yenisini açar", async () => {
