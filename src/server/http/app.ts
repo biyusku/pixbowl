@@ -6,12 +6,11 @@ import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import type { Auth } from "../auth/auth.ts";
 import { readConsentRequest } from "../auth/consent.ts";
-import { GOOGLE_RETURN_PATH, returnFromGoogle } from "../auth/google.ts";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import { createMcpEndpoint, type RegisterTools } from "../mcp/handler.ts";
 import { unexpectedError } from "../unexpected-error.ts";
-import { limitAuth } from "./limits.ts";
+import { createAuthEndpoints } from "./auth-endpoints.ts";
 import { createNutritionApi } from "./nutrition-api.ts";
 import { PAGES } from "./pages.ts";
 import { readSitePage } from "./site.ts";
@@ -68,10 +67,8 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
   const mcp = createMcpEndpoint(auth, config, db, registerTools);
   app.all("/mcp", (c) => mcp(c.req.raw));
 
-  app.use("/api/auth/*", limitAuth());
   app.all("/.well-known/*", (c) => auth.handler(c.req.raw));
-  app.get(GOOGLE_RETURN_PATH, (c) => returnFromGoogle(auth, c.req.raw));
-  app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
+  app.route("/", createAuthEndpoints(auth));
 
   app.get("/api/consent", async (c) => {
     const request = await readConsentRequest(auth, new URL(c.req.url).searchParams, c.req.raw.headers);

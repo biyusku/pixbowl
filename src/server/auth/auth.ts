@@ -28,9 +28,6 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
     baseURL: config.appUrl,
     secret: config.secret,
     database: drizzleAdapter(accounts.database, { provider: "pg", schema, transaction: true }),
-    // Oturum JWT'leri erişim belirteçleriyle aynı anahtarla imzalanır; bu uç açık kalırsa
-    // oturum JWT'si erişim belirteci yerine kullanılmaya çalışılabilir.
-    disabledPaths: ["/token"],
     // Beklenmeyen hata uygulamaya çıkar ve orada yazılır; yoksa kütüphane onu günlüğe olduğu gibi basar.
     onAPIError: { errorURL: "/hata", throw: true },
     logger: authLogger,
