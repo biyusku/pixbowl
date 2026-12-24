@@ -63,6 +63,15 @@ test("parolasız ya da yanlış parolayla silinmez; ayrık harfli yazılışı d
   expect(await emails()).toEqual([BORA]);
 });
 
+test("parolası olmayan eski hesap parola uydurularak silinemez", async () => {
+  const visitor = await open(DENIZ);
+  await app.db.$client.query("update account set password = null");
+  expect(await remove(visitor, DENIZ)).toEqual({ status: 403, code: "wrong_password" });
+  await app.db.$client.query("delete from account");
+  expect(await remove(visitor, DENIZ)).toEqual({ status: 403, code: "wrong_password" });
+  expect(await emails()).toEqual([DENIZ]);
+});
+
 test("silmede yanlış parola girişle aynı sınıra girer; sınırdan sonra doğrusuyla da silinmez", async () => {
   const visitor = await open(DENIZ);
   for (let index = 0; index < LIMITS.password.max; index++) {

@@ -44,10 +44,6 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
       ipAddress: { ipAddressHeaders: ["x-real-ip"] },
     },
     databaseHooks: {
-      user: {
-        // Ad ve resim sorulmaz; istekle gelen de yazılmaz. E-postanın sahibi denenmediği için doğrulanmış sayılmaz.
-        create: { before: async (data) => ({ data: { ...data, name: "", image: null, emailVerified: false } }) },
-      },
       session: { create: { after: async () => deleteExpiredSessions(db) } },
       account: { create: { before: async ({ userId }) => accounts.start(userId) } },
     },

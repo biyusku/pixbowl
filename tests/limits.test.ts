@@ -98,6 +98,14 @@ describe("giriş uçları", () => {
     expect((await signIn(A)).status).toBe(400);
   });
 
+  test.each(["sign-up/email", "change-password", "new-password", "new-password/link", "oauth2/consent"])("%s de aynı sınırdadır", async (path) => {
+    const ask = async (headers: Record<string, string>) =>
+      (await app.fetch(`/api/auth/${path}`, { method: "POST", headers: { origin: APP_URL, "content-type": "application/json", ...headers }, body: "{}" })).status;
+    await exhaust(A);
+    expect(await ask(A)).toBe(429);
+    expect(await ask(B)).not.toBe(429);
+  });
+
   test("istemcinin yazdığı X-Forwarded-For sınırı aşırtmaz", async () => {
     await exhaust(A);
     expect((await signIn({ ...A, "x-forwarded-for": "198.51.100.1" })).status).toBe(429);

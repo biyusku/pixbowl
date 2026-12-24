@@ -97,7 +97,7 @@ describe("parola kuralı", () => {
     ["", "password_too_short"],
     // Birleşik yazılınca yedi karakter.
     ["şşşığüö".normalize("NFD"), "password_too_short"],
-    ["a1".repeat(65), "password_too_long"],
+    [`${"a1".repeat(64)}a`, "password_too_long"],
     ["11111111", "password_too_common"],
     ["12345678", "password_too_common"],
     ["1234567890", "password_too_common"],

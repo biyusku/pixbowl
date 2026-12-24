@@ -56,6 +56,11 @@ test("bütün oturumlar ve Claude'un bağlantısı kapanır; başkasınınkiler 
   const [me] = await rows(`select id from "user" where email = '${DENIZ}'`);
   await app.db.$client.query("insert into verification (id, identifier, value, expires_at) values ('yetki', 'yetki', $1, now() + interval '1 hour')", [JSON.stringify({ userId: me!.id })]);
 
+  // İmzasız erişim belirteci satır bırakır; Claude'unkiler imzalıdır ve izin gidince geçmez.
+  await app.db.$client.query(
+    `insert into oauth_access_token (id, token, client_id, user_id, scopes, created_at, expires_at) select 'e' || user_id, 'e' || user_id, client_id, user_id, scopes, now(), now() + interval '1 hour' from oauth_consent`,
+  );
+
   const visitor = openVisitor(app);
   await set(await codeFor(), NEW, visitor);
   expect([await deniz.session(), await laptop.session()]).toEqual([null, null]);
@@ -63,7 +68,7 @@ test("bütün oturumlar ve Claude'un bağlantısı kapanır; başkasınınkiler 
   expect((await callTool(app, mine.access_token, "get_profile")).status).toBe(401);
   expect((await requestToken(app, { grant_type: "refresh_token", refresh_token: mine.refresh_token ?? "" })).status).toBe(400);
   expect(await rows(`select id from verification where position('${String(me!.id)}' in value) > 0`)).toEqual([]);
-  for (const table of ["oauth_consent", "oauth_refresh_token"]) {
+  for (const table of ["oauth_consent", "oauth_access_token", "oauth_refresh_token"]) {
     expect(await rows(`select u.email from ${table} t join "user" u on u.id = t.user_id`), table).toEqual([{ email: BORA }]);
   }
   expect(await bora.session()).not.toBeNull();
@@ -79,9 +84,18 @@ describe("bağlantının ömrü", () => {
     expect(await set(code, "üçüncü bir parola")).toMatchObject(DEAD);
     expect(await link(code)).toMatchObject(DEAD);
     expect(await enter("üçüncü bir parola")).toBe(401);
-    // Özet hesaplanırken kullanılmış kod da geçmez.
-    const [me] = await rows('select id from "user"');
-    expect(await setNewPassword(app.db, { userId: me!.id as string, code, hash: "özet" })).toBe(false);
+  });
+
+  test("özet hesaplanırken kullanılmış, eskimiş ya da başkasının olan kod yazarken de geçmez", async () => {
+    await openVisitor(app).signUp(BORA, PASSWORD);
+    const [boras, denizs] = await rows('select id from "user" order by email');
+    const write = (person: Record<string, unknown> | undefined, code: string, now = new Date()) => setNewPassword(app.db, { userId: person!.id as string, code, hash: "özet" }, now);
+    const code = await codeFor();
+    expect(await write(boras, code)).toBe(false);
+    expect(await write(denizs, code, new Date(Date.now() + DAY + 1000))).toBe(false);
+    expect([await enter(PASSWORD), await enter(PASSWORD, BORA)]).toEqual([200, 200]);
+    expect(await write(denizs, code)).toBe(true);
+    expect(await write(denizs, code)).toBe(false);
   });
 
   test("24 saat geçer", async () => {
@@ -99,7 +113,18 @@ describe("bağlantının ömrü", () => {
   test("yeni kod eskisini geçersiz kılar, başkasınınkine dokunmaz; aynı anda istenen iki koddan yalnızca biri geçer", async () => {
     await openVisitor(app).signUp(BORA, PASSWORD);
     const [boras, old] = [await codeFor(BORA), await codeFor()];
-    const pair = await Promise.all([codeFor(), codeFor()]);
+    // Biri hesabı kilitlemişken ikisi de başlar: kilide bakmayan iki kod yazardı.
+    const holder = await app.db.$client.connect();
+    const codes = async () => (await holder.query("select identifier from verification order by identifier")).rows;
+    const before = await codes();
+    await holder.query("begin");
+    await holder.query("select user_id from profile for update");
+    const asked = Promise.all([codeFor(), codeFor()]);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await codes()).toEqual(before);
+    await holder.query("commit");
+    holder.release();
+    const pair = await asked;
     expect(await set(old)).toMatchObject(DEAD);
     const alive = await Promise.all(pair.map(async (code) => (await link(code)).status));
     expect(alive.sort()).toEqual([200, 400]);

@@ -7,7 +7,7 @@ export type Limit = { max: number; seconds: number };
  * yanına yaklaşmaz. Sayıların gerekçesi docs/durum.md'de.
  */
 export const LIMITS = {
-  /** Adres başına. Bir giriş 2, Claude'u bağlamak 5 istektir; mobil ağda çok kişi aynı adresi paylaşır. */
+  /** Adres başına. Bir giriş 1, Claude'u bağlamak 3 istektir; mobil ağda çok kişi aynı adresi paylaşır. */
   signIn: { max: 60, seconds: 60 },
   /** Bir ağdan bir hesaba, yanlış parola. Doğru giriş sıfırlar. */
   password: { max: 10, seconds: 15 * 60 },

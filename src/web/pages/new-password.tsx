@@ -12,19 +12,8 @@ import { AccountPage, HowToReset, otherLinkClass } from "./sign-in.tsx";
  * tarayıcı onu sunucuya yollamaz, günlüğe düşmez; sunucuya yalnızca istek gövdesinde gider.
  */
 export function NewPassword() {
+  // Aynı sekmeye ikinci bir bağlantı yapıştırılınca sayfa yeniden yüklenmez, yalnızca kod değişir ve yeniden okunur.
   const code = useAddress().hash.slice(1);
-  // Aynı sekmeye ikinci bir bağlantı yapıştırılınca sayfa yeniden yüklenmez, yalnızca kod değişir.
-  return <Opened key={code} code={code} />;
-}
-
-const TITLE = "Yeni parola belirle";
-const toSignIn = (
-  <Link href="/giris" className={otherLinkClass}>
-    Giriş yap
-  </Link>
-);
-
-function Opened({ code }: { code: string }) {
   const { data: link, error } = useLoaded(useCallback(() => readPasswordLink(code), [code]));
   if (link) return <NewPasswordForm code={code} email={link.email} />;
   if (!error) return null;
@@ -35,6 +24,13 @@ function Opened({ code }: { code: string }) {
     </AccountPage>
   );
 }
+
+const TITLE = "Yeni parola belirle";
+const toSignIn = (
+  <Link href="/giris" className={otherLinkClass}>
+    Giriş yap
+  </Link>
+);
 
 function NewPasswordForm({ code, email }: { code: string; email: string }) {
   const { submit, busy, problemAt, general } = useCredentials<"new_password">(async ({ new_password }) => {

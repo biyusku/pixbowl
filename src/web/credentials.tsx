@@ -8,17 +8,14 @@ import { primaryClass } from "./ui.tsx";
  * olduğuna sunucu karar verir; iletisi olduğu gibi gösterilir.
  */
 
-type Failure = { error: ApiError; /** Aynı hata yinelenince de odak iletiye gitsin. */ attempt: number };
-
-/** Gönderilen form. Hata gelince yazılanlar durur, odak iletiye gider. */
+/** Gönderilen form. Hata gelince yazılanlar durur, odak iletiye gider. Gönderilirken düğme kapalıdır, Enter da bir şey yapmaz. */
 export function useCredentials<Name extends string>(send: (values: Record<Name, string>) => Promise<void>, arrivedWith?: string) {
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<Failure>();
+  const [failure, setFailure] = useState<ApiError>();
   const [arrived, setArrived] = useState(arrivedWith);
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
     const values = Object.fromEntries(new FormData(event.currentTarget)) as Record<Name, string>;
     setBusy(true);
     setArrived(undefined);
@@ -28,23 +25,24 @@ export function useCredentials<Name extends string>(send: (values: Record<Name, 
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       if (error.code === "unauthorized") return location.replace("/giris");
-      setFailure((last) => ({ error, attempt: (last?.attempt ?? 0) + 1 }));
+      setFailure(error);
       setBusy(false);
     }
   }
 
-  const error = busy ? undefined : failure?.error;
+  // Gönderirken ileti kalkar: aynı hata yinelenince yeniden çıkar ve odağı yine alır.
+  const error = busy ? undefined : failure;
   /** Alanın kendi iletisi. `more`: iletinin yanına yapılacak iş. */
   const problemAt = (field: string, more?: (code: string | undefined) => ReactNode) =>
     error?.field === field && (
-      <Problem key={failure?.attempt}>
+      <Problem>
         {error.message}
         {more?.(error.code)}
       </Problem>
     );
   /** Belli bir alanın olmayan ileti, kutuların üstünde. */
   const general = error && !error.field ? (
-    <Problem key={failure?.attempt}>{error.status === 0 ? `${error.message} Bağlantını denetleyip yeniden dene.` : error.message}</Problem>
+    <Problem>{error.status === 0 ? `${error.message} Bağlantını denetleyip yeniden dene.` : error.message}</Problem>
   ) : (
     arrived !== undefined && <Problem>{arrived}</Problem>
   );

@@ -153,8 +153,25 @@ test("parolayı değiştir: öteki cihaz kapanır, burası açık kalır; eskisi
   await far.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
 });
 
+test("oturum o arada kapandıysa parola penceresi de silme penceresi de girişe götürür", async () => {
+  for (const [open, send] of [
+    [() => page.getByRole("button", { name: /^Parolayı değiştir/ }).click(), () => changePassword(PASSWORD, "yepyeni bir parola")],
+    [askToDelete, async () => { await password().fill(PASSWORD); await finalButton().click(); }],
+  ] as const) {
+    await signIn(DENIZ);
+    await openAccount();
+    await open();
+    // Betik yüklenmeden gönderilirse parola adrese yazılmasın.
+    expect(await page.getByRole("dialog").locator("form").getAttribute("method")).toBe("post");
+    await page.context().clearCookies();
+    await send();
+    await page.getByRole("heading", { name: "Giriş yap" }).waitFor();
+  }
+});
+
 test("parola penceresi 360 px'te ve iki kat yazıda taşmaz, klavyeyle gezilir", async () => {
   await page.setViewportSize({ width: 360, height: 780 });
+  await signIn(DENIZ);
   await openAccount();
   await page.getByRole("button", { name: /^Parolayı değiştir/ }).click();
   await change().waitFor();

@@ -1,6 +1,6 @@
 /** Yanlış parola ve hesap açma sınırları: kimin durduğu, hesabın sahibinin durmadığı, sunucunun boğulmadığı. */
 import { beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
-import { createTurns, TooBusy } from "../src/server/auth/password.ts";
+import { createHasher, createTurns, TooBusy } from "../src/server/auth/password.ts";
 import { LIMITS } from "../src/server/http/limits.ts";
 import { startApp, type TestApp } from "./helpers.ts";
 import { openVisitor } from "./visitor.ts";
@@ -170,6 +170,13 @@ describe("özet sırası", () => {
     most = 0;
     await Promise.all([work(), work(), work()]);
     expect([most, running]).toEqual([2, 0]);
+  });
+
+  test("özet de doğrulama da aynı sıradadır: 52 iş kabul edilir, fazlası hemen reddedilir", async () => {
+    const hasher = createHasher();
+    const hash = await hasher.hash(PASSWORD);
+    const all = await Promise.allSettled(Array.from({ length: 60 }, (_, index) => (index % 2 ? hasher.hash(PASSWORD) : hasher.verify({ hash, password: PASSWORD }))));
+    expect(all.map(({ status }) => status)).toEqual([...Array<string>(52).fill("fulfilled"), ...Array<string>(8).fill("rejected")]);
   });
 
   test("sıra doluyken giriş ve hesap açma ne yapılacağını söyler", async () => {

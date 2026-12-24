@@ -279,6 +279,8 @@ describe("hesap açma ve giriş", () => {
       const attributes = (name: string) => box(name).evaluate((input) => ["type", "name", "autocomplete"].map((key) => (input as unknown as { getAttribute: (key: string) => string }).getAttribute(key)));
       expect(await attributes("E-posta")).toEqual(["email", "email", "email"]);
       expect(await attributes("Parola")).toEqual(["password", "password", autocomplete]);
+      // Betik yüklenmeden gönderilirse parola adrese yazılmasın.
+      expect(await page.locator("form").getAttribute("method")).toBe("post");
       for (const name of ["E-posta", "Parola"]) expect(parseFloat(await fontSize(name))).toBeGreaterThanOrEqual(16);
     }
     await arrive();
@@ -291,9 +293,19 @@ describe("hesap açma ve giriş", () => {
     expect([await box("Parola").getAttribute("type"), await box("Parola").inputValue()]).toEqual(["text", PASSWORD]);
     await page.getByRole("button", { name: "Parola: Gizle" }).click();
     expect(await box("Parola").getAttribute("type")).toBe("password");
+    // Yanıt gelmeden yeniden basılan Enter ikinci kez göndermez.
+    let sent = 0;
+    await page.route("**/api/auth/sign-in/email", async (route) => {
+      sent++;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await route.continue();
+    });
     await box("Parola").focus();
     await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
     await heading("Bugün");
+    expect(sent).toBe(1);
+    await page.unroute("**/api/auth/sign-in/email");
   });
 
   test.each([360, 390])("telefon klavyesi açıkken (%s×640 ve altı) düğmeye ve iletiye kaydırarak ulaşılır; yazı iki katken de taşmaz", async (width) => {
@@ -369,6 +381,7 @@ describe("parolamı unuttum", () => {
     await page.getByText(LOST).waitFor();
     expect(await decorations(page)).toEqual([]);
     expect(await newPassword().getAttribute("autocomplete")).toBe("new-password");
+    expect(await page.locator("form").getAttribute("method")).toBe("post");
     await newPassword().fill("12345678");
     await click("Kaydet ve gir");
     await page.locator("[role=alert]:focus").waitFor();
@@ -387,6 +400,10 @@ describe("parolamı unuttum", () => {
     // Aynı sekmeye yapıştırılan yeni bağlantı sayfa yenilenmeden açılır.
     await page.evaluate(`location.href = ${JSON.stringify(await linkFor(LOST))}`);
     await newPassword().waitFor();
+    // Açık formun üstüne geçmeyen bağlantı yapıştırılırsa form kalmaz.
+    await page.evaluate("location.hash = 'uydurma'");
+    await page.getByText("Bu bağlantı artık geçmiyor").waitFor();
+    expect(await newPassword().count()).toBe(0);
     await page.getByRole("link", { name: "Giriş yap" }).click();
     await heading("Giriş yap");
   });
