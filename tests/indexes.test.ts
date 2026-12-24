@@ -1,5 +1,6 @@
 /** Hesaplar çoğaldıkça yavaşlayan sorgu testte belli olmaz, tablolar küçüktür. Burada süreye değil sorgunun yoluna bakılır. */
 import { expect, test } from "vitest";
+import { fillCrowd } from "../scripts/crowd-data.ts";
 import { shownAccount } from "../src/server/auth/shown-account.ts";
 import type { Db } from "../src/server/db/client.ts";
 import { ME, openTestDatabase } from "./database.ts";
@@ -16,6 +17,10 @@ test("her yabancı anahtarın sütunlarıyla başlayan bir dizin vardır: silme,
     where contype = 'f' and connamespace = 'public'::regnamespace and not exists (
       select 1 from pg_index i where i.indrelid = c.conrelid
         and (string_to_array(i.indkey::text, ' ')::int2[])[1:cardinality(c.conkey)] @> c.conkey
+        -- Kısmi dizin ancak anahtarın kendi boş değerlerini dışarıda bırakıyorsa sayılır: boş anahtar zaten aranmaz.
+        and (i.indpred is null or exists (
+          select 1 from pg_attribute a where a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+            and pg_get_expr(i.indpred, i.indrelid) = format('(%I IS NOT NULL)', a.attname)))
     ) order by 1`);
   // Besin listesinden satır silinmez.
   expect(rows.map(({ name }) => name)).toEqual([
@@ -26,7 +31,7 @@ test("her yabancı anahtarın sütunlarıyla başlayan bir dizin vardır: silme,
 type Plan = { "Node Type": string; "Relation Name"?: string; "Index Cond"?: string; Plans?: Plan[] };
 const nodesOf = (plan: Plan): Plan[] => [plan, ...(plan.Plans ?? []).flatMap(nodesOf)];
 
-/** Sorgunun baştan sona okuduğu tablolar. Küçük tabloda Postgres yine de taramayı seçerdi; o yüzden taramadan caydırılır. */
+/** Sorgunun baştan sona okuduğu tablolar. Birkaç yüz satırda Postgres yine de taramayı seçerdi; o yüzden taramadan caydırılır. */
 async function scannedBy(db: Db, { text, values }: { text: string; values: unknown[] }): Promise<string[]> {
   const { rows } = await db.$client.query<{ "QUERY PLAN": [{ Plan: Plan }] }>(`explain (format json) ${text}`, values);
   return nodesOf(rows[0]!["QUERY PLAN"][0].Plan).flatMap((node) => {
@@ -72,6 +77,9 @@ test("sitenin ve araçların hiçbir sorgusu herkesin satırlarını okumaz", as
   });
 
   const { $client: client } = app.db;
+  // Boş tabloda bütün yollar birdir. Yolu, dolu tablonun istatistiği seçsin.
+  const connection = await client.connect();
+  await fillCrowd(connection, { people: 200, entries: 20, fullEntries: 200 }).finally(() => connection.release());
   await client.query("set enable_seqscan = off");
   try {
     const scanned = new Set<string>();

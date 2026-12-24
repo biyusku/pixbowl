@@ -17,8 +17,9 @@ import { consentState } from "../src/server/services/consents.ts";
 import { CONTROLLER } from "../tests/controller.ts";
 import { createDatabase, databaseUrl, dropDatabase, onServer } from "../tests/postgres.ts";
 import { openSession } from "../tests/session.ts";
-import { CLIENT_ID, ENTRIES, fillCrowd, fillToCapacity, FULL_ENTRIES, PEOPLE, personId } from "./crowd-data.ts";
+import { CLIENT_ID, type Crowd, fillCrowd, fillToCapacity, personId } from "./crowd-data.ts";
 
+const CROWD: Crowd = { people: 500, entries: 1_000, fullEntries: 5_000 };
 const NAME = "follow_kalabalik";
 const URL_OF_DATA = databaseUrl(NAME);
 const APP_URL = "https://beslenme.test";
@@ -163,7 +164,7 @@ async function run() {
   await dropDatabase(NAME);
   await createDatabase(NAME);
   await prepareDatabase(URL_OF_DATA);
-  await onServer(fillCrowd, URL_OF_DATA);
+  await onServer((client) => fillCrowd(client, CROWD), URL_OF_DATA);
   // Bu iki sorgu tabloları baştan sona okur; sayaca karışmasın diye bağlantıları ölçümden önce kapanır.
   const { size, rows } = await onServer(async (client) => {
     const { rows: sizes } = await client.query(`select pg_size_pretty(pg_database_size('${NAME}')) as size, (select count(*) from entries) as entries, (select count(*) from entry_nutrients) as amounts`);
@@ -171,7 +172,7 @@ async function run() {
     const biggest = await client.query<{ id: string; email: string }>(`select id, email from "user" where id = ${personId("2")}`);
     return { size: sizes[0], rows: [...people.rows, ...biggest.rows] };
   }, URL_OF_DATA);
-  print(`${PEOPLE} hesap, ${size.entries} kayıt, ${size.amounts} besin değeri, ${size.size}`);
+  print(`${CROWD.people} hesap, ${size.entries} kayıt, ${size.amounts} besin değeri, ${size.size}`);
   await onServer(async (watch) => {
     const app = await openApp();
     const people: Person[] = [];
@@ -180,17 +181,17 @@ async function run() {
     const [full, ...others] = people as [Person, ...Person[]];
     const biggest = others.pop()!;
 
-    header(`${others.length} hesap, her birinde ${ENTRIES} kayıt; istekler tek tek`);
+    header(`${others.length} hesap, her birinde ${CROWD.entries} kayıt; istekler tek tek`);
     for (const [name, visit] of Object.entries({ ...PAGES, ...TOOLS, ...CHECKS })) await measure(watch, name, visit, others, { rounds: 3 });
-    header(`${FULL_ENTRIES} kayıtlı tek hesap; istekler tek tek`);
+    header(`${CROWD.fullEntries} kayıtlı tek hesap; istekler tek tek`);
     for (const [name, visit] of Object.entries({ ...PAGES, ...TOOLS })) await measure(watch, name, visit, [full], { rounds: 60 });
     header("Aynı anda 20 kişi");
     for (const [name, visit] of Object.entries({ "Bugün": PAGES["Bugün"]!, "get_summary, gün": TOOLS["get_summary, gün"]! }))
       await measure(watch, name, visit, others, { rounds: 5, together: 20 });
     header("Kişi başına bir kez");
     for (const [name, visit] of Object.entries(LAST)) await measure(watch, name, visit, others.slice(0, 50));
-    for (const [name, visit] of Object.entries(LAST)) await measure(watch, `${name}, ${FULL_ENTRIES} kayıtlı`, visit, [full]);
-    await onServer(fillToCapacity, URL_OF_DATA);
+    for (const [name, visit] of Object.entries(LAST)) await measure(watch, `${name}, ${CROWD.fullEntries} kayıtlı`, visit, [full]);
+    await onServer((client) => fillToCapacity(client, CROWD), URL_OF_DATA);
     await measure(watch, `Hesabı silme, tavanda (${CAPACITY.entries} kayıt, ${CAPACITY.foods} yiyecek)`, LAST["Hesabı silme"]!, [biggest]);
   }, URL_OF_DATA);
   const start = performance.now();
