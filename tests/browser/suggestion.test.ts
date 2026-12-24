@@ -77,6 +77,16 @@ test("amaç kilo vermekse öneri harcamadan düşüktür ve nedeni yazar", async
   await suggestionRow().click();
   expect(await dialog().innerText()).toContain("günlük harcaman 2.375 kcal. Amacın kilo vermek: günlük harcamanın %15 altı.");
   expect(await dialog().getByLabel("Kalori, kcal").inputValue()).toBe("2019");
+  await page.keyboard.press("Escape");
+  await closed();
+
+  // 178 cm'de 57 kg: kilo verdirecek öneri çıkmaz ve neden çıkmadığı tek cümledir.
+  await updateProfile(claude.me, { actor: "claude" }, { weight_kg: 57 });
+  await open();
+  await suggestionRow().click();
+  const text = await dialog().innerText();
+  expect(text).toContain("Boyuna göre kilon düşük olduğu için öneri kilonu korumaya göre hesaplandı.");
+  expect(text).not.toContain("Amacın kilo vermek");
 });
 
 test("bir değer değiştirilip onaylanınca dört hedef tek işlemle yazılır", async () => {

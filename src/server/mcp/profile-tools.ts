@@ -19,7 +19,7 @@ const profileResult = z.object({
   }),
   missing_fields: z.array(z.string()),
   suggestion: z.object({ energy: z.number(), protein: z.number(), carbs: z.number(), fat: z.number() }).nullable(),
-  basis: z.object({ age: z.number(), basal_energy: z.number(), maintenance_energy: z.number() }).nullable(),
+  basis: z.object({ age: z.number(), basal_energy: z.number(), maintenance_energy: z.number(), goal: z.string() }).nullable(),
 });
 
 export function registerProfileTools(server: McpServer, user: UserDb) {
@@ -30,7 +30,7 @@ export function registerProfileTools(server: McpServer, user: UserDb) {
 
 suggestion sunucunun hesabıdır (Mifflin-St Jeor, hareket ve amaç katsayısı): energy kcal, ötekiler gram. Hedef olarak yazılmış değildir; geçerli hedefler get_targets'tadır, öneri kullanıcı onaylarsa set_targets ile yazılır: kalori, karbonhidrat ve yağ type around, protein type min.
 missing_fields boş değilse öneri hesaplanamamıştır (null); eksik bilgiler kullanıcıdan alınıp update_profile ile yazılır, tahmin edilmez.
-basis: yaş, bazal metabolizma ve amaç uygulanmadan önceki günlük harcama (kcal).`,
+basis: yaş, bazal metabolizma, amaç uygulanmadan önceki günlük harcama (kcal) ve hesapta kullanılan amaç. Profilde lose, burada maintain ise kişinin kilosu boyuna göre düşüktür ve öneri kilo verdirmez.`,
     input: {},
     output: profileResult,
     run: async () => withSuggestion(await getProfile(user)),

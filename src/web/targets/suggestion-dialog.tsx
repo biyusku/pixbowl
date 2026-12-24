@@ -18,6 +18,9 @@ type Suggestion = NonNullable<ProfileAnswer["suggestion"]>;
 /** Türlerin ilk seçimi (docs/parca-4c.md): proteinin altı sorundur, ötekiler yaklaşılacak değerdir. */
 const FIRST_TYPES: Record<keyof Suggestion, Target["type"]> = { energy: "around", protein: "min", carbs: "around", fat: "around" };
 
+/** "Kilo vermek" seçildiği halde öneri verdirmiyorsa. */
+export const KEEPS_WEIGHT = "Boyuna göre kilon düşük olduğu için öneri kilonu korumaya göre hesaplandı.";
+
 type Props = {
   profile: ProfileAnswer["profile"];
   suggestion: Suggestion;
@@ -64,7 +67,9 @@ export function SuggestionDialog({ profile, suggestion, basis, targets, today, o
         <GeneralProblems problems={general} />
         <p className="px-1 text-muted">
           Bazal metabolizman günde {formatNumber(basis.basal_energy)} kcal, günlük harcaman {formatNumber(basis.maintenance_energy)} kcal.{" "}
-          {profile.goal !== null && profile.goal !== "maintain" && `Amacın ${GOAL[profile.goal].name.toLocaleLowerCase("tr")}: ${GOAL[profile.goal].meaning}. `}
+          {basis.goal !== profile.goal
+            ? `${KEEPS_WEIGHT} `
+            : basis.goal !== "maintain" && `Amacın ${GOAL[basis.goal].name.toLocaleLowerCase("tr")}: ${GOAL[basis.goal].meaning}. `}
           İstersen değerleri değiştir.
         </p>
         <div className="grid grid-cols-2 items-start gap-2.5">

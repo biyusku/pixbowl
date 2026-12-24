@@ -17,7 +17,7 @@ test("eksik profil önerisiz ve eksik alanlarıyla gelir; tamamlanınca yanıt y
     profile: { ...BODY, time_zone: "Europe/Istanbul", day_start: "04:00" },
     missing_fields: [],
     suggestion: { energy: 2375, protein: 122, carbs: 294, fat: 79 },
-    basis: { age: 30, basal_energy: 1728, maintenance_energy: 2375 },
+    basis: { age: 30, basal_energy: 1728, maintenance_energy: 2375, goal: "maintain" },
   });
   expect((await call("GET", "/api/profile")).data).toEqual(data);
   expect((await listChanges(me, { entity: "profile", entity_id: "1" })).changes).toMatchObject([{ actor: "manual", action: "update" }]);

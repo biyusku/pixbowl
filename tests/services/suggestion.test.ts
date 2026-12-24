@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
 import { openTestUser } from "../database.ts";
-import { ACTIVITY_LEVELS, GOALS } from "../../src/server/db/nutrition-schema.ts";
+import { ACTIVITY_LEVELS, GOALS, SEXES } from "../../src/server/db/nutrition-schema.ts";
 import { ACTIVITY, GOAL } from "../../src/server/services/profile-options.ts";
-import { updateProfile } from "../../src/server/services/profile.ts";
+import { type Profile, updateProfile } from "../../src/server/services/profile.ts";
 import { roundAmount } from "../../src/server/services/round.ts";
-import { suggestTargets } from "../../src/server/services/suggestion.ts";
+import { suggestFor, suggestTargets } from "../../src/server/services/suggestion.ts";
 import { getTargets } from "../../src/server/services/targets.ts";
 
 const now = new Date("2026-12-19T12:00:00Z");
@@ -26,7 +26,7 @@ test("elle hesaplanmış erkek örneği", async () => {
   expect(await suggestTargets(me, now)).toEqual({
     missing_fields: [],
     suggestion: { energy: 2372, protein: 128, carbs: 287, fat: 79 },
-    basis: { age: 26, basal_energy: 1800, maintenance_energy: 2790 },
+    basis: { age: 26, basal_energy: 1800, maintenance_energy: 2790, goal: "lose" },
   });
 });
 
@@ -39,7 +39,7 @@ test("parça belgesindeki örnek: haftada 1–3 gün hareket, kiloyu korumak", a
   expect(await suggestTargets(me, now)).toEqual({
     missing_fields: [],
     suggestion: { energy: 2375, protein: 122, carbs: 294, fat: 79 },
-    basis: { age: 30, basal_energy: 1728, maintenance_energy: 2375 },
+    basis: { age: 30, basal_energy: 1728, maintenance_energy: 2375, goal: "maintain" },
   });
 });
 
@@ -94,4 +94,42 @@ test("hareket ve amaç açıklamaları azdan çoğa, veritabanındaki sırayla v
   expect(Object.keys(GOAL)).toEqual([...GOALS]);
   expect(GOAL.lose.meaning).toBe("günlük harcamanın %15 altı");
   expect(GOAL.gain.meaning).toBe("günlük harcamanın %10 üstü");
+});
+
+const BODY: Profile = { birth_year: 1996, sex: "female", height_cm: 170, weight_kg: 60, activity_level: "light", goal: "lose", time_zone: "Europe/Istanbul", day_start: "04:00" };
+
+test("boyuna göre kilosu düşük olan vermek seçerse öneri korumaya göredir; sınır 18,5", () => {
+  // 170 cm: 18,5 × 1,7² = 53,465 kg.
+  const low = suggestFor({ ...BODY, weight_kg: 53.4 }, now);
+  expect(low.basis?.goal).toBe("maintain");
+  expect(low.suggestion).toEqual(suggestFor({ ...BODY, weight_kg: 53.4, goal: "maintain" }, now).suggestion);
+  expect(suggestFor({ ...BODY, weight_kg: 53.5 }, now).basis?.goal).toBe("lose");
+  // Öteki amaçlara dokunulmaz.
+  expect(suggestFor({ ...BODY, weight_kg: 45, goal: "gain" }, now).basis?.goal).toBe("gain");
+});
+
+test("uç bedenlerde öneri bazal metabolizmanın altına inmez, karbonhidrat sıfırın altına düşmez, makrolar kaloriyi tutar", () => {
+  const extremes = SEXES.flatMap((sex) =>
+    [2008, 1931].flatMap((birth_year) =>
+      [140, 210].flatMap((height_cm) =>
+        [35, 250].flatMap((weight_kg) =>
+          ACTIVITY_LEVELS.flatMap((activity_level) => GOALS.map((goal) => ({ ...BODY, sex, birth_year, height_cm, weight_kg, activity_level, goal }))),
+        ),
+      ),
+    ),
+  );
+  expect(extremes).toHaveLength(240);
+  for (const profile of extremes) {
+    const { suggestion, basis } = suggestFor(profile, now);
+    if (!suggestion || !basis) throw new Error("öneri yok");
+    const { energy, protein, carbs, fat } = suggestion;
+    const name = JSON.stringify(profile);
+    expect(energy, name).toBeGreaterThanOrEqual(basis.basal_energy);
+    expect(energy, name).toBeLessThan(10_000);
+    expect(Math.min(protein, carbs, fat), name).toBeGreaterThan(0);
+    // Yuvarlama payı: protein ve karbonhidratta yarım gram 2 kcal, yağda 4,5 kcal.
+    expect(Math.abs(protein * 4 + carbs * 4 + fat * 9 - energy), name).toBeLessThanOrEqual(9);
+  }
+  // Kabul edilen en uç beden: protein kaloriden çok enerji ister.
+  expect(suggestFor({ ...BODY, birth_year: 1900, height_cm: 100, weight_kg: 25, activity_level: "sedentary" }, now).suggestion?.carbs).toBe(0);
 });

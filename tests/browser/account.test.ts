@@ -137,6 +137,7 @@ test("yeniden girişte başka hesap seçilirse pencere açılmaz, iki hesap da d
   await ageSessions();
   await openAccount();
   await askToDelete();
+  await site.addAccount(LINDA);
   site.chooseInGoogle(LINDA);
   await google().click();
   await page.getByRole("alert").waitFor();
