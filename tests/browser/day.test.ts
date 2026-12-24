@@ -224,7 +224,10 @@ test("hedefi hiç olmayan kullanıcı toplamları görür, durum ve çubuk görm
   });
   await open("/?gun=2026-12-18");
   expect(await nutrient("Sodyum").textContent()).toContain("2.400 mg");
-  expect(await text()).not.toMatch(/eksik|tamam|aşıldı|hedef|sınır|%/i);
+  // Hedefin adı yalnızca onu hesaplamaya götüren satırda geçer.
+  const shown = await text();
+  expect(shown.split("Hedeflerini hesapla")).toHaveLength(2);
+  expect(shown.replace("Hedeflerini hesapla", "")).not.toMatch(/eksik|tamam|aşıldı|hedef|sınır|%/i);
   expect(await page.locator("main [data-bar], main [data-mark]").count()).toBe(0);
   // Kapalıyken de ne "Dikkat çekenler" ne "eksik besin yok" cümlesi vardır: hedef yoksa ikisi de bir şey söylemez.
   await page.getByRole("button", { name: "Daha az göster" }).click();
