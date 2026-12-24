@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { shownAccount } from "../src/server/auth/shown-account.ts";
 import * as schema from "../src/server/db/auth-schema.ts";
 import { ME } from "./database.ts";
 import {
@@ -254,6 +255,7 @@ describe("onay sayfasının verisi", () => {
     expect(page.pathname).toBe("/onay");
     const response = await fresh.fetch(`/api/consent${page.search}`, { headers: { cookie } });
     expect(await response.json()).toEqual({
+      email: "ben@ornek.test",
       clientName: "Claude",
       clientHost: "claude.ai",
       redirectHost: "claude.ai",
@@ -267,5 +269,32 @@ describe("onay sayfasının verisi", () => {
     expect((await fresh.fetch(`/api/consent${page.search}`)).status).toBe(401);
     page.searchParams.set("redirect_uri", "https://kotu.test/geri");
     expect((await fresh.fetch(`/api/consent${page.search}`, { headers: { cookie } })).status).toBe(400);
+  });
+
+  const decide = (target: TestApp, cookie: string, page: URL, shown: object) =>
+    target.fetch("/api/auth/oauth2/consent", {
+      method: "POST",
+      headers: { cookie, origin: APP_URL, "content-type": "application/json", ...shown },
+      body: JSON.stringify({ accept: true, oauth_query: page.search.slice(1) }),
+    });
+
+  test("sayfa bir hesabı gösterirken oturum başka hesaba geçtiyse izin verilmez", async () => {
+    const { fresh, page } = await openConsentPage();
+    const other = await fresh.signIn("komsu");
+    for (const shown of [shownAccount("ben@ornek.test"), {}]) {
+      const response = await decide(fresh, other, page, shown);
+      expect([response.status, await response.json()]).toMatchObject([409, { code: "account_changed" }]);
+    }
+    expect(await fresh.db.select().from(schema.oauthConsent)).toEqual([]);
+    expect((await decide(fresh, other, page, shownAccount("komsu@ornek.test"))).status).toBe(200);
+  });
+
+  test.each([undefined, "none", "consent"])("daha önce izin vermiş hesaba da yeniden sorulur (prompt=%s)", async (prompt) => {
+    const fresh = await startApp();
+    await obtainTokens(fresh);
+    const url = authorizeUrl({ challenge: pkce().challenge });
+    if (prompt) url.searchParams.set("prompt", prompt);
+    const response = await fresh.fetch(url, { headers: { cookie: await fresh.signIn() } });
+    expect(new URL(response.headers.get("location") ?? "", APP_URL).pathname).toBe("/onay");
   });
 });

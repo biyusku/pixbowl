@@ -17,7 +17,7 @@ async function freePort(): Promise<number> {
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "tr-TR" } satisfies BrowserContextOptions;
 
 /** Sitenin tarayıcı testlerindeki kullanıcısı. */
-export const DENIZ: Person = { sub: "1001", email: "deniz@example.com", name: "Deniz Yıldız" };
+export const DENIZ: Person = { sub: "1001", email: "deniz@example.com", name: "Deniz Yılmaz" };
 
 /**
  * Derlenmiş sunucu, kendi veritabanı ve gerçek bir tarayıcı. Google'ın yerine `google.ts` geçer: sunucunun isteklerini

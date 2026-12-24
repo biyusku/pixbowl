@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createAuth } from "../src/server/auth/auth.ts";
+import { shownAccount } from "../src/server/auth/shown-account.ts";
 import { loadConfig } from "../src/server/config.ts";
 import { createApp } from "../src/server/http/app.ts";
 import type { RegisterTools } from "../src/server/mcp/handler.ts";
@@ -86,9 +87,10 @@ export async function approve(app: TestApp, authorizationUrl: URL, cookie: strin
   const location = new URL(response.headers.get("location") ?? "", APP_URL);
   if (location.pathname !== "/onay") return location;
 
+  const { email } = (await (await app.fetch(`/api/consent${location.search}`, { headers: { cookie } })).json()) as { email: string };
   const consent = await app.fetch("/api/auth/oauth2/consent", {
     method: "POST",
-    headers: { cookie, origin: APP_URL, "content-type": "application/json" },
+    headers: { cookie, origin: APP_URL, "content-type": "application/json", ...shownAccount(email) },
     body: JSON.stringify({ accept: true, oauth_query: location.search.slice(1) }),
   });
   const { url } = (await consent.json()) as { url?: string };

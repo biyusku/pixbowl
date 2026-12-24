@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { ConsentRequest } from "../../server/auth/consent.ts";
+import { shownAccount } from "../../server/auth/shown-account.ts";
 import { authClient } from "../auth-client.ts";
-import { Button, cardClass, ErrorText, Page, primaryClass } from "../ui.tsx";
+import { Button, cardClass, ErrorText, linkClass, Page, primaryClass } from "../ui.tsx";
 
 const SCOPE_LABELS: Record<string, string> = {
   "nutrition:read": "Beslenme kayıtlarını okuma",
@@ -15,24 +16,31 @@ export function Consent() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  useEffect(() => {
-    fetch(`/api/consent${location.search}`)
-      .then(async (response) => {
-        if (response.ok) setRequest((await response.json()) as ConsentRequest);
-        else setProblem(response.status === 401 ? "session" : "invalid");
-      })
-      .catch(() => setProblem("invalid"));
-  }, []);
+  async function load() {
+    try {
+      const response = await fetch(`/api/consent${location.search}`);
+      if (response.ok) setRequest((await response.json()) as ConsentRequest);
+      else setProblem(response.status === 401 ? "session" : "invalid");
+    } catch {
+      setProblem("invalid");
+    }
+  }
+  useEffect(() => void load(), []);
 
-  async function decide(accept: boolean) {
+  async function decide(accept: boolean, { email }: ConsentRequest) {
     setBusy(true);
     setError(undefined);
     // Başarılı olursa istemci eklentisi tarayıcıyı isteği yapan uygulamaya götürür.
-    const result = await authClient.oauth2.consent({ accept });
-    if (result.error) {
-      setBusy(false);
-      setError("İstek tamamlanamadı. Süresi dolmuş olabilir; uygulamadan yeniden bağlanmayı dene.");
-    }
+    const { error: refused } = await authClient.oauth2.consent({ accept }, { headers: shownAccount(email) });
+    if (!refused) return;
+    // Başka sekmede hesap değiştirilmiş ya da çıkılmış; sayfa şimdiki hesabı göstersin.
+    if (refused.status === 409) await load();
+    setBusy(false);
+    setError(
+      refused.status === 409
+        ? "Bu tarayıcıda başka bir hesaba geçilmiş. Aşağıdaki hesaba bakıp yeniden karar ver."
+        : "İstek tamamlanamadı. Süresi dolmuş olabilir; uygulamadan yeniden bağlanmayı dene.",
+    );
   }
 
   if (problem === "session") {
@@ -59,7 +67,17 @@ export function Consent() {
   const row = "flex flex-col gap-1 px-[18px] py-4";
   return (
     <Page title="Erişim izni isteniyor">
+      {error && <ErrorText>{error}</ErrorText>}
       <dl className={`${cardClass} divide-y-[1.5px] divide-line`}>
+        <div className="px-[18px] pt-4 pb-1.5">
+          <dt className="text-sm text-muted">Bağlanacak hesap</dt>
+          <dd className="mt-1 text-lg font-bold wrap-anywhere">{request.email}</dd>
+          <dd>
+            <a className={`${linkClass} inline-flex min-h-12 items-center`} href={`/giris${location.search}`}>
+              Başka hesapla gir
+            </a>
+          </dd>
+        </div>
         <div className={row}>
           <dt className="text-sm text-muted">İsteyen uygulama</dt>
           <dd className="text-lg font-bold break-all">{request.clientHost ?? "Bilinmiyor"}</dd>
@@ -88,12 +106,11 @@ export function Consent() {
           Erişim, bu cihazda çalışan bir programa gidecek. Bağlantıyı az önce kendin başlatmadıysan reddet.
         </ErrorText>
       )}
-      {error && <ErrorText>{error}</ErrorText>}
       <div className="flex flex-col gap-3">
-        <Button onClick={() => decide(true)} disabled={busy}>
+        <Button onClick={() => decide(true, request)} disabled={busy}>
           İzin ver
         </Button>
-        <Button secondary onClick={() => decide(false)} disabled={busy}>
+        <Button secondary onClick={() => decide(false, request)} disabled={busy}>
           Reddet
         </Button>
       </div>

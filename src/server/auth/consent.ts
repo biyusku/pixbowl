@@ -1,8 +1,12 @@
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
+import { APIError } from "better-auth/api";
 import { OAUTH_SCOPES } from "../scopes.ts";
 import type { Auth } from "./auth.ts";
+import { isShown } from "./shown-account.ts";
 
 export type ConsentRequest = {
+  /** Bağlanacak hesabın e-postası: tarayıcıda oturumu açık olan. */
+  email: string;
   /** İstemcinin kendi beyanı; kimliğini kanıtlamaz. */
   clientName: string | null;
   /** İstemci belgesinin yayınlandığı alan adı. */
@@ -28,15 +32,18 @@ export async function readConsentRequest(
   params: URLSearchParams,
   headers: Headers,
 ): Promise<ConsentRequest | null> {
+  const session = await auth.api.getSession({ headers });
+  if (!session) throw new APIError("UNAUTHORIZED", { message: "Oturum açılmalı." });
   const query = await readSignedQuery(auth, params);
   const clientId = query?.get("client_id");
   const redirectUri = query?.get("redirect_uri");
   if (!clientId || !redirectUri || !URL.canParse(redirectUri)) return null;
 
-  // Oturum yoksa 401, istemci bilinmiyorsa 404 fırlatır.
+  // İstemci bilinmiyorsa 404 fırlatır.
   const client = await auth.api.getOAuthClientPublic({ query: { client_id: clientId }, headers });
   const redirect = new URL(redirectUri);
   return {
+    email: session.user.email,
     clientName: client.client_name ?? null,
     clientHost: URL.canParse(clientId) ? new URL(clientId).host : null,
     // Özel şemalı adreslerin (com.ornek.app:/geri) alan adı yoktur, tamamı gösterilir.
@@ -45,4 +52,21 @@ export async function readConsentRequest(
     // Kapsam belirtilmemişse sunucu hepsini vermeye niyetlenir; ekranda da hepsi görünsün.
     scopes: query?.get("scope")?.split(" ").filter(Boolean) ?? [...OAUTH_SCOPES],
   };
+}
+
+/**
+ * Claude'un her bağlanışında onay sorulur. Kütüphane, daha önce izin vermiş hesabı onaysız bağlardı; tarayıcıda o sırada
+ * hangi hesap açıksa Claude ona, kişi görmeden, bağlanmış olurdu.
+ */
+export function askEveryTime(request: Request): Request {
+  const url = new URL(request.url);
+  const asksSignIn = url.searchParams.get("prompt")?.split(" ").includes("login");
+  url.searchParams.set("prompt", asksSignIn ? "login consent" : "consent");
+  return new Request(url, request);
+}
+
+/** Onay verilirken oturumdaki hesap hâlâ sayfada görünen hesap mı? */
+export async function isShownAccount(auth: Auth, headers: Headers): Promise<boolean> {
+  const session = await auth.api.getSession({ headers });
+  return session !== null && isShown(headers, session.user.email);
 }

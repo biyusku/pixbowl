@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { Auth } from "../auth/auth.ts";
+import { askEveryTime, isShownAccount } from "../auth/consent.ts";
 import { GOOGLE_RETURN_PATH, returnFromGoogle } from "../auth/google.ts";
 import { limitAuth } from "./limits.ts";
 
@@ -8,12 +9,10 @@ import { limitAuth } from "./limits.ts";
  * listesi, istemci yönetimi) kullanılmadığı için kapalıdır; sürümüyle gelen yeni bir uç da kendiliğinden açılmaz. `/token` özellikle
  * kapalı kalmalı: verdiği oturum belirteci Claude'un erişim belirteciyle aynı anahtarla imzalanır.
  */
-export const AUTH_ENDPOINTS = [
+const PLAIN_ENDPOINTS = [
   "/sign-in/social",
   "/sign-out",
   "/get-session",
-  "/oauth2/authorize",
-  "/oauth2/consent",
   "/oauth2/token",
   // Metadata'da duyurulanlar.
   "/oauth2/introspect",
@@ -25,7 +24,12 @@ export function createAuthEndpoints(auth: Auth) {
   const endpoints = new Hono();
   endpoints.use("/api/auth/*", limitAuth());
   endpoints.get(GOOGLE_RETURN_PATH, (c) => returnFromGoogle(auth, c.req.raw));
-  for (const path of AUTH_ENDPOINTS) endpoints.all(`/api/auth${path}`, (c) => auth.handler(c.req.raw));
+  endpoints.get("/api/auth/oauth2/authorize", (c) => auth.handler(askEveryTime(c.req.raw)));
+  endpoints.post("/api/auth/oauth2/consent", async (c) => {
+    if (await isShownAccount(auth, c.req.raw.headers)) return auth.handler(c.req.raw);
+    return c.json({ code: "account_changed", message: "Oturumdaki hesap, sayfada görünen hesap değil." }, 409);
+  });
+  for (const path of PLAIN_ENDPOINTS) endpoints.all(`/api/auth${path}`, (c) => auth.handler(c.req.raw));
   endpoints.all("/api/auth/*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));
   return endpoints;
 }

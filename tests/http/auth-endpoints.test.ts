@@ -1,7 +1,5 @@
 /** Kimlik kütüphanesinin yalnızca kullanılan uçları açıktır; liste kütüphanenin kendisinden çıkar, yeni uç da denenir. */
 import { expect, test, vi } from "vitest";
-import { GOOGLE_RETURN_PATH } from "../../src/server/auth/google.ts";
-import { AUTH_ENDPOINTS } from "../../src/server/http/auth-endpoints.ts";
 import { APP_URL, startApp } from "../helpers.ts";
 
 test("oturumu açık kişi bile listede olmayan hiçbir uca ulaşamaz", async () => {
@@ -17,6 +15,17 @@ test("oturumu açık kişi bile listede olmayan hiçbir uca ulaşamaz", async ()
     const response = await app.fetch(`/api/auth${path}`, { method, headers: { cookie, origin: APP_URL, "x-real-ip": path } });
     if (response.status !== 404) open.add(path);
   }
-  expect(open).toEqual(new Set([...AUTH_ENDPOINTS, GOOGLE_RETURN_PATH.replace("/api/auth", "")]));
+  expect([...open].sort()).toEqual([
+    "/callback/google",
+    "/get-session",
+    "/jwks",
+    "/oauth2/authorize",
+    "/oauth2/consent",
+    "/oauth2/introspect",
+    "/oauth2/revoke",
+    "/oauth2/token",
+    "/sign-in/social",
+    "/sign-out",
+  ]);
   vi.restoreAllMocks();
 });

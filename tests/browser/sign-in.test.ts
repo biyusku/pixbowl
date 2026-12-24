@@ -172,6 +172,7 @@ describe("Claude bağlanırken", () => {
     const text = await page.locator("main").innerText();
     expect(await decorations(page)).toEqual([]);
     expect(text).toContain(redirectHost);
+    expect(text).toContain(person.email);
     expect(text).toContain("nutrition:read");
     expect(text).toContain("nutrition:write");
     expect(text.includes("Bağlantıyı az önce kendin başlatmadıysan reddet")).toBe(redirectHost !== "claude.ai");
@@ -198,6 +199,46 @@ describe("Claude bağlanırken", () => {
     await click("Reddet");
     await claude.returned();
     expect(new URL(page.url()).searchParams.get("error")).toBe("access_denied");
+  });
+
+  test("başka hesapla gir: aynı isteğin onayına dönülür ve seçilen hesap bağlanır", async () => {
+    await page.context().clearCookies();
+    const claude = await claudeAsks();
+    await page.goto(claude.address);
+    await withGoogle();
+    await heading("Erişim izni isteniyor");
+    const request = new URL(page.url()).searchParams.get("state");
+    site.chooseInGoogle({ sub: "3002", email: "baska@example.com", name: "Başka Kişi" });
+    await page.getByRole("link", { name: "Başka hesapla gir" }).click();
+    await withGoogle();
+    await page.getByText("baska@example.com").waitFor();
+    expect(await page.locator("main").innerText()).not.toContain(DENIZ.email);
+    expect(new URL(page.url()).searchParams.get("state")).toBe(request);
+    await click("İzin ver");
+    await claude.returned();
+    await (await claude.connect()).close();
+    await page.goto(appUrl);
+    await heading("Bugün");
+    expect(await signedInEmail()).toBe("baska@example.com");
+  });
+
+  test("onay sayfası açıkken başka sekmede hesap değişirse izin gitmez, sayfa şimdiki hesabı gösterir", async () => {
+    await page.context().clearCookies();
+    const claude = await claudeAsks();
+    await page.goto(claude.address);
+    await withGoogle();
+    await page.getByText(DENIZ.email).waitFor();
+    site.chooseInGoogle({ sub: "3002", email: "baska@example.com" });
+    const tab = await page.context().newPage();
+    await tab.goto(`${appUrl}/giris`);
+    await tab.getByRole("button", { name: "Google ile devam et" }).click();
+    await tab.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
+    await tab.close();
+    await click("İzin ver");
+    expect(await alertText()).toContain("başka bir hesaba geçilmiş");
+    await page.getByText("baska@example.com").waitFor();
+    await click("İzin ver");
+    await claude.returned();
   });
 
   test("adresi değiştirilmiş istekle Google'a gidilmez", async () => {
