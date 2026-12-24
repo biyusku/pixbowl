@@ -42,12 +42,12 @@ export function takeState(state: string): boolean {
   return true;
 }
 
-export function Link({ href, ...props }: ComponentProps<"a"> & { href: string }) {
+export function Link({ href, state, ...props }: ComponentProps<"a"> & { href: string; /** Açılan sayfanın geçmiş kaydına yazılan söz. */ state?: string }) {
   const follow = (event: MouseEvent) => {
     // Yeni sekmede açma gibi tarayıcı davranışları bozulmasın.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    navigate(href);
+    navigate(href, state);
   };
   return <a {...props} href={href} onClick={follow} />;
 }

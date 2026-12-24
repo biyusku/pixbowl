@@ -201,7 +201,7 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
   await look("değişikliğin ayrıntısı");
   await page.keyboard.press("Escape");
   await look("Geçmiş");
-  for (const path of ["/hesap", "/hata?error=access_denied", "/giris", "/giris?sig=x"]) {
+  for (const path of ["/hesap", "/hata?error=access_denied", "/giris", "/giris?sig=x", "/gizlilik"]) {
     await page.goto(`${site.appUrl}${path}`);
     await page.locator("h1").first().waitFor();
     await look(path);

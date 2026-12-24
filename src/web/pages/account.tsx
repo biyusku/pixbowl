@@ -10,6 +10,7 @@ import { Shell } from "../shell.tsx";
 import { Button, cardClass, ErrorText, PageHeader, SectionHeading } from "../ui.tsx";
 import { useDownload } from "../use-download.ts";
 import { useLoaded } from "../use-loaded.ts";
+import { PrivacyLink } from "./privacy.tsx";
 
 /** Karttaki dokunulur satır; yan yana gelince çizgiyle ayrılır. */
 const rowsClass = `${cardClass} divide-y-[1.5px] divide-line px-4`;
@@ -109,7 +110,7 @@ function ConnectorSection() {
   );
 }
 
-/** Hesapla ilgili işler: verinin kopyası, çıkış, silme. */
+/** Hesapla ilgili işler: aydınlatma metni, verinin kopyası, çıkış, silme. */
 function Actions({ onDelete }: { /** Hangi hesap olduğu okunana kadar yok. */ onDelete?: () => void }) {
   const { download, busy, error } = useDownload();
   const [signOutFailed, setSignOutFailed] = useState(false);
@@ -125,6 +126,11 @@ function Actions({ onDelete }: { /** Hangi hesap olduğu okunana kadar yok. */ o
   return (
     <div className="flex flex-col gap-2.5">
       <div className={rowsClass}>
+        <PrivacyLink className={rowClass}>
+          Gizlilik
+          <span className={rowNoteClass}>Neyi, neden saklıyoruz</span>
+          <ChevronRightIcon />
+        </PrivacyLink>
         <button type="button" onClick={download} disabled={busy} className={rowClass}>
           Verilerimi indir
           <span className={rowNoteClass}>{busy ? "Hazırlanıyor…" : "Hepsi tek dosyada"}</span>

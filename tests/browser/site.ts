@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
 import { type Browser, type BrowserContextOptions, chromium, type Page } from "playwright";
+import { CONTROLLER } from "../controller.ts";
 import { backFrom, chooseAccount, GOOGLE_CLIENT, type Person } from "../google.ts";
 import { createDatabase, databaseUrl, dropDatabase } from "../postgres.ts";
 
@@ -29,7 +30,7 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
   await createDatabase(database);
   const appUrl = `http://localhost:${port ?? (await freePort())}`;
   /** Google dışındaki ortam değişkenleri. */
-  const environment = { APP_URL: appUrl, DATABASE_URL: databaseUrl(database), BETTER_AUTH_SECRET: randomBytes(32).toString("base64") };
+  const environment = { APP_URL: appUrl, DATABASE_URL: databaseUrl(database), BETTER_AUTH_SECRET: randomBytes(32).toString("base64"), ...CONTROLLER };
   const pageErrors: string[] = [];
   let server: ChildProcess | undefined;
 

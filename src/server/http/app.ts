@@ -26,7 +26,7 @@ export type AppDeps = {
 
 export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps) {
   const app = new Hono();
-  const site = webRoot === undefined ? undefined : readSitePage(webRoot);
+  const site = webRoot === undefined ? undefined : readSitePage(webRoot, config.controller);
 
   app.use(async (c, next) => {
     const start = performance.now();

@@ -6,6 +6,7 @@ import { betterAuth } from "better-auth";
 import { jwt } from "better-auth/plugins";
 import type { Config } from "../config.ts";
 import * as schema from "../db/auth-schema.ts";
+import { deleteExpiredSessions } from "../db/cleanup.ts";
 import type { Db } from "../db/client.ts";
 import { OAUTH_SCOPES } from "../scopes.ts";
 import { isClientDocumentAllowed } from "./client-origin.ts";
@@ -47,6 +48,7 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
         create: { before: requireVerifiedEmail },
         update: { before: async (data) => keepEmailIfTaken(db, data) },
       },
+      session: { create: { after: async () => deleteExpiredSessions(db) } },
       account: {
         create: {
           before: async ({ userId }) => {

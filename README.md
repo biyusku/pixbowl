@@ -103,6 +103,7 @@ Yapı tanımı kökteki `Dockerfile`'dır, Railway onu kendisi bulur. Geri kalan
    | `DATABASE_URL` | Postgres servisinin aynı adlı değişkenine başvuru: `${{Postgres.DATABASE_URL}}` |
    | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` çıktısı |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | [Google'daki](#google-ile-girişi-açmak) "Yayın" istemcisinin iki değeri |
+   | `CONTROLLER_NAME`, `CONTACT_EMAIL` | Veriyi işleyen kişinin ya da şirketin adı ve iletişim adresi. `/gizlilik` sayfasında herkese görünür; eksikse sunucu açılmaz |
    | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | `15`. Yayın sırasında süren isteklerin bitmesine izin verir |
 
 5. **Ayarlar:** Healthcheck Path `/health`; veritabanına ulaşılamıyorsa hata verir. Serverless kapalı kalsın: uyuyan servis Claude'un 10 saniyelik süre sınırını aşabilir.

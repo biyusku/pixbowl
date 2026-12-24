@@ -7,6 +7,8 @@ const valid = {
   BETTER_AUTH_SECRET: "x".repeat(32),
   GOOGLE_CLIENT_ID: "istemci",
   GOOGLE_CLIENT_SECRET: "gizli-google-anahtari",
+  CONTROLLER_NAME: "Deneme İşletmesi",
+  CONTACT_EMAIL: "iletisim@example.com",
 };
 
 describe("loadConfig", () => {
@@ -31,6 +33,20 @@ describe("loadConfig", () => {
         expect.objectContaining({ message: `Ortam değişkenleri hatalı:\n  ${name}: zorunlu, Google Cloud'dan alınır; adımları README'de` }),
       );
     }
+  });
+
+  test.each(["CONTROLLER_NAME", "CONTACT_EMAIL"])("yayında %s eksikse sunucu açılmaz; yerelde açılır", (name) => {
+    for (const value of [undefined, ""]) {
+      expect(() => loadConfig({ ...valid, [name]: value })).toThrow(`${name}: yayında zorunlu, aydınlatma metninde yazar`);
+      expect(loadConfig({ ...valid, APP_URL: "http://localhost:3000", [name]: value }).port).toBe(3000);
+    }
+    expect(() => loadConfig({ ...valid, [name]: "   " })).toThrow(name);
+  });
+
+  test("ad ve adres birlikte eksikse ikisi de söylenir; bozuk adres reddedilir", () => {
+    expect(() => loadConfig({ ...valid, CONTROLLER_NAME: "", CONTACT_EMAIL: "" })).toThrow(/CONTROLLER_NAME:.*\n.*CONTACT_EMAIL:/);
+    expect(() => loadConfig({ ...valid, CONTACT_EMAIL: "adres" })).toThrow("CONTACT_EMAIL: geçerli bir e-posta adresi değil");
+    expect(loadConfig(valid).controller).toEqual({ name: "Deneme İşletmesi", email: "iletisim@example.com" });
   });
 
   test("hata iletisi gizli değeri içermez", () => {

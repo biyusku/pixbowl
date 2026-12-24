@@ -2,6 +2,7 @@ import { Client, StreamableHTTPClientTransport, UnauthorizedError } from "@model
 import type { Page } from "playwright";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { ClaudeLikeProvider } from "../claude-client.ts";
+import { CONTROLLER } from "../controller.ts";
 import type { Person } from "../google.ts";
 import { CLAUDE_CLIENT, CLAUDE_CODE_CLIENT } from "../helpers.ts";
 import { decorations, slidesSideways, tabStops } from "./plain.ts";
@@ -53,6 +54,25 @@ test("yeni kişi Google ile girer, Bugün açılır; oturumsuz her sayfa girişe
     await heading("Beslenme Takibi");
     expect(new URL(page.url()).pathname).toBe("/giris");
   }
+});
+
+test("aydınlatma metni oturumsuz açılır, işleyeni ve adresini söyler; geri düğmesi Claude'un isteğini kaybetmez", async () => {
+  await arrive(DENIZ, "/giris?client_id=x&sig=imza");
+  await page.getByRole("link", { name: "Gizlilik" }).click();
+  await heading("Gizlilik");
+  const text = await page.locator("main").innerText();
+  expect(text).toContain(`Verinin sorumlusu ${CONTROLLER.CONTROLLER_NAME}.`);
+  expect(await page.getByRole("link", { name: CONTROLLER.CONTACT_EMAIL }).first().getAttribute("href")).toBe(`mailto:${CONTROLLER.CONTACT_EMAIL}`);
+  expect(text).not.toMatch(/[{}]/);
+  await click("Geri");
+  await heading("Beslenme Takibi");
+  expect(page.url()).toBe(`${appUrl}/giris?client_id=x&sig=imza`);
+
+  // Adresi elle yazan kişinin döneceği sayfa yoktur, ana sayfaya gider.
+  await page.goto(`${appUrl}/gizlilik`);
+  await heading("Gizlilik");
+  await click("Geri");
+  await heading("Beslenme Takibi");
 });
 
 test("kabuk: sayfalar arasında gezilir, hesap sayfası bağlayıcı adresini gösterir", async () => {

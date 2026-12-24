@@ -7,6 +7,7 @@ import { updateProfile } from "../src/server/services/profile.ts";
 import { getSummary } from "../src/server/services/summary.ts";
 import { setTargets } from "../src/server/services/targets.ts";
 import { addUser, contentsOf } from "./database.ts";
+import { startApp } from "./helpers.ts";
 import { createDatabase, databaseUrl } from "./postgres.ts";
 import { THREE_ENTRIES } from "./services/helpers.ts";
 
@@ -59,6 +60,25 @@ test("açılış 30 günden eski istek kayıtlarını siler: artık yazmayan kul
   await prepareDatabase(url);
   const { rows } = await db.$client.query("select client_request_id as id from client_requests");
   expect(rows).toEqual([{ id: "29" }]);
+});
+
+test("süresi dolan oturum, ağ adresiyle birlikte silinir: açılışta ve herhangi birinin girişinde; süreni durur", async () => {
+  const app = await startApp();
+  const left = async () => (await app.db.$client.query("select id from session where id like 'eski%' or id like 'yeni%' order by id")).rows.map(({ id }) => id);
+  const put = (id: string, minutes: number) =>
+    app.db.$client.query("insert into session (id, token, user_id, expires_at, updated_at, ip_address) values ($1, $1, 'ben', $2, now(), '203.0.113.7')", [
+      id,
+      new Date(Date.now() + minutes * 60_000).toISOString(),
+    ]);
+  await app.signIn();
+  await put("eski", -1);
+  await put("yeni", 1);
+  await app.signIn("komsu");
+  expect(await left()).toEqual(["yeni"]);
+
+  await put("eski-2", -1);
+  await prepareDatabase(databaseUrl((await app.db.$client.query("select current_database() as name")).rows[0].name));
+  expect(await left()).toEqual(["yeni"]);
 });
 
 test("aynı anda açılan süreçlerde göç ve tohum bir kez çalışır, hiçbiri hata almaz", async () => {

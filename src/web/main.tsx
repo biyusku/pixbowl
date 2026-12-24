@@ -6,6 +6,7 @@ import { watchInstallOffer } from "./install.ts";
 import { Account } from "./pages/account.tsx";
 import { Consent } from "./pages/consent.tsx";
 import { ErrorPage } from "./pages/error.tsx";
+import { Privacy } from "./pages/privacy.tsx";
 import { SignIn } from "./pages/sign-in.tsx";
 import { Targets } from "./targets/targets.tsx";
 import { Today } from "./today/today.tsx";
@@ -21,6 +22,7 @@ const pages: Record<PagePath, ComponentType> = {
   "/gecmis": HistoryPage,
   "/giris": SignIn,
   "/onay": Consent,
+  "/gizlilik": Privacy,
   "/hata": ErrorPage,
 };
 

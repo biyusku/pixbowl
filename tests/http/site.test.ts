@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
+import { readSitePage } from "../../src/server/http/site.ts";
 import { startApp } from "../helpers.ts";
 import { startSite } from "./helpers.ts";
 
@@ -35,6 +36,14 @@ test("sayfa ve API aynı sürümü söyler; site değişince değişir, sunucu y
   const second = await versions(build("index-b.js"));
   expect(second.api).toBe(second.page);
   expect(second.api).not.toBe(first.api);
+});
+
+test("aydınlatma metnindeki ad ve adres sayfaya sunucunun ayarından, zararsız biçimde yazılır; yoksa yazılmaz", () => {
+  const webRoot = build("index-a.js");
+  const html = readSitePage(webRoot, { name: `Ada "Lale" & <b>$&</b>`, email: "ad@example.com" })!.html;
+  expect(html).toContain(`<meta name="controller-name" content="Ada &#34;Lale&#34; &#38; &#60;b&#62;$&#38;&#60;/b&#62;" />`);
+  expect(html).toContain(`<meta name="contact-email" content="ad@example.com" />`);
+  expect(readSitePage(webRoot, {})!.html).not.toMatch(/controller-name|contact-email/);
 });
 
 test("MCP, sağlık denetimi ve kimlik yanıtları sürüm taşımaz", async () => {

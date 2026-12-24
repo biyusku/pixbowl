@@ -4,6 +4,7 @@ import { shownAccount } from "../src/server/auth/shown-account.ts";
 import { loadConfig } from "../src/server/config.ts";
 import { createApp } from "../src/server/http/app.ts";
 import type { RegisterTools } from "../src/server/mcp/handler.ts";
+import { CONTROLLER } from "./controller.ts";
 import { addUser, ME, openTestDatabase } from "./database.ts";
 import { GOOGLE_CLIENT } from "./google.ts";
 import { openSession } from "./session.ts";
@@ -46,6 +47,7 @@ export async function startApp({ registerTools, webRoot, connections }: Options 
     DATABASE_URL: "postgres://localhost/yok",
     BETTER_AUTH_SECRET: randomBytes(32).toString("base64"),
     ...GOOGLE_CLIENT,
+    ...CONTROLLER,
   });
   const db = await openTestDatabase({ max: connections });
   const fetchedDocuments: string[] = [];

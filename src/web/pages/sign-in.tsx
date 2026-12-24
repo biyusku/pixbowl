@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { GoogleButton, isFromClaude, returnedProblem, useGoogle } from "../google-sign-in.tsx";
 import scene from "../sahne-aksam.png";
-import { ErrorText } from "../ui.tsx";
+import { ErrorText, linkClass } from "../ui.tsx";
+import { PrivacyLink } from "./privacy.tsx";
 
 /** Sayfaya neyle gelindiği; kalanı adresin kendisidir (Claude'un imzalı isteği orada durur). */
 function readAddress() {
@@ -50,6 +51,9 @@ export function SignIn() {
           <GoogleButton onClick={() => goToGoogle({ callbackURL: "/", errorCallbackURL: arrived.address })} disabled={busy} />
         </div>
         <p className="mt-3 text-center text-[14.5px] text-muted">Hesabın yoksa ilk girişte açılır. Ücretsizdir.</p>
+        <p className="mt-1 text-center">
+          <PrivacyLink className={`${linkClass} inline-flex min-h-12 items-center`}>Gizlilik</PrivacyLink>
+        </p>
       </main>
     </div>
   );

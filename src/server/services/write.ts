@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { eq } from "drizzle-orm";
 import * as z from "zod";
 import { type ACTORS, auditLog, clientRequests, profile } from "../db/nutrition-schema.ts";
-import { isOldRequest } from "../db/old-requests.ts";
+import { isOldRequest } from "../db/cleanup.ts";
 import { mine, type UserDb, type UserTx, writeAs } from "../db/user.ts";
 import { problem, ServiceError } from "./errors.ts";
 import { parseInput, requiredText } from "./input.ts";

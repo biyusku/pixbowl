@@ -20,6 +20,8 @@ function isDatabaseUrl(value: string): boolean {
 const FROM_GOOGLE = "zorunlu, Google Cloud'dan alınır; adımları README'de";
 const fromGoogle = z.string({ error: FROM_GOOGLE }).min(1, FROM_GOOGLE);
 
+const FOR_NOTICE = "yayında zorunlu, aydınlatma metninde yazar";
+
 const envSchema = z.object({
   APP_URL: z.string({ error: "zorunlu, örnek: https://ornek.com" }).transform((value, ctx) => {
     const fail = (message: string) => {
@@ -45,7 +47,15 @@ const envSchema = z.object({
     .min(32, "en az 32 karakter olmalı"),
   GOOGLE_CLIENT_ID: fromGoogle,
   GOOGLE_CLIENT_SECRET: fromGoogle,
+  CONTROLLER_NAME: optional(z.string().trim().min(1, FOR_NOTICE).optional()),
+  CONTACT_EMAIL: optional(z.email("geçerli bir e-posta adresi değil").optional()),
   PORT: optional(z.coerce.number().int().min(0).max(65535).default(3000)),
+}).superRefine((env, ctx) => {
+  // Yerelde denerken gerekmez. Yayında metin, veriyi kimin işlediğini söylemeden açılamaz.
+  if (LOOPBACK_HOSTS.has(new URL(env.APP_URL).hostname)) return;
+  for (const name of ["CONTROLLER_NAME", "CONTACT_EMAIL"] as const) {
+    if (env[name] === undefined) ctx.addIssue({ code: "custom", path: [name], message: FOR_NOTICE });
+  }
 });
 
 export type Config = {
@@ -57,6 +67,8 @@ export type Config = {
   databaseUrl: string;
   secret: string;
   google: { clientId: string; clientSecret: string };
+  /** Aydınlatma metninde yazan ad ve iletişim adresi. Yalnızca yerelde eksik olabilir. */
+  controller: { name?: string; email?: string };
   port: number;
 };
 
@@ -67,13 +79,14 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     const lines = parsed.error.issues.map((issue) => `  ${issue.path.join(".")}: ${issue.message}`);
     throw new Error(`Ortam değişkenleri hatalı:\n${lines.join("\n")}`);
   }
-  const { APP_URL, DATABASE_URL, BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PORT } = parsed.data;
+  const { APP_URL, DATABASE_URL, BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, CONTROLLER_NAME, CONTACT_EMAIL, PORT } = parsed.data;
   return {
     appUrl: APP_URL,
     mcpUrl: `${APP_URL}/mcp`,
     databaseUrl: DATABASE_URL,
     secret: BETTER_AUTH_SECRET,
     google: { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET },
+    controller: { name: CONTROLLER_NAME, email: CONTACT_EMAIL },
     port: PORT,
   };
 }

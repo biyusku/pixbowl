@@ -181,7 +181,7 @@ test("360 px'te Geçmiş ve ayrıntı penceresi yatay kaymaz: uzun ad, uzun not,
 });
 
 test("360 px'te Hesap, giriş ve hata sayfaları yatay kaymaz", async () => {
-  for (const path of ["/hesap", "/giris", "/hata?error=invalid_request"]) {
+  for (const path of ["/hesap", "/giris", "/gizlilik", "/hata?error=invalid_request"]) {
     await page.goto(`${site.appUrl}${path}`);
     await page.locator("h1").first().waitFor();
     expect(await overflow(), path).toBeNull();
