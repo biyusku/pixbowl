@@ -1,5 +1,7 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { createPasswordCode } from "../../src/server/auth/new-password.ts";
+import { openPool } from "../../src/server/db/client.ts";
 import { CONTROLLER } from "../controller.ts";
 import type { Person } from "../google.ts";
 import { CLAUDE_CLIENT, CLAUDE_CODE_CLIENT } from "../helpers.ts";
@@ -318,6 +320,98 @@ describe("hesap açma ve giriş", () => {
       await page.keyboard.press("Tab");
       expect(await page.evaluate("getComputedStyle(document.activeElement.parentElement).outlineStyle"), name).toBe("solid");
     }
+  });
+});
+
+describe("parolamı unuttum", () => {
+  const db = () => openPool(site.databaseUrl, { max: 1 });
+  /** İşletenin komutunun yazdığı bağlantı. */
+  async function linkFor(email: string) {
+    const pool = db();
+    const code = await createPasswordCode(pool, email);
+    await pool.$client.end();
+    return `${appUrl}/parola#${code}`;
+  }
+  const newPassword = () => page.getByLabel("Yeni parola", { exact: true });
+  const LOST = "unutan@example.com";
+  const HOW = `Hesabının e-postasından ${CONTROLLER.CONTACT_EMAIL} adresine “Parolamı unuttum” diye yaz.`;
+
+  test("giriş sayfasında ne yapılacağı açılır; klavyeyle de açılıp kapanır, iki kat yazıda taşmaz", async () => {
+    await arrive("/giris?client_id=x&sig=imza");
+    const button = page.getByRole("button", { name: "Parolamı unuttum" });
+    expect(await button.getAttribute("aria-expanded")).toBe("false");
+    expect(await page.getByText(HOW).isVisible()).toBe(false);
+    await button.focus();
+    await page.keyboard.press("Enter");
+    expect(await button.getAttribute("aria-expanded")).toBe("true");
+    await page.getByText(HOW).waitFor();
+    expect(await page.getByRole("link", { name: CONTROLLER.CONTACT_EMAIL }).getAttribute("href")).toBe(`mailto:${CONTROLLER.CONTACT_EMAIL}`);
+    expect(page.url()).toBe(`${appUrl}/giris?client_id=x&sig=imza`);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.evaluate("document.documentElement.style.fontSize = '200%'");
+    expect(await slidesSideways(page)).toBe(false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.keyboard.press("Enter");
+    expect(await page.getByText(HOW).isVisible()).toBe(false);
+  });
+
+  test("bağlantı açılır, zayıf parola söylenir, yenisi yazılınca girilir; kod sunucuya adreste gitmez, ikinci kez geçmez", async () => {
+    await site.addAccount({ sub: "4001", email: LOST });
+    const link = await linkFor(LOST);
+    const urls: string[] = [];
+    page.on("request", (request) => void urls.push(request.url()));
+    await page.context().clearCookies();
+    await page.goto(link);
+    await page.getByText(LOST).waitFor();
+    expect(await decorations(page)).toEqual([]);
+    expect(await newPassword().getAttribute("autocomplete")).toBe("new-password");
+    await newPassword().fill("12345678");
+    await click("Kaydet ve gir");
+    await page.locator("[role=alert]:focus").waitFor();
+    expect(await newPassword().inputValue()).toBe("12345678");
+    await newPassword().fill("yepyeni bir parola");
+    await page.keyboard.press("Enter");
+    await heading("Bugün");
+    expect(await signedInEmail()).toBe(LOST);
+    const code = link.split("#")[1]!;
+    // Sayfanın adresi `#` bölümüyle birlikte bildirilir; sunucuya giden kısmı ondan öncesidir.
+    expect(urls.filter((url) => url.split("#")[0]!.includes(code))).toEqual([]);
+
+    await page.goto(link);
+    await page.getByText("Bu bağlantı artık geçmiyor").waitFor();
+    await page.getByText(HOW).waitFor();
+    // Aynı sekmeye yapıştırılan yeni bağlantı sayfa yenilenmeden açılır.
+    await page.evaluate(`location.href = ${JSON.stringify(await linkFor(LOST))}`);
+    await newPassword().waitFor();
+    await page.getByRole("link", { name: "Giriş yap" }).click();
+    await heading("Giriş yap");
+  });
+
+  test.each([360, 390])("%s×640 ekranda düğmeye ulaşılır; iki kat yazıda ve geçmeyen bağlantıda taşmaz", async (width) => {
+    await page.setViewportSize({ width, height: 640 });
+    const long = `${"unutkan".repeat(8)}@example.com`;
+    await site.addAccount({ sub: "4002", email: long });
+    for (const address of [await linkFor(long), `${appUrl}/parola`]) {
+      await page.goto("about:blank");
+      await page.goto(address);
+      await heading("Yeni parola belirle");
+      const submit = page.getByRole("button", { name: "Kaydet ve gir" });
+      if (address.includes("#")) await submit.click({ trial: true });
+      await page.evaluate("document.documentElement.style.fontSize = '200%'");
+      expect(await slidesSideways(page), address.split("#")[0]).toBe(false);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
+
+  test("sunucuya ulaşılamazsa söylenir, bağlantı gelince sayfa kendiliğinden açılır", async () => {
+    const link = await linkFor(LOST);
+    await page.goto(`${appUrl}/giris`);
+    await page.route("**/api/auth/new-password/link", (route) => route.abort());
+    await page.evaluate(`history.pushState(null, "", ${JSON.stringify(link)}); dispatchEvent(new PopStateEvent("popstate"))`);
+    expect(await alertText()).toContain("Sunucuya ulaşılamadı.");
+    await page.unroute("**/api/auth/new-password/link");
+    await page.evaluate("dispatchEvent(new Event('online'))");
+    await newPassword().waitFor();
   });
 });
 

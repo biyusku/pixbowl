@@ -5,7 +5,7 @@ import { EmailField, formClass, PasswordField, SubmitButton, useCredentials } fr
 import { Link } from "../router.tsx";
 import { linkClass } from "../ui.tsx";
 import { centeredClass, welcomeClass, WelcomeScene, WelcomeText, welcomeTitleClass } from "../welcome.tsx";
-import { PrivacyLink } from "./privacy.tsx";
+import { Contact, PrivacyLink } from "./privacy.tsx";
 
 /*
  * Giriş ve hesap açma. Claude'dan gelenin adresinde isteğin imzalı sorgusu vardır: iki sayfa arasında taşınır, sunucuya
@@ -40,6 +40,7 @@ export function SignIn() {
       title="Giriş yap"
       lead={isFromClaude() && "Claude hesabına bağlanmak istiyor. Önce giriş yap, sonra neye izin vereceğini görürsün."}
       other={<>Hesabın yok mu? <Switch to="/kayit">Hesap aç</Switch></>}
+      forgotten
     >
       {deleted && (
         <p role="status" className="mt-3 text-[1.0625rem] font-semibold">
@@ -78,10 +79,10 @@ export function SignUp() {
   );
 }
 
-type AccountPageProps = { title: string; lead: ReactNode; /** Formun altındaki satır. */ other: ReactNode; children: ReactNode };
+type AccountPageProps = { title: string; lead: ReactNode; /** Formun altındaki satır. */ other: ReactNode; /** Altında "Parolamı unuttum" da olsun. */ forgotten?: boolean; children: ReactNode };
 
 /** Sahne üstte (genişte solda), altında tek form. */
-function AccountPage({ title, lead, other, children }: AccountPageProps) {
+export function AccountPage({ title, lead, other, forgotten = false, children }: AccountPageProps) {
   return (
     <main className={`${welcomeClass} ${centeredClass}`}>
       <WelcomeScene short />
@@ -91,6 +92,7 @@ function AccountPage({ title, lead, other, children }: AccountPageProps) {
         {children}
         <div className="mt-3.5 text-center">
           <p>{other}</p>
+          {forgotten && <Forgotten />}
           {/* Kişisel veri burada istenir: ne olduğu ve neden saklandığı yazılmadan önce okunabilmeli. */}
           <p>
             <PrivacyLink className={otherLinkClass}>Gizlilik</PrivacyLink>
@@ -101,7 +103,28 @@ function AccountPage({ title, lead, other, children }: AccountPageProps) {
   );
 }
 
-const otherLinkClass = `${linkClass} inline-flex min-h-12 items-center`;
+/** E-posta servisi yoktur: bağlantıyı siteyi işleten yollar (README, "Parolasını unutan kişi"). */
+export const HowToReset = () => (
+  <p className="mt-3 text-[1.0625rem]">
+    Hesabının e-postasından <Contact /> adresine “Parolamı unuttum” diye yaz. Yeni parola belirleyeceğin bir bağlantı yollarız.
+  </p>
+);
+
+function Forgotten() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" aria-expanded={open} aria-controls="parola-unutuldu" onClick={() => setOpen(!open)} className={otherLinkClass}>
+        Parolamı unuttum
+      </button>
+      <div id="parola-unutuldu" hidden={!open} className="pb-2 text-left">
+        <HowToReset />
+      </div>
+    </>
+  );
+}
+
+export const otherLinkClass = `${linkClass} inline-flex min-h-12 items-center`;
 /** Öteki sayfa; Claude'un isteği adreste taşınır. */
 const Switch = ({ to, children }: { to: "/giris" | "/kayit"; children: ReactNode }) => (
   <Link href={`${to}${location.search}`} className={otherLinkClass}>

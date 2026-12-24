@@ -57,6 +57,7 @@ docker compose down --volumes
 | `pnpm shots` | Derler, örnek veriyle doldurulmuş sayfaların görüntülerini [docs/ekran](docs/ekran) altına yazar. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
 | `pnpm prova` | Yayının provası: imajı derler, ayrı bir Postgres ile yayındaki ayarlarla dener. Docker gerekir, iki dakika kadar sürer; testlerle aynı anda koşma. `pnpm prova 3 6` yalnızca o denemeleri koşar. Yalnızca kendi açtığı, adı `follow-prova-` ile başlayan kapları ve imajları kaldırır |
 | `pnpm kalabalik` | Kalabalıkta hız: yerel Postgres'te ayrı bir veritabanını 500 hesap ve yarım milyon kayıtla doldurur, sayfaları ve araçları ölçer, sonunda siler. Bir buçuk dakika sürer, 1,5 GB geçici yer ister; testlerle aynı anda koşma |
+| `pnpm parola <e-posta>` | Yereldeki bir hesap için yeni parola bağlantısı yazar. Yayındaki karşılığı [aşağıda](#parolasını-unutan-kişi) |
 | `pnpm silinenler` | Yedekten dönen veritabanında, sonradan silinmiş hesapları bulur. Yalnızca [geri yüklemede](#yedek-ve-geri-yükleme) kullanılır |
 | `pnpm typecheck` | Sunucu ve site tip denetimi, beklenmesi unutulmuş işlem (Promise) denetimi |
 | `pnpm build`, `pnpm start` | Yayındaki hali. `start` ortam değişkenlerini kabuktan alır, `.env` okumaz |
@@ -161,6 +162,22 @@ https://claude.ai/customize/connectors sayfasını aç ve özel bağlayıcı (cu
 ### Hesaplar ve sınırlar
 
 Herkes Hesap sayfasından bütün verisini tek dosya olarak indirebilir ve hesabını kalıcı olarak silebilir. Bir kişinin hızı ve kayıt sayısı sınırlıdır; sınırı aşan ötekileri yavaşlatmaz. Hız sınırları `src/server/http/limits.ts`, kayıt ve yiyecek tavanı `src/server/services/capacity.ts` içindedir. Aynı isteğin iki kez yazılmaması için tutulan kayıtlar 30 gün sonra silinir.
+
+### Parolasını unutan kişi
+
+Site e-posta yollamaz. Giriş sayfası, parolasını unutan kişiye `CONTACT_EMAIL` adresine yazmasını söyler; gerisini sen yaparsın. Yanlış kişiye yollanan bağlantı hesabı ona verir, bu yüzden sıra önemlidir:
+
+1. **Kim yazmış, bak.** İleti, hesabın kendi adresinden gelmiş olmalı. Başka bir adresten yazıp "hesabım şu" diyene bağlantı verme. Gönderen adresi taklit edilebilir: doğru görünmesi tek başına yetmez, asıl güvence 3. adımdır.
+2. **Bağlantıyı al.** Bu bilgisayarda [Railway'in komut satırı aracı](https://docs.railway.com/cli) kurulu, `railway login` ile girilmiş ve proje klasöründe `railway link` ile site servisi (Postgres değil) seçilmiş olmalı. İlk `railway ssh` bir SSH anahtarı kaydetmeyi önerir. Sonundaki adresi kişininkiyle değiştir:
+
+   ```bash
+   railway ssh -- node /app/dist/server/new-password-link.js kisi@example.com
+   ```
+
+   Komut sunucunun içinde çalışır ve veritabanı adresini servisin kendi değişkeninden okur. Bağlantı **bir kez** ve **24 saat** geçer; yeniden çalıştırırsan önceki bağlantı geçmez olur. "Bu e-postayla bir hesap yok" derse yazım hatası olabilir; kişiye hesabı hangi adresle açtığını sor.
+3. **Yeni bir iletiyle yolla.** Alıcıya, komuta yazdığın kayıtlı adresi elinle yaz. Gelen iletiye **yanıtla** deme: yanıt adresi başka biri olabilir. Bağlantıyı başka yere yazma, bitince uçbirimden de sil.
+
+Kişi bağlantıyı açıp yeni parolasını yazar ve girmiş olur. Öteki cihazlardaki oturumları ve Claude'un bağlantısı kapanır; Claude'u yeniden bağlaması gerekir. Kayıtlarına bir şey olmaz.
 
 ### Günlükler
 

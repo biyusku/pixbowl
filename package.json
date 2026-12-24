@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:browser": "pnpm build && vitest run --config vitest.browser.config.ts",
     "sample": "tsx --env-file=.env scripts/sample.ts",
+    "parola": "tsx --env-file=.env src/server/new-password-link.ts",
     "silinenler": "tsx scripts/deleted-accounts.ts",
     "prova": "tsx scripts/rehearsal.ts",
     "kalabalik": "tsx scripts/crowd.ts",

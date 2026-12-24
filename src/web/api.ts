@@ -132,6 +132,11 @@ export const signIn = (credentials: Credentials, claudeRequest?: string) =>
 export const signUp = (credentials: Credentials, claudeRequest?: string) =>
   request<Arrival>("POST", "/auth/sign-up/email", { body: { ...credentials, oauth_query: claudeRequest } });
 
+/** Parolasını unutana yollanan bağlantı geçerli mi, hangi hesabın. */
+export const readPasswordLink = (code: string) => request<{ email: string }>("POST", "/auth/new-password/link", { body: { code } });
+/** Bağlantıyı kullanır, oturumu da başlatır. `url`: oturum açılamadıysa giriş sayfası. */
+export const setNewPassword = (code: string, new_password: string) => request<Arrival>("POST", "/auth/new-password", { body: { code, new_password } });
+
 /** Kişi ilk açılışın neresinde. */
 export const readStart = () => request<Start>("GET", "/start");
 /** İlk açılışın bir sayfası bitti ya da geçildi; yanıt sıradakini söyler. */

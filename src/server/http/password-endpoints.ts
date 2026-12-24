@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import type { Attempts } from "../auth/attempts.ts";
 import type { Auth } from "../auth/auth.ts";
-import { cleanEmail, cleanPassword, EMAIL_INVALID, type FieldProblem, isEmail, passwordProblem } from "../auth/password.ts";
+import { readPasswordCode, setNewPassword } from "../auth/new-password.ts";
+import { cleanEmail, cleanPassword, EMAIL_INVALID, type FieldProblem, isEmail, passwordProblem, TooBusy } from "../auth/password.ts";
 import { isShown } from "../auth/shown-account.ts";
 import type { Config } from "../config.ts";
 import { user } from "../db/auth-schema.ts";
@@ -18,6 +19,7 @@ const wrongSignIn = (c: Context) => c.json({ code: "wrong_credentials", message:
 const EMAIL_TAKEN: FieldProblem = { code: "email_taken", field: "email", message: "Bu e-postayla bir hesap var." };
 export const WRONG_PASSWORD: FieldProblem = { code: "wrong_password", field: "password", message: "Parola yanlış." };
 export const PASSWORD_MISSING: FieldProblem = { code: "password_missing", field: "password", message: "Parolanı yaz." };
+const LINK_INVALID = { code: "link_invalid", message: "Bu bağlantı artık geçmiyor: kullanılmış, süresi dolmuş ya da yerine yenisi yollanmış." };
 export const ACCOUNT_CHANGED = { code: "account_changed", message: "Artık başka bir hesaptasın. Hiçbir şey değişmedi; sayfayı yenile." };
 
 /**
@@ -37,12 +39,12 @@ export function addPasswordEndpoints(endpoints: Hono, { auth, config, db, attemp
     return body as Record<string, unknown>;
   }
 
-  /** Aynı adresteki kütüphane ucu, yalnızca verilen alanlarla. Çerezleri yanıta geçer. */
-  async function ask(c: Context, body: Record<string, unknown>) {
+  /** Kütüphanenin ucu (söylenmezse aynı adresteki), yalnızca verilen alanlarla. Çerezleri yanıta geçer. */
+  async function ask(c: Context, body: Record<string, unknown>, path = c.req.path) {
     const headers = new Headers(c.req.raw.headers);
     headers.delete("content-length");
     headers.set("content-type", "application/json");
-    const response = await auth.handler(new Request(c.req.raw.url, { method: "POST", headers, body: JSON.stringify(body) }));
+    const response = await auth.handler(new Request(new URL(path, c.req.raw.url), { method: "POST", headers, body: JSON.stringify(body) }));
     if (response.ok) for (const cookie of response.headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
     const answer = (await response.json().catch(() => ({}))) as { url?: string; code?: string; error?: string; message?: string };
     return { ok: response.ok, status: response.status, ...answer };
@@ -108,5 +110,40 @@ export function addPasswordEndpoints(endpoints: Hono, { auth, config, db, attemp
     if (!answer.ok) return failed(c, answer);
     attempts.clear(email, network);
     return c.json({ changed: true });
+  });
+
+  const codeOf = ({ code }: Record<string, unknown>) => (typeof code === "string" ? code : "");
+
+  /** Bağlantıyı açan kişi parola yazmadan önce bağlantının geçtiğini ve hangi hesabın olduğunu görür. */
+  endpoints.post("/api/auth/new-password/link", async (c) => {
+    const body = await readBody(c);
+    if (body instanceof Response) return body;
+    const owner = await readPasswordCode(db, codeOf(body));
+    return owner ? c.json({ email: owner.email }) : c.json(LINK_INVALID, 400);
+  });
+
+  /** Parolasını unutanın yeni parolası. Kod ancak parola kabul edilince kullanılmış olur. */
+  endpoints.post("/api/auth/new-password", async (c) => {
+    const body = await readBody(c);
+    if (body instanceof Response) return body;
+    const code = codeOf(body);
+    const owner = await readPasswordCode(db, code);
+    if (!owner) return c.json(LINK_INVALID, 400);
+    const { userId, email } = owner;
+    const password = cleanPassword(body.new_password);
+    const problem = passwordProblem(password, email, "new_password");
+    if (problem) return refuseField(c, problem);
+    let hash: string;
+    try {
+      hash = await (await auth.$context).password.hash(password);
+    } catch (error) {
+      if (error instanceof TooBusy) return c.json({ code: "busy", message: error.message }, 503);
+      throw error;
+    }
+    if (!(await setNewPassword(db, { userId, code, hash }))) return c.json(LINK_INVALID, 400);
+    attempts.clear(email, networkOf(c));
+    const answer = await ask(c, { email, password }, "/api/auth/sign-in/email");
+    // Parola değişti; oturum o an açılamadıysa kişi yenisiyle kendisi girer.
+    return c.json({ url: answer.ok ? null : "/giris" });
   });
 }

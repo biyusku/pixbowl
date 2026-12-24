@@ -50,6 +50,8 @@ const WITHOUT_DATA = new Set([
   "POST /api/auth/sign-in/email",
   "POST /api/auth/sign-up/email",
   "POST /api/auth/change-password",
+  "POST /api/auth/new-password",
+  "POST /api/auth/new-password/link",
 ]);
 
 const routesOf = ({ app }: TestApp) =>

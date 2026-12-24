@@ -8,6 +8,7 @@ import { watchInstallOffer } from "./install.ts";
 import { Account } from "./pages/account.tsx";
 import { Consent } from "./pages/consent.tsx";
 import { ErrorPage } from "./pages/error.tsx";
+import { NewPassword } from "./pages/new-password.tsx";
 import { Privacy } from "./pages/privacy.tsx";
 import { SignIn, SignUp } from "./pages/sign-in.tsx";
 import { Home } from "./intro/intro.tsx";
@@ -26,6 +27,7 @@ const pages: Record<PagePath, ComponentType> = {
   "/gecmis": HistoryPage,
   "/giris": SignIn,
   "/kayit": SignUp,
+  "/parola": NewPassword,
   "/basla": StartPage,
   "/hesapla": CalculateTargets,
   "/bagla": ConnectClaude,

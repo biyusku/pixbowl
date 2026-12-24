@@ -76,7 +76,7 @@ const written = (name: string) => document.querySelector<HTMLMetaElement>(`meta[
 
 const Controller = () => <strong className="wrap-anywhere">{written("controller-name") ?? "(yerelde tanımlı değil)"}</strong>;
 
-function Contact() {
+export function Contact() {
   const address = written("contact-email");
   if (!address) return <strong>(yerelde tanımlı değil)</strong>;
   return (

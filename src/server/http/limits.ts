@@ -65,7 +65,7 @@ export function networkOf(c: Context): string {
   return all.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, "")).join(":");
 }
 
-const SIGN_IN_PATHS = /^\/api\/auth\/(sign-in\/|sign-up\/|change-password$|callback\/|oauth2\/(authorize|consent)$)/;
+const SIGN_IN_PATHS = /^\/api\/auth\/(sign-in\/|sign-up\/|change-password$|new-password(\/|$)|callback\/|oauth2\/(authorize|consent)$)/;
 
 /** Giriş ve yetki uçlarının sınırı. Sayfa olarak açılan istek giriş sayfasına döner, kişi ham bir yanıt görmez. */
 export function limitAuth(): MiddlewareHandler {
