@@ -12,6 +12,7 @@ import { type Db, writeTransaction } from "../db/client.ts";
 import { OAUTH_SCOPES } from "../scopes.ts";
 import { startUser } from "../services/new-user.ts";
 import { isClientDocumentAllowed } from "./client-origin.ts";
+import { googleProvider, keepEmailIfTaken, requireVerifiedEmail, WITHOUT_TOKENS } from "./google.ts";
 import { authLogger } from "./log.ts";
 import { newAccounts } from "./new-account.ts";
 import { isSetupAllowed } from "./setup-token.ts";
@@ -64,6 +65,9 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
     onAPIError: { errorURL: "/hata", throw: true },
     logger: authLogger,
     advanced: {
+      // Dönüş adresi yalnızca bu sitenin içi olabilir. Kütüphane bu denetimleri test ortamında kendiliğinden kapatır.
+      disableOriginCheck: false,
+      disableCSRFCheck: false,
       // Çerezin güvenliği NODE_ENV'e değil gerçek adrese bağlı olsun.
       useSecureCookies: config.appUrl.startsWith("https:"),
       // Railway istemci adresini bu başlıkta verir. X-Forwarded-For'u istemci kendisi de yollayabilir.
@@ -77,12 +81,22 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
       }),
     },
     databaseHooks: {
+      user: {
+        create: { before: requireVerifiedEmail },
+        update: { before: async (data) => keepEmailIfTaken(db, data) },
+      },
       account: {
         create: {
-          before: async ({ userId }) => accounts.start(userId),
+          before: async ({ userId }) => {
+            await accounts.start(userId);
+            return { data: WITHOUT_TOKENS };
+          },
         },
       },
     },
+    socialProviders: { google: googleProvider(config) },
+    // Hesap birleştirme kapalı: aynı e-postayla gelen başka bir Google hesabı var olan hesaba bağlanmaz.
+    account: { accountLinking: { enabled: false }, updateAccountOnSignIn: false },
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
       mcp({

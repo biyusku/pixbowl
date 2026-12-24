@@ -17,6 +17,9 @@ function isDatabaseUrl(value: string): boolean {
   }
 }
 
+const FROM_GOOGLE = "zorunlu, Google Cloud'dan alınır; adımları README'de";
+const fromGoogle = z.string({ error: FROM_GOOGLE }).min(1, FROM_GOOGLE);
+
 const envSchema = z.object({
   APP_URL: z.string({ error: "zorunlu, örnek: https://ornek.com" }).transform((value, ctx) => {
     const fail = (message: string) => {
@@ -40,6 +43,8 @@ const envSchema = z.object({
   BETTER_AUTH_SECRET: z
     .string({ error: "zorunlu, üretmek için: openssl rand -base64 32" })
     .min(32, "en az 32 karakter olmalı"),
+  GOOGLE_CLIENT_ID: fromGoogle,
+  GOOGLE_CLIENT_SECRET: fromGoogle,
   SETUP_TOKEN: optional(z.string().min(32, "en az 32 karakter olmalı").optional()),
   PORT: optional(z.coerce.number().int().min(0).max(65535).default(3000)),
 });
@@ -54,6 +59,7 @@ export type Config = {
   /** Parola taşır: hata iletisine ve günlüğe yazılmaz. */
   databaseUrl: string;
   secret: string;
+  google: { clientId: string; clientSecret: string };
   /** Tanımlı değilse passkey kaydı tamamen kapalıdır. */
   setupToken: string | undefined;
   port: number;
@@ -66,13 +72,14 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     const lines = parsed.error.issues.map((issue) => `  ${issue.path.join(".")}: ${issue.message}`);
     throw new Error(`Ortam değişkenleri hatalı:\n${lines.join("\n")}`);
   }
-  const { APP_URL, DATABASE_URL, BETTER_AUTH_SECRET, SETUP_TOKEN, PORT } = parsed.data;
+  const { APP_URL, DATABASE_URL, BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SETUP_TOKEN, PORT } = parsed.data;
   return {
     appUrl: APP_URL,
     mcpUrl: `${APP_URL}/mcp`,
     rpId: new URL(APP_URL).hostname,
     databaseUrl: DATABASE_URL,
     secret: BETTER_AUTH_SECRET,
+    google: { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET },
     setupToken: SETUP_TOKEN,
     port: PORT,
   };

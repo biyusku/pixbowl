@@ -6,6 +6,7 @@ import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import type { Auth } from "../auth/auth.ts";
 import { readConsentRequest } from "../auth/consent.ts";
+import { GOOGLE_RETURN_PATH, returnFromGoogle } from "../auth/google.ts";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import { createMcpEndpoint, type RegisterTools } from "../mcp/handler.ts";
@@ -67,6 +68,7 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
   app.all("/mcp", (c) => mcp(c.req.raw));
 
   app.all("/.well-known/*", (c) => auth.handler(c.req.raw));
+  app.get(GOOGLE_RETURN_PATH, (c) => returnFromGoogle(auth, c.req.raw));
   app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
 
   app.get("/api/setup", (c) => c.json({ open: config.setupToken !== undefined }));

@@ -31,8 +31,8 @@ const STEPS: Step[] = [
   ["GET /api/changes", "/api/changes"],
 ];
 
-/** Kullanıcının verisini vermeyen uçlar: kurulum açık mı, izin isteyen istemci kim. */
-const WITHOUT_DATA = new Set(["GET /api/setup", "GET /api/consent"]);
+/** Kullanıcının verisini vermeyen uçlar: kurulum açık mı, izin isteyen istemci kim, Google'dan dönüş. */
+const WITHOUT_DATA = new Set(["GET /api/setup", "GET /api/consent", "GET /api/auth/callback/google"]);
 
 const routesOf = ({ app }: TestApp) =>
   new Set(

@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
 import { type Browser, type BrowserContextOptions, chromium, type Page } from "playwright";
+import { GOOGLE_CLIENT } from "../google.ts";
 import { createDatabase, databaseUrl, dropDatabase } from "../postgres.ts";
 
 async function freePort(): Promise<number> {
@@ -36,6 +37,7 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
         PORT: new URL(appUrl).port,
         DATABASE_URL: databaseUrl(database),
         BETTER_AUTH_SECRET: secret,
+        ...GOOGLE_CLIENT,
         ...(clock && { CLOCK_START: clock }),
         ...env,
       },

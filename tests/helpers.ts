@@ -4,6 +4,7 @@ import { loadConfig } from "../src/server/config.ts";
 import { createApp } from "../src/server/http/app.ts";
 import type { RegisterTools } from "../src/server/mcp/handler.ts";
 import { addUser, openTestDatabase } from "./database.ts";
+import { GOOGLE_CLIENT } from "./google.ts";
 
 export const APP_URL = "https://beslenme.test";
 export const MCP_URL = `${APP_URL}/mcp`;
@@ -43,6 +44,7 @@ export async function startApp({ setupToken, registerTools, webRoot, connections
     // Uygulamaya bağlantı değil havuz verilir; adres yalnızca zorunlu olduğu için yazılı.
     DATABASE_URL: "postgres://localhost/yok",
     BETTER_AUTH_SECRET: randomBytes(32).toString("base64"),
+    ...GOOGLE_CLIENT,
     SETUP_TOKEN: setupToken,
   });
   const db = await openTestDatabase({ max: connections });
