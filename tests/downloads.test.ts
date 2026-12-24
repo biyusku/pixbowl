@@ -70,6 +70,16 @@ test("hazırlanırken kopan bağlantı okumayı durdurur, yerini geri verir", as
   expect((await call("GET", "/api/export")).data.entries).toHaveLength(1);
 });
 
+test("hazırlanırken çıkan hata yerini geri verir: aynı kişi hemen yeniden indirebilir", async () => {
+  const app = await startApp();
+  const { call } = await startSite(app);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  await app.db.$client.query("alter table entries rename to entries_gizli");
+  expect((await call("GET", "/api/export")).status).toBe(500);
+  await app.db.$client.query("alter table entries_gizli rename to entries");
+  expect((await call("GET", "/api/export")).status).toBe(200);
+});
+
 test("inerken bırakılan, sonuna kadar okunan ya da yalnızca başlığı istenen dosya yerini geri verir; okunmayanınki süre dolunca açılır", async () => {
   const app = await startApp();
   const { cookie } = await startSite(app);
