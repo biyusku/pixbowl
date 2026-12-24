@@ -71,7 +71,7 @@ Yapı tanımı kökteki `Dockerfile`'dır, Railway onu kendisi bulur. Geri kalan
 5. **Ayarlar:** Healthcheck Path `/health`; veritabanına ulaşılamıyorsa hata verir. Serverless kapalı kalsın: uyuyan servis Claude'un 10 saniyelik süre sınırını aşabilir.
 6. **Yayınla**, sonra `https://<adres>/kurulum` sayfasında passkey'i ekle.
 7. **`SETUP_TOKEN` değişkenini sil.** Silinince passkey kaydı tamamen kapanır.
-8. **Yedek:** Postgres servisinin Backups bölümünden günlük yedeği aç; varsayılan olarak kapalıdır.
+8. **Yedek:** Railway'in kendi yedeği yalnızca Pro planında açılır (Postgres servisi, Backups bölümü). Pro yoksa bugün yedek yoktur; veritabanının günlük kopyası [yayın parçasında](docs/kararlar.md#parça-planı) kurulacak. Gerçek kayıt girmeden önce biri hazır olmalı.
 
 ### Claude'a bağlama
 
