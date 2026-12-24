@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { useSignIn, Welcome } from "../pages/sign-in.tsx";
 import { PrivacyLink } from "../pages/privacy.tsx";
+import { Link } from "../router.tsx";
 import { Scene } from "../today/scene.tsx";
 import { Today } from "../today/today.tsx";
-import { columnClass, saidClass, welcomeClass } from "../welcome.tsx";
+import { primaryClass } from "../ui.tsx";
+import { columnClass, saidClass, welcomeClass, WelcomeScene, WelcomeText, welcomeTitleClass } from "../welcome.tsx";
 import { COVERAGE, MESSAGE, REPLY, SAMPLE_DAY } from "./sample.ts";
 
 /** Sayfa oturum çerezi olmadan mı açıldı; sunucu yazar (server/http/site.ts). */
@@ -12,18 +13,22 @@ const isSignedOut = () => document.querySelector('meta[name="signed-out"]') !== 
 /** Ana adres: oturumu olana Bugün, olmayana tanıtım. */
 export const Home = () => (isSignedOut() ? <Intro /> : <Today />);
 
-/** İlk ekranı giriş sayfasının kendisidir; altında ne olduğu üç kısa bölümle anlatılır. */
+/** İlk ekran sahne, ad ve hesap açma düğmesidir; altında ne olduğu üç kısa bölümle anlatılır. */
 function Intro() {
-  const signIn = useSignIn("/");
-  const fromBottom = () => {
-    // Düğmenin durumu ve olası hata en üsttedir.
-    scrollTo(0, 0);
-    signIn.go();
-  };
   return (
     <main className={welcomeClass}>
       <div className="flex min-h-[min(100svh,844px)] flex-col lg:-mb-[30px] lg:min-h-0 lg:pt-[62px]">
-        <Welcome {...signIn} />
+        <WelcomeScene />
+        <WelcomeText>
+          <h1 className={welcomeTitleClass}>Beslenme Takibi</h1>
+          <p className="mt-3 text-[17px]">Ne yediğini Claude’a yaz. Kalorini, proteinini ve öteki besinleri burada gör.</p>
+          <Link href="/kayit" className={`${primaryClass} mt-[26px] w-full`}>
+            Ücretsiz hesap aç
+          </Link>
+          <Link href="/giris" className="mt-2 flex min-h-12 items-center justify-center text-base font-bold">
+            Giriş yap
+          </Link>
+        </WelcomeText>
       </div>
       <Section title="Yazman yeter">
         <ul aria-label="Örnek yazışma" className="grid gap-2.5">
@@ -50,9 +55,9 @@ function Intro() {
       </Section>
       <footer className={`${columnClass} mt-[38px] flex flex-wrap justify-between gap-x-4 border-t-[1.5px] border-line pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] font-semibold`}>
         <PrivacyLink className="inline-flex min-h-12 items-center">Gizlilik</PrivacyLink>
-        <button type="button" onClick={fromBottom} disabled={signIn.busy} className="min-h-12 font-semibold">
-          Google ile devam et
-        </button>
+        <Link href="/kayit" className="inline-flex min-h-12 items-center">
+          Hesap aç
+        </Link>
       </footer>
     </main>
   );

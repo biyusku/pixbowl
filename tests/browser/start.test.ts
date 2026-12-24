@@ -2,7 +2,7 @@ import type { Page } from "playwright";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { openPool } from "../../src/server/db/client.ts";
 import { decorations, slidesSideways } from "./plain.ts";
-import { openSite, requestsDuring, type Site } from "./site.ts";
+import { enter, openSite, requestsDuring, type Site } from "./site.ts";
 
 // İlk açılış (docs/parca-5c.md): yeni kişi rızadan başlar, hedeflerini hesaplar ya da geçer.
 
@@ -18,12 +18,11 @@ const choose = (name: string) => page.locator("label").getByText(name, { exact: 
 const next = () => page.getByRole("button", { name: "Devam et", exact: true });
 const path = () => new URL(page.url()).pathname;
 
-/** Hiç hesabı olmayan biri Google ile girer. */
+/** Yeni biri hesap açar. */
 async function arrive() {
   await page.context().clearCookies();
-  site.chooseInGoogle({ sub: `yeni-${++people}`, email: `yeni${people}@example.com` });
-  await page.goto(`${appUrl}/giris`);
-  await click("Google ile devam et");
+  await page.goto(`${appUrl}/kayit`);
+  await enter(page, `yeni${++people}@example.com`, { button: "Hesap aç" });
   await heading("Başlamadan önce");
 }
 /** Rızasını da verir: sıradaki sayfa profildir. */
@@ -108,8 +107,8 @@ test("rıza: kutular ayrı ve boştur, ikisi de işaretlenmeden ilerlenmez, meti
 test("vazgeçen çıkar; rızası olmayan da verisini indirip hesabını silebilir", async () => {
   await arrive();
   await click("Vazgeç ve çık");
-  await heading("Beslenme Takibi");
-  await click("Google ile devam et");
+  await heading("Giriş yap");
+  await enter(page, `yeni${people}@example.com`);
   await heading("Başlamadan önce");
   await page.getByRole("link", { name: "Hesap’tan" }).click();
   await heading("Hesap");

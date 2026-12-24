@@ -12,12 +12,12 @@ export const centeredClass = "flex min-h-svh flex-col lg:justify-center";
 /** Yazıların sütunu; kenar boşluklarıyla birlikte 520 piksel, büyütülen yazıyla o da büyür. */
 export const columnClass = "px-5 lg:mx-auto lg:w-full lg:max-w-[32.5rem]";
 
-/** Resim, bulunduğu kutunun boş kalan yüksekliğini doldurur. `crowded`: hata kutusu ona az yer bırakıyor. */
-export const WelcomeScene = ({ crowded }: { crowded?: boolean }) => (
-  <div aria-hidden className="relative min-h-[220px] flex-1 overflow-hidden bg-night lg:fixed lg:inset-y-0 lg:right-1/2 lg:left-0">
+/** Resim, bulunduğu kutunun boş kalan yüksekliğini doldurur. `short`: altında form var, resme az yer kalır. */
+export const WelcomeScene = ({ short }: { short?: boolean }) => (
+  <div aria-hidden className={`relative ${short ? "min-h-[150px]" : "min-h-[220px]"} flex-1 overflow-hidden bg-night lg:fixed lg:inset-y-0 lg:right-1/2 lg:left-0`}>
     <div
-      // Az yer kalan boyda görsel yanları kapatmaya yetmez. Genişte resmin düz karanlık alt çeyreği kutudan taşırılıp kesilir.
-      className={`absolute inset-0 bg-no-repeat [image-rendering:pixelated] lg:-bottom-[28%] lg:bg-cover lg:bg-position-[74%_0] ${crowded ? "bg-cover bg-center" : "bg-size-[auto_128%] bg-position-[74%_0]"}`}
+      // Resmin düz karanlık alt çeyreği kutudan taşırılıp kesilir. Kutu basıksa ateşin olduğu yer görünür.
+      className="absolute inset-x-0 top-0 h-[128%] bg-cover bg-position-[74%_74%] bg-no-repeat [image-rendering:pixelated] lg:bg-position-[74%_0]"
       style={{ backgroundImage: `url(${scene})` }}
     />
   </div>

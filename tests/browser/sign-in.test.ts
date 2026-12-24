@@ -1,11 +1,11 @@
 import type { Page } from "playwright";
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { CONTROLLER } from "../controller.ts";
 import type { Person } from "../google.ts";
 import { CLAUDE_CLIENT, CLAUDE_CODE_CLIENT } from "../helpers.ts";
 import { askAsClaude, catchClaudeReturn, CLAUDE_RETURN } from "./claude.ts";
 import { decorations, slidesSideways, tabStops } from "./plain.ts";
-import { DENIZ, openSite, requestsDuring, type Site } from "./site.ts";
+import { DENIZ, enter, openSite, PASSWORD, requestsDuring, type Site } from "./site.ts";
 
 /** Hesabı hazır olan ikinci kişi. */
 const OTHER: Person = { sub: "3002", email: "baska@example.com", name: "Başka Kişi" };
@@ -16,7 +16,9 @@ let appUrl: string;
 
 const heading = (name: string) => page.getByRole("heading", { name, exact: true }).waitFor();
 const click = (name: string) => page.getByRole("button", { name }).click();
-const withGoogle = () => click("Google ile devam et");
+/** Açık olan giriş sayfasından girer. */
+const signIn = (email = DENIZ.email) => enter(page, email);
+const activeText = () => page.evaluate<string>("document.activeElement.innerText");
 const alertText = () => page.getByRole("alert").innerText();
 /** Rıza sayfasındaki iki kutuyu işaretleyip ilerler. */
 async function consent() {
@@ -24,12 +26,11 @@ async function consent() {
   for (const box of await page.getByRole("checkbox").all()) await box.check();
   await click("Devam et");
 }
-/** Oturumu kapalı bir tarayıcı; Google'da verilen kişi seçilecek. */
-async function arrive(person: Person | null, path = "/giris") {
+/** Oturumu kapalı bir tarayıcı. */
+async function arrive(path = "/giris") {
   await page.context().clearCookies();
-  site.chooseInGoogle(person);
   await page.goto(`${appUrl}${path}`);
-  await heading("Beslenme Takibi");
+  await heading(path.startsWith("/kayit") ? "Hesap aç" : "Giriş yap");
 }
 const signedInEmail = () =>
   page.evaluate<string | undefined>("fetch('/api/auth/get-session').then((response) => response.json()).then((session) => session?.user.email)");
@@ -43,22 +44,21 @@ beforeAll(async () => {
   await catchClaudeReturn(page);
   await page.route("http://localhost:53817/callback**", (route) => route.fulfill({ body: "geri döndü" }));
 });
-beforeEach(() => site.chooseInGoogle(DENIZ));
 
 afterAll(() => site?.close());
 
-test("Google ile girince Bugün açılır; oturumsuz her sayfa girişe gider", async () => {
-  await arrive(DENIZ);
-  await withGoogle();
+test("e-posta ve parolayla girince Bugün açılır; oturumsuz her sayfa girişe gider", async () => {
+  await arrive();
+  await signIn();
   await heading("Bugün");
   expect(await signedInEmail()).toBe(DENIZ.email);
 
   await page.goto(`${appUrl}/hesap`);
   await click("Çıkış yap");
-  await heading("Beslenme Takibi");
+  await heading("Giriş yap");
   for (const path of ["/hafta", "/hedefler", "/gecmis", "/basla", "/hesapla", "/bagla"]) {
     await page.goto(`${appUrl}${path}`);
-    await heading("Beslenme Takibi");
+    await heading("Giriş yap");
     expect(new URL(page.url()).pathname, path).toBe("/giris");
     expect(await page.getByRole("heading").count(), path).toBe(1);
   }
@@ -90,31 +90,26 @@ describe("tanıtım", () => {
     expect(new URL(page.url()).pathname).toBe("/");
   });
 
-  test("Google'da vazgeçen tanıtıma döner; alttaki düğme de girişi açar", async () => {
+  test("üstteki ve alttaki bağlantılar hesap açmaya ve girişe götürür; geri tuşu tanıtıma döner", async () => {
     await page.context().clearCookies();
-    site.chooseInGoogle(null);
-    await page.goto(appUrl);
-    const buttons = page.getByRole("button", { name: "Google ile devam et" });
-    await buttons.last().click();
-    expect(await alertText()).toBe("Google’da vazgeçtin. Girmek için yeniden dene.");
-    await heading("Verin senin");
-    expect(page.url()).toBe(`${appUrl}/`);
-    site.chooseInGoogle(DENIZ);
-    await buttons.last().click();
-    await heading("Bugün");
-    await page.goto(appUrl);
-    await heading("Bugün");
+    for (const [name, title] of [["Ücretsiz hesap aç", "Hesap aç"], ["Giriş yap", "Giriş yap"], ["Hesap aç", "Hesap aç"]] as const) {
+      await page.goto(appUrl);
+      await page.getByRole("link", { name, exact: true }).click();
+      await heading(title);
+      await page.goBack();
+      await heading("Verin senin");
+    }
   });
 
   test("çerezi duran ama oturumu bitmiş kişi girişe gider", async () => {
-    await arrive(DENIZ);
-    await withGoogle();
+    await arrive();
+    await signIn();
     await heading("Bugün");
     const [cookie] = (await page.context().cookies()).filter(({ name }) => name.includes("session_token"));
     await page.context().clearCookies();
     await page.context().addCookies([{ ...cookie!, value: "gecersiz" }]);
     await page.goto(appUrl);
-    await heading("Beslenme Takibi");
+    await heading("Giriş yap");
     expect(new URL(page.url()).pathname).toBe("/giris");
   });
 
@@ -123,7 +118,7 @@ describe("tanıtım", () => {
     await page.setViewportSize({ width, height: 780 });
     await page.goto(appUrl);
     await heading("Beslenme Takibi");
-    expect(await tabStops(page, 3)).toEqual(["Google ile devam et", "Gizlilik", "Google ile devam et"]);
+    expect(await tabStops(page, 4)).toEqual(["Ücretsiz hesap aç", "Giriş yap", "Gizlilik", "Hesap aç"]);
     expect(await slidesSideways(page)).toBe(false);
     await page.evaluate("document.documentElement.style.fontSize = '200%'");
     expect(await slidesSideways(page)).toBe(false);
@@ -142,7 +137,7 @@ describe("tanıtım", () => {
 });
 
 test("aydınlatma metni oturumsuz açılır, işleyeni ve adresini söyler; geri düğmesi Claude'un isteğini kaybetmez", async () => {
-  await arrive(DENIZ, "/giris?client_id=x&sig=imza");
+  await arrive("/giris?client_id=x&sig=imza");
   await page.getByRole("link", { name: "Gizlilik" }).click();
   await heading("Gizlilik");
   const text = await page.locator("main").innerText();
@@ -151,7 +146,7 @@ test("aydınlatma metni oturumsuz açılır, işleyeni ve adresini söyler; geri
   expect(text).not.toMatch(/[{}]/);
   expect(text).toMatch(/Bu metin \d+ \p{L}+ \d{4} tarihlidir/u);
   await click("Geri");
-  await heading("Beslenme Takibi");
+  await heading("Giriş yap");
   expect(page.url()).toBe(`${appUrl}/giris?client_id=x&sig=imza`);
 
   // Adresi elle yazan kişinin döneceği sayfa yoktur, ana sayfaya gider.
@@ -162,8 +157,8 @@ test("aydınlatma metni oturumsuz açılır, işleyeni ve adresini söyler; geri
 });
 
 test("kabuk: sayfalar arasında gezilir, sunucu yeniden başlayınca oturum açık kalır", async () => {
-  await arrive(DENIZ);
-  await withGoogle();
+  await arrive();
+  await signIn();
   await heading("Bugün");
   const tab = (name: string) => page.getByRole("navigation").getByRole("link", { name });
   expect(await tab("Bugün").getAttribute("aria-current")).toBe("page");
@@ -183,57 +178,146 @@ test("kabuk: sayfalar arasında gezilir, sunucu yeniden başlayınca oturum aç�
   await heading("Bugün");
 });
 
-describe("girilemezse sayfa ne olduğunu ve ne yapılacağını söyler", () => {
-  test("Google'da vazgeçen kişi yeniden deneyip girer; yenilenen sayfada eski hata durmaz", async () => {
-    await arrive(null);
-    await withGoogle();
-    expect(await alertText()).toBe("Google’da vazgeçtin. Girmek için yeniden dene.");
-    expect(await signedInEmail()).toBeUndefined();
-    expect(page.url()).toBe(`${appUrl}/giris`);
-    await page.reload();
-    await heading("Beslenme Takibi");
-    expect(await page.getByRole("alert").count()).toBe(0);
+describe("hesap açma ve giriş", () => {
+  const box = (name: string) => page.getByLabel(name, { exact: true });
+  const fontSize = (name: string) => page.evaluate<string>(`getComputedStyle(document.querySelector("input[name=${name === "Parola" ? "password" : "email"}]")).fontSize`);
+  const NEW = "Yeni.Kisi@Example.com";
 
-    await withGoogle();
-    await page.getByRole("alert").waitFor();
-    site.chooseInGoogle(DENIZ);
-    await withGoogle();
-    await heading("Bugün");
+  test("hesap açılır, ilk açılışa geçilir; çıkıp aynı parolayla, harfi farklı e-postayla da girilir", async () => {
+    await arrive("/kayit");
+    expect(await decorations(page)).toEqual([]);
+    const text = await page.locator("main").innerText();
+    expect(text).toContain("Parolanı unutursan hesabını bu adresle geri alırsın.");
+    expect(text).toContain("En az 8 karakter.");
+    await enter(page, `  ${NEW} `, { button: "Hesap aç" });
+    await consent();
+    await heading("Hedeflerin için");
+    expect(await signedInEmail()).toBe("yeni.kisi@example.com");
+    // E-posta da parola da tarayıcıda saklanmaz.
+    expect(await page.evaluate("localStorage.length + sessionStorage.length")).toBe(0);
+
+    await arrive();
+    await signIn("YENI.kisi@example.com");
+    await heading("Hedeflerin için");
   });
 
-  test("doğrulanmamış e-posta, başkasının e-postası ve tanınmayan istek", async () => {
-    await arrive({ sub: "2001", email: "dogrulanmamis@example.com", email_verified: false });
-    await withGoogle();
-    expect(await alertText()).toContain("e-postası doğrulanmamış");
-    site.chooseInGoogle({ sub: "2002", email: DENIZ.email });
-    await withGoogle();
-    await page.getByText("başka bir Google hesabıyla kayıtlı").waitFor();
-    await page.goto(`${appUrl}/api/auth/callback/google?code=x&state=uydurma`);
-    expect(await alertText()).toContain("Giriş isteğinin süresi dolmuş");
+  test("var olan e-posta kutusunun altında söylenir; oradan girişe geçince e-posta yazılı gelir", async () => {
+    await arrive("/kayit?client_id=x&sig=imza");
+    await page.route("**/api/auth/sign-up/email", (route) => route.fulfill({ status: 409, json: { code: "email_taken", field: "email", message: "Bu e-postayla bir hesap var." } }));
+    await enter(page, DENIZ.email, { button: "Hesap aç" });
+    expect(await alertText()).toBe("Bu e-postayla bir hesap var. Giriş yap");
+    expect(await activeText()).toBe("Bu e-postayla bir hesap var. Giriş yap");
+    expect(await box("E-posta").getAttribute("aria-invalid")).toBe("true");
+    await page.unroute("**/api/auth/sign-up/email");
+    await page.getByRole("alert").getByRole("link", { name: "Giriş yap" }).click();
+    await heading("Giriş yap");
+    // Claude'un isteği iki sayfa arasında adreste taşınır, e-posta adrese yazılmaz.
+    expect(page.url()).toBe(`${appUrl}/giris?client_id=x&sig=imza`);
+    expect(await box("E-posta").inputValue()).toBe(DENIZ.email);
+    expect(await box("Parola").inputValue()).toBe("");
+    await page.getByRole("link", { name: "Hesap aç" }).click();
+    await heading("Hesap aç");
+    expect(page.url()).toBe(`${appUrl}/kayit?client_id=x&sig=imza`);
+
+    await arrive("/kayit");
+    await enter(page, DENIZ.email.toUpperCase(), { button: "Hesap aç" });
+    expect(await alertText()).toBe("Bu e-postayla bir hesap var. Giriş yap");
+  });
+
+  test("zayıf parola kutusunun altında söylenir, yazılanlar durur, düzeltince hesap açılır", async () => {
+    await arrive("/kayit");
+    for (const [password, message] of [["kısa", /en az 8 karakter/i], ["12345678", /./], ["duzelten@example.com", /./]] as const) {
+      await enter(page, "duzelten@example.com", { button: "Hesap aç", password });
+      await page.locator("[role=alert]:focus").waitFor();
+      expect(await alertText()).toMatch(message);
+      expect(await box("Parola").getAttribute("aria-invalid")).toBe("true");
+      expect([await box("E-posta").inputValue(), await box("Parola").inputValue()]).toEqual(["duzelten@example.com", password]);
+    }
+    await enter(page, "e-posta değil", { button: "Hesap aç" });
+    await page.locator("input[name=email][aria-invalid=true]").waitFor();
+    expect(await activeText()).toBe(await alertText());
+    await enter(page, "duzelten@example.com", { button: "Hesap aç" });
+    await heading("Başlamadan önce");
+  });
+
+  test("yanlış parola ile olmayan hesap aynı sözü duyar; yazılanlar durur, yenilenen sayfada eski hata durmaz", async () => {
+    await arrive();
+    for (const [email, password] of [[DENIZ.email, "yanlış parola"], ["hic-yok@example.com", PASSWORD]] as const) {
+      await enter(page, email, { password });
+      await page.locator("[role=alert]:focus").waitFor();
+      expect(await alertText()).toBe("E-posta ya da parola yanlış.");
+      expect([await box("E-posta").inputValue(), await box("Parola").inputValue()]).toEqual([email, password]);
+    }
+    expect(await signedInEmail()).toBeUndefined();
     await page.goto(`${appUrl}/giris?error=${encodeURIComponent("Şu adrese git: kötü.example")}`);
     expect(await alertText()).toBe("Giriş tamamlanamadı. Yeniden dene.");
-    expect(await signedInEmail()).toBeUndefined();
+    expect(page.url()).toBe(`${appUrl}/giris`);
+    await page.reload();
+    await heading("Giriş yap");
+    expect(await page.getByRole("alert").count()).toBe(0);
   });
 
-  test("sunucuya ulaşılamazsa düğme yeniden basılabilir kalır", async () => {
-    await arrive(DENIZ);
+  test("sunucuya ulaşılamazsa söylenir, düğme yeniden basılabilir kalır", async () => {
+    await arrive();
     await page.context().setOffline(true);
-    await withGoogle();
+    await signIn();
     expect(await alertText()).toBe("Sunucuya ulaşılamadı. Bağlantını denetleyip yeniden dene.");
     await page.context().setOffline(false);
-    await withGoogle();
+    await click("Giriş yap");
     await heading("Bugün");
   });
 
-  test("Google'ın sayfasından geri dönülünce düğme yeniden basılabilir", async () => {
-    await arrive(DENIZ);
-    await page.context().route("https://accounts.google.com/**", (route) => route.fulfill({ status: 204 }), { times: 1 });
-    await withGoogle();
-    await page.locator("button:disabled").waitFor();
-    // Tarayıcı sayfayı bıraktığı haliyle geri getirdiğinde yalnızca bu olay gelir; testteki Chrome o önbelleği kullanmaz.
-    await page.evaluate("dispatchEvent(new Event('pageshow'))");
-    await withGoogle();
+  test("kutular parola yöneticilerine göredir, parola yapıştırılır ve gösterilir, Enter gönderir", async () => {
+    for (const [path, autocomplete] of [["/giris", "current-password"], ["/kayit", "new-password"]] as const) {
+      await arrive(path);
+      const attributes = (name: string) => box(name).evaluate((input) => ["type", "name", "autocomplete"].map((key) => (input as unknown as { getAttribute: (key: string) => string }).getAttribute(key)));
+      expect(await attributes("E-posta")).toEqual(["email", "email", "email"]);
+      expect(await attributes("Parola")).toEqual(["password", "password", autocomplete]);
+      for (const name of ["E-posta", "Parola"]) expect(parseFloat(await fontSize(name))).toBeGreaterThanOrEqual(16);
+    }
+    await arrive();
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: appUrl });
+    await page.evaluate(`navigator.clipboard.writeText(${JSON.stringify(PASSWORD)})`);
+    await box("E-posta").fill(DENIZ.email);
+    await box("Parola").focus();
+    await page.keyboard.press("Control+V");
+    await page.getByRole("button", { name: "Parola: Göster" }).click();
+    expect([await box("Parola").getAttribute("type"), await box("Parola").inputValue()]).toEqual(["text", PASSWORD]);
+    await page.getByRole("button", { name: "Parola: Gizle" }).click();
+    expect(await box("Parola").getAttribute("type")).toBe("password");
+    await box("Parola").focus();
+    await page.keyboard.press("Enter");
     await heading("Bugün");
+  });
+
+  test.each([360, 390])("telefon klavyesi açıkken (%s×640 ve altı) düğmeye ve iletiye kaydırarak ulaşılır; yazı iki katken de taşmaz", async (width) => {
+    for (const height of [640, 340]) {
+      await page.setViewportSize({ width, height });
+      for (const path of ["/giris", "/kayit?sig=x"]) {
+        await arrive(path);
+        const submit = page.locator("main form [type=submit]");
+        await submit.scrollIntoViewIfNeeded();
+        const { y, height: tall } = (await submit.boundingBox())!;
+        expect([y >= 0, y + tall <= height], `${path} ${height}`).toEqual([true, true]);
+        // Üstünde başka bir şey durmaz: dokunuş düğmeye gider.
+        await submit.click({ trial: true });
+        await page.evaluate("document.documentElement.style.fontSize = '200%'");
+        expect(await slidesSideways(page), path).toBe(false);
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
+
+  test("klavyeyle sırayla gezilir", async () => {
+    await arrive("/kayit");
+    expect(await tabStops(page, 6)).toEqual([" (odağı görünmüyor)", " (odağı görünmüyor)", "Parola: Göster", "Hesap aç", "Giriş yap", "Gizlilik"]);
+    // Kutuların odağı kendi çerçevelerindedir.
+    for (const name of ["E-posta", "Parola"]) {
+      await box(name).focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      expect(await page.evaluate("getComputedStyle(document.activeElement.parentElement).outlineStyle"), name).toBe("solid");
+    }
   });
 });
 
@@ -247,16 +331,21 @@ describe("Claude bağlanırken", () => {
   });
 
   test.each([
-    ["claude.ai, hesabı olmayan kişi", CLAUDE_CLIENT.client_id, CLAUDE_RETURN, "claude.ai", { sub: "3001", email: "yeni@example.com" }],
+    ["claude.ai, hesabı olmayan kişi", CLAUDE_CLIENT.client_id, CLAUDE_RETURN, "claude.ai", { sub: "3001", email: "claudedan@example.com" }],
     ["Claude Code, hesabı olan kişi", CLAUDE_CODE_CLIENT.client_id, "http://localhost:53817/callback", "localhost:53817", DENIZ],
   ])("%s: giriş, aynı isteğin onayı ve get_meta", async (_, clientId, redirectUrl, redirectHost, person) => {
     await page.context().clearCookies();
-    site.chooseInGoogle(person);
     const claude = await claudeAsks(clientId, redirectUrl);
     await page.goto(claude.address);
-    await heading("Beslenme Takibi");
+    await heading("Giriş yap");
     expect(await page.locator("main").innerText()).toContain("Claude hesabına bağlanmak istiyor.");
-    await withGoogle();
+    if (person === DENIZ) await signIn();
+    else {
+      await page.getByRole("link", { name: "Hesap aç" }).click();
+      await heading("Hesap aç");
+      expect(await page.locator("main").innerText()).toContain("Hesabını açınca Claude’a neye izin vereceğini görürsün.");
+      await enter(page, person.email, { button: "Hesap aç" });
+    }
     // Yeni kişiye yalnızca rıza sorulur; Claude'un isteği kaybolmadan onaya geçilir.
     if (person !== DENIZ) await consent();
     await heading("Erişim izni isteniyor");
@@ -289,7 +378,7 @@ describe("Claude bağlanırken", () => {
     await page.context().clearCookies();
     const claude = await claudeAsks();
     await page.goto(claude.address);
-    await withGoogle();
+    await signIn();
     await heading("Erişim izni isteniyor");
     const request = page.url();
     const opened = page.context().waitForEvent("page");
@@ -306,16 +395,14 @@ describe("Claude bağlanırken", () => {
     await (await claude.connect()).close();
   });
 
-  test("Google'da vazgeçse de istek kaybolmaz: yeniden deneyince onaya gelir; reddedince Claude'a access_denied döner", async () => {
+  test("yanlış parolada istek kaybolmaz: düzeltince onaya gelir; reddedince Claude'a access_denied döner", async () => {
     await page.context().clearCookies();
-    site.chooseInGoogle(null);
     const claude = await claudeAsks();
     await page.goto(claude.address);
-    await withGoogle();
-    expect(await alertText()).toContain("Google’da vazgeçtin");
+    await enter(page, DENIZ.email, { password: "yanlış parola" });
+    expect(await alertText()).toBe("E-posta ya da parola yanlış.");
     expect(await page.locator("main").innerText()).toContain("Claude hesabına bağlanmak istiyor.");
-    site.chooseInGoogle(DENIZ);
-    await withGoogle();
+    await signIn();
     await heading("Erişim izni isteniyor");
     await click("Reddet");
     await claude.returned();
@@ -325,11 +412,16 @@ describe("Claude bağlanırken", () => {
   test("yalnızca klavyeyle, 360 px'te ve uzun e-postayla da girilir ve izin verilir", async () => {
     await page.context().clearCookies();
     await page.setViewportSize({ width: 360, height: 780 });
-    site.chooseInGoogle({ sub: "3003", email: `${"uzunbirad".repeat(6)}@example.com` });
     const claude = await claudeAsks();
     await page.goto(claude.address);
-    await heading("Beslenme Takibi");
-    expect(await tabStops(page, 1)).toEqual(["Google ile devam et"]);
+    await heading("Giriş yap");
+    await page.getByRole("link", { name: "Hesap aç" }).focus();
+    await page.keyboard.press("Enter");
+    await heading("Hesap aç");
+    await page.getByLabel("E-posta", { exact: true }).focus();
+    await page.keyboard.type(`${"uzunbirad".repeat(6)}@example.com`);
+    await page.keyboard.press("Tab");
+    await page.keyboard.type(PASSWORD);
     await page.keyboard.press("Enter");
     await heading("Başlamadan önce");
     expect(await slidesSideways(page)).toBe(false);
@@ -363,7 +455,7 @@ describe("Claude bağlanırken", () => {
       await route.fulfill({ response, json: { ...((await response.json()) as object), ...answer } });
     });
     await page.goto(claude.address);
-    await withGoogle();
+    await signIn();
     await heading("Erişim izni isteniyor");
     const shown = (await page.locator("main").innerText()).split("\n");
     for (const line of [...lines, "Kendini “Claude” olarak tanıtıyor", "İzin verirsen erişim şu adrese gönderilir"]) expect(shown).toContain(line);
@@ -375,12 +467,12 @@ describe("Claude bağlanırken", () => {
     await page.context().clearCookies();
     const claude = await claudeAsks();
     await page.goto(claude.address);
-    await withGoogle();
+    await signIn();
     await heading("Erişim izni isteniyor");
     const request = new URL(page.url()).searchParams.get("state");
-    site.chooseInGoogle(OTHER);
     await page.getByRole("link", { name: "Başka hesapla gir" }).click();
-    await withGoogle();
+    await heading("Giriş yap");
+    await signIn(OTHER.email);
     await page.getByText(OTHER.email).waitFor();
     expect(await page.locator("main").innerText()).not.toContain(DENIZ.email);
     expect(new URL(page.url()).searchParams.get("state")).toBe(request);
@@ -396,12 +488,11 @@ describe("Claude bağlanırken", () => {
     await page.context().clearCookies();
     const claude = await claudeAsks();
     await page.goto(claude.address);
-    await withGoogle();
+    await signIn();
     await page.getByText(DENIZ.email).waitFor();
-    site.chooseInGoogle(OTHER);
     const tab = await page.context().newPage();
     await tab.goto(`${appUrl}/giris`);
-    await tab.getByRole("button", { name: "Google ile devam et" }).click();
+    await enter(tab, OTHER.email);
     await tab.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
     await tab.close();
     await click("İzin ver");
@@ -411,15 +502,22 @@ describe("Claude bağlanırken", () => {
     await claude.returned();
   });
 
-  test("adresi değiştirilmiş istekle Google'a gidilmez", async () => {
+  test("adresi değiştirilmiş istekle girilmez, hesap da açılmaz", async () => {
     await page.context().clearCookies();
     const claude = await claudeAsks();
     await page.goto(claude.address);
-    await heading("Beslenme Takibi");
+    await heading("Giriş yap");
     await page.goto(page.url().replace(/scope=[^&]*/, "scope=nutrition%3Aread"));
-    await heading("Beslenme Takibi");
-    await withGoogle();
+    await heading("Giriş yap");
+    await signIn();
     expect(await alertText()).toBe("Bağlantı isteğinin süresi dolmuş. Claude’dan yeniden bağlan.");
+    expect(await signedInEmail()).toBeUndefined();
+    await page.getByRole("link", { name: "Hesap aç" }).click();
+    await enter(page, "acilmayan@example.com", { button: "Hesap aç" });
+    expect(await alertText()).toBe("Bağlantı isteğinin süresi dolmuş. Claude’dan yeniden bağlan.");
+    await arrive();
+    await signIn("acilmayan@example.com");
+    expect(await alertText()).toBe("E-posta ya da parola yanlış.");
   });
 });
 

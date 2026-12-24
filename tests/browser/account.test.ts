@@ -3,7 +3,7 @@ import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { decorations, slidesSideways, tabStops } from "./plain.ts";
 import type { Person } from "../google.ts";
-import { DENIZ, openSite, type Site } from "./site.ts";
+import { DENIZ, enter, openSite, type Site } from "./site.ts";
 
 // Hesap sayfası (docs/parca-5b.md): kim olduğu, verisini indirme, çıkış ve silme.
 
@@ -33,9 +33,8 @@ const emails = async () => (await query<{ email: string }>('select email from "u
 const ageSessions = () => query("update session set created_at = created_at - interval '25 hours'");
 async function signIn(person: Person) {
   await site.addAccount(person);
-  site.chooseInGoogle(person);
   await page.goto(`${site.appUrl}/giris`);
-  await google().click();
+  await enter(page, person.email);
   await page.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
 }
 
@@ -102,7 +101,7 @@ test("hesabı sil: pencere hesabı söyler, vazgeçilir; silinince giriş sayfas
   expect(await page.getByRole("status").innerText()).toBe("Hesabın silindi.");
   expect(await emails()).not.toContain(DENIZ.email);
   await page.reload();
-  await google().waitFor();
+  await page.getByRole("heading", { name: "Giriş yap" }).waitFor();
   expect(await page.getByRole("status").count()).toBe(0);
   await page.goto(`${site.appUrl}/hesap`);
   await page.waitForURL("**/giris");
@@ -154,9 +153,8 @@ test("pencere açıkken başka sekmede hesap değişirse silinmez ve söylenir",
   await askToDelete();
   const other = await page.context().newPage();
   await site.addAccount(LINDA);
-  site.chooseInGoogle(LINDA);
   await other.goto(`${site.appUrl}/giris`);
-  await other.getByRole("button", { name: "Google ile devam et" }).click();
+  await enter(other, LINDA.email);
   await other.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
   await other.close();
   await page.evaluate("dispatchEvent(new Event('focus'))");

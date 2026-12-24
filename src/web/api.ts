@@ -56,16 +56,19 @@ export class ApiError extends Error {
   readonly problems: Problem[];
   /** Sunucunun verdiği ad; sitenin ayrı davrandığı hatalar bununla ayırt edilir. */
   readonly code: string | undefined;
+  /** İletinin yanında duracağı kutu; yalnızca hesap uçlarında (server/auth/password.ts). */
+  readonly field: string | undefined;
 
-  constructor(status: number, message: string, { problems = [], code }: { problems?: Problem[]; code?: string } = {}) {
+  constructor(status: number, message: string, { problems = [], code, field }: { problems?: Problem[]; code?: string; field?: string } = {}) {
     super(message);
     this.status = status;
     this.problems = problems;
     this.code = code;
+    this.field = field;
   }
 }
 
-type ErrorBody = { code: ErrorCode; problems: Problem[] } | { code: string; message: string };
+type ErrorBody = { code: ErrorCode; problems: Problem[] } | { code: string; message: string; field?: string };
 type Request = { query?: Record<string, string>; body?: unknown; key?: string; headers?: Record<string, string>; /** Beklenecek en uzun süre. */ seconds?: number };
 
 /** İlk açılış sayfası; rızası olmayan herkes oraya gider. */
@@ -102,7 +105,7 @@ async function send(method: string, path: string, { query, body, key, headers, s
     onConsentRequired();
     return new Promise<never>(() => {});
   }
-  throw new ApiError(response.status, error?.message ?? `Sunucu yanıt veremedi (${response.status}).`, { code: error?.code });
+  throw new ApiError(response.status, error?.message ?? `Sunucu yanıt veremedi (${response.status}).`, { code: error?.code, field: error?.field });
 }
 const UNREACHABLE = "Sunucuya ulaşılamadı.";
 
@@ -119,6 +122,15 @@ async function request<Result>(method: string, path: string, options?: Request) 
   const response = await send(method, path, options);
   return bodyOf(() => response.json() as Promise<Result>);
 }
+
+type Credentials = { email: string; password: string };
+/** `claudeRequest`: Claude'un imzalı isteği (claude-request.ts). Yanıttaki `url` izin ekranıdır, istek yoksa null. */
+type Arrival = { url: string | null };
+export const signIn = (credentials: Credentials, claudeRequest?: string) =>
+  request<Arrival>("POST", "/auth/sign-in/email", { body: { ...credentials, oauth_query: claudeRequest } });
+/** Hesabı açar ve oturumunu da başlatır. */
+export const signUp = (credentials: Credentials, claudeRequest?: string) =>
+  request<Arrival>("POST", "/auth/sign-up/email", { body: { ...credentials, oauth_query: claudeRequest } });
 
 /** Kişi ilk açılışın neresinde. */
 export const readStart = () => request<Start>("GET", "/start");
@@ -166,7 +178,7 @@ export const readConnections = () => request<ConnectionList>("GET", "/connection
 /** Uygulamanın eldeki bütün belirteçleri de geçmez olur. */
 export const disconnect = (id: string) => request<{ disconnected: true }>("DELETE", `/connections/${encodeURIComponent(id)}`);
 
-export const readAccount =() => request<Account>("GET", "/account");
+export const readAccount = () => request<Account>("GET", "/account");
 /** Geri alınamaz. `email`: kişinin gördüğü hesap; oturumdaki o değilse sunucu silmez. */
 export const deleteAccount = (email: string) => request<{ deleted: true }>("DELETE", "/account", { headers: shownAccount(email) });
 /** Bütün veri tek dosyada; adını (tarihli) sunucu verir. Dolu bir hesapta dosyanın hazırlanması uzun sürer. */

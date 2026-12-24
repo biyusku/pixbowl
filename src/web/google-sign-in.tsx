@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { authClient } from "./auth-client.ts";
+import { isFromClaude } from "./claude-request.ts";
 import googleG from "./google-g.png";
 
 const EXPIRED = "Giriş isteğinin süresi dolmuş. Yeniden dene; Claude’u bağlıyorsan oradan yeniden başla.";
@@ -51,9 +52,6 @@ export function useGoogle(arrivedWith?: string) {
   }
   return { goToGoogle, busy, error };
 }
-
-/** Claude'u bağlayan kişi giriş sayfasına, adresinde isteğin imzalı sorgusuyla gelir. */
-export const isFromClaude = () => new URLSearchParams(location.search).has("sig");
 
 export function GoogleButton({ onClick, disabled }: { onClick: () => void; disabled: boolean }) {
   return (

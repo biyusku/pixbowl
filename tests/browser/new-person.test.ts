@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, onTestFinished, test } from "vitest";
 import { catchClaudeReturn, connectClaudeInTab } from "./claude.ts";
 import { slidesSideways } from "./plain.ts";
-import { openSite } from "./site.ts";
+import { enter, openSite } from "./site.ts";
 
 // Yeni kişinin yolu baştan sona (docs/parca-5c.md, ölçüt 1). Sayfaların kendi durumları `start` ve `connect` testlerindedir.
 
@@ -19,10 +19,11 @@ test.each([360, 390])("tanıtımdan başlayan yeni kişi rıza, profil, hedefler
   await catchClaudeReturn(page);
   await site.startServer();
 
-  // DENIZ'in hesabı yoktur: giriş onu açar.
   await page.goto(appUrl);
   await arriveAt("Yazman yeter");
-  await page.getByRole("button", { name: "Google ile devam et" }).first().click();
+  await page.getByRole("link", { name: "Ücretsiz hesap aç" }).click();
+  await arriveAt("Hesap aç");
+  await enter(page, "yeni@example.com", { button: "Hesap aç" });
 
   await arriveAt("Başlamadan önce");
   for (const box of await page.getByRole("checkbox").all()) await box.check();

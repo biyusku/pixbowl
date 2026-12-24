@@ -9,7 +9,7 @@ import { Account } from "./pages/account.tsx";
 import { Consent } from "./pages/consent.tsx";
 import { ErrorPage } from "./pages/error.tsx";
 import { Privacy } from "./pages/privacy.tsx";
-import { SignIn } from "./pages/sign-in.tsx";
+import { SignIn, SignUp } from "./pages/sign-in.tsx";
 import { Home } from "./intro/intro.tsx";
 import { StartPage } from "./start/start.tsx";
 import { CalculateTargets } from "./start/target-setup.tsx";
@@ -25,6 +25,7 @@ const pages: Record<PagePath, ComponentType> = {
   "/hesap": Account,
   "/gecmis": HistoryPage,
   "/giris": SignIn,
+  "/kayit": SignUp,
   "/basla": StartPage,
   "/hesapla": CalculateTargets,
   "/bagla": ConnectClaude,

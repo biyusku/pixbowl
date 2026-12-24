@@ -1,75 +1,110 @@
-import { useEffect, useState } from "react";
-import { START_PAGE } from "../api.ts";
-import { GoogleButton, isFromClaude, returnedProblem, useGoogle } from "../google-sign-in.tsx";
-import { ErrorText, linkClass } from "../ui.tsx";
+import { type ReactNode, useEffect, useState } from "react";
+import { signIn, signUp, START_PAGE } from "../api.ts";
+import { claudeRequest, isFromClaude } from "../claude-request.ts";
+import { EmailField, formClass, PasswordField, SubmitButton, useCredentials } from "../credentials.tsx";
+import { Link } from "../router.tsx";
+import { linkClass } from "../ui.tsx";
 import { centeredClass, welcomeClass, WelcomeScene, WelcomeText, welcomeTitleClass } from "../welcome.tsx";
 import { PrivacyLink } from "./privacy.tsx";
 
-/** Sayfaya neyle gelindiği; kalanı adresin kendisidir (Claude'un imzalı isteği orada durur). */
-function readAddress(path: string) {
+/*
+ * Giriş ve hesap açma. Claude'dan gelenin adresinde isteğin imzalı sorgusu vardır: iki sayfa arasında taşınır, sunucuya
+ * gider ve yanıt izin ekranının adresini söyler. Hesap açmanın kuralları ve iletileri server/http/password-endpoints.ts'te.
+ */
+
+/** Sunucunun adresle geri gönderdiği hatalar (http/limits.ts). Ötekiler genel cümleyle söylenir. */
+const TOO_MANY = "Kısa sürede çok fazla deneme oldu. Bir dakika sonra yeniden dene; Claude’u bağlıyorsan oradan yeniden başla.";
+const FAILED = "Giriş tamamlanamadı. Yeniden dene.";
+
+/** Sayfaya neyle gelindiği; kalanı adresin kendisidir. */
+function readAddress() {
   const search = new URLSearchParams(location.search);
-  const problem = returnedProblem(search);
+  const code = search.get("error");
+  const problem = code === null ? undefined : code === "too_many_requests" ? TOO_MANY : FAILED;
   const deleted = search.has("silindi");
   for (const name of ["error", "error_description", "silindi"]) search.delete(name);
-  return { problem, deleted, address: `${path}${search.size > 0 ? `?${search}` : ""}` };
+  return { problem, deleted, address: `${location.pathname}${search.size > 0 ? `?${search}` : ""}` };
 }
 
-/** Google'a gidiş ve dönüşü. `path`: hatayla dönen kişinin geri geleceği sayfa. */
-export function useSignIn(path: "/" | "/giris") {
-  const [{ problem, deleted, address }] = useState(() => readAddress(path));
-  const { goToGoogle, busy, error } = useGoogle(problem);
-  // Yenilenen sayfada eski hata durmasın.
-  useEffect(() => history.replaceState(null, "", address), [address]);
-  return { deleted, busy, error, go: () => void goToGoogle({ callbackURL: START_PAGE, errorCallbackURL: address }) };
-}
-
-/**
- * Sitenin kısa kapısı: Claude'u bağlayan, çıkan ve oturumu biten kişi buraya gelir. Claude'dan gelenin adresinde isteğin
- * imzalı sorgusu vardır. Siteyi ilk kez açan aynı ilk ekranı tanıtımın başında görür.
- */
+/** Claude'u bağlayan, çıkan ve oturumu biten kişi buraya gelir. */
 export function SignIn() {
+  const [{ problem, deleted, address }] = useState(readAddress);
+  // Yenilenen sayfada eski hata durmasın.
+  useEffect(() => history.replaceState(history.state, "", address), [address]);
+  const { submit, busy, problemAt, general } = useCredentials<"email" | "password">(async (values) => {
+    const { url } = await signIn(values, claudeRequest());
+    location.replace(url ?? "/");
+  }, problem);
+  return (
+    <AccountPage
+      title="Giriş yap"
+      lead={isFromClaude() && "Claude hesabına bağlanmak istiyor. Önce giriş yap, sonra neye izin vereceğini görürsün."}
+      other={<>Hesabın yok mu? <Switch to="/kayit">Hesap aç</Switch></>}
+    >
+      {deleted && (
+        <p role="status" className="mt-3 text-[1.0625rem] font-semibold">
+          Hesabın silindi.
+        </p>
+      )}
+      <form onSubmit={submit} noValidate method="post" className={`${formClass} mt-[22px]`}>
+        {general}
+        <EmailField problem={problemAt("email")} />
+        <PasswordField problem={problemAt("password")} />
+        <SubmitButton busy={busy}>Giriş yap</SubmitButton>
+      </form>
+    </AccountPage>
+  );
+}
+
+export function SignUp() {
+  const { submit, busy, problemAt, general } = useCredentials<"email" | "password">(async (values) => {
+    const { url } = await signUp(values, claudeRequest());
+    location.replace(url ?? START_PAGE);
+  });
+  const taken = problemAt("email", (code) => code === "email_taken" && <> <Link href={`/giris${location.search}`} className="underline underline-offset-4">Giriş yap</Link></>);
+  return (
+    <AccountPage
+      title="Hesap aç"
+      lead={isFromClaude() && "Hesabını açınca Claude’a neye izin vereceğini görürsün."}
+      other={<>Hesabın var mı? <Switch to="/giris">Giriş yap</Switch></>}
+    >
+      <form onSubmit={submit} noValidate method="post" className={`${formClass} mt-[22px]`}>
+        {general}
+        <EmailField help="Parolanı unutursan hesabını bu adresle geri alırsın." problem={taken} />
+        <PasswordField isNew help="En az 8 karakter." problem={problemAt("password")} />
+        <SubmitButton busy={busy}>Hesap aç</SubmitButton>
+      </form>
+    </AccountPage>
+  );
+}
+
+type AccountPageProps = { title: string; lead: ReactNode; /** Formun altındaki satır. */ other: ReactNode; children: ReactNode };
+
+/** Sahne üstte (genişte solda), altında tek form. */
+function AccountPage({ title, lead, other, children }: AccountPageProps) {
   return (
     <main className={`${welcomeClass} ${centeredClass}`}>
-      <Welcome {...useSignIn("/giris")} withPrivacy />
+      <WelcomeScene short />
+      <WelcomeText>
+        <h1 className={welcomeTitleClass}>{title}</h1>
+        {lead && <p className="mt-3 text-[1.0625rem]">{lead}</p>}
+        {children}
+        <div className="mt-3.5 text-center">
+          <p>{other}</p>
+          {/* Kişisel veri burada istenir: ne olduğu ve neden saklandığı yazılmadan önce okunabilmeli. */}
+          <p>
+            <PrivacyLink className={otherLinkClass}>Gizlilik</PrivacyLink>
+          </p>
+        </div>
+      </WelcomeText>
     </main>
   );
 }
 
-type Props = ReturnType<typeof useSignIn> & { /** Gizlilik bağlantısı burada; tanıtımda sayfanın sonundadır. */ withPrivacy?: boolean };
-
-/** İlk ekran: sahne, sitenin adı ve Google düğmesi. Bulunduğu kutunun boyunu sahne doldurur. */
-export function Welcome({ deleted, busy, error, go, withPrivacy }: Props) {
-  return (
-    <>
-      <WelcomeScene crowded={error !== undefined} />
-      <WelcomeText>
-        <h1 className={welcomeTitleClass}>Beslenme Takibi</h1>
-        {deleted ? (
-          <p role="status" className="mt-3 text-[17px] font-semibold">
-            Hesabın silindi.
-          </p>
-        ) : (
-          <p className="mt-3 text-[17px]">
-            {isFromClaude()
-              ? "Claude hesabına bağlanmak istiyor. Önce giriş yap, sonra neye izin vereceğini görürsün."
-              : "Ne yediğini Claude’a yaz. Kalorini, proteinini ve öteki besinleri burada gör."}
-          </p>
-        )}
-        {error && (
-          <div className="mt-4">
-            <ErrorText>{error}</ErrorText>
-          </div>
-        )}
-        <div className="mt-[26px]">
-          <GoogleButton onClick={go} disabled={busy} />
-        </div>
-        <p className="mt-3 text-center text-[14.5px] text-muted">Hesabın yoksa ilk girişte açılır. Ücretsizdir.</p>
-        {withPrivacy && (
-          <p className="mt-1 text-center">
-            <PrivacyLink className={`${linkClass} inline-flex min-h-12 items-center`}>Gizlilik</PrivacyLink>
-          </p>
-        )}
-      </WelcomeText>
-    </>
-  );
-}
+const otherLinkClass = `${linkClass} inline-flex min-h-12 items-center`;
+/** Öteki sayfa; Claude'un isteği adreste taşınır. */
+const Switch = ({ to, children }: { to: "/giris" | "/kayit"; children: ReactNode }) => (
+  <Link href={`${to}${location.search}`} className={otherLinkClass}>
+    {children}
+  </Link>
+);

@@ -4,7 +4,7 @@ import { decorations, slidesSideways, tabStops } from "./plain.ts";
 import { decodePng } from "./png.ts";
 import { openSite, type Site } from "./site.ts";
 
-// Geniş ekranda giriş ve tanıtım (docs/parca-5d-1.md, 1): resim sol yarıda durur, yazılar sağ yarıda akar.
+// Geniş ekranda giriş, hesap açma ve tanıtım (docs/parca-5d-1.md, 1): resim sol yarıda durur, yazılar sağ yarıda akar.
 
 let site: Site;
 let page: Page;
@@ -18,7 +18,7 @@ afterAll(() => site?.close());
 
 const open = async (path: string) => {
   await page.goto(`${site.appUrl}${path}`);
-  await page.getByRole("heading", { name: "Beslenme Takibi", exact: true }).waitFor();
+  await page.getByRole("heading", { level: 1 }).waitFor();
   await page.evaluate("document.fonts.ready");
 };
 const box = async (locator: ReturnType<Page["locator"]>) => (await locator.boundingBox())!;
@@ -46,7 +46,7 @@ const SIZES = [[1024, 768], [1280, 800], [1920, 1080], [2560, 1440]] as const;
 
 test.each(SIZES)("%s×%s: güneş ve ocak sol yarıda görünür, yazılar sağ yarının ortasındadır", async (width, height) => {
   await page.setViewportSize({ width, height });
-  for (const path of ["/", "/giris"]) {
+  for (const path of ["/", "/kayit", "/giris"]) {
     await open(path);
     const { sun, fire } = await scene(width, height);
     // Güneşin iki kenarı da resmin içindedir; ateş ekranın dibine yapışmaz, resmin karanlık alt çeyreği altta durmaz.
@@ -55,7 +55,7 @@ test.each(SIZES)("%s×%s: güneş ve ocak sol yarıda görünür, yazılar sağ 
     expect(fire.count, path).toBeGreaterThan(5);
     expect([fire.top > 0.8, fire.bottom < 0.95], path).toEqual([true, true]);
 
-    const button = await box(page.getByRole("button", { name: "Google ile devam et" }).first());
+    const button = await box(page.locator("main .bg-ember").first());
     expect(button.width, path).toBe(Math.min(480, width / 2 - 40));
     expect(button.x + button.width / 2, path).toBe(width * 0.75);
     expect(await slidesSideways(page), path).toBe(false);
@@ -67,7 +67,7 @@ test.each(SIZES)("%s×%s: güneş ve ocak sol yarıda görünür, yazılar sağ 
   expect(Math.abs(title.y + last.y + last.height - height)).toBeLessThan(40);
 });
 
-test.each(SIZES)("%s×%s: tanıtımın ilk ekranında Google düğmesi ve örnek yazışma birlikte görünür; kayınca resim yerinde kalır", async (width, height) => {
+test.each(SIZES)("%s×%s: tanıtımın ilk ekranında hesap açma düğmesi ve örnek yazışma birlikte görünür; kayınca resim yerinde kalır", async (width, height) => {
   await page.setViewportSize({ width, height });
   await open("/");
   const reply = await box(page.getByRole("list", { name: "Örnek yazışma" }));
@@ -83,10 +83,10 @@ test("okuma ve klavye sırası telefondakiyle aynıdır", async () => {
     await page.setViewportSize({ width, height: 800 });
     await open("/");
     const text = await page.locator("main").innerText();
-    orders.push([text, await tabStops(page, 3), await decorations(page)]);
+    orders.push([text, await tabStops(page, 4), await decorations(page)]);
   }
   expect(orders[1]).toEqual(orders[0]);
-  expect((orders[1] as [string, string[], string[]]).slice(1)).toEqual([["Google ile devam et", "Gizlilik", "Google ile devam et"], []]);
+  expect((orders[1] as [string, string[], string[]]).slice(1)).toEqual([["Ücretsiz hesap aç", "Giriş yap", "Gizlilik", "Hesap aç"], []]);
 });
 
 test("Claude'un ne olduğu ve ücretsiz hesabın yettiği ilk bölümde yazar", async () => {
@@ -98,17 +98,17 @@ test("koyu görünümde ve iki kat yazıda yazılar resmin üstüne binmez, yata
   // Tarayıcının yazısını iki katına çıkaran kişide genişlik sınırı da iki katına çıkar: yan yana düzen 2048 pikselde başlar.
   await page.setViewportSize({ width: 2048, height: 1100 });
   await page.emulateMedia({ colorScheme: "dark" });
-  for (const path of ["/", "/giris"]) {
+  for (const path of ["/", "/kayit", "/giris"]) {
     await open(path);
     await page.evaluate("document.documentElement.style.fontSize = '200%'");
     expect(await slidesSideways(page), path).toBe(false);
-    const title = page.getByRole("heading", { name: "Beslenme Takibi" });
+    const title = page.getByRole("heading", { level: 1 });
     const { scrollWidth, clientWidth } = await title.evaluate((element) => {
       const { scrollWidth, clientWidth } = element as unknown as { scrollWidth: number; clientWidth: number };
       return { scrollWidth, clientWidth };
     });
     expect(scrollWidth, path).toBeLessThanOrEqual(clientWidth);
-    for (const text of await page.locator("main h1, main h2, main p, main button, main li").all()) {
+    for (const text of await page.locator("main h1, main h2, main p, main button, main input, main a, main li").all()) {
       const { x, width } = await box(text);
       expect([x >= 1024, x + width <= 2048], `${path}: ${await text.innerText()}`).toEqual([true, true]);
     }

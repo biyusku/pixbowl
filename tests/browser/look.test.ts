@@ -201,7 +201,7 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
   await look("değişikliğin ayrıntısı");
   await page.keyboard.press("Escape");
   await look("Geçmiş");
-  for (const path of ["/hesap", "/hata?error=access_denied", "/giris", "/giris?sig=x", "/gizlilik"]) {
+  for (const path of ["/hesap", "/hata?error=access_denied", "/giris", "/giris?sig=x", "/kayit", "/kayit?sig=x", "/gizlilik"]) {
     await page.goto(`${site.appUrl}${path}`);
     await page.locator("h1").first().waitFor();
     await look(path);
@@ -332,7 +332,7 @@ test("hiçbir sayfa başka bir kökene istek atmaz; yazı tipleri sitenin kendis
   await open("/hedefler");
   await open("/hesap");
   await open("/gecmis");
-  for (const path of ["/giris", "/hata"]) {
+  for (const path of ["/giris", "/kayit", "/hata"]) {
     await page.goto(`${site.appUrl}${path}`);
     await page.locator("h1").first().waitFor();
     await page.evaluate("document.fonts.ready");

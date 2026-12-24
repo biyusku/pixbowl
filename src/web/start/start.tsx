@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { ApiError, finishStep, readStart, type Start } from "../api.ts";
+import { isFromClaude } from "../claude-request.ts";
 import { ConnectStep } from "../connect/connect-step.tsx";
 import { ErrorMessage } from "../form.tsx";
-import { isFromClaude } from "../google-sign-in.tsx";
 import { navigate } from "../router.tsx";
 import { ErrorText, Page } from "../ui.tsx";
 import { ConsentStep } from "./consent-step.tsx";

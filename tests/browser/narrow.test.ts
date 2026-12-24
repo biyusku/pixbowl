@@ -181,18 +181,23 @@ test("360 px'te Geçmiş ve ayrıntı penceresi yatay kaymaz: uzun ad, uzun not,
 });
 
 test("360 px'te Hesap, bağlama, giriş ve hata sayfaları yatay kaymaz", async () => {
-  for (const path of ["/hesap", "/bagla","/giris", "/gizlilik", "/hata?error=invalid_request"]) {
+  for (const path of ["/hesap", "/bagla", "/giris", "/kayit", "/gizlilik", "/hata?error=invalid_request"]) {
     await page.goto(`${site.appUrl}${path}`);
     await page.locator("h1").first().waitFor();
     expect(await overflow(), path).toBeNull();
   }
 });
 
-test.each(["/giris", "/giris?sig=x", "/giris?error=email_not_verified"])("360×640'ta %s sayfasında düğme ve altındaki cümle kaydırmadan görünür", async (path) => {
-  await page.setViewportSize({ width: 360, height: 640 });
+test.each([
+  ["/giris", 640],
+  ["/kayit", 640],
+  ["/giris?sig=x", 780],
+  ["/kayit?sig=x", 780],
+] as const)("%s sayfasında %s px boyda formun düğmesi kaydırmadan görünür", async (path, height) => {
+  await page.setViewportSize({ width: 360, height });
   await page.goto(`${site.appUrl}${path}`);
-  const last = await page.getByText("Ücretsizdir.").boundingBox();
-  expect(last!.y + last!.height).toBeLessThanOrEqual(640);
+  const button = await page.locator("main form [type=submit]").boundingBox();
+  expect(button!.y + button!.height).toBeLessThanOrEqual(height);
   await page.setViewportSize({ width: 360, height: 780 });
 });
 

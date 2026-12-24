@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
+import { hashPassword } from "better-auth/crypto";
 import { type Browser, type BrowserContextOptions, chromium, type Page } from "playwright";
 import { account, user } from "../../src/server/db/auth-schema.ts";
 import { openPool, writeTransaction } from "../../src/server/db/client.ts";
@@ -23,6 +24,16 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, loc
 
 /** Sitenin tarayıcı testlerindeki kullanıcısı. */
 export const DENIZ: Person = { sub: "1001", email: "deniz@example.com", name: "Deniz Yılmaz" };
+/** Testlerdeki herkesin parolası; başındaki ve ortasındaki boşluk da ondandır. */
+export const PASSWORD = " güneşli bir PAZAR";
+let passwordHash: Promise<string> | undefined;
+
+/** Giriş ya da hesap açma sayfasındaki formu doldurup gönderir. */
+export async function enter(page: Page, email: string, { button = "Giriş yap", password = PASSWORD }: { button?: "Giriş yap" | "Hesap aç"; password?: string } = {}) {
+  await page.getByLabel("E-posta", { exact: true }).fill(email);
+  await page.getByLabel("Parola", { exact: true }).fill(password);
+  await page.getByRole("button", { name: button, exact: true }).click();
+}
 
 /**
  * Derlenmiş sunucu, kendi veritabanı ve gerçek bir tarayıcı. Google'ın yerine `google.ts` geçer: sunucunun isteklerini
@@ -92,14 +103,17 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
 
   let userId: string | undefined;
 
-  /** İlk açılışı çoktan bitirmiş bir hesap; bu kişi Google ile girince doğrudan Bugün'e gelir. Varsa dokunmaz. Sunucu çalışırken çağrılır. */
+  /** İlk açılışı çoktan bitirmiş bir hesap; bu kişi parolasıyla girince doğrudan Bugün'e gelir. Varsa dokunmaz. Sunucu çalışırken çağrılır. */
   async function addAccount({ sub, email, name = email }: Person) {
     const db = openPool(environment.DATABASE_URL, { max: 1 });
     const id = `kisi-${sub}`;
     const added = await writeTransaction(db, async (tx) => {
       const rows = await tx.insert(user).values({ id, name, email, emailVerified: true }).onConflictDoNothing().returning({ id: user.id });
       if (rows.length === 0) return false;
-      await tx.insert(account).values({ id: `hesap-${sub}`, accountId: sub, providerId: "google", userId: id, updatedAt: new Date() });
+      await tx.insert(account).values([
+        { id: `hesap-${sub}`, accountId: sub, providerId: "google", userId: id, updatedAt: new Date() },
+        { id: `parola-${sub}`, accountId: id, providerId: "credential", userId: id, password: await (passwordHash ??= hashPassword(PASSWORD.normalize("NFC"))), updatedAt: new Date() },
+      ]);
       await startUser(tx, id);
       return true;
     });
@@ -113,7 +127,7 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
     await startServer(server);
     userId = await addAccount(DENIZ);
     await page.goto(`${appUrl}/giris`);
-    await page.getByRole("button", { name: "Google ile devam et" }).click();
+    await enter(page, DENIZ.email);
     await page.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
   }
 
