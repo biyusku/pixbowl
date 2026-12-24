@@ -53,6 +53,9 @@
   /* 13vw: tarayıcıda yazı iki katına çıkınca "Beslenme" sözcüğü 360 px'e yine sığar. */
   --text-welcome: min(clamp(1.9375rem, 9vw, 2.125rem), 13vw);
   --text-welcome--line-height: 1;
+  /* Resmin yanda durduğu geniş ekranda. */
+  --text-welcome-wide: 2.875rem;
+  --text-welcome-wide--line-height: 1;
   /* vw sınırları tarayıcıda yazısını büyüten içindir: uzun sözcük dar ekrandan taşmasın. */
   --text-page: min(1.6875rem, 9.5vw);
   --text-page--line-height: 1;

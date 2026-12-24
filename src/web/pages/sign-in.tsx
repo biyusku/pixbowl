@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { START_PAGE } from "../api.ts";
 import { GoogleButton, isFromClaude, returnedProblem, useGoogle } from "../google-sign-in.tsx";
-import scene from "../sahne-aksam.png";
 import { ErrorText, linkClass } from "../ui.tsx";
+import { centeredClass, welcomeClass, WelcomeScene, WelcomeText, welcomeTitleClass } from "../welcome.tsx";
 import { PrivacyLink } from "./privacy.tsx";
 
 /** Sayfaya neyle gelindiği; kalanı adresin kendisidir (Claude'un imzalı isteği orada durur). */
@@ -29,7 +29,7 @@ export function useSignIn(path: "/" | "/giris") {
  */
 export function SignIn() {
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-md flex-col">
+    <main className={`${welcomeClass} ${centeredClass}`}>
       <Welcome {...useSignIn("/giris")} withPrivacy />
     </main>
   );
@@ -41,14 +41,9 @@ type Props = ReturnType<typeof useSignIn> & { /** Gizlilik bağlantısı burada;
 export function Welcome({ deleted, busy, error, go, withPrivacy }: Props) {
   return (
     <>
-      <div
-        aria-hidden
-        // Hata kutusu sahneye az yer bırakır; o boyda görsel yanları kapatmaya yetmez.
-        className={`min-h-[220px] flex-1 bg-night bg-no-repeat [image-rendering:pixelated] ${error ? "bg-cover bg-center" : "bg-size-[auto_128%] bg-position-[74%_0]"}`}
-        style={{ backgroundImage: `url(${scene})` }}
-      />
-      <div className="px-5 pt-[26px] pb-[max(1.875rem,env(safe-area-inset-bottom))]">
-        <h1 className="type-display text-welcome">Beslenme Takibi</h1>
+      <WelcomeScene crowded={error !== undefined} />
+      <WelcomeText>
+        <h1 className={welcomeTitleClass}>Beslenme Takibi</h1>
         {deleted ? (
           <p role="status" className="mt-3 text-[17px] font-semibold">
             Hesabın silindi.
@@ -74,7 +69,7 @@ export function Welcome({ deleted, busy, error, go, withPrivacy }: Props) {
             <PrivacyLink className={`${linkClass} inline-flex min-h-12 items-center`}>Gizlilik</PrivacyLink>
           </p>
         )}
-      </div>
+      </WelcomeText>
     </>
   );
 }
