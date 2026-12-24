@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest"
 import { ClaudeLikeProvider } from "../claude-client.ts";
 import type { Person } from "../google.ts";
 import { CLAUDE_CLIENT, CLAUDE_CODE_CLIENT } from "../helpers.ts";
-import { decorations } from "./plain.ts";
+import { decorations, slidesSideways, tabStops } from "./plain.ts";
 import { DENIZ, openSite, type Site } from "./site.ts";
 
 const CLAUDE_RETURN = "https://claude.ai/api/mcp/auth_callback";
@@ -199,6 +199,24 @@ describe("Claude bağlanırken", () => {
     await click("Reddet");
     await claude.returned();
     expect(new URL(page.url()).searchParams.get("error")).toBe("access_denied");
+  });
+
+  test("yalnızca klavyeyle, 360 px'te ve uzun e-postayla da girilir ve izin verilir", async () => {
+    await page.context().clearCookies();
+    await page.setViewportSize({ width: 360, height: 780 });
+    site.chooseInGoogle({ sub: "3003", email: `${"uzunbirad".repeat(6)}@example.com` });
+    const claude = await claudeAsks();
+    await page.goto(claude.address);
+    await heading("Beslenme Takibi");
+    expect(await tabStops(page, 1)).toEqual(["Google ile devam et"]);
+    await page.keyboard.press("Enter");
+    await heading("Erişim izni isteniyor");
+    expect(await slidesSideways(page)).toBe(false);
+    expect(await tabStops(page, 3)).toEqual(["Başka hesapla gir", "İzin ver", "Reddet"]);
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Enter");
+    await claude.returned();
+    await page.setViewportSize({ width: 390, height: 844 });
   });
 
   test("başka hesapla gir: aynı isteğin onayına dönülür ve seçilen hesap bağlanır", async () => {

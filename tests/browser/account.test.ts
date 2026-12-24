@@ -1,7 +1,7 @@
 import pg from "pg";
 import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { decorations } from "./plain.ts";
+import { decorations, slidesSideways, tabStops } from "./plain.ts";
 import type { Person } from "../google.ts";
 import { DENIZ, openSite, type Site } from "./site.ts";
 
@@ -165,6 +165,28 @@ test("pencere açıkken başka sekmede hesap değişirse silinmez ve söylenir",
   await finalButton().click();
   expect(await dialog().getByRole("alert").innerText()).toBe("Artık başka bir hesaptasın. Hiçbir şey silinmedi; sayfayı yenile.");
   expect(await emails()).toEqual(expect.arrayContaining([DENIZ.email, LINDA.email]));
+});
+
+test("silme penceresi klavyeyle gezilir, 360 px'te uzun e-postayla da taşmaz; Escape kapatır ve odak satıra döner", async () => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await signIn({ sub: "4002", email: `${"uzunbirad".repeat(6)}@example.com` });
+  await openAccount();
+  await page.getByRole("button", { name: "Hesabı sil", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await finalButton().waitFor();
+  expect(await slidesSideways(page)).toBe(false);
+  expect(await tabStops(page, 3)).toEqual(["Önce verilerimi indir", "Hesabı kalıcı olarak sil", "Vazgeç"]);
+  await page.keyboard.press("Escape");
+  await dialog().waitFor({ state: "detached" });
+  expect(await page.evaluate("document.activeElement.innerText")).toBe("Hesabı sil");
+
+  await ageSessions();
+  await openAccount();
+  await askToDelete();
+  await dialog().getByRole("button", { name: "Google ile devam et" }).waitFor();
+  expect(await slidesSideways(page)).toBe(false);
+  expect(await tabStops(page, 2)).toEqual(["Google ile devam et", "Vazgeç"]);
+  await page.setViewportSize({ width: 390, height: 844 });
 });
 
 test("bağlantı yokken çıkış yapılamadığı söylenir", async () => {

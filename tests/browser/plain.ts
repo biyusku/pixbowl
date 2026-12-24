@@ -34,3 +34,28 @@ const DECORATIONS = `(() => {
 })()`;
 
 export const decorations = (page: Page) => page.evaluate<string[]>(DECORATIONS);
+
+/**
+ * Klavyeyle gezen kişinin sıradaki durakları: Tab'a `count` kez basar. Her durak okunur bir ad taşımalı, 48 px'ten alçak
+ * olmamalı ve odakta olduğu görünmelidir; olmayanı adının yanında söyler.
+ */
+export async function tabStops(page: Page, count: number): Promise<string[]> {
+  const stops: string[] = [];
+  for (let index = 0; index < count; index++) {
+    await page.keyboard.press("Tab");
+    stops.push(
+      await page.evaluate<string>(`(() => {
+        const element = document.activeElement;
+        const { outlineStyle, outlineWidth } = getComputedStyle(element);
+        const name = element.getAttribute("aria-label") ?? element.innerText.trim();
+        const low = element.getBoundingClientRect().height < 48 ? " (alçak)" : "";
+        return name + low + (outlineStyle === "none" || parseFloat(outlineWidth) < 2 ? " (odağı görünmüyor)" : "");
+      })()`),
+    );
+  }
+  return stops;
+}
+
+/** Sayfa ya da açık pencere yatay kayıyor mu? */
+export const slidesSideways = (page: Page) =>
+  page.evaluate<boolean>(`[document.documentElement, ...document.querySelectorAll("dialog[open]")].some((box) => box.scrollWidth > box.clientWidth)`);
