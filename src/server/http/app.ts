@@ -11,6 +11,7 @@ import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import { createMcpEndpoint, type RegisterTools } from "../mcp/handler.ts";
 import { unexpectedError } from "../unexpected-error.ts";
+import { limitAuth } from "./limits.ts";
 import { createNutritionApi } from "./nutrition-api.ts";
 import { PAGES } from "./pages.ts";
 import { readSitePage } from "./site.ts";
@@ -67,6 +68,7 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
   const mcp = createMcpEndpoint(auth, config, db, registerTools);
   app.all("/mcp", (c) => mcp(c.req.raw));
 
+  app.use("/api/auth/*", limitAuth());
   app.all("/.well-known/*", (c) => auth.handler(c.req.raw));
   app.get(GOOGLE_RETURN_PATH, (c) => returnFromGoogle(auth, c.req.raw));
   app.all("/api/auth/*", (c) => auth.handler(c.req.raw));

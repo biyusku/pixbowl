@@ -1,0 +1,75 @@
+import type { Context, MiddlewareHandler } from "hono";
+
+export type Limit = { max: number; seconds: number };
+
+/**
+ * İstek sınırları. Amaç kötü niyetli yükü ve kontrolden çıkmış bir istemciyi durdurmak; olağan kullanım bunların
+ * yanına yaklaşmaz. Sayıların gerekçesi docs/durum.md'de.
+ */
+export const LIMITS = {
+  /** Adres başına. Bir giriş 2, Claude'u bağlamak 5 istektir; mobil ağda çok kişi aynı adresi paylaşır. */
+  signIn: { max: 60, seconds: 60 },
+  /** Adres başına. Bütün kullanıcıların belirtecini claude.ai kendi birkaç adresinden yeniler: girişle aynı sınıra girmez. */
+  auth: { max: 600, seconds: 60 },
+} as const satisfies Record<string, Limit>;
+
+/**
+ * Anahtar başına sabit pencerede sayar. Sayaç süreçtedir: sunucu tek süreçtir, yeniden başlarsa sayım sıfırlanır.
+ *
+ * @returns Sınır aşıldıysa kaç saniye bekleneceği, aşılmadıysa 0.
+ */
+export function createLimiter({ max, seconds }: Limit): (key: string) => number {
+  const windows = new Map<string, { count: number; until: number }>();
+  let sweepAt = 0;
+  return (key) => {
+    const now = Date.now();
+    // Süresi dolanlar atılmazsa her yeni adres bellekte kalır.
+    if (now >= sweepAt) {
+      for (const [old, { until }] of windows) if (until <= now) windows.delete(old);
+      sweepAt = now + seconds * 1000;
+    }
+    const current = windows.get(key);
+    if (!current || current.until <= now) {
+      windows.set(key, { count: 1, until: now + seconds * 1000 });
+      return 0;
+    }
+    current.count++;
+    return current.count > max ? Math.ceil((current.until - now) / 1000) : 0;
+  };
+}
+
+/**
+ * İsteğin geldiği ağ. Railway istemcinin adresini `x-real-ip` başlığında verir ve istemcinin yolladığını ezer;
+ * `x-forwarded-for`'u istemci kendisi de yazabildiği için ona bakılmaz. Başlık yoksa (yerelde) bağlantının adresi.
+ * IPv6'da bir ev ya da telefon adresin son yarısını istediği gibi değiştirebilir, o yüzden ilk yarısı sayılır.
+ */
+export function networkOf(c: Context): string {
+  const env = c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined;
+  const address = (c.req.header("x-real-ip") ?? env?.incoming?.socket?.remoteAddress ?? "").trim().toLowerCase();
+  const ipv4 = /(?:^|:)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(address)?.[1];
+  if (ipv4 || !address.includes(":")) return ipv4 ?? address;
+  const [start = "", end] = address.split("::");
+  const groups = start.split(":").filter(Boolean);
+  const rest = end?.split(":").filter(Boolean) ?? [];
+  const all = end === undefined ? groups : [...groups, ...Array<string>(Math.max(0, 8 - groups.length - rest.length)).fill("0"), ...rest];
+  return all.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, "")).join(":");
+}
+
+const SIGN_IN_PATHS = /^\/api\/auth\/(sign-in\/|callback\/|oauth2\/(authorize|consent)$)/;
+
+/** Giriş ve yetki uçlarının sınırı. Sayfa olarak açılan istek giriş sayfasına döner, kişi ham bir yanıt görmez. */
+export function limitAuth(): MiddlewareHandler {
+  const signIn = createLimiter(LIMITS.signIn);
+  const others = createLimiter(LIMITS.auth);
+  return async (c, next) => {
+    const wait = (SIGN_IN_PATHS.test(c.req.path) ? signIn : others)(networkOf(c));
+    if (wait === 0) return next();
+    c.header("Retry-After", String(wait));
+    if (c.req.method === "GET" && c.req.header("accept")?.includes("text/html")) return c.redirect("/giris?error=too_many_requests");
+    return c.json({ code: "too_many_requests", message: waitMessage(wait) }, 429);
+  };
+}
+
+/** Sitede de Claude'da da gösterilen cümle. */
+export const waitMessage = (seconds: number) =>
+  `Kısa sürede çok fazla istek geldi. ${seconds < 90 ? `${seconds} saniye` : `${Math.ceil(seconds / 60)} dakika`} sonra yeniden dene.`;

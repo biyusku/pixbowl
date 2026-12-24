@@ -64,6 +64,8 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
     // Beklenmeyen hata uygulamaya çıkar ve orada yazılır; yoksa kütüphane onu günlüğe olduğu gibi basar.
     onAPIError: { errorURL: "/hata", throw: true },
     logger: authLogger,
+    // Sınırı http/limits.ts koyar: kütüphaneninki 10 saniyede 3 giriştir ve `Retry-After` göndermez.
+    rateLimit: { enabled: false },
     advanced: {
       // Dönüş adresi yalnızca bu sitenin içi olabilir. Kütüphane bu denetimleri test ortamında kendiliğinden kapatır.
       disableOriginCheck: false,
