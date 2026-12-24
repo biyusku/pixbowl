@@ -64,6 +64,8 @@ export function Consent() {
   }
   if (!request) return null;
 
+  // Kişiyi sahte uygulamadan koruyan bilgi, erişimin kime gittiğidir: isteyenle aynı yer değilse ikisi de açıkça yazar.
+  const oneHost = request.clientHost !== null && request.clientHost === request.redirectHost;
   const row = "flex flex-col gap-1 px-[18px] py-4";
   return (
     <Page title="Erişim izni isteniyor">
@@ -81,21 +83,20 @@ export function Consent() {
         <div className={row}>
           <dt className="text-sm text-muted">İsteyen uygulama</dt>
           <dd className="text-lg font-bold break-all">{request.clientHost ?? "Bilinmiyor"}</dd>
-          {request.clientName && <dd className="text-sm text-muted">Kendini “{request.clientName}” olarak tanıtıyor</dd>}
+          {!oneHost && request.clientName && <dd className="text-sm text-muted">Kendini “{request.clientName}” olarak tanıtıyor</dd>}
         </div>
-        <div className={row}>
-          <dt className="text-sm text-muted">İzin verirsen erişim şu adrese gönderilir</dt>
-          <dd className="text-lg font-bold break-all">{request.redirectHost}</dd>
-        </div>
+        {!oneHost && (
+          <div className={row}>
+            <dt className="text-sm text-muted">İzin verirsen erişim şu adrese gönderilir</dt>
+            <dd className="text-lg font-bold break-all">{request.redirectHost}</dd>
+          </div>
+        )}
         <div className={row}>
           <dt className="text-sm text-muted">İstenen izinler</dt>
           <dd>
-            <ul className="mt-1 flex flex-col gap-3">
+            <ul className="mt-1 flex flex-col gap-2 font-semibold">
               {request.scopes.map((scope) => (
-                <li key={scope}>
-                  <span className="block font-semibold">{SCOPE_LABELS[scope] ?? "Tanınmayan izin"}</span>
-                  <code className="font-mono text-sm text-muted">{scope}</code>
-                </li>
+                <li key={scope}>{SCOPE_LABELS[scope] ?? "Tanınmayan izin"}</li>
               ))}
             </ul>
           </dd>

@@ -171,11 +171,16 @@ describe("Claude bağlanırken", () => {
     await heading("Erişim izni isteniyor");
     const text = await page.locator("main").innerText();
     expect(await decorations(page)).toEqual([]);
-    expect(text).toContain(redirectHost);
     expect(text).toContain(person.email);
-    expect(text).toContain("nutrition:read");
-    expect(text).toContain("nutrition:write");
-    expect(text.includes("Bağlantıyı az önce kendin başlatmadıysan reddet")).toBe(redirectHost !== "claude.ai");
+    // Erişim isteyenin kendisine gidiyorsa tek satır; başka yere gidiyorsa ikisi de ayrı ayrı yazar.
+    const elsewhere = redirectHost !== "claude.ai";
+    expect(text.split("\n").filter((line) => line === "claude.ai")).toHaveLength(1);
+    expect(text.includes("İzin verirsen erişim şu adrese gönderilir")).toBe(elsewhere);
+    expect(text.split("\n").includes(redirectHost)).toBe(true);
+    expect(text.includes("Kendini “Claude Code” olarak tanıtıyor")).toBe(elsewhere);
+    expect(text).toContain("Beslenme kayıtlarını okuma");
+    expect(text).not.toMatch(/nutrition|offline/);
+    expect(text.includes("Bağlantıyı az önce kendin başlatmadıysan reddet")).toBe(elsewhere);
 
     await click("İzin ver");
     await claude.returned();
@@ -217,6 +222,24 @@ describe("Claude bağlanırken", () => {
     await page.keyboard.press("Enter");
     await claude.returned();
     await page.setViewportSize({ width: 390, height: 844 });
+  });
+
+  test.each([
+    ["farklıysa", { clientHost: "claude.ai", redirectHost: "kotu.example" }, ["claude.ai", "kotu.example"]],
+    ["isteyen bilinmiyorsa", { clientHost: null, redirectHost: "kotu.example" }, ["Bilinmiyor", "kotu.example"]],
+  ])("erişimin gideceği adres isteyenden %s ikisi de yazar", async (_, answer, lines) => {
+    await page.context().clearCookies();
+    const claude = await claudeAsks();
+    await page.route("**/api/consent?**", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...((await response.json()) as object), ...answer } });
+    });
+    await page.goto(claude.address);
+    await withGoogle();
+    await heading("Erişim izni isteniyor");
+    const shown = (await page.locator("main").innerText()).split("\n");
+    for (const line of [...lines, "Kendini “Claude” olarak tanıtıyor", "İzin verirsen erişim şu adrese gönderilir"]) expect(shown).toContain(line);
+    await page.unroute("**/api/consent?**");
   });
 
   test("başka hesapla gir: aynı isteğin onayına dönülür ve seçilen hesap bağlanır", async () => {
