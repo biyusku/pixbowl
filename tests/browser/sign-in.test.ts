@@ -57,6 +57,7 @@ test("e-posta ve parolayla girince Bugün açılır; oturumsuz her sayfa girişe
   await page.goto(`${appUrl}/hesap`);
   await click("Çıkış yap");
   await heading("Giriş yap");
+  expect(await page.context().cookies()).toEqual([]);
   for (const path of ["/hafta", "/hedefler", "/gecmis", "/basla", "/hesapla", "/bagla"]) {
     await page.goto(`${appUrl}${path}`);
     await heading("Giriş yap");
@@ -469,6 +470,8 @@ describe("Claude bağlanırken", () => {
     const { structuredContent } = await client.callTool({ name: "get_meta", arguments: {} });
     expect(structuredContent).toMatchObject({ time_zone: "Europe/Istanbul", day_start: "04:00" });
     await client.close();
+    // Aydınlatma metninin sözü: Claude'un yolunda da tek çerez, oturumunki.
+    expect((await page.context().cookies()).map(({ name }) => name)).toEqual(["better-auth.session_token"]);
   });
 
   test("izin vermeden önce Gizlilik okunur; dönünce aynı istek durur ve izin verilir", async () => {

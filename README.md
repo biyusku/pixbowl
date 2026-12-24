@@ -1,6 +1,6 @@
 # Beslenme Takibi
 
-Beslenme takip sistemi: site, REST API ve Claude'un kullandığı uzak MCP sunucusu. Hepsi tek Node servisi, veriler PostgreSQL'de ve her satırın bir sahibi var. İsteyen Google ile girip kendi hesabını açar.
+Beslenme takip sistemi: site, REST API ve Claude'un kullandığı uzak MCP sunucusu. Hepsi tek Node servisi, veriler PostgreSQL'de ve her satırın bir sahibi var. İsteyen e-posta ve parolayla kendi hesabını açar.
 
 Belgeler: [gereksinimler](docs/gereksinimler.md), [kararlar](docs/kararlar.md), [son durum](docs/durum.md).
 
@@ -18,7 +18,7 @@ Veritabanını aç (PostgreSQL 18, yalnızca bu bilgisayardan erişilir, bağlan
 docker compose up -d --wait
 ```
 
-`.env.example` dosyasını `.env` adıyla kopyala. `BETTER_AUTH_SECRET` değerini dosyada yazan komutla üretip doldur; `DATABASE_URL` hazırdır. `GOOGLE_CLIENT_ID` ve `GOOGLE_CLIENT_SECRET` [aşağıdaki adımlarla](#google-ile-girişi-açmak) alınır; henüz yoksa ikisine de `yok` yaz, siteye örnek hesapla girersin. Sonra:
+`.env.example` dosyasını `.env` adıyla kopyala. `BETTER_AUTH_SECRET` değerini dosyada yazan komutla üretip doldur; `DATABASE_URL` hazırdır, kalanlar boş durabilir. Sonra:
 
 ```bash
 pnpm dev
@@ -26,13 +26,13 @@ pnpm dev
 
 Tablolar ve besin listesi sunucu ilk açılırken kurulur. Site http://localhost:3000 adresinde açılır. `127.0.0.1` kullanma: giriş `localhost` adına bağlıdır.
 
-Siteyi Google olmadan ve dolu görmek için, sunucu açıkken ikinci bir uçbirimde:
+Kendi hesabını sitedeki "Hesap aç" ile açarsın. Siteyi dolu görmek için, sunucu açıkken ikinci bir uçbirimde:
 
 ```bash
 pnpm sample
 ```
 
-Komut "Örnek Hesap" adlı bir hesap açar, bugüne kayıtlar yazar ve bir bağlantı verir; bağlantıyı tarayıcıda açınca o hesapla girersin. Başka hesapların kayıtlarına dokunmaz. Yeniden çalıştırınca yeni bağlantı verir, kayıtları çoğaltmaz.
+Komut bir örnek hesap açar ve bugüne kayıtlar yazar. Hesabın e-postasını, parolasını ve tek kullanımlık bir bağlantı verir; bağlantıyı tarayıcıda açınca parola yazmadan girersin. Başka hesapların kayıtlarına dokunmaz. Yeniden çalıştırınca parolayı ve bağlantıyı yeniler, kayıtları çoğaltmaz.
 
 İlk açılışı (rıza, profil, hedefler, Claude'u bağlamak) yeni bir kişi gibi görmek için:
 
@@ -40,7 +40,7 @@ Komut "Örnek Hesap" adlı bir hesap açar, bugüne kayıtlar yazar ve bir bağl
 pnpm sample yeni
 ```
 
-"Yeni Hesap" her çalıştırmada silinip sıfırdan açılır; "Örnek Hesap" ve öteki hesaplar yerinde kalır.
+Bu hesap her çalıştırmada silinip sıfırdan açılır; örnek hesap ve öteki hesaplar yerinde kalır.
 
 Yereldeki her şeyi silip baştan başlamak için sunucuyu durdur ve veritabanını sıfırla. Bu komut yereldeki **bütün** hesapları ve kayıtları siler:
 
@@ -52,7 +52,7 @@ docker compose down --volumes
 |---|---|
 | `pnpm dev` | Sunucu (3001) ve Vite (3000). Tarayıcıda yalnızca 3000 kullanılır |
 | `pnpm test` | Hızlı testler. Yukarıdaki veritabanı sunucusu açık olmalı; testler orada kendi veritabanlarını açar, seninkine dokunmaz |
-| `pnpm test:browser` | Derler, gerçek Chrome'da sahte bir Google ile dener. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
+| `pnpm test:browser` | Derler, gerçek Chrome'da dener. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
 | `pnpm sample` | Dolu bir örnek hesap açar ve ona giren tek kullanımlık bir bağlantı yazar. `pnpm sample yeni` ilk açılışı bekleyen boş bir hesap verir. Yalnızca yerelde çalışır |
 | `pnpm shots` | Derler, örnek veriyle doldurulmuş sayfaların görüntülerini [docs/ekran](docs/ekran) altına yazar. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
 | `pnpm prova` | Yayının provası: imajı derler, ayrı bir Postgres ile yayındaki ayarlarla dener. Docker gerekir, iki dakika kadar sürer; testlerle aynı anda koşma. `pnpm prova 3 6` yalnızca o denemeleri koşar. Yalnızca kendi açtığı, adı `follow-prova-` ile başlayan kapları ve imajları kaldırır |
@@ -65,48 +65,13 @@ docker compose down --volumes
 
 Göçler sunucu açılırken kendiliğinden çalışır. Bellek azsa testleri sınırlı koş: `pnpm test --maxWorkers=2`; iki test paketini aynı anda koşma. Testler başka bir sunucuda koşacaksa adresi `TEST_DATABASE_URL` ile verilir.
 
-## Google ile girişi açmak
-
-"Google ile devam et" düğmesi, Google'da açılan ücretsiz bir "istemci" ile çalışır. Bir kez yapılır; sonunda iki değer alırsın: **Client ID** ve **Client secret**. İkincisi parola gibidir: yalnızca `.env` dosyana ve Railway'in değişkenlerine yaz; sohbete, e-postaya ya da GitHub'a koyma.
-
-Yerel ve yayın için **iki ayrı istemci** aç. Biri sızarsa ötekini etkilemez. Google'ın sayfaları tarayıcının diline göre Türkçe de çıkabilir; düğmelerin yeri aynıdır. Aşağıdaki sayfaların hepsi soldaki menüde **Google Auth Platform** altındadır.
-
-1. **Proje:** https://console.cloud.google.com/projectcreate adresini aç, kendi Google hesabınla gir. **Project name** kutusuna `Beslenme Takibi` yaz, **Create** düğmesine bas. Kart bilgisi istenmez; ücretsiz deneme önerilirse geç.
-2. **Uygulamanın bilgileri:** https://console.cloud.google.com/auth/overview adresini aç. Sayfanın en üstünde az önce açtığın projenin adı yazmalı; başkası yazıyorsa ona basıp değiştir. **Get started** düğmesine bas ve sırayla doldur:
-   - **App name:** `Beslenme Takibi`. **User support email:** kendi adresin.
-   - **Audience:** **External**. "Personal" seçme: o seçimde yalnızca sen girebilirsin ve sonradan değiştirilemez.
-   - **Contact information:** kendi adresin. Koşulları kabul edip **Create** düğmesine bas.
-3. **İzinler:** https://console.cloud.google.com/auth/scopes adresinde **Add or remove scopes** düğmesine bas, yalnızca şu üçünü işaretle ve kaydet (**Update**, sonra sayfadaki **Save**): `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`. Başkasını ekleme; bu üçü Google'ın incelemesini gerektirmez.
-4. **İstemci:** https://console.cloud.google.com/auth/clients adresinde **Create client** düğmesine bas.
-   - **Application type:** **Web application**.
-   - **Name:** `Yerel` ya da `Yayın`. Yalnızca sen görürsün.
-   - **Authorized JavaScript origins:** boş bırak.
-   - **Authorized redirect URIs:** **Add URI** düğmesine bas ve adresi harfi harfine yaz:
-
-     | Nerede | Adres |
-     |---|---|
-     | Yerel | `http://localhost:3000/api/auth/callback/google` |
-     | Yayın | `https://<site adresin>/api/auth/callback/google` |
-
-   - **Create** düğmesine bas.
-5. **İki değeri al:** Açılan pencerede Client ID ve Client secret görünür. **Secret yalnızca bu pencerede görünür**, kapatmadan kopyala. Kaybedersen aynı istemcinin sayfasından yenisini üretirsin.
-6. **Yerine yaz:** Yerel istemcininkileri `.env` dosyasında `GOOGLE_CLIENT_ID=` ve `GOOGLE_CLIENT_SECRET=` satırlarının sonuna, yayınınkileri Railway'de aynı adlı değişkenlere. Sunucuyu yeniden başlat.
-7. **Dene:** Siteyi aç, "Google ile devam et" düğmesine bas, hesabını seç. Bugün sayfası açılmalı.
-8. **Herkese açmadan önce:** https://console.cloud.google.com/auth/audience sayfasında durum "Testing" görünür. Bu üç izinle o durumda da herkes girebilir; yine de herkese açarken **Publish app** ile "In production" yap. Google orada ana sayfa ve gizlilik metni adresi ister ([Branding sayfası](https://console.cloud.google.com/auth/branding)): ikisi de sitenin kendi adresleridir, `/` ve `/gizlilik`. Uygulamanın adı Google'ın hesap seçme sayfasında ancak Google'ın onayından sonra görünür, o zamana kadar sitenin adresi yazar.
-
-| Google'da görünen | Nedeni |
-|---|---|
-| `Error 400: redirect_uri_mismatch` | 4. adımdaki adres sitenin adresiyle aynı değil. `http`/`https`, bağlantı noktası ya da sondaki `/` farklı olabilir. Düzelttikten sonra geçerli olması birkaç dakika, bazen birkaç saat sürer |
-| `Error 401: invalid_client` | Client ID yanlış kopyalanmış |
-| Google'da hesap seçiliyor, sitede "Giriş tamamlanamadı" çıkıyor | Client secret yanlış ya da öteki istemcinin |
-
 ## Railway'e yayın
 
 Yapı tanımı kökteki `Dockerfile`'dır, Railway onu kendisi bulur. Geri kalanlar panelden bir kez ayarlanır.
 
 1. **Servis:** Proje oluştur ve bu depoyu bağla. Eksik değişken yüzünden ilk yayının hata vermesi normal.
 2. **Veritabanı:** Projeye PostgreSQL 18 ekle. Sunucu tabloları açılışta kendisi kurar.
-3. **Alan adı:** Settings > Networking altından alan adını belirle. Google ile giriş ve Claude bağlantısı bu adrese bağlıdır; sonradan değişirse ikisi de yeniden kurulur.
+3. **Alan adı:** Settings > Networking altından alan adını belirle. Claude bağlantısı bu adrese bağlıdır; sonradan değişirse herkes Claude'u yeniden bağlar ve yeniden girer.
 4. **Değişkenler:**
 
    | Ad | Değer |
@@ -114,8 +79,7 @@ Yapı tanımı kökteki `Dockerfile`'dır, Railway onu kendisi bulur. Geri kalan
    | `APP_URL` | `https://` ile başlayan site adresi, sonunda `/` yok |
    | `DATABASE_URL` | Postgres servisinin aynı adlı değişkenine başvuru: `${{Postgres.DATABASE_URL}}`. Railway'in şifreli iç ağından geçer; dışarıya açık `DATABASE_PUBLIC_URL`'i yazma |
    | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` çıktısı |
-   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | [Google'daki](#google-ile-girişi-açmak) "Yayın" istemcisinin iki değeri |
-   | `CONTROLLER_NAME`, `CONTACT_EMAIL` | Veriyi işleyen kişinin ya da şirketin adı ve iletişim adresi. `/gizlilik` sayfasında herkese görünür; eksikse sunucu açılmaz |
+   | `CONTROLLER_NAME`, `CONTACT_EMAIL` | Veriyi işleyen kişinin ya da şirketin adı ve iletişim adresi. `/gizlilik` sayfasında herkese görünür, parolasını unutan kişi de bu adrese yazar; eksikse sunucu açılmaz |
    | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | `15`. Yayın sırasında süren isteklerin bitmesine izin verir |
 
 5. **Ayarlar:** Healthcheck Path `/health`; veritabanına ulaşılamıyorsa hata verir. Serverless kapalı kalsın: uyuyan servis Claude'un 10 saniyelik süre sınırını aşabilir.
@@ -157,7 +121,7 @@ Yedeği Railway alır, sitenin kendi yedek kodu yoktur. [Ana geri dönme](https:
 
 ### Claude'a bağlama
 
-https://claude.ai/customize/connectors sayfasını aç ve özel bağlayıcı (custom connector) ekle. Adres: `https://<adres>/mcp`. İstemci kimliği ve gizli anahtar alanları boş kalır. Açılan sayfada Google ile giriş yap, adresin `claude.ai` olduğunu görüp izin ver.
+https://claude.ai/customize/connectors sayfasını aç ve özel bağlayıcı (custom connector) ekle. Adres: `https://<adres>/mcp`. İstemci kimliği ve gizli anahtar alanları boş kalır. Açılan sayfada gir ya da hesap aç, adresin `claude.ai` olduğunu görüp izin ver.
 
 ### Hesaplar ve sınırlar
 
