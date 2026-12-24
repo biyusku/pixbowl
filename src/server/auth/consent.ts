@@ -1,10 +1,14 @@
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { APIError } from "better-auth/api";
+import type { Db } from "../db/client.ts";
 import { OAUTH_SCOPES } from "../scopes.ts";
+import { consentState } from "../services/consents.ts";
 import type { Auth } from "./auth.ts";
 import { isShown } from "./shown-account.ts";
 
 export type ConsentRequest = {
+  /** Hesap sağlık verisi için rıza vermiş mi; vermemişse önce o sorulur. */
+  hasConsent: boolean;
   /** Bağlanacak hesabın e-postası: tarayıcıda oturumu açık olan. */
   email: string;
   /** İstemcinin kendi beyanı; kimliğini kanıtlamaz. */
@@ -29,6 +33,7 @@ async function readSignedQuery(auth: Auth, params: URLSearchParams): Promise<URL
 /** Onay sayfasında gösterilecek bilgiler. Sorgu değiştirilmiş ya da süresi dolmuşsa null döner. */
 export async function readConsentRequest(
   auth: Auth,
+  db: Db,
   params: URLSearchParams,
   headers: Headers,
 ): Promise<ConsentRequest | null> {
@@ -43,6 +48,7 @@ export async function readConsentRequest(
   const client = await auth.api.getOAuthClientPublic({ query: { client_id: clientId }, headers });
   const redirect = new URL(redirectUri);
   return {
+    hasConsent: (await consentState({ db, userId: session.user.id })) === "given",
     email: session.user.email,
     clientName: client.client_name ?? null,
     clientHost: URL.canParse(clientId) ? new URL(clientId).host : null,

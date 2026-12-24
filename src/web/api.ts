@@ -1,5 +1,6 @@
+import type { input } from "zod";
 import { shownAccount } from "../server/auth/shown-account.ts";
-import type { Account, MetaResponse } from "../server/http/nutrition-api.ts";
+import type { Account, MetaResponse, Start } from "../server/http/nutrition-api.ts";
 import type {
   createEntries,
   deleteEntry,
@@ -9,6 +10,7 @@ import type {
 } from "../server/services/entries.ts";
 import type { ErrorCode, Problem } from "../server/services/errors.ts";
 import type { getHistory as getHistoryService } from "../server/services/history.ts";
+import type { giveConsentInput } from "../server/services/consents.ts";
 import type { searchFoods } from "../server/services/foods.ts";
 import type { updateProfile } from "../server/services/profile.ts";
 import type { getSeries as getSeriesService } from "../server/services/series.ts";
@@ -19,7 +21,7 @@ import { noteServedVersion } from "./version.ts";
 
 /** Yanıt tipleri servislerden gelir, burada yeniden yazılmaz: servisteki bir alan değişirse site derlenmez. */
 export type Meta = MetaResponse;
-export type { Account };
+export type { Account, Start };
 export type Summary = Awaited<ReturnType<typeof getSummary>>;
 export type NutrientSummary = Summary["nutrients"][number];
 /** Gün gün değerler; adı ve birimi `nutrients`tadır, `values` onunla aynı sıradadır. */
@@ -64,6 +66,12 @@ export class ApiError extends Error {
 type ErrorBody = { code: ErrorCode; problems: Problem[] } | { code: string; message: string };
 type Request = { query?: Record<string, string>; body?: unknown; key?: string; headers?: Record<string, string>; /** Beklenecek en uzun süre. */ seconds?: number };
 
+/** İlk açılış sayfası; rızası olmayan herkes oraya gider. */
+export const START_PAGE = "/basla";
+let onConsentRequired = () => {};
+/** Rıza isteyen yanıt gelince ne yapılacağı; site açılırken bir kez söylenir. */
+export const whenConsentRequired = (act: () => void) => void (onConsentRequired = act);
+
 /** Başarısız her yanıt `ApiError` olur. */
 async function send(method: string, path: string, { query, body, key, headers, seconds = 20 }: Request = {}): Promise<Response> {
   let response: Response;
@@ -87,12 +95,21 @@ async function send(method: string, path: string, { query, body, key, headers, s
   if (error && "problems" in error) {
     throw new ApiError(response.status, error.problems.map(({ message }) => message).join("\n"), error);
   }
+  if (error?.code === "consent_required") {
+    // Metin, sayfa açıkken de değişmiş olabilir. Sayfa giderken "yüklenemedi" demesin diye yanıt hiç gelmez.
+    onConsentRequired();
+    return new Promise<never>(() => {});
+  }
   throw new ApiError(response.status, error?.message ?? `Sunucu yanıt veremedi (${response.status}).`, { code: error?.code });
 }
 const UNREACHABLE = "Sunucuya ulaşılamadı.";
 
 const request = async <Result>(method: string, path: string, options?: Request) =>
   (await (await send(method, path, options)).json()) as Result;
+
+/** Kişi ilk açılışın neresinde. */
+export const readStart = () => request<Start>("GET", "/start");
+export const giveConsent = (body: input<typeof giveConsentInput>) => request<Start>("POST", "/start/consent", { body });
 
 /** Sunucunun saati ile tarayıcınınki arasındaki fark. Kayıt sunucunun saatiyle yazılır, telefonunki yanlış olabilir. */
 let clockOffset = 0;

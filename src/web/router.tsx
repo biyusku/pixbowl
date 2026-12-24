@@ -28,8 +28,9 @@ export function useAddress(): URL {
  * Kabuğun sayfaları arasında, sayfayı yeniden yüklemeden geçer. `state`: açılan sayfaya bir kerelik istek.
  * Sunucuda yeni bir sürüm varsa aynı adres tam yüklenir; istek geçmiş kaydında durduğu için yüklemeden sağ çıkar.
  */
-export function navigate(to: string, state: string | null = null) {
-  history.pushState(state, "", to);
+export function navigate(to: string, { state = null, replace = false }: { state?: string | null; /** Geri tuşu bu sayfaya dönmesin. */ replace?: boolean } = {}) {
+  if (replace) history.replaceState(state, "", to);
+  else history.pushState(state, "", to);
   if (shouldLoadAnew()) return location.reload();
   dispatchEvent(new PopStateEvent("popstate"));
   scrollTo(0, 0);
@@ -47,7 +48,7 @@ export function Link({ href, state, ...props }: ComponentProps<"a"> & { href: st
     // Yeni sekmede açma gibi tarayıcı davranışları bozulmasın.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    navigate(href, state);
+    navigate(href, { state });
   };
   return <a {...props} href={href} onClick={follow} />;
 }

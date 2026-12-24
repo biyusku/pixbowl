@@ -1,21 +1,16 @@
 import { useEffect, useState } from "react";
 import { type Account as SignedIn, readAccount } from "../api.ts";
-import { authClient } from "../auth-client.ts";
 import { DeleteAccount, useReturnToDelete } from "../delete-account.tsx";
 import { ErrorMessage } from "../form.tsx";
 import { ChevronRightIcon } from "../icons.tsx";
 import { install, useWayToInstall } from "../install.ts";
 import { Link } from "../router.tsx";
 import { Shell } from "../shell.tsx";
-import { Button, cardClass, ErrorText, PageHeader, SectionHeading } from "../ui.tsx";
+import { SIGN_OUT_FAILED, useSignOut } from "../sign-out.ts";
+import { Button, cardClass, ErrorText, PageHeader, rowClass, rowNoteClass, rowsClass, SectionHeading } from "../ui.tsx";
 import { useDownload } from "../use-download.ts";
 import { useLoaded } from "../use-loaded.ts";
 import { PrivacyLink } from "./privacy.tsx";
-
-/** Karttaki dokunulur satır; yan yana gelince çizgiyle ayrılır. */
-const rowsClass = `${cardClass} divide-y-[1.5px] divide-line px-4`;
-const rowClass = "flex min-h-13 w-full items-center gap-2 py-1.5 text-left leading-tight font-semibold";
-const rowNoteClass = "ml-auto text-right text-sm font-normal text-muted";
 
 type Asked = { account: SignedIn; problem?: string };
 
@@ -33,7 +28,7 @@ export function Account() {
     else setKept(returned.expected);
   }, [returned, account, forgetReturn]);
   return (
-    <Shell>
+    <Shell beforeConsent>
       <div className="flex flex-col gap-7">
         <div className="flex flex-col gap-2.5">
           <PageHeader title="Hesap" />
@@ -113,15 +108,7 @@ function ConnectorSection() {
 /** Hesapla ilgili işler: aydınlatma metni, verinin kopyası, çıkış, silme. */
 function Actions({ onDelete }: { /** Hangi hesap olduğu okunana kadar yok. */ onDelete?: () => void }) {
   const { download, busy, error } = useDownload();
-  const [signOutFailed, setSignOutFailed] = useState(false);
-
-  async function signOut() {
-    setSignOutFailed(false);
-    // Ağ hatasında istemci fırlatır.
-    const { error } = await authClient.signOut().catch(() => ({ error: true }));
-    if (error) setSignOutFailed(true);
-    else location.assign("/giris");
-  }
+  const { signOut, failed } = useSignOut();
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -148,7 +135,7 @@ function Actions({ onDelete }: { /** Hangi hesap olduğu okunana kadar yok. */ o
           <ErrorMessage error={error} reading />
         </ErrorText>
       )}
-      {signOutFailed && <ErrorText>Çıkış yapılamadı. Bağlantını denetleyip yeniden dene.</ErrorText>}
+      {failed && <ErrorText>{SIGN_OUT_FAILED}</ErrorText>}
     </div>
   );
 }

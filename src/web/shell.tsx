@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import type { PagePath } from "../server/http/pages.ts";
-import { authClient } from "./auth-client.ts";
+import { ApiError, readStart, START_PAGE } from "./api.ts";
 import { AccountIcon, PlusIcon, TargetsIcon, TodayIcon, WeekIcon } from "./icons.tsx";
 import { Link, navigate, takeState, useAddress } from "./router.tsx";
 
@@ -23,24 +23,27 @@ type Props = {
   children: ReactNode;
   /** Ekle'ye basılınca ne olacağı. Verilmezse Bugün sayfası bugünün ekleme penceresiyle açılır. */
   onAdd?: () => void;
+  /** Rızası olmayana da açık sayfa: verisini indirebilsin, hesabını silebilsin. */
+  beforeConsent?: boolean;
   /** Son işlemin sonucu; gezinmenin hemen üstünde. */
   notice?: ReactNode;
 };
 
 /** Oturum isteyen bütün sayfaların çerçevesi. Masaüstünde de ortalanmış dar bir sütundur. */
-export function Shell({ children, onAdd = openAddToday, notice }: Props) {
+export function Shell({ children, onAdd = openAddToday, beforeConsent = false, notice }: Props) {
   const add = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    // Yanıt gelmediyse (bağlantı yok) oturumun kapandığı söylenemez; yalnızca açık yanıtta yönlendirilir.
-    authClient
-      .getSession()
-      .then(({ data, error }) => {
-        if (!data && !error) location.replace("/giris");
-      })
-      // Ağ hatası yanıt değildir; sayfa ulaşılamadığını kendi söyler.
-      .catch(() => {});
-  }, []);
+    readStart().then(
+      ({ consent }) => {
+        if (consent !== "given" && !beforeConsent) location.replace(START_PAGE);
+      },
+      (failure: unknown) => {
+        // Yanıt gelmediyse (bağlantı yok) oturumun kapandığı söylenemez; sayfa ulaşılamadığını kendi söyler.
+        if (failure instanceof ApiError && failure.status === 401) location.replace("/giris");
+      },
+    );
+  }, [beforeConsent]);
 
   // Başka sayfadan gelen istek düğmeye burada basılmış gibi işler: pencere kapanınca odak yine Ekle'ye döner.
   useEffect(() => {
@@ -79,7 +82,7 @@ export function Shell({ children, onAdd = openAddToday, notice }: Props) {
 }
 
 function openAddToday() {
-  navigate("/", ADD);
+  navigate("/", { state: ADD });
 }
 
 function TabLink({ href, child, label, icon: Icon }: Tab) {

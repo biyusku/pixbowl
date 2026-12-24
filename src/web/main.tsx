@@ -1,6 +1,7 @@
 import { type ComponentType, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import type { PagePath } from "../server/http/pages.ts";
+import { START_PAGE, whenConsentRequired } from "./api.ts";
 import { HistoryPage } from "./history/history.tsx";
 import { watchInstallOffer } from "./install.ts";
 import { Account } from "./pages/account.tsx";
@@ -8,6 +9,7 @@ import { Consent } from "./pages/consent.tsx";
 import { ErrorPage } from "./pages/error.tsx";
 import { Privacy } from "./pages/privacy.tsx";
 import { SignIn } from "./pages/sign-in.tsx";
+import { StartPage } from "./start/start.tsx";
 import { Targets } from "./targets/targets.tsx";
 import { Today } from "./today/today.tsx";
 import { WeekPage } from "./week/week.tsx";
@@ -21,6 +23,7 @@ const pages: Record<PagePath, ComponentType> = {
   "/hesap": Account,
   "/gecmis": HistoryPage,
   "/giris": SignIn,
+  "/basla": StartPage,
   "/onay": Consent,
   "/gizlilik": Privacy,
   "/hata": ErrorPage,
@@ -32,6 +35,7 @@ function App() {
 }
 
 watchInstallOffer();
+whenConsentRequired(() => location.replace(START_PAGE));
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root bulunamadı");

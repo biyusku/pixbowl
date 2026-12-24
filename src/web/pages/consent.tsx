@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import type { ConsentRequest } from "../../server/auth/consent.ts";
 import { shownAccount } from "../../server/auth/shown-account.ts";
+import { START_PAGE } from "../api.ts";
 import { authClient } from "../auth-client.ts";
+import { navigate } from "../router.tsx";
 import { Button, cardClass, ErrorText, linkClass, Page, primaryClass } from "../ui.tsx";
 
 const SCOPE_LABELS: Record<string, string> = {
@@ -19,8 +21,12 @@ export function Consent() {
   async function load() {
     try {
       const response = await fetch(`/api/consent${location.search}`);
-      if (response.ok) setRequest((await response.json()) as ConsentRequest);
-      else setProblem(response.status === 401 ? "session" : "invalid");
+      if (response.ok) {
+        const request = (await response.json()) as ConsentRequest;
+        // Önce rıza: yeni kişi Claude'dan gelmiş olabilir. İmzalı istek adreste kalır, sonra buraya dönülür.
+        if (request.hasConsent) setRequest(request);
+        else navigate(`${START_PAGE}${location.search}`, { replace: true });
+      } else setProblem(response.status === 401 ? "session" : "invalid");
     } catch {
       setProblem("invalid");
     }

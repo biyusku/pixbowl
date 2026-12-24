@@ -32,6 +32,7 @@ async function query<Row extends pg.QueryResultRow>(text: string) {
 const emails = async () => (await query<{ email: string }>('select email from "user" order by email')).map(({ email }) => email);
 const ageSessions = () => query("update session set created_at = created_at - interval '25 hours'");
 async function signIn(person: Person) {
+  await site.addAccount(person);
   site.chooseInGoogle(person);
   await page.goto(`${site.appUrl}/giris`);
   await google().click();
@@ -50,10 +51,7 @@ test("ad ve e-posta en üsttedir; adı olmayan hesapta yalnızca e-posta görün
   expect(await decorations(page)).toEqual([]);
   // Google'da adı boş, e-postası uzun olan kişi.
   const email = `${"uzun.bir.ad".repeat(5)}@example.com`;
-  site.chooseInGoogle({ sub: "4001", email, name: "" });
-  await page.goto(`${site.appUrl}/giris`);
-  await page.getByRole("button", { name: "Google ile devam et" }).click();
-  await page.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
+  await signIn({ sub: "4001", email, name: "" });
   await page.setViewportSize({ width: 360, height: 780 });
   await openAccount();
   expect((await main().innerText()).split(/\s+/).slice(0, 3)).toEqual(["Hesap", email, "Geçmiş"]);
@@ -154,6 +152,7 @@ test("pencere açıkken başka sekmede hesap değişirse silinmez ve söylenir",
   await openAccount();
   await askToDelete();
   const other = await page.context().newPage();
+  await site.addAccount(LINDA);
   site.chooseInGoogle(LINDA);
   await other.goto(`${site.appUrl}/giris`);
   await other.getByRole("button", { name: "Google ile devam et" }).click();

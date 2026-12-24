@@ -8,6 +8,8 @@ import { CLAUDE_CLIENT, CLAUDE_CODE_CLIENT } from "../helpers.ts";
 import { decorations, slidesSideways, tabStops } from "./plain.ts";
 import { DENIZ, openSite, type Site } from "./site.ts";
 
+/** Hesabı hazır olan ikinci kişi. */
+const OTHER: Person = { sub: "3002", email: "baska@example.com", name: "Başka Kişi" };
 const CLAUDE_RETURN = "https://claude.ai/api/mcp/auth_callback";
 
 let site: Site;
@@ -18,6 +20,12 @@ const heading = (name: string) => page.getByRole("heading", { name, exact: true 
 const click = (name: string) => page.getByRole("button", { name }).click();
 const withGoogle = () => click("Google ile devam et");
 const alertText = () => page.getByRole("alert").innerText();
+/** Rıza sayfasındaki iki kutuyu işaretleyip ilerler. */
+async function consent() {
+  await heading("Başlamadan önce");
+  for (const box of await page.getByRole("checkbox").all()) await box.check();
+  await click("Devam et");
+}
 /** Oturumu kapalı bir tarayıcı; Google'da verilen kişi seçilecek. */
 async function arrive(person: Person | null, path = "/giris") {
   await page.context().clearCookies();
@@ -32,6 +40,8 @@ beforeAll(async () => {
   site = await openSite();
   ({ page, appUrl } = site);
   await site.startServer();
+  await site.addAccount(DENIZ);
+  await site.addAccount(OTHER);
   // Yetki kodu gerçek claude.ai'ye gitmesin; dönüş adresi tarayıcıda yakalanır.
   await page.route(`${CLAUDE_RETURN}**`, (route) => route.fulfill({ body: "geri döndü" }));
   await page.route("http://localhost:53817/callback**", (route) => route.fulfill({ body: "geri döndü" }));
@@ -40,7 +50,7 @@ beforeEach(() => site.chooseInGoogle(DENIZ));
 
 afterAll(() => site?.close());
 
-test("yeni kişi Google ile girer, Bugün açılır; oturumsuz her sayfa girişe gider", async () => {
+test("Google ile girince Bugün açılır; oturumsuz her sayfa girişe gider", async () => {
   await arrive(DENIZ);
   await withGoogle();
   await heading("Bugün");
@@ -49,7 +59,7 @@ test("yeni kişi Google ile girer, Bugün açılır; oturumsuz her sayfa girişe
   await page.goto(`${appUrl}/hesap`);
   await click("Çıkış yap");
   await heading("Beslenme Takibi");
-  for (const path of ["/", "/hafta", "/hedefler", "/gecmis"]) {
+  for (const path of ["/", "/hafta", "/hedefler", "/gecmis", "/basla"]) {
     await page.goto(`${appUrl}${path}`);
     await heading("Beslenme Takibi");
     expect(new URL(page.url()).pathname).toBe("/giris");
@@ -188,6 +198,8 @@ describe("Claude bağlanırken", () => {
     await heading("Beslenme Takibi");
     expect(await page.locator("main").innerText()).toContain("Claude hesabına bağlanmak istiyor.");
     await withGoogle();
+    // Yeni kişiye yalnızca rıza sorulur; Claude'un isteği kaybolmadan onaya geçilir.
+    if (person !== DENIZ) await consent();
     await heading("Erişim izni isteniyor");
     const text = await page.locator("main").innerText();
     expect(await decorations(page)).toEqual([]);
@@ -235,6 +247,16 @@ describe("Claude bağlanırken", () => {
     await heading("Beslenme Takibi");
     expect(await tabStops(page, 1)).toEqual(["Google ile devam et"]);
     await page.keyboard.press("Enter");
+    await heading("Başlamadan önce");
+    expect(await slidesSideways(page)).toBe(false);
+    expect(await page.getByRole("button", { name: "Devam et" }).isDisabled()).toBe(true);
+    // Metin, iki kutu ve cümledeki bağlantı.
+    expect((await tabStops(page, 4)).filter((stop) => stop.includes("odağı görünmüyor"))).toEqual([]);
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Enter");
     await heading("Erişim izni isteniyor");
     expect(await slidesSideways(page)).toBe(false);
     expect(await tabStops(page, 3)).toEqual(["Başka hesapla gir", "İzin ver", "Reddet"]);
@@ -269,10 +291,10 @@ describe("Claude bağlanırken", () => {
     await withGoogle();
     await heading("Erişim izni isteniyor");
     const request = new URL(page.url()).searchParams.get("state");
-    site.chooseInGoogle({ sub: "3002", email: "baska@example.com", name: "Başka Kişi" });
+    site.chooseInGoogle(OTHER);
     await page.getByRole("link", { name: "Başka hesapla gir" }).click();
     await withGoogle();
-    await page.getByText("baska@example.com").waitFor();
+    await page.getByText(OTHER.email).waitFor();
     expect(await page.locator("main").innerText()).not.toContain(DENIZ.email);
     expect(new URL(page.url()).searchParams.get("state")).toBe(request);
     await click("İzin ver");
@@ -280,7 +302,7 @@ describe("Claude bağlanırken", () => {
     await (await claude.connect()).close();
     await page.goto(appUrl);
     await heading("Bugün");
-    expect(await signedInEmail()).toBe("baska@example.com");
+    expect(await signedInEmail()).toBe(OTHER.email);
   });
 
   test("onay sayfası açıkken başka sekmede hesap değişirse izin gitmez, sayfa şimdiki hesabı gösterir", async () => {
@@ -289,7 +311,7 @@ describe("Claude bağlanırken", () => {
     await page.goto(claude.address);
     await withGoogle();
     await page.getByText(DENIZ.email).waitFor();
-    site.chooseInGoogle({ sub: "3002", email: "baska@example.com" });
+    site.chooseInGoogle(OTHER);
     const tab = await page.context().newPage();
     await tab.goto(`${appUrl}/giris`);
     await tab.getByRole("button", { name: "Google ile devam et" }).click();
@@ -297,7 +319,7 @@ describe("Claude bağlanırken", () => {
     await tab.close();
     await click("İzin ver");
     expect(await alertText()).toContain("başka bir hesaba geçilmiş");
-    await page.getByText("baska@example.com").waitFor();
+    await page.getByText(OTHER.email).waitFor();
     await click("İzin ver");
     await claude.returned();
   });

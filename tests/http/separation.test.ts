@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { shownAccount } from "../../src/server/auth/shown-account.ts";
 import { createFood } from "../../src/server/services/foods.ts";
 import { ME } from "../database.ts";
+import { CONSENT } from "../settled.ts";
 import { startApp, type TestApp } from "../helpers.ts";
 import { addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, OWNED, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
@@ -12,6 +13,8 @@ type Step = [route: string, path: string, body?: object];
 
 /** Boş kütüphaneye bir yiyecek konduktan sonra bu sırayla atılan geçerli istekler. */
 const STEPS: Step[] = [
+  ["GET /api/start", "/api/start"],
+  ["POST /api/start/consent", "/api/start/consent", CONSENT],
   ["POST /api/entries", "/api/entries", { entries: [libraryEntry(), freeEntry(), freeEntry({ eaten_at: "2026-12-18", nutrients: { iron: 90 } })] }],
   ["PATCH /api/entries/:id", "/api/entries/1", { grams: 90, note: "evde" }],
   ["DELETE /api/entries/:id", "/api/entries/2"],

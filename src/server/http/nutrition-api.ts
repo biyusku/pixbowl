@@ -6,6 +6,7 @@ import { isShown } from "../auth/shown-account.ts";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import type { UserDb } from "../db/user.ts";
+import { type ConsentState, consentState, giveConsent } from "../services/consents.ts";
 import { createEntries, deleteEntry, listEntries, listEntriesInput, restoreEntry, updateEntry } from "../services/entries.ts";
 import { type ErrorCode, problem, ServiceError } from "../services/errors.ts";
 import { searchFoods, searchFoodsInput } from "../services/foods.ts";
@@ -55,6 +56,9 @@ export type Account = {
   recent: boolean;
 };
 
+/** Siteyi açan kişinin nerede kaldığı. */
+export type Start = { consent: ConsentState };
+
 /** Kaydın zamanı tarayıcının saatinden değil sunucununkinden çıksın diye sunucunun şu anı da gider. */
 async function readMeta(user: UserDb) {
   const now = new Date();
@@ -68,6 +72,9 @@ export type MetaResponse = Awaited<ReturnType<typeof readMeta>>;
  */
 const send = async (c: Context, result: Promise<object>) => c.json(await result);
 const suggested = async (profile: Promise<Profile>) => withSuggestion(await profile);
+
+/** Rızası olmayanın aldığı yanıt; site bunu görünce rıza sayfasına gider. */
+export const CONSENT_REQUIRED = "consent_required";
 
 const READS = new Set(["GET", "HEAD"]);
 
@@ -108,7 +115,16 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
     await next();
   });
 
-  api.get("/meta", (c) => send(c, readMeta(c.var.user)));
+  /*
+   * Rızadan önce de açık olanlar: rızanın kendisi, hesabın adı, veriyi indirmek ve hesabı silmek (çıkış kimlik
+   * kütüphanesinin ucudur). Kişisel veri veren ya da yazan uç buraya değil, aşağıdaki denetimin altına eklenir.
+   */
+  const readStart = async (user: UserDb): Promise<Start> => ({ consent: await consentState(user) });
+  api.get("/start", (c) => send(c, readStart(c.var.user)));
+  api.post("/start/consent", async (c) => {
+    await giveConsent(c.var.user, await readBody(c));
+    return send(c, readStart(c.var.user));
+  });
 
   api.get("/account", (c) => c.json(c.var.account));
   api.delete("/account", async (c) => {
@@ -125,6 +141,13 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
 
   const download = createDownloads();
   api.get("/export", (c) => download(c, c.var.user));
+
+  api.use(async (c, next) => {
+    if ((await consentState(c.var.user)) === "given") return next();
+    return c.json({ code: CONSENT_REQUIRED, message: "Önce verinin işlenmesine izin vermelisin." }, 403);
+  });
+
+  api.get("/meta", (c) => send(c, readMeta(c.var.user)));
 
   const summaryQuery = queryReader(getSummaryInput);
   api.get("/summary", (c) => send(c, getSummary(c.var.user, summaryQuery(c))));

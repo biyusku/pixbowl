@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { START_PAGE } from "../api.ts";
 import { GoogleButton, isFromClaude, returnedProblem, useGoogle } from "../google-sign-in.tsx";
 import scene from "../sahne-aksam.png";
 import { ErrorText, linkClass } from "../ui.tsx";
@@ -48,7 +49,7 @@ export function SignIn() {
           </div>
         )}
         <div className="mt-[26px]">
-          <GoogleButton onClick={() => goToGoogle({ callbackURL: "/", errorCallbackURL: arrived.address })} disabled={busy} />
+          <GoogleButton onClick={() => goToGoogle({ callbackURL: START_PAGE, errorCallbackURL: arrived.address })} disabled={busy} />
         </div>
         <p className="mt-3 text-center text-[14.5px] text-muted">Hesabın yoksa ilk girişte açılır. Ücretsizdir.</p>
         <p className="mt-1 text-center">

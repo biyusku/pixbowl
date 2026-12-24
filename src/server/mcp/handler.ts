@@ -1,6 +1,7 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import {
   type AuthInfo,
+  type CallToolResult,
   createMcpHandler,
   McpServer,
   originValidationResponse,
@@ -13,6 +14,7 @@ import type { Db } from "../db/client.ts";
 import type { UserDb } from "../db/user.ts";
 import { createLimiter, LIMITS, waitMessage } from "../http/limits.ts";
 import { NUTRITION_SCOPES } from "../scopes.ts";
+import { consentState } from "../services/consents.ts";
 import { registerTools } from "./tools.ts";
 
 /**
@@ -80,6 +82,23 @@ function unknownUserResponse(config: Config): Response {
   return new Response(null, { status: 401, headers: { "www-authenticate": challenge } });
 }
 
+/**
+ * Rızası olmayan hesapta araçlar listelenir ama hiçbirinin kodu çalışmaz: her çağrı kişiye ne yapacağını söyler. Protokol
+ * hatası modele ulaşmayabilir, araç hatası ulaşır. Aracın nasıl eklendiğinden bağımsızdır, yeni araç kendiliğinden kapalıdır.
+ */
+function refuseTools(server: McpServer, appUrl: string) {
+  const message =
+    "Bu hesapta kayıt tutabilmek için kişinin önce siteye girip verisinin işlenmesine izin vermesi gerekiyor. " +
+    `Ona şu adresi açmasını söyle: ${appUrl} İzin verince aynı isteği yeniden dene; yeniden bağlanmak gerekmez.`;
+  const refusal: CallToolResult = {
+    isError: true,
+    content: [{ type: "text", text: message }],
+    structuredContent: { code: "consent_required", message },
+  };
+  const add = server.registerTool.bind(server) as (name: string, config: object, run: () => CallToolResult) => never;
+  server.registerTool = ((name: string, config: object) => add(name, config, () => refusal)) as typeof server.registerTool;
+}
+
 export function createMcpEndpoint(
   auth: Auth,
   config: Config,
@@ -94,6 +113,7 @@ export function createMcpEndpoint(
     const userId = authInfo?.extra?.userId;
     if (typeof userId !== "string") throw new Error("MCP isteğinin kullanıcısı yok");
     const server = new McpServer({ name: "beslenme", version: "0.1.0" }, { instructions: INSTRUCTIONS });
+    if ((await consentState({ db, userId })) !== "given") refuseTools(server, config.appUrl);
     await register(server, { db, userId });
     return server;
   });

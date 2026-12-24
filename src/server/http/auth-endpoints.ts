@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Auth } from "../auth/auth.ts";
 import { askEveryTime, isShownAccount, readConsentRequest } from "../auth/consent.ts";
 import { GOOGLE_RETURN_PATH, returnFromGoogle } from "../auth/google.ts";
+import type { Db } from "../db/client.ts";
 import { limitAuth } from "./limits.ts";
 
 /**
@@ -20,14 +21,14 @@ const PLAIN_ENDPOINTS = [
   "/jwks",
 ] as const;
 
-export function createAuthEndpoints(auth: Auth) {
+export function createAuthEndpoints(auth: Auth, db: Db) {
   const endpoints = new Hono();
   const limit = limitAuth();
   endpoints.use("/api/auth/*", limit);
   endpoints.use("/api/consent", limit);
   // Onay sayfasının verisi: izin isteyen kim, hangi hesaba bağlanacak.
   endpoints.get("/api/consent", async (c) => {
-    const request = await readConsentRequest(auth, new URL(c.req.url).searchParams, c.req.raw.headers);
+    const request = await readConsentRequest(auth, db, new URL(c.req.url).searchParams, c.req.raw.headers);
     return request ? c.json(request) : c.json({ error: "invalid_request" }, 400);
   });
   endpoints.get(GOOGLE_RETURN_PATH, (c) => returnFromGoogle(auth, c.req.raw));

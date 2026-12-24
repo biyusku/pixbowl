@@ -67,7 +67,7 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
   app.all("/mcp", (c) => mcp(c.req.raw));
 
   app.all("/.well-known/*", (c) => auth.handler(c.req.raw));
-  app.route("/", createAuthEndpoints(auth));
+  app.route("/", createAuthEndpoints(auth, db));
   app.route("/api", createNutritionApi({ auth, config, db, siteVersion: site?.version }));
 
   if (webRoot && site) {

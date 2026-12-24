@@ -4,6 +4,11 @@ import { startSite } from "./helpers.ts";
 
 /** Uç eklenince buraya da eklenir; hepsi aynı denetimden geçer. */
 const ENDPOINTS: [method: string, path: string][] = [
+  ["GET", "/api/start"],
+  ["POST", "/api/start/consent"],
+  ["GET", "/api/account"],
+  ["DELETE", "/api/account"],
+  ["GET", "/api/export"],
   ["GET", "/api/meta"],
   ["GET", "/api/summary"],
   ["GET", "/api/series"],

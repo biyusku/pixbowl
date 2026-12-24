@@ -102,6 +102,10 @@ export function ErrorText({ children }: { children: ReactNode }) {
 
 /** Açık kart: kart rengi, 1,5 px çizgi, köşe 18, gölgesiz. Kart içinde kart olmaz; satırlar çizgiyle ayrılır. */
 export const cardClass = "rounded-card border-[1.5px] border-line bg-card";
+/** Karttaki dokunulur satır ve sağındaki açıklaması; satırlar yan yana gelince çizgiyle ayrılır. */
+export const rowsClass = `${cardClass} divide-y-[1.5px] divide-line px-4`;
+export const rowClass = "flex min-h-13 w-full items-center gap-2 py-1.5 text-left leading-tight font-semibold";
+export const rowNoteClass = "ml-auto text-right text-sm font-normal text-muted";
 /** Kart altı notu: bütün kartı ilgilendiren bilgi, kartın hemen altında bir kez. */
 export const noteClass = "px-1 text-[13.5px] leading-snug text-muted";
 export const linkClass = "font-semibold text-ink underline decoration-2 underline-offset-4";

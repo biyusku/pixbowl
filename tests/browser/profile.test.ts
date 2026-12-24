@@ -99,7 +99,7 @@ test("geçersiz değer kutusunun altında insan diliyle söylenir, hiçbiri yaz�
   await dialog().getByLabel("Boy", { exact: true }).fill("1,78");
   await dialog().getByLabel("Kilo", { exact: true }).fill("76");
   await save();
-  await dialog().getByText("1900 ile bu yıl arasında bir yıl yaz.").waitFor();
+  await dialog().getByText("1900 ile 2008 arasında bir yıl yaz.").waitFor();
   await dialog().getByText("100 ile 250 arasında bir sayı yaz.").waitFor();
   expect(await dialog().getByLabel("Kilo", { exact: true }).inputValue()).toBe("76");
   expect(await getProfile(claude.me)).toEqual(EMPTY);

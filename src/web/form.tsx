@@ -394,12 +394,12 @@ export function DayField({ label, error, value, onChange }: Pick<FieldProps, "la
   );
 }
 
-type CheckProps = { label: string; hint?: string; error?: string; checked: boolean; onChange: (checked: boolean) => void };
+type CheckProps = { label: string; hint?: string; /** Birkaç satırlık cümle: kutu ilk satırın yanında durur. */ statement?: boolean; error?: string; checked: boolean; onChange: (checked: boolean) => void };
 
-export function Check({ label, hint, error, checked, onChange }: CheckProps) {
+export function Check({ label, hint, statement = false, error, checked, onChange }: CheckProps) {
   return (
     <div>
-      <label className="flex min-h-12 cursor-pointer items-center gap-3 px-1">
+      <label className={`flex min-h-12 cursor-pointer ${statement ? "items-start gap-3.5 py-[15px]" : "items-center gap-3 px-1"}`}>
         {/* Kutu ve işaret üst üste; işaret yalnızca seçiliyken görünür, renksiz ekranda da çizgisi kalır. */}
         <span className="grid size-6 shrink-0">
           <input
@@ -416,7 +416,7 @@ export function Check({ label, hint, error, checked, onChange }: CheckProps) {
             <path d="m4.5 10.5 3.5 3.5 7.5-8" />
           </svg>
         </span>
-        <span className="font-semibold">
+        <span className={statement ? "" : "font-semibold"}>
           {label}
           {hint && <span className="block text-sm font-medium text-muted">{hint}</span>}
         </span>

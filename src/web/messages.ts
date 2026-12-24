@@ -52,7 +52,8 @@ const RULES: [RegExp, (match: RegExpMatchArray, problem: Problem) => string][] =
     `${dateText(from)} ile ${dateText(to)} arasında bir gün seç.`],
   [/^(\d+) ile (\d+) arasında sayı olmalı$/, ([, min, max]) => `${numbers.format(Number(min))} ile ${numbers.format(Number(max))} arasında bir sayı yaz.`],
   // Yıl basamaklara ayrılmaz: "1.900" değil "1900".
-  [/^(\d{4}) ile bu yıl arasında tam sayı olmalı$/, ([, min]) => `${min} ile bu yıl arasında bir yıl yaz.`],
+  [/^(\d{4}) ile (\d{4}) arasında tam sayı olmalı/, ([, min, max], { received }) =>
+    `${min} ile ${max} arasında bir yıl yaz${Number(received) > Number(max) ? "; burası 18 yaşından büyükler içindir" : ""}.`],
   [/^IANA saat dilimi olmalı/, () => "Listeden bir saat dilimi seç."],
   [/biçiminde saat olmalı/, () => "Geçerli bir saat seç."],
   [/^kütüphanede var olan bir yiyecek olmalı$/, () => "Bu yiyecek artık kütüphanede yok; başka bir yiyecek seç."],

@@ -20,6 +20,8 @@ const PAIRS: [string, string, number][] = [
     // Etkin olmayan gezinme simgesi; haritada "arada" ve "verisi yok" hücrelerinin çerçevesi, "kayıt yok" noktası.
     ["rest", bg, GRAPHIC],
   ]),
+  // Henüz basılamayan ana düğmenin yazısı.
+  ["muted", "off", TEXT],
   // Açıklamalı seçimin turuncu işareti.
   ["ember", "card", GRAPHIC],
   // Ana düğmenin yazısı ve Ekle düğmesinin simgesi.

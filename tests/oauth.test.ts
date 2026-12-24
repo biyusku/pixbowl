@@ -255,6 +255,7 @@ describe("onay sayfasının verisi", () => {
     expect(page.pathname).toBe("/onay");
     const response = await fresh.fetch(`/api/consent${page.search}`, { headers: { cookie } });
     expect(await response.json()).toEqual({
+      hasConsent: true,
       email: "ben@ornek.test",
       clientName: "Claude",
       clientHost: "claude.ai",

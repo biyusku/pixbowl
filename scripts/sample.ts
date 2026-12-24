@@ -17,6 +17,7 @@ import { getMeta } from "../src/server/services/meta.ts";
 import { startUser } from "../src/server/services/new-user.ts";
 import { asClaude } from "../tests/browser/sample.ts";
 import { openSession } from "../tests/session.ts";
+import { settle } from "../tests/settled.ts";
 import { addSampleDay } from "./sample-data.ts";
 
 const SAMPLE = { id: "ornek-hesap", name: "Örnek Hesap", email: "ornek@example.com" };
@@ -34,6 +35,7 @@ try {
     const created = await tx.insert(user).values(SAMPLE).onConflictDoNothing().returning({ id: user.id });
     if (created.length > 0) await startUser(tx, SAMPLE.id);
   });
+  await settle(claude.me);
   if ((await listEntries(claude.me, { include_deleted: true })).total === 0) {
     const { today } = await getMeta(claude.me, new Date());
     await addSampleDay(claude, today);

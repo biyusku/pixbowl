@@ -33,7 +33,9 @@ describe("hesap ve giriş", () => {
     const back = await visitor.signIn(DENIZ);
     expect([back.status, back.location?.href]).toEqual([302, `${APP_URL}/`]);
     expect((await visitor.session())?.user).toMatchObject({ name: "Deniz Yıldız", email: "deniz@ornek.test" });
-    expect((await visitor.visit("/api/profile")).status).toBe(200);
+    expect((await visitor.visit("/api/export")).status).toBe(200);
+    // Rıza verilene kadar kişisel veri yoktur.
+    expect((await visitor.visit("/api/profile")).status).toBe(403);
     expect(await counts()).toEqual([1, 1, 1, 17]);
 
     const other = openVisitor(app);

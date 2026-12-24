@@ -18,16 +18,19 @@ function isTimeZone(value: string): boolean {
   }
 }
 
-const birthYear = `1900 ile bu yıl arasında tam sayı olmalı`;
+const FIRST_BIRTH_YEAR = 1900;
+/** 18 yaşından küçük olduğu kesin olmayan son doğum yılı. Yılbaşında gününe ilk giren saat dilimine bakılır. */
+export const lastBirthYear = (now = new Date()) => new Date(now.getTime() + 14 * 60 * 60 * 1000).getUTCFullYear() - 18;
+const birthYear = () => `${FIRST_BIRTH_YEAR} ile ${lastBirthYear()} arasında tam sayı olmalı (yalnızca 18 yaşından büyükler içindir)`;
 const timeZone = "IANA saat dilimi olmalı, örnek: Europe/Istanbul";
 const dayStart = '"SS:DD" biçiminde saat olmalı, örnek: 04:00';
 
 /** Yalnızca verilen alanlar değişir. Beden bilgileri `null` ile silinebilir. */
 export const updateProfileInput = strictObject({
   birth_year: z
-    .int(birthYear)
-    .min(1900, birthYear)
-    .refine((year) => year <= new Date().getFullYear(), birthYear)
+    .int({ error: birthYear })
+    .min(FIRST_BIRTH_YEAR, { error: birthYear })
+    .refine((year) => year <= lastBirthYear(), { error: birthYear })
     .nullable(),
   sex: oneOf(SEXES).nullable(),
   // Aralıklar birim karışıklığını yakalar: 1.80 metre ya da 180 pound gibi.

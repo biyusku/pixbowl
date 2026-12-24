@@ -8,6 +8,7 @@ import { seedDatabase } from "../src/server/db/seed.ts";
 import type { UserDb } from "../src/server/db/user.ts";
 import { startUser } from "../src/server/services/new-user.ts";
 import { createDatabase, databaseUrl, onServer, TEMPLATE } from "./postgres.ts";
+import { settle } from "./settled.ts";
 
 type TestDatabase = { url: string; db: Db; max: number };
 
@@ -40,13 +41,14 @@ export async function openTestDatabase({ max = ONE_CONNECTION } = {}): Promise<D
   return database.db;
 }
 
-/** Kullanıcıyı, yoksa, uygulamanın kendi başlangıç adımıyla açar. */
-export async function addUser(db: Db, userId: string): Promise<UserDb> {
+/** Kullanıcıyı, yoksa, uygulamanın kendi başlangıç adımıyla açar. `settled: false`: ilk açılışa hiç başlamamış kişi. */
+export async function addUser(db: Db, userId: string, { settled = true } = {}): Promise<UserDb> {
   await writeTransaction(db, async (tx) => {
     const row = { id: userId, name: `Ad ${userId}`, email: `${userId}@ornek.test` };
     const created = await tx.insert(user).values(row).onConflictDoNothing().returning({ id: user.id });
     if (created.length > 0) await startUser(tx, userId);
   });
+  if (settled) await settle({ db, userId });
   return { db, userId };
 }
 

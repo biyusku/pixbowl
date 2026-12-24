@@ -12,6 +12,11 @@ import { addNeighbor } from "../neighbor.ts";
 
 /** Sütunun dosyadaki yeri; `[]` listenin her satırı. */
 const IN_FILE: Record<string, Record<string, string>> = {
+  consents: {
+    consent_version: "consents[].consent_version",
+    notice_version: "consents[].notice_version",
+    given_at: "consents[].given_at",
+  },
   profile: {
     birth_year: "profile.birth_year",
     sex: "profile.sex",

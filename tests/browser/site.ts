@@ -2,9 +2,13 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
 import { type Browser, type BrowserContextOptions, chromium, type Page } from "playwright";
+import { account, user } from "../../src/server/db/auth-schema.ts";
+import { openPool, writeTransaction } from "../../src/server/db/client.ts";
+import { startUser } from "../../src/server/services/new-user.ts";
 import { CONTROLLER } from "../controller.ts";
 import { backFrom, chooseAccount, GOOGLE_CLIENT, type Person } from "../google.ts";
 import { createDatabase, databaseUrl, dropDatabase } from "../postgres.ts";
+import { settle } from "../settled.ts";
 
 async function freePort(): Promise<number> {
   const probe = createServer().listen(0);
@@ -88,17 +92,34 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
 
   let userId: string | undefined;
 
-  /** Sunucuyu başlatır, DENIZ giriş yapar; Bugün sayfası oturumla açılır. */
+  /** İlk açılışı çoktan bitirmiş bir hesap; bu kişi Google ile girince doğrudan Bugün'e gelir. Varsa dokunmaz. Sunucu çalışırken çağrılır. */
+  async function addAccount({ sub, email, name = email }: Person) {
+    const db = openPool(environment.DATABASE_URL, { max: 1 });
+    const id = `kisi-${sub}`;
+    const added = await writeTransaction(db, async (tx) => {
+      const rows = await tx.insert(user).values({ id, name, email, emailVerified: true }).onConflictDoNothing().returning({ id: user.id });
+      if (rows.length === 0) return false;
+      await tx.insert(account).values({ id: `hesap-${sub}`, accountId: sub, providerId: "google", userId: id, updatedAt: new Date() });
+      await startUser(tx, id);
+      return true;
+    });
+    if (added) await settle({ db, userId: id });
+    await db.$client.end();
+    return id;
+  }
+
+  /** Sunucuyu başlatır, hesabı hazır olan DENIZ giriş yapar; Bugün sayfası oturumla açılır. */
   async function start(server: { clock?: string } = {}) {
     await startServer(server);
+    userId = await addAccount(DENIZ);
     await page.goto(`${appUrl}/giris`);
     await page.getByRole("button", { name: "Google ile devam et" }).click();
     await page.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
-    userId = await page.evaluate<string>("fetch('/api/auth/get-session').then((response) => response.json()).then(({ user }) => user.id)");
   }
 
   return {
     start,
+    addAccount,
     appUrl,
     databaseUrl: environment.DATABASE_URL,
     environment,

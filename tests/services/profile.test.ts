@@ -73,7 +73,7 @@ describe("profil güncelleme", () => {
 
   test.each([
     [{ height_cm: 1.8 }, "height_cm 100 ile 250 arasında sayı olmalı, gelen: 1.8"],
-    [{ birth_year: 3000 }, "birth_year 1900 ile bu yıl arasında tam sayı olmalı, gelen: 3000"],
+    [{ birth_year: 3000 }, "birth_year 1900 ile 2008 arasında tam sayı olmalı (yalnızca 18 yaşından büyükler içindir), gelen: 3000"],
     [{ time_zone: "Istanbul" }, 'time_zone IANA saat dilimi olmalı, örnek: Europe/Istanbul, gelen: "Istanbul"'],
     [{ day_start: "4:00" }, 'day_start "SS:DD" biçiminde saat olmalı, örnek: 04:00, gelen: "4:00"'],
     [{}, "girdi en az bir alan içermeli, gelen: {}"],

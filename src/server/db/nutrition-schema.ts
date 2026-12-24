@@ -79,6 +79,21 @@ export const profile = pgTable("profile", {
   day_start: text().notNull(),
 });
 
+/**
+ * Açık rıza ve yaş beyanı: hangi metinlerin hangi sürümüne, ne zaman. Metin değişince yeni satır gelir, eskisi durur.
+ * Hesapla birlikte silinir.
+ */
+export const consents = pgTable(
+  "consents",
+  {
+    user_id: owner(),
+    consent_version: text().notNull(),
+    notice_version: text().notNull(),
+    given_at: instant().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.user_id, table.consent_version, table.notice_version] })],
+);
+
 export const ACTORS = ["claude", "manual"] as const;
 export const AUDITED_ENTITIES = ["entry", "food", "target", "profile"] as const;
 export const AUDIT_ACTIONS = ["create", "update", "delete", "restore"] as const;
