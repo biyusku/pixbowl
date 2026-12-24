@@ -34,7 +34,7 @@ beforeAll(async () => {
   site = await openSite();
   page = site.page;
   await site.start({ clock: NOW.toISOString() });
-  claude = asClaude(site.databaseUrl);
+  claude = asClaude(site);
 });
 
 afterAll(async () => {

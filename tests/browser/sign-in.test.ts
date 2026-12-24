@@ -1,0 +1,217 @@
+import { Client, StreamableHTTPClientTransport, UnauthorizedError } from "@modelcontextprotocol/client";
+import type { Page } from "playwright";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { ClaudeLikeProvider } from "../claude-client.ts";
+import type { Person } from "../google.ts";
+import { CLAUDE_CLIENT, CLAUDE_CODE_CLIENT } from "../helpers.ts";
+import { decorations } from "./plain.ts";
+import { DENIZ, openSite, type Site } from "./site.ts";
+
+const CLAUDE_RETURN = "https://claude.ai/api/mcp/auth_callback";
+
+let site: Site;
+let page: Page;
+let appUrl: string;
+
+const heading = (name: string) => page.getByRole("heading", { name, exact: true }).waitFor();
+const click = (name: string) => page.getByRole("button", { name }).click();
+const withGoogle = () => click("Google ile devam et");
+const alertText = () => page.getByRole("alert").innerText();
+/** Oturumu kapalı bir tarayıcı; Google'da verilen kişi seçilecek. */
+async function arrive(person: Person | null, path = "/giris") {
+  await page.context().clearCookies();
+  site.chooseInGoogle(person);
+  await page.goto(`${appUrl}${path}`);
+  await heading("Beslenme Takibi");
+}
+const signedInEmail = () =>
+  page.evaluate<string | undefined>("fetch('/api/auth/get-session').then((response) => response.json()).then((session) => session?.user.email)");
+
+beforeAll(async () => {
+  site = await openSite();
+  ({ page, appUrl } = site);
+  await site.startServer();
+  // Yetki kodu gerçek claude.ai'ye gitmesin; dönüş adresi tarayıcıda yakalanır.
+  await page.route(`${CLAUDE_RETURN}**`, (route) => route.fulfill({ body: "geri döndü" }));
+  await page.route("http://localhost:53817/callback**", (route) => route.fulfill({ body: "geri döndü" }));
+});
+beforeEach(() => site.chooseInGoogle(DENIZ));
+
+afterAll(() => site?.close());
+
+test("yeni kişi Google ile girer, Bugün açılır; oturumsuz her sayfa girişe gider", async () => {
+  await arrive(DENIZ);
+  await withGoogle();
+  await heading("Bugün");
+  expect(await signedInEmail()).toBe(DENIZ.email);
+
+  await page.goto(`${appUrl}/hesap`);
+  await click("Çıkış yap");
+  await heading("Beslenme Takibi");
+  for (const path of ["/", "/hafta", "/hedefler", "/gecmis"]) {
+    await page.goto(`${appUrl}${path}`);
+    await heading("Beslenme Takibi");
+    expect(new URL(page.url()).pathname).toBe("/giris");
+  }
+});
+
+test("kabuk: sayfalar arasında gezilir, hesap sayfası bağlayıcı adresini gösterir", async () => {
+  await arrive(DENIZ);
+  await withGoogle();
+  await heading("Bugün");
+  const tab = (name: string) => page.getByRole("navigation").getByRole("link", { name });
+  expect(await tab("Bugün").getAttribute("aria-current")).toBe("page");
+  await tab("Hesap").click();
+  await heading("Hesap");
+  expect(new URL(page.url()).pathname).toBe("/hesap");
+  expect(await tab("Hesap").getAttribute("aria-current")).toBe("page");
+  expect(await page.locator("main").innerText()).toContain(`${appUrl}/mcp`);
+  await page.goBack();
+  await heading("Bugün");
+  await page.goto(`${appUrl}/hesap`);
+  await heading("Hesap");
+
+  // Adres tek dokunuşla panoya kopyalanır; olmazsa ne yapılacağı söylenir.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: appUrl });
+  await click("Adresi kopyala");
+  await page.getByRole("status").getByText("Kopyalandı.").waitFor();
+  expect(await page.evaluate("navigator.clipboard.readText()")).toBe(`${appUrl}/mcp`);
+
+  // Oturum veritabanındadır; sunucu yeniden başlayınca da açık kalır.
+  expect(await site.stopServer()).toBe(0);
+  await site.startServer();
+  await page.goto(appUrl);
+  await heading("Bugün");
+});
+
+describe("girilemezse sayfa ne olduğunu ve ne yapılacağını söyler", () => {
+  test("Google'da vazgeçen kişi yeniden deneyip girer; yenilenen sayfada eski hata durmaz", async () => {
+    await arrive(null);
+    await withGoogle();
+    expect(await alertText()).toBe("Google’da vazgeçtin. Girmek için yeniden dene.");
+    expect(await signedInEmail()).toBeUndefined();
+    expect(page.url()).toBe(`${appUrl}/giris`);
+    await page.reload();
+    await heading("Beslenme Takibi");
+    expect(await page.getByRole("alert").count()).toBe(0);
+
+    await withGoogle();
+    await page.getByRole("alert").waitFor();
+    site.chooseInGoogle(DENIZ);
+    await withGoogle();
+    await heading("Bugün");
+  });
+
+  test("doğrulanmamış e-posta, başkasının e-postası ve tanınmayan istek", async () => {
+    await arrive({ sub: "2001", email: "dogrulanmamis@example.com", email_verified: false });
+    await withGoogle();
+    expect(await alertText()).toContain("e-postası doğrulanmamış");
+    site.chooseInGoogle({ sub: "2002", email: DENIZ.email });
+    await withGoogle();
+    await page.getByText("başka bir Google hesabıyla kayıtlı").waitFor();
+    await page.goto(`${appUrl}/api/auth/callback/google?code=x&state=uydurma`);
+    expect(await alertText()).toContain("Giriş isteğinin süresi dolmuş");
+    await page.goto(`${appUrl}/giris?error=${encodeURIComponent("Şu adrese git: kötü.example")}`);
+    expect(await alertText()).toBe("Giriş tamamlanamadı. Yeniden dene.");
+    expect(await signedInEmail()).toBeUndefined();
+  });
+
+  test("sunucuya ulaşılamazsa düğme yeniden basılabilir kalır", async () => {
+    await arrive(DENIZ);
+    await page.context().setOffline(true);
+    await withGoogle();
+    expect(await alertText()).toBe("Sunucuya ulaşılamadı. Bağlantını denetleyip yeniden dene.");
+    await page.context().setOffline(false);
+    await withGoogle();
+    await heading("Bugün");
+  });
+
+  test("Google'ın sayfasından geri dönülünce düğme yeniden basılabilir", async () => {
+    await arrive(DENIZ);
+    await page.context().route("https://accounts.google.com/**", (route) => route.fulfill({ status: 204 }), { times: 1 });
+    await withGoogle();
+    await page.locator("button:disabled").waitFor();
+    // Tarayıcı sayfayı bıraktığı haliyle geri getirdiğinde yalnızca bu olay gelir; testteki Chrome o önbelleği kullanmaz.
+    await page.evaluate("dispatchEvent(new Event('pageshow'))");
+    await withGoogle();
+    await heading("Bugün");
+  });
+});
+
+/** Claude'un bağlanma isteği: tarayıcının açacağı adres ve dönüşte alınan kodla kurulan bağlantı. */
+async function claudeAsks(clientId: string = CLAUDE_CLIENT.client_id, redirectUrl = CLAUDE_RETURN) {
+  const mcpUrl = new URL(`${appUrl}/mcp`);
+  const authProvider = new ClaudeLikeProvider(clientId, redirectUrl);
+  const transport = new StreamableHTTPClientTransport(mcpUrl, { authProvider });
+  await expect(new Client({ name: "Claude", version: "1.0.0" }).connect(transport)).rejects.toBeInstanceOf(UnauthorizedError);
+  return {
+    address: String(authProvider.authorizationUrl),
+    returned: () => page.waitForURL((url) => url.href.startsWith(redirectUrl)),
+    async connect() {
+      await transport.finishAuth(new URL(page.url()).searchParams);
+      const client = new Client({ name: "Claude", version: "1.0.0" });
+      await client.connect(new StreamableHTTPClientTransport(mcpUrl, { authProvider }));
+      return client;
+    },
+  };
+}
+
+describe("Claude bağlanırken", () => {
+  test.each([
+    ["claude.ai, hesabı olmayan kişi", CLAUDE_CLIENT.client_id, CLAUDE_RETURN, "claude.ai", { sub: "3001", email: "yeni@example.com" }],
+    ["Claude Code, hesabı olan kişi", CLAUDE_CODE_CLIENT.client_id, "http://localhost:53817/callback", "localhost:53817", DENIZ],
+  ])("%s: giriş, aynı isteğin onayı ve get_meta", async (_, clientId, redirectUrl, redirectHost, person) => {
+    await page.context().clearCookies();
+    site.chooseInGoogle(person);
+    const claude = await claudeAsks(clientId, redirectUrl);
+    await page.goto(claude.address);
+    await heading("Beslenme Takibi");
+    expect(await page.locator("main").innerText()).toContain("Claude hesabına bağlanmak istiyor.");
+    await withGoogle();
+    await heading("Erişim izni isteniyor");
+    const text = await page.locator("main").innerText();
+    expect(await decorations(page)).toEqual([]);
+    expect(text).toContain(redirectHost);
+    expect(text).toContain("nutrition:read");
+    expect(text).toContain("nutrition:write");
+    expect(text.includes("Bağlantıyı az önce kendin başlatmadıysan reddet")).toBe(redirectHost !== "claude.ai");
+
+    await click("İzin ver");
+    await claude.returned();
+    const client = await claude.connect();
+    const { structuredContent } = await client.callTool({ name: "get_meta", arguments: {} });
+    expect(structuredContent).toMatchObject({ time_zone: "Europe/Istanbul", day_start: "04:00" });
+    await client.close();
+  });
+
+  test("Google'da vazgeçse de istek kaybolmaz: yeniden deneyince onaya gelir; reddedince Claude'a access_denied döner", async () => {
+    await page.context().clearCookies();
+    site.chooseInGoogle(null);
+    const claude = await claudeAsks();
+    await page.goto(claude.address);
+    await withGoogle();
+    expect(await alertText()).toContain("Google’da vazgeçtin");
+    expect(await page.locator("main").innerText()).toContain("Claude hesabına bağlanmak istiyor.");
+    site.chooseInGoogle(DENIZ);
+    await withGoogle();
+    await heading("Erişim izni isteniyor");
+    await click("Reddet");
+    await claude.returned();
+    expect(new URL(page.url()).searchParams.get("error")).toBe("access_denied");
+  });
+
+  test("adresi değiştirilmiş istekle Google'a gidilmez", async () => {
+    await page.context().clearCookies();
+    const claude = await claudeAsks();
+    await page.goto(claude.address);
+    await heading("Beslenme Takibi");
+    await page.goto(page.url().replace(/scope=[^&]*/, "scope=nutrition%3Aread"));
+    await heading("Beslenme Takibi");
+    await withGoogle();
+    expect(await alertText()).toBe("Bağlantı isteğinin süresi dolmuş. Claude’dan yeniden bağlan.");
+  });
+});
+
+test("sayfalarda betik ya da içerik güvenliği hatası çıkmadı", () => {
+  expect(site.pageErrors).toEqual([]);
+});

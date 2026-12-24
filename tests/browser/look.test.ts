@@ -18,7 +18,7 @@ beforeAll(async () => {
   site = await openSite();
   page = site.page;
   await site.start({ clock: "2026-12-19T17:30:00Z" });
-  claude = asClaude(site.databaseUrl);
+  claude = asClaude(site);
   await addSampleDay(claude, "2026-12-19");
 });
 

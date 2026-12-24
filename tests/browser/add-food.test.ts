@@ -26,7 +26,7 @@ beforeAll(async () => {
   site = await openSite();
   page = site.page;
   await site.start({ clock: "2026-12-19T12:00:00Z" });
-  claude = asClaude(site.databaseUrl);
+  claude = asClaude(site);
   await claude.addFoods(
     PUMPKIN_SEEDS,
     { name: "Yoğurt", brand: "Sütaş", source: "label", nutrients_per_100g: { energy: 60 } },

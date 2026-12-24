@@ -41,9 +41,15 @@
   --color-meal-snack: var(--meal-snack);
   --color-meal-supplement: var(--meal-supplement);
   --color-on-meal: var(--on-meal);
+  /* Google'ın düğmesi: renkleri Google'ın kuralıdır, iki temada aynıdır. */
+  --color-google: var(--google);
+  --color-google-line: var(--google-line);
+  --color-on-google: var(--on-google);
 
   --font-sans: "Archivo Variable", system-ui, sans-serif;
-  /* Gösteri yazısının boyları: sayfa adı, pencere başlığı, bölüm başlığı, miktar kutusu. Ana sayınınki ui.tsx'te. */
+  /* Gösteri yazısının boyları: giriş sayfasındaki ad, sayfa adı, pencere başlığı, bölüm başlığı, miktar kutusu. Ana sayınınki ui.tsx'te. */
+  --text-welcome: clamp(1.9375rem, 9vw, 2.125rem);
+  --text-welcome--line-height: 1;
   --text-page: 1.6875rem;
   --text-page--line-height: 1;
   --text-sheet: 1.5rem;
@@ -99,6 +105,10 @@
   --meal-snack: #2f6b5a;
   --meal-supplement: #6b4566;
   --on-meal: #f7efdf;
+
+  --google: #ffffff;
+  --google-line: #747775;
+  --on-google: #1f1f1f;
 }
 
 @media (prefers-color-scheme: dark) {

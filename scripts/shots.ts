@@ -54,7 +54,7 @@ try {
   rmSync(FOLDER, { recursive: true, force: true });
   mkdirSync(FOLDER, { recursive: true });
   await site.start({ clock: "2026-12-19T17:30:00Z" });
-  const claude = asClaude(site.databaseUrl);
+  const claude = asClaude(site);
 
   // Kalori hedefi örnek ekrandaki gibi "yaklaşılacak" 2.400; 10 Aralık'tan önceki günlerin hedefi yok.
   await setTargets(claude.me, { actor: "claude" }, {

@@ -1,4 +1,3 @@
-import { OWNER_ID } from "../../src/server/auth/auth.ts";
 import { openPool } from "../../src/server/db/client.ts";
 import type { UserDb } from "../../src/server/db/user.ts";
 import { createEntries } from "../../src/server/services/entries.ts";
@@ -8,10 +7,10 @@ const claude = { actor: "claude" } as const;
 
 /**
  * Tarayıcı testlerinde Claude'un yaptığı yazmaların yerine geçer: çalışan sunucunun veritabanına,
- * aynı servislerle, sitenin sahibi olarak yazar.
+ * aynı servislerle, sitede oturumu açık olan kişinin hesabına yazar.
  */
-export function asClaude(databaseUrl: string) {
-  const me: UserDb = { db: openPool(databaseUrl, { max: 2 }), userId: OWNER_ID };
+export function asClaude({ databaseUrl, userId }: { databaseUrl: string; userId: string }) {
+  const me: UserDb = { db: openPool(databaseUrl, { max: 2 }), userId };
   return {
     me,
     async addFoods(...foods: Parameters<typeof createFood>[2][]) {

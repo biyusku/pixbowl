@@ -35,7 +35,7 @@ beforeAll(async () => {
   site = await openSite({ viewport: { width: 390, height: 844 } });
   page = site.page;
   await site.start({ clock: "2026-12-19T17:30:00Z" });
-  claude = asClaude(site.databaseUrl);
+  claude = asClaude(site);
 });
 
 afterAll(async () => {

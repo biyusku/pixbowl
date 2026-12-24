@@ -40,7 +40,7 @@ beforeAll(async () => {
   site = await openSite();
   page = site.page;
   await site.start({ clock: NOW });
-  claude = asClaude(site.databaseUrl);
+  claude = asClaude(site);
 });
 afterAll(async () => {
   await claude?.close();

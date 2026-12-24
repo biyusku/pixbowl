@@ -35,7 +35,7 @@ beforeAll(async () => {
   site = await openSite({ viewport: { width: 360, height: 780 } });
   page = site.page;
   await site.start({ clock: "2026-12-19T17:30:00Z" });
-  claude = asClaude(site.databaseUrl);
+  claude = asClaude(site);
   await setTargets(claude.me, { actor: "claude" }, {
     targets: [
       { nutrient_key: "energy", amount: 2400, type: "around", valid_from: "2026-12-10" },
@@ -186,6 +186,14 @@ test("360 px'te Hesap, giriş, kurulum ve hata sayfaları yatay kaymaz", async (
     await page.locator("h1").first().waitFor();
     expect(await overflow(), path).toBeNull();
   }
+});
+
+test.each(["/giris", "/giris?sig=x", "/giris?error=email_not_verified"])("360×640'ta %s sayfasında düğme ve altındaki cümle kaydırmadan görünür", async (path) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto(`${site.appUrl}${path}`);
+  const last = await page.getByText("Ücretsizdir.").boundingBox();
+  expect(last!.y + last!.height).toBeLessThanOrEqual(640);
+  await page.setViewportSize({ width: 360, height: 780 });
 });
 
 test("hata sayfası yalnızca kod biçimindeki hata kodunu gösterir", async () => {

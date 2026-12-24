@@ -2,7 +2,7 @@
  * Siteyi yerelde dolu görmek için bugüne örnek kayıtlar yazar: `pnpm sample`.
  * Yalnızca boş veritabanına yazar; gerçek kayıtların arasına örnek karışmasın.
  */
-import { createOwner } from "../src/server/auth/auth.ts";
+import { createOwner, OWNER_ID } from "../src/server/auth/auth.ts";
 import { prepareDatabase } from "../src/server/db/client.ts";
 import { listEntries } from "../src/server/services/entries.ts";
 import { searchFoods } from "../src/server/services/foods.ts";
@@ -14,7 +14,7 @@ const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL tanımlı değil");
 if (process.env.RAILWAY_ENVIRONMENT_NAME) throw new Error("Örnek veri yalnızca yerelde yazılır");
 
-const claude = asClaude(url);
+const claude = asClaude({ databaseUrl: url, userId: OWNER_ID });
 try {
   await prepareDatabase(url);
   // Kurulum daha yapılmadıysa sahip burada açılır; passkey sonradan da eklenebilir.

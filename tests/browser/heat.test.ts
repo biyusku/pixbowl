@@ -50,7 +50,7 @@ beforeAll(async () => {
   site = await openSite({ viewport: { width: 390, height: 844 } });
   page = site.page;
   await site.start({ clock: NOW.toISOString() });
-  claude = asClaude(site.databaseUrl);
+  claude = asClaude(site);
 });
 
 afterAll(async () => {
