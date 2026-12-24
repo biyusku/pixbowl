@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, onTestFinished, test } from "vitest";
 import { openSite, type Site } from "./site.ts";
 
 // `pnpm sample` (docs/parca-5b.md, ölçüt 19): Google olmadan, sunucuda uç açmadan dolu bir hesaba girilir.
+// `pnpm sample yeni` (docs/parca-5c.md, ölçüt 14): ilk açılışı bekleyen bir hesaba girilir.
 
 let site: Site;
 beforeAll(async () => {
@@ -13,8 +14,8 @@ beforeAll(async () => {
 afterAll(() => site?.close());
 
 /** Betiği `.env`'deki değerlerle çalıştırır; yazdırdığı bağlantı ve bitişi. */
-async function runSample() {
-  const script = spawn("node", ["--import", "tsx", "scripts/sample.ts"], { env: { PATH: process.env.PATH, ...site.environment }, stdio: ["ignore", "pipe", "inherit"] });
+async function runSample(...args: string[]) {
+  const script = spawn("node", ["--import", "tsx", "scripts/sample.ts", ...args], { env: { PATH: process.env.PATH, ...site.environment }, stdio: ["ignore", "pipe", "inherit"] });
   onTestFinished(() => void script.kill());
   const exited = once(script, "exit");
   let output = "";
@@ -46,4 +47,20 @@ test("betik örnek hesabı açar, bağlantısı bir kez girer; ikinci çalışt�
   await page.goto(second.link);
   await page.getByText("Soslu makarna").waitFor();
   expect(await cards()).toBe(entries);
+});
+
+test("yeni: ilk açılıştaki hesabı verir, her çalıştırmada baştan başlatır, dolu hesaba dokunmaz", async () => {
+  const { page } = site;
+  const heading = (name: string) => page.getByRole("heading", { name, exact: true }).waitFor();
+  await page.goto((await runSample("yeni")).link);
+  await heading("Başlamadan önce");
+  for (const box of await page.getByRole("checkbox").all()) await box.check();
+  await page.getByRole("button", { name: "Devam et" }).click();
+  await heading("Hedeflerin için");
+
+  await page.goto((await runSample("yeni")).link);
+  await heading("Başlamadan önce");
+
+  await page.goto((await runSample()).link);
+  await page.getByText("Soslu makarna").waitFor();
 });

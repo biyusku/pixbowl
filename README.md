@@ -34,6 +34,14 @@ pnpm sample
 
 Komut "Örnek Hesap" adlı bir hesap açar, bugüne kayıtlar yazar ve bir bağlantı verir; bağlantıyı tarayıcıda açınca o hesapla girersin. Başka hesapların kayıtlarına dokunmaz. Yeniden çalıştırınca yeni bağlantı verir, kayıtları çoğaltmaz.
 
+İlk açılışı (rıza, profil, hedefler, Claude'u bağlamak) yeni bir kişi gibi görmek için:
+
+```bash
+pnpm sample yeni
+```
+
+"Yeni Hesap" her çalıştırmada silinip sıfırdan açılır; "Örnek Hesap" ve öteki hesaplar yerinde kalır.
+
 Yereldeki her şeyi silip baştan başlamak için sunucuyu durdur ve veritabanını sıfırla. Bu komut yereldeki **bütün** hesapları ve kayıtları siler:
 
 ```bash
@@ -45,7 +53,7 @@ docker compose down --volumes
 | `pnpm dev` | Sunucu (3001) ve Vite (3000). Tarayıcıda yalnızca 3000 kullanılır |
 | `pnpm test` | Hızlı testler. Yukarıdaki veritabanı sunucusu açık olmalı; testler orada kendi veritabanlarını açar, seninkine dokunmaz |
 | `pnpm test:browser` | Derler, gerçek Chrome'da sahte bir Google ile dener. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
-| `pnpm sample` | Dolu bir örnek hesap açar ve ona giren tek kullanımlık bir bağlantı yazar. Yalnızca yerelde çalışır |
+| `pnpm sample` | Dolu bir örnek hesap açar ve ona giren tek kullanımlık bir bağlantı yazar. `pnpm sample yeni` ilk açılışı bekleyen boş bir hesap verir. Yalnızca yerelde çalışır |
 | `pnpm shots` | Derler, örnek veriyle doldurulmuş sayfaların görüntülerini [docs/ekran](docs/ekran) altına yazar. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
 | `pnpm typecheck` | Sunucu ve site tip denetimi, beklenmesi unutulmuş işlem (Promise) denetimi |
 | `pnpm build`, `pnpm start` | Yayındaki hali. `start` ortam değişkenlerini kabuktan alır, `.env` okumaz |
