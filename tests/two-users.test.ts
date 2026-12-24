@@ -1,7 +1,7 @@
 /** İki gerçek kullanıcı aynı sunucuda: eş istek kimliği, karışık istekler, geçersiz sahip ve hesabın silinmesi. */
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
-import { user } from "../src/server/db/auth-schema.ts";
+import { shownAccount } from "../src/server/auth/shown-account.ts";
 import { entries } from "../src/server/db/nutrition-schema.ts";
 import type { UserDb } from "../src/server/db/user.ts";
 import { createEntries, listEntries } from "../src/server/services/entries.ts";
@@ -10,7 +10,7 @@ import { listChanges } from "../src/server/services/history.ts";
 import { getProfile, updateProfile } from "../src/server/services/profile.ts";
 import { getSummary } from "../src/server/services/summary.ts";
 import { addUser, contentsOf, openTestUser } from "./database.ts";
-import { APP_URL, callMcp, callTool, CLAUDE_CLIENT, MCP_URL, obtainTokens, requestToken, startApp, type TestApp } from "./helpers.ts";
+import { APP_URL, approve, authorizeUrl, callMcp, callTool, CLAUDE_CLIENT, MCP_URL, obtainTokens, pkce, requestToken, startApp, type TestApp } from "./helpers.ts";
 import { startSite } from "./http/helpers.ts";
 import { rowsOf, SHARED } from "./neighbor.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "./services/helpers.ts";
@@ -163,7 +163,16 @@ test("hesap silinince o kullanıcının hiçbir satırı kalmaz; ötekinin veris
   expect((await tracesOf(app, ayla.site.me.userId)).length).toBeGreaterThan(8);
   const kept = await rowsOf(bora.site.me);
 
-  await app.db.delete(user).where(eq(user.id, ayla.site.me.userId));
+  // Öteki cihazındaki oturum ve Claude'a verilmiş ama henüz belirtece çevrilmemiş yetki kodu.
+  const phone = await startSite(app, ayla.site.me.userId);
+  const { verifier, challenge } = pkce();
+  const code = (await approve(app, authorizeUrl({ challenge }), phone.cookie)).searchParams.get("code") ?? "";
+  expect(await tracesOf(app, ayla.site.me.userId)).toContain("verification");
+
+  const deleted = await ayla.site.call("DELETE", "/api/account", { headers: shownAccount("ayla-kimligi@ornek.test") });
+  expect([deleted.status, deleted.data]).toEqual([200, { deleted: true }]);
+  // Tarayıcıda işe yaramaz bir oturum çerezi kalmaz.
+  expect(deleted.headers.getSetCookie()).toEqual([expect.stringMatching(/^__Secure-better-auth\.session_token=; Max-Age=0; Path=\/; Secure$/)]);
   expect(await tracesOf(app, ayla.site.me.userId)).toEqual([]);
   expect(Object.values(await rowsOf(ayla.site.me)).flat()).toEqual([]);
   // Sahibi olmayan besin değeri de kalmadı: ikisi de tek yiyecek ve iki kayıt yazmıştı.
@@ -172,9 +181,13 @@ test("hesap silinince o kullanıcının hiçbir satırı kalmaz; ötekinin veris
   expect(all.entry_nutrients).toHaveLength(kept.entry_nutrients!.length);
 
   expect((await ayla.site.call("GET", "/api/profile")).status).toBe(401);
+  expect((await phone.call("GET", "/api/profile")).status).toBe(401);
   expect((await callTool(app, ayla.tokens.access_token, "get_profile")).status).toBe(401);
   const refresh = (token = "") => requestToken(app, { grant_type: "refresh_token", refresh_token: token, resource: MCP_URL });
   expect((await refresh(ayla.tokens.refresh_token)).status).toBeGreaterThanOrEqual(400);
+
+  const exchange = { grant_type: "authorization_code", code, redirect_uri: CLAUDE_CLIENT.redirect_uris[0] ?? "", code_verifier: verifier, resource: MCP_URL };
+  expect((await requestToken(app, exchange)).status).toBeGreaterThanOrEqual(400);
 
   expect(await rowsOf(bora.site.me)).toEqual(kept);
   expect((await bora.site.call("GET", "/api/profile")).data.profile.weight_kg).toBe(70);

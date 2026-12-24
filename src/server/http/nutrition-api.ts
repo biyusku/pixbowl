@@ -1,5 +1,8 @@
 import { type Context, Hono } from "hono";
+import { deleteCookie } from "hono/cookie";
 import type { Auth } from "../auth/auth.ts";
+import { deleteAccount, isRecent } from "../auth/delete-account.ts";
+import { isShown } from "../auth/shown-account.ts";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import type { UserDb } from "../db/user.ts";
@@ -43,8 +46,13 @@ function writeContext(c: Context): WriteContext {
   return { actor: "manual", ...parseInput(strictObject({ client_request_id: clientRequestId }), { client_request_id }) };
 }
 
-/** Oturumu açık olan. Google hesabında ad boş olabilir. */
-export type Account = { name: string; email: string };
+export type Account = {
+  /** Google hesabında ad boş olabilir. */
+  name: string;
+  email: string;
+  /** Girişin üstünden bir gün geçmemiş; hesap ancak o zaman silinebilir. */
+  recent: boolean;
+};
 
 /** Kaydın zamanı tarayıcının saatinden değil sunucununkinden çıksın diye sunucunun şu anı da gider. */
 async function readMeta(user: UserDb) {
@@ -92,13 +100,24 @@ export function createNutritionApi({ auth, config, db, siteVersion }: Deps) {
     }
     // Kullanıcı yalnızca oturumdan gelir; hiçbir uç onu girdi olarak almaz.
     c.set("user", { db, userId: session.user.id });
-    c.set("account", { name: session.user.name, email: session.user.email });
+    c.set("account", { name: session.user.name, email: session.user.email, recent: isRecent(session.session) });
     await next();
   });
 
   api.get("/meta", (c) => send(c, readMeta(c.var.user)));
 
   api.get("/account", (c) => c.json(c.var.account));
+  api.delete("/account", async (c) => {
+    // Kişi başka sekmede ya da yeniden girişte başka bir hesap seçmiş olabilir: yalnızca pencerede yazan hesap silinir.
+    if (!isShown(c.req.raw.headers, c.var.account.email)) {
+      return c.json({ code: "account_changed", message: "Artık başka bir hesaptasın. Hiçbir şey silinmedi; sayfayı yenile." }, 409);
+    }
+    if (!c.var.account.recent) return c.json({ code: "sign_in_again", message: "Önce yeniden giriş yapmalısın." }, 403);
+    await deleteAccount(c.var.user);
+    const { name, attributes } = (await auth.$context).authCookies.sessionToken;
+    deleteCookie(c, name, { path: attributes.path ?? "/", secure: attributes.secure ?? false });
+    return c.json({ deleted: true });
+  });
 
   api.get("/export", async (c) => {
     const { day, json } = await exportData(c.var.user);

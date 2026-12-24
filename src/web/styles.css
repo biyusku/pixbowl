@@ -24,6 +24,7 @@
   --color-met-fill: var(--met-fill);
   --color-over: var(--over);
   --color-over-fill: var(--over-fill);
+  --color-on-over: var(--on-over);
   --color-scrim: var(--scrim);
   /* Sahne kartı iki temada da gecedir; üstündeki yazı ve durum renkleri de sabittir. */
   --color-night: var(--night);
@@ -86,6 +87,7 @@
   --met-fill: #17877c;
   --over: #bf1e5d;
   --over-fill: #a51454;
+  --on-over: #ffffff;
   --scrim: rgb(21 17 12 / 0.45);
   --warm-shadow: 0 14px 28px -18px rgb(60 38 8 / 0.55);
 
@@ -129,6 +131,7 @@
     --met-fill: #33a69e;
     --over: #db779d;
     --over-fill: #c93a75;
+    --on-over: #ffffff;
     --scrim: rgb(0 0 0 / 0.6);
     --warm-shadow: 0 14px 28px -18px rgb(0 0 0 / 0.9);
   }

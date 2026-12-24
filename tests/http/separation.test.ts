@@ -1,5 +1,6 @@
 /** Bir kullanıcı ötekinin verisini hiçbir uçtan göremez ve değiştiremez. Yeni uç eklenince denemesi yazılmadan bu dosya geçmez. */
 import { expect, test } from "vitest";
+import { shownAccount } from "../../src/server/auth/shown-account.ts";
 import { createFood } from "../../src/server/services/foods.ts";
 import { ME } from "../database.ts";
 import { startApp, type TestApp } from "../helpers.ts";
@@ -31,6 +32,7 @@ const STEPS: Step[] = [
   ["GET /api/targets/:nutrient_key/history", "/api/targets/iron/history"],
   ["GET /api/profile", "/api/profile"],
   ["GET /api/changes", "/api/changes"],
+  ["DELETE /api/account", "/api/account"],
 ];
 
 /** Beslenme verisi vermeyen uçlar: izin isteyen istemci kim, yetki ve onay, Google'dan dönüş. */
@@ -53,7 +55,7 @@ async function start({ neighbor: withNeighbor }: { neighbor: boolean }) {
   let writes = 0;
   const request = (route: string, path: string, body?: object) => {
     const [method = ""] = route.split(" ");
-    return site.call(method, path, { body, key: method === "GET" ? undefined : sharedKey(writes++) });
+    return site.call(method, path, { body, key: method === "GET" ? undefined : sharedKey(writes++), headers: shownAccount("ben@ornek.test") });
   };
   return { ...site, neighbor: neighbor!, request };
 }

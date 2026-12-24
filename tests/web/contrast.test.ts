@@ -24,6 +24,8 @@ const PAIRS: [string, string, number][] = [
   ["ember", "card", GRAPHIC],
   // Ana düğmenin yazısı ve Ekle düğmesinin simgesi.
   ["on-ember", "ember", TEXT],
+  // Hesabı kalıcı olarak silen düğme.
+  ["on-over", "over-fill", TEXT],
   ["on-google", "google", TEXT],
   // Google düğmesini sayfadan ayıran: açık temada çerçevesi, koyu temada beyaz zemini de.
   ["google-line", "paper", GRAPHIC],

@@ -1,12 +1,14 @@
-import { useState } from "react";
-import { ApiError, readAccount, readExport } from "../api.ts";
+import { useEffect, useState } from "react";
+import { type Account as SignedIn, readAccount } from "../api.ts";
 import { authClient } from "../auth-client.ts";
+import { DeleteAccount, useReturnToDelete } from "../delete-account.tsx";
 import { ErrorMessage } from "../form.tsx";
 import { ChevronRightIcon } from "../icons.tsx";
 import { install, useWayToInstall } from "../install.ts";
 import { Link } from "../router.tsx";
 import { Shell } from "../shell.tsx";
 import { Button, cardClass, ErrorText, PageHeader, SectionHeading } from "../ui.tsx";
+import { useDownload } from "../use-download.ts";
 import { useLoaded } from "../use-loaded.ts";
 
 /** Karttaki dokunulur satır; yan yana gelince çizgiyle ayrılır. */
@@ -14,14 +16,38 @@ const rowsClass = `${cardClass} divide-y-[1.5px] divide-line px-4`;
 const rowClass = "flex min-h-13 w-full items-center gap-2 py-1.5 text-left leading-tight font-semibold";
 const rowNoteClass = "ml-auto text-right text-sm font-normal text-muted";
 
+type Asked = { account: SignedIn; problem?: string };
+
 export function Account() {
+  const { data: account, error } = useLoaded(readAccount);
+  const [asked, setAsked] = useState<Asked>();
+  const [returned, forgetReturn] = useReturnToDelete();
+  /** Silmek için yeniden girerken Google'da başka bir hesap seçildi: silinmek istenen, silinmeyen hesap. */
+  const [kept, setKept] = useState<string>();
+
+  useEffect(() => {
+    if (!returned || !account) return;
+    forgetReturn();
+    if (returned.expected === account.email) setAsked({ account, problem: returned.problem });
+    else setKept(returned.expected);
+  }, [returned, account, forgetReturn]);
   return (
     <Shell>
       <div className="flex flex-col gap-7">
         <div className="flex flex-col gap-2.5">
           <PageHeader title="Hesap" />
+          {kept && account && (
+            <ErrorText>
+              Hiçbir şey silinmedi. Google’da {account.email} hesabını seçtin; {kept} hesabını silmek için çıkış yapıp onunla gir.
+            </ErrorText>
+          )}
           <div className={rowsClass}>
-            <Who />
+            <Who account={account} />
+            {!account && error && (
+              <p className="py-[13px] text-muted">
+                <ErrorMessage error={error} reading />
+              </p>
+            )}
             <Link href="/gecmis" className={rowClass}>
               Geçmiş
               <span className={rowNoteClass}>Ne değişti, kim yaptı</span>
@@ -31,24 +57,21 @@ export function Account() {
         </div>
         <ConnectorSection />
         <InstallSection />
-        <Actions />
+        <Actions onDelete={account && (() => setAsked({ account }))} />
       </div>
+      {asked && <DeleteAccount {...asked} onClose={() => setAsked(undefined)} />}
     </Shell>
   );
 }
 
 /** Hangi hesapta olduğu. Adı olmayan hesapta yalnızca e-posta. */
-function Who() {
-  const { data: account, error } = useLoaded(readAccount);
+function Who({ account }: { account?: SignedIn }) {
+  if (!account) return null;
+  const [first, second] = account.name ? [account.name, account.email] : [account.email];
   return (
     <div className="flex min-h-[71px] flex-col justify-center py-[13px]">
-      {account?.name && <p className="type-strong text-lg leading-tight wrap-anywhere">{account.name}</p>}
-      {account && <p className={account.name ? "text-[14.5px] text-muted wrap-anywhere" : "type-strong text-lg leading-tight wrap-anywhere"}>{account.email}</p>}
-      {!account && error && (
-        <p className="text-muted">
-          <ErrorMessage error={error} reading />
-        </p>
-      )}
+      <p className="type-strong text-lg leading-tight wrap-anywhere">{first}</p>
+      {second && <p className="text-[14.5px] text-muted wrap-anywhere">{second}</p>}
     </div>
   );
 }
@@ -86,8 +109,8 @@ function ConnectorSection() {
   );
 }
 
-/** Hesapla ilgili işler: verinin kopyası, çıkış. */
-function Actions() {
+/** Hesapla ilgili işler: verinin kopyası, çıkış, silme. */
+function Actions({ onDelete }: { /** Hangi hesap olduğu okunana kadar yok. */ onDelete?: () => void }) {
   const { download, busy, error } = useDownload();
   const [signOutFailed, setSignOutFailed] = useState(false);
 
@@ -110,6 +133,9 @@ function Actions() {
         <button type="button" onClick={signOut} className={rowClass}>
           Çıkış yap
         </button>
+        <button type="button" onClick={onDelete} disabled={!onDelete} className={`${rowClass} text-over`}>
+          Hesabı sil
+        </button>
       </div>
       {error && (
         <ErrorText>
@@ -119,36 +145,6 @@ function Actions() {
       {signOutFailed && <ErrorText>Çıkış yapılamadı. Bağlantını denetleyip yeniden dene.</ErrorText>}
     </div>
   );
-}
-
-/** Verinin dosyasını alır ve tarayıcıya kaydettirir. Bağlantı yerine istek: hata olursa sayfada söylenebilsin. */
-function useDownload() {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError>();
-
-  async function download() {
-    setBusy(true);
-    setError(undefined);
-    try {
-      save(await readExport());
-    } catch (failure) {
-      if (!(failure instanceof ApiError)) throw failure;
-      if (failure.status === 401) location.assign("/giris");
-      else setError(failure);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return { download, busy, error };
-}
-
-function save(file: File) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = file.name;
-  link.click();
-  // Kaydetme sürerken adres geçerli kalmalı; iPhone önce kişiye sorar.
-  setTimeout(() => URL.revokeObjectURL(link.href), 5 * 60_000);
 }
 
 /** Telefona ekle: tarayıcı sunuyorsa düğme, iPhone'da yolu söyleyen cümle. Eklenmişse ya da yolu yoksa bölüm yoktur. */

@@ -51,19 +51,20 @@ export const headerClass = "flex min-h-13 items-center justify-between gap-3 pl-
 export const titleClass = "type-display text-page text-balance break-words";
 
 /** Düğme görünüşü; başka sayfaya götüren bağlantı da düğme gibi görünecekse bunlarla. */
-export const primaryClass =
-  "inline-flex min-h-14 items-center justify-center rounded-full bg-ember px-6 text-center type-display text-lg text-on-ember";
+const pillClass = "inline-flex min-h-14 items-center justify-center rounded-full px-6 text-center type-display text-lg";
+export const primaryClass = `${pillClass} bg-ember text-on-ember`;
+const dangerClass = `${pillClass} bg-over-fill text-on-over`;
 export const secondaryClass =
   "inline-flex min-h-12 items-center justify-center rounded-control border-[1.5px] border-line bg-card px-4 text-center font-semibold";
 
-type ButtonProps = ComponentProps<"button"> & { secondary?: boolean };
+type ButtonProps = ComponentProps<"button"> & { secondary?: boolean; /** Geri alınamayan işin ana düğmesi. */ danger?: boolean };
 
 /**
  * Ana düğme hap biçimli, turuncu, gösteri yazılı; sayfada ya da pencerede bir tane olur.
  * İkincil düğme kart renginde, çizgili, köşesi 14.
  */
-export function Button({ secondary, className = "w-full", ...props }: ButtonProps) {
-  const look = secondary ? secondaryClass : primaryClass;
+export function Button({ secondary, danger, className = "w-full", ...props }: ButtonProps) {
+  const look = secondary ? secondaryClass : danger ? dangerClass : primaryClass;
   return (
     <button type="button" {...props} className={`${look} disabled:opacity-60 ${className}`} />
   );

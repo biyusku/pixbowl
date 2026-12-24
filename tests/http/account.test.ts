@@ -14,7 +14,7 @@ const claude = (client_request_id?: string) => ({ actor: "claude" as const, clie
 test("oturumu açık kişinin adı ve e-postası; başka hiçbir alan verilmez", async () => {
   const { call } = await startSite();
   const { status, data } = await call("GET", "/api/account");
-  expect([status, data]).toEqual([200, { name: "Ad ben", email: "ben@ornek.test" }]);
+  expect([status, data]).toEqual([200, { name: "Ad ben", email: "ben@ornek.test", recent: true }]);
 });
 
 /** Bilinmeyeni null olan değerlerden yalnızca bilinenler: sitenin uçları bilinmeyeni hiç yazmaz. */

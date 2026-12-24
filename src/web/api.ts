@@ -1,3 +1,4 @@
+import { shownAccount } from "../server/auth/shown-account.ts";
 import type { Account, MetaResponse } from "../server/http/nutrition-api.ts";
 import type {
   createEntries,
@@ -18,6 +19,7 @@ import { noteServedVersion } from "./version.ts";
 
 /** Yanıt tipleri servislerden gelir, burada yeniden yazılmaz: servisteki bir alan değişirse site derlenmez. */
 export type Meta = MetaResponse;
+export type { Account };
 export type Summary = Awaited<ReturnType<typeof getSummary>>;
 export type NutrientSummary = Summary["nutrients"][number];
 /** Gün gün değerler; adı ve birimi `nutrients`tadır, `values` onunla aynı sıradadır. */
@@ -48,19 +50,22 @@ export class ApiError extends Error {
   /** HTTP kodu; sunucuya hiç ulaşılamadıysa 0. */
   readonly status: number;
   readonly problems: Problem[];
+  /** Sunucunun verdiği ad; sitenin ayrı davrandığı hatalar bununla ayırt edilir. */
+  readonly code: string | undefined;
 
-  constructor(status: number, message: string, problems: Problem[] = []) {
+  constructor(status: number, message: string, { problems = [], code }: { problems?: Problem[]; code?: string } = {}) {
     super(message);
     this.status = status;
     this.problems = problems;
+    this.code = code;
   }
 }
 
 type ErrorBody = { code: ErrorCode; problems: Problem[] } | { code: string; message: string };
-type Request = { query?: Record<string, string>; body?: unknown; key?: string; /** Beklenecek en uzun süre. */ seconds?: number };
+type Request = { query?: Record<string, string>; body?: unknown; key?: string; headers?: Record<string, string>; /** Beklenecek en uzun süre. */ seconds?: number };
 
 /** Başarısız her yanıt `ApiError` olur. */
-async function send(method: string, path: string, { query, body, key, seconds = 20 }: Request = {}): Promise<Response> {
+async function send(method: string, path: string, { query, body, key, headers, seconds = 20 }: Request = {}): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`/api${path}${query ? `?${new URLSearchParams(query)}` : ""}`, {
@@ -68,6 +73,7 @@ async function send(method: string, path: string, { query, body, key, seconds = 
       headers: {
         ...(body !== undefined && { "content-type": "application/json" }),
         ...(key !== undefined && { "idempotency-key": key }),
+        ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(seconds * 1000),
@@ -79,9 +85,9 @@ async function send(method: string, path: string, { query, body, key, seconds = 
   if (response.ok) return response;
   const error = (await response.json().catch(() => null)) as ErrorBody | null;
   if (error && "problems" in error) {
-    throw new ApiError(response.status, error.problems.map(({ message }) => message).join("\n"), error.problems);
+    throw new ApiError(response.status, error.problems.map(({ message }) => message).join("\n"), error);
   }
-  throw new ApiError(response.status, error?.message ?? `Sunucu yanıt veremedi (${response.status}).`);
+  throw new ApiError(response.status, error?.message ?? `Sunucu yanıt veremedi (${response.status}).`, { code: error?.code });
 }
 const UNREACHABLE = "Sunucuya ulaşılamadı.";
 
@@ -125,6 +131,8 @@ export const writeTargets = (targets: NewTarget[], key: string) =>
   request<Awaited<ReturnType<typeof setTargets>>>("PUT", "/targets", { body: { targets }, key });
 
 export const readAccount = () => request<Account>("GET", "/account");
+/** Geri alınamaz. `email`: kişinin gördüğü hesap; oturumdaki o değilse sunucu silmez. */
+export const deleteAccount = (email: string) => request<{ deleted: true }>("DELETE", "/account", { headers: shownAccount(email) });
 /** Bütün veri tek dosyada; adını (tarihli) sunucu verir. Dolu bir hesapta dosyanın hazırlanması uzun sürer. */
 export async function readExport(): Promise<File> {
   const response = await send("GET", "/export", { seconds: 120 });
