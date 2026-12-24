@@ -55,6 +55,7 @@ docker compose down --volumes
 | `pnpm test:browser` | Derler, gerçek Chrome'da sahte bir Google ile dener. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
 | `pnpm sample` | Dolu bir örnek hesap açar ve ona giren tek kullanımlık bir bağlantı yazar. `pnpm sample yeni` ilk açılışı bekleyen boş bir hesap verir. Yalnızca yerelde çalışır |
 | `pnpm shots` | Derler, örnek veriyle doldurulmuş sayfaların görüntülerini [docs/ekran](docs/ekran) altına yazar. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
+| `pnpm prova` | Yayının provası: imajı derler, ayrı bir Postgres ile yayındaki ayarlarla dener. Docker gerekir, iki dakika kadar sürer; testlerle aynı anda koşma. `pnpm prova 3 6` yalnızca o denemeleri koşar. Yalnızca kendi açtığı, adı `follow-prova-` ile başlayan kapları ve imajları kaldırır |
 | `pnpm silinenler` | Yedekten dönen veritabanında, sonradan silinmiş hesapları bulur. Yalnızca [geri yüklemede](#yedek-ve-geri-yükleme) kullanılır |
 | `pnpm typecheck` | Sunucu ve site tip denetimi, beklenmesi unutulmuş işlem (Promise) denetimi |
 | `pnpm build`, `pnpm start` | Yayındaki hali. `start` ortam değişkenlerini kabuktan alır, `.env` okumaz |
@@ -109,7 +110,7 @@ Yapı tanımı kökteki `Dockerfile`'dır, Railway onu kendisi bulur. Geri kalan
    | Ad | Değer |
    |---|---|
    | `APP_URL` | `https://` ile başlayan site adresi, sonunda `/` yok |
-   | `DATABASE_URL` | Postgres servisinin aynı adlı değişkenine başvuru: `${{Postgres.DATABASE_URL}}` |
+   | `DATABASE_URL` | Postgres servisinin aynı adlı değişkenine başvuru: `${{Postgres.DATABASE_URL}}`. Railway'in şifreli iç ağından geçer; dışarıya açık `DATABASE_PUBLIC_URL`'i yazma |
    | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` çıktısı |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | [Google'daki](#google-ile-girişi-açmak) "Yayın" istemcisinin iki değeri |
    | `CONTROLLER_NAME`, `CONTACT_EMAIL` | Veriyi işleyen kişinin ya da şirketin adı ve iletişim adresi. `/gizlilik` sayfasında herkese görünür; eksikse sunucu açılmaz |
@@ -127,7 +128,11 @@ Yedeği Railway alır, sitenin kendi yedek kodu yoktur. [Ana geri dönme](https:
 
 1. **Yazmayı durdur:** Site servisinin çalışan yayınını kaldır (Deployments, yayının menüsü, **Remove**). Geri yükleme sürerken yazılanlar kaybolmasın, hesabını silen de olmasın. Postgres'i kapatma.
 2. **Geri yükle:** Postgres servisinde Backups bölümünde bozulmadan hemen önceki anı seç, **Restore to this moment** düğmesine bas. O anı saat dilimiyle not et. Railway `Postgres-restored-…` adlı **yeni** bir servis açar; eskisine dokunmaz.
-3. **Silinmiş hesapları yeniden sil:** Yedek, o andan sonra hesabını silmiş kişileri de geri getirir. Siteyi açmadan önce bu bilgisayarda çalıştır. Adresler iki Postgres servisinin `DATABASE_PUBLIC_URL` değişkenidir ve parola taşır: aşağıdaki gibi sorulunca yapıştır, komutun içine yazma.
+3. **Silinmiş hesapları yeniden sil:** Yedek, o andan sonra hesabını silmiş kişileri de geri getirir. Siteyi açmadan önce bu bilgisayarda çalıştır:
+
+   - İki Postgres servisinde de Settings > Networking altından **Public Access**'i aç; `DATABASE_PUBLIC_URL` değişkeni o zaman oluşur. İş bitince kapat.
+   - Bağlantı internetten geçer, şifreli olmalı. Railway'in Postgres'i sertifikasını kendi imzalar; bu bilgisayar onu ancak kökünü tanırsa kabul eder. İki serviste de `/var/lib/postgresql/data/certs/root.crt` dosyasının içeriğini (gizli değildir) `eski.crt` ve `yeni.crt` diye kaydet, adreslerin sonuna `?uselibpqcompat=true&sslmode=verify-ca&sslrootcert=/tam/yol/eski.crt` ekle. Sertifika denetimini kapatan `sslmode=no-verify` kullanma.
+   - Adresler parola taşır: aşağıdaki gibi sorulunca yapıştır, komutun içine yazma.
 
    ```bash
    read -rsp "Eski adres: " ESKI_DATABASE_URL; export ESKI_DATABASE_URL
