@@ -1,4 +1,5 @@
 import type { input } from "zod";
+import type { ConnectionList } from "../server/auth/connections.ts";
 import { shownAccount } from "../server/auth/shown-account.ts";
 import type { Account, MetaResponse, Start } from "../server/http/nutrition-api.ts";
 import type {
@@ -21,7 +22,8 @@ import { noteServedVersion } from "./version.ts";
 
 /** Yanıt tipleri servislerden gelir, burada yeniden yazılmaz: servisteki bir alan değişirse site derlenmez. */
 export type Meta = MetaResponse;
-export type { Account, Start };
+export type { Account, ConnectionList, Start };
+export type Connection = ConnectionList["connections"][number];
 export type Summary = Awaited<ReturnType<typeof getSummary>>;
 export type NutrientSummary = Summary["nutrients"][number];
 /** Gün gün değerler; adı ve birimi `nutrients`tadır, `values` onunla aynı sıradadır. */
@@ -149,7 +151,11 @@ export const getTargetPast = (nutrientKey: string) => request<TargetHistory>("GE
 export const writeTargets = (targets: NewTarget[], key: string) =>
   request<Awaited<ReturnType<typeof setTargets>>>("PUT", "/targets", { body: { targets }, key });
 
-export const readAccount = () => request<Account>("GET", "/account");
+export const readConnections = () => request<ConnectionList>("GET", "/connections");
+/** Uygulamanın eldeki bütün belirteçleri de geçmez olur. */
+export const disconnect = (id: string) => request<{ disconnected: true }>("DELETE", `/connections/${encodeURIComponent(id)}`);
+
+export const readAccount =() => request<Account>("GET", "/account");
 /** Geri alınamaz. `email`: kişinin gördüğü hesap; oturumdaki o değilse sunucu silmez. */
 export const deleteAccount = (email: string) => request<{ deleted: true }>("DELETE", "/account", { headers: shownAccount(email) });
 /** Bütün veri tek dosyada; adını (tarihli) sunucu verir. Dolu bir hesapta dosyanın hazırlanması uzun sürer. */

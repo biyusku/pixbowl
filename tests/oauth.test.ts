@@ -152,6 +152,7 @@ describe("reddedilenler", () => {
       };
       return (await app.auth.api.signJWT({ body: { payload } })).token;
     };
+    await obtainTokens(app);
     expect((await callTool(app, await sign(MCP_URL), "get_meta")).status).toBe(200);
     for (const aud of ["https://baska.test/mcp", APP_URL, `${APP_URL}/api/auth`]) {
       expect((await callTool(app, await sign(aud), "get_meta")).status, aud).toBe(401);

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { Auth } from "../auth/auth.ts";
-import { askEveryTime, isShownAccount, readConsentRequest } from "../auth/consent.ts";
+import { forgetLeftovers } from "../auth/connections.ts";
+import { askEveryTime, readConsentRequest, shownUserId } from "../auth/consent.ts";
 import { GOOGLE_RETURN_PATH, returnFromGoogle } from "../auth/google.ts";
 import type { Db } from "../db/client.ts";
 import { limitAuth } from "./limits.ts";
@@ -34,8 +35,10 @@ export function createAuthEndpoints(auth: Auth, db: Db) {
   endpoints.get(GOOGLE_RETURN_PATH, (c) => returnFromGoogle(auth, c.req.raw));
   endpoints.get("/api/auth/oauth2/authorize", (c) => auth.handler(askEveryTime(c.req.raw)));
   endpoints.post("/api/auth/oauth2/consent", async (c) => {
-    if (await isShownAccount(auth, c.req.raw.headers)) return auth.handler(c.req.raw);
-    return c.json({ code: "account_changed", message: "Oturumdaki hesap, sayfada görünen hesap değil." }, 409);
+    const userId = await shownUserId(auth, c.req.raw.headers);
+    if (!userId) return c.json({ code: "account_changed", message: "Oturumdaki hesap, sayfada görünen hesap değil." }, 409);
+    await forgetLeftovers({ db, userId });
+    return auth.handler(c.req.raw);
   });
   for (const path of PLAIN_ENDPOINTS) endpoints.all(`/api/auth${path}`, (c) => auth.handler(c.req.raw));
   endpoints.all("/api/auth/*", (c) => c.json({ code: "not_found", message: "Böyle bir uç yok." }, 404));

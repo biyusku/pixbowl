@@ -2,7 +2,9 @@
 import { getTableName } from "drizzle-orm";
 import pg from "pg";
 import { expect, vi } from "vitest";
+import { oauthClient, oauthConsent } from "../src/server/db/auth-schema.ts";
 import type { Db } from "../src/server/db/client.ts";
+import { connections } from "../src/server/db/nutrition-schema.ts";
 import type { UserDb } from "../src/server/db/user.ts";
 import { createEntries, deleteEntry } from "../src/server/services/entries.ts";
 import { createFood } from "../src/server/services/foods.ts";
@@ -19,6 +21,8 @@ const FIRST_ID = 1000;
 export const NEIGHBOR_FOODS = [FIRST_ID + 1, FIRST_ID + 2];
 /** Üçü duran kayıt, sonuncusu silinmiş. */
 export const NEIGHBOR_ENTRIES = [FIRST_ID + 1, FIRST_ID + 2, FIRST_ID + 3, FIRST_ID + 4];
+
+export const NEIGHBOR_CONNECTION = FIRST_ID + 1;
 
 /** Komşunun yazmaları da bu kimlikleri kullanır: istek kimlikleri kullanıcılar arasında çakışabilir. */
 export const sharedKey = (index: number) => `ortak-${index}`;
@@ -60,8 +64,20 @@ export async function addNeighbor(db: Db): Promise<UserDb> {
   await deleteEntry(neighbor, context(), { id: NEIGHBOR_ENTRIES[3] as number });
   // Öteki kullanıcının atacağı sonraki istekler de komşunun kullanılmış bir kimliğine denk gelsin.
   while (writes < 30) await updateProfile(neighbor, context(), { weight_kg: 47 + writes });
+  await addConnection(neighbor, String(NEIGHBOR_CONNECTION));
   await numberFrom(db, 0);
   return neighbor;
+}
+
+/**
+ * Verilmiş ve kullanılmış bir izin, OAuth akışına girmeden. İstemci kendiliğinden Claude'unki değildir: kütüphane
+ * onun kaydını ilk bağlanışta kendisi kurar, elle yazılmış satırı eksik bulur.
+ */
+export async function addConnection({ db, userId }: UserDb, id: string, clientId = "https://claude.ai/ornek-istemci") {
+  const now = new Date();
+  await db.insert(oauthClient).values({ id: clientId, clientId, name: "Claude", redirectUris: [] }).onConflictDoNothing();
+  await db.insert(oauthConsent).values({ id, clientId, userId, scopes: [], createdAt: now, updatedAt: now });
+  await db.insert(connections).values({ consent_id: id, user_id: userId, last_used_at: now.toISOString() });
 }
 
 /** `user_id` taşıyan bütün tablolar. Liste şemadan çıkar: yeni tablo ayrım testlerine kendiliğinden girer. */

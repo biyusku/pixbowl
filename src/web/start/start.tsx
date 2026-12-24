@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, finishStep, readStart, type Start } from "../api.ts";
+import { ConnectStep } from "../connect/connect-step.tsx";
 import { ErrorMessage } from "../form.tsx";
 import { isFromClaude } from "../google-sign-in.tsx";
 import { navigate } from "../router.tsx";
@@ -41,5 +42,7 @@ export function StartPage() {
   if (!start || leaveTo) return null;
   if (!consented) return <ConsentStep outdated={start.consent === "outdated"} onGiven={setStart} />;
   const finish = async () => setStart(await finishStep(start.step));
-  return <TargetSetup onFinished={finish} skip={{ text: "Şimdilik geç", act: () => void finish().catch(setError) }} />;
+  const pass = () => void finish().catch(setError);
+  if (start.step === "connect") return <ConnectStep onFinished={pass} onSkip={pass} />;
+  return <TargetSetup onFinished={finish} skip={{ text: "Şimdilik geç", act: pass }} />;
 }

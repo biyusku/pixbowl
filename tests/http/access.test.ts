@@ -10,6 +10,8 @@ const ENDPOINTS: [method: string, path: string][] = [
   ["GET", "/api/account"],
   ["DELETE", "/api/account"],
   ["GET", "/api/export"],
+  ["GET", "/api/connections"],
+  ["DELETE", "/api/connections/1"],
   ["GET", "/api/meta"],
   ["GET", "/api/summary"],
   ["GET", "/api/series"],

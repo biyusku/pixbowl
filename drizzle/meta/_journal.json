@@ -29,6 +29,13 @@
       "when": 1798080798745,
       "tag": "0003_ilk-acilis",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798081495347,
+      "tag": "0004_baglanti",
+      "breakpoints": true
     }
   ]
 }

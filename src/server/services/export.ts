@@ -1,6 +1,7 @@
 import { asc } from "drizzle-orm";
 import { nutrients as nutrientTable, entries, foods, targets } from "../db/nutrition-schema.ts";
 import { mine, read, type UserData } from "../db/user.ts";
+import { readConnections } from "../auth/connections.ts";
 import { readConsents } from "./consents.ts";
 import { dayOf } from "./day.ts";
 import { entryRounder, readEntries } from "./entries.ts";
@@ -17,6 +18,7 @@ const NOTES = [
   "null: değer bilinmiyor. Sıfır ise gerçekten sıfırdır.",
   "Besinlerin adı ve birimi nutrients listesindedir; bütün besin miktarları ve hedefler o birimdedir.",
   "consents: verinin işlenmesine verilen açık rıza; hangi metinlerin hangi sürümüne, ne zaman.",
+  "connections: hesabına bağladığın uygulamalar ve en son ne zaman kullanıldıkları.",
   "targets: hedef valid_from gününden, aynı besinin sonraki satırına kadar geçerlidir. amount null ise hedef o gün kaldırılmıştır. type: min en az, max en çok, around yaklaşık.",
   "foods: nutrients_per_100g, 100 gram yenebilir kısım başınadır.",
   "entries: nutrients, kaydın tamamınındır. grams tartılan gramdır, grams_basis with_shell ise kabuğuyla tartılmıştır; edible_grams yenen kısımdır. deleted_at doluysa kayıt o an silinmiştir ve toplamlara girmez.",
@@ -80,6 +82,7 @@ export async function exportData(user: UserData, { now = new Date(), stop }: Exp
     await file.list("nutrients", [nutrients]);
     file.field("profile", profile);
     await file.list("consents", [await readConsents(user)]);
+    await file.list("connections", [(await readConnections(user)).map(({ name, last_used_at }) => ({ name, last_used_at }))]);
 
     const targetRows = await user.tx
       .select({ nutrient_key: targets.nutrient_key, amount: targets.amount, type: targets.type, valid_from: targets.valid_from })

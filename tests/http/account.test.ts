@@ -48,7 +48,7 @@ test("indirilen dosyadaki her sayı sitedekiyle aynıdır; silinen kayıt işare
   expect(headers.get("content-disposition")).toBe('attachment; filename="beslenme-2026-12-19.json"');
   expect(headers.get("cache-control")).toBe("no-store");
   expect(Object.keys(data)).toEqual([
-    "format_version", "exported_at", "day", "notes", "units", "nutrients", "profile", "consents", "targets", "foods", "entries", "history",
+    "format_version", "exported_at", "day", "notes", "units", "nutrients", "profile", "consents", "connections", "targets", "foods", "entries", "history",
   ]);
   expect(data).toMatchObject({ format_version: 1, exported_at: "2026-12-19T12:00:00.000Z", units: { grams: "g", weight_kg: "kg" } });
 

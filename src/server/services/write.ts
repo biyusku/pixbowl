@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { eq } from "drizzle-orm";
 import * as z from "zod";
-import { type ACTORS, auditLog, clientRequests, profile } from "../db/nutrition-schema.ts";
+import { type ACTORS, auditLog, clientRequests } from "../db/nutrition-schema.ts";
 import { isOldRequest } from "../db/cleanup.ts";
-import { mine, type UserDb, type UserTx, writeAs } from "../db/user.ts";
+import { lockUser, mine, type UserDb, type UserTx, writeAs } from "../db/user.ts";
 import { problem, ServiceError } from "./errors.ts";
 import { parseInput, requiredText } from "./input.ts";
 
@@ -66,9 +66,7 @@ export async function write<Result>(
 
   return writeAs(user, async (user) => {
     // İlk sorgu bu olmalı: sonrakiler, sırada beklerken tamamlanmış yazmaları görür.
-    const ownProfile = user.tx.select({ user_id: profile.user_id }).from(profile).where(mine(profile, user));
-    const locked = await ownProfile.for("update");
-    if (locked.length === 0) throw new Error("Kullanıcının profil satırı yok");
+    if (!(await lockUser(user))) throw new Error("Kullanıcının profil satırı yok");
 
     const input_hash = hashInput(input);
     const sameId = id ? mine(clientRequests, user, eq(clientRequests.client_request_id, id)) : undefined;

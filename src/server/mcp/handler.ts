@@ -6,10 +6,9 @@ import {
   McpServer,
   originValidationResponse,
 } from "@modelcontextprotocol/server";
-import { eq } from "drizzle-orm";
 import type { Auth } from "../auth/auth.ts";
+import { useConnection } from "../auth/connections.ts";
 import type { Config } from "../config.ts";
-import { user } from "../db/auth-schema.ts";
 import type { Db } from "../db/client.ts";
 import type { UserDb } from "../db/user.ts";
 import { createLimiter, LIMITS, waitMessage } from "../http/limits.ts";
@@ -68,15 +67,8 @@ function tooManyCallsResponse(messages: Message[], wait: number): Response {
   );
 }
 
-/** Belirteç imzalıdır ve bir süre kendi başına geçerlidir: sahibi o arada silinmiş olabilir. */
-async function existingUser(db: Db, sub: unknown): Promise<string | undefined> {
-  if (typeof sub !== "string" || sub === "") return undefined;
-  const [row] = await db.select({ id: user.id }).from(user).where(eq(user.id, sub));
-  return row?.id;
-}
-
 /** Eklentinin geçersiz belirtece verdiği yanıtın aynısı: istemci yeniden yetki istemesi gerektiğini anlar. */
-function unknownUserResponse(config: Config): Response {
+function refusedTokenResponse(config: Config): Response {
   const { origin, pathname } = new URL(config.mcpUrl);
   const challenge = `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource${pathname}", scope="${NUTRITION_SCOPES.join(" ")}", error="invalid_token"`;
   return new Response(null, { status: 401, headers: { "www-authenticate": challenge } });
@@ -121,12 +113,13 @@ export function createMcpEndpoint(
   const protectedHandler = requireMcpAuth(
     auth,
     async (request, claims) => {
-      const userId = await existingUser(db, claims.sub);
-      if (userId === undefined) return unknownUserResponse(config);
+      // Belirteç imzalıdır ve bir süre kendi başına geçerlidir: sahibi o arada silinmiş, bağlantısı kesilmiş olabilir.
+      const userId = String(claims.sub ?? "");
+      const clientId = String(claims.azp ?? claims.client_id ?? "");
+      if (!(await useConnection(db, { userId, clientId, issuedAt: Number(claims.iat) }))) return refusedTokenResponse(config);
       const messages = await readMessages(request);
       const wait = limit(userId, Math.max(1, messages.length));
       if (wait > 0) return tooManyCallsResponse(messages, wait);
-      const clientId = String(claims.azp ?? claims.client_id ?? "");
       const authInfo: AuthInfo = {
         token: request.headers.get("authorization")?.replace(/^\S+\s+/, "") ?? "",
         clientId,

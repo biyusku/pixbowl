@@ -25,15 +25,17 @@ test("yeni hesap ilk açılışın başındadır", async () => {
 test("biten sayfadan sonrakine geçilir, geri dönülmez", async () => {
   const { step, finish } = await start();
   expect(await step()).toBe("targets");
-  expect((await finish({ step: "targets" })).data).toEqual({ consent: "given", step: "done" });
+  expect((await finish({ step: "targets" })).data).toEqual({ consent: "given", step: "connect" });
+  expect((await finish({ step: "targets" })).data.step).toBe("connect");
+  expect((await finish({ step: "connect" })).data.step).toBe("done");
   // Yinelenen istek, geride kalmış sekme ve bitmiş olanı yeniden bitirmek bir şey değiştirmez.
-  for (const again of ["targets", "done"]) expect((await finish({ step: again })).data.step).toBe("done");
+  for (const again of ["targets", "connect", "done"]) expect((await finish({ step: again })).data.step).toBe("done");
   expect(await step()).toBe("done");
 });
 
 test("bitmemiş sayfanın ötesindekini bitirmek sırayı atlatmaz; tanınmayan sayfa reddedilir", async () => {
   const { step, finish } = await start();
-  expect((await finish({ step: "done" })).data.step).toBe("targets");
+  for (const later of ["connect", "done"]) expect((await finish({ step: later })).data.step).toBe("targets");
   for (const body of [{ step: "olmayan" }, {}, { step: "targets", user_id: "komsu" }]) expect((await finish(body)).status).toBe(400);
   expect(await step()).toBe("targets");
 });
@@ -44,12 +46,12 @@ test("bir kişinin ilerlemesi ötekini etkilemez", async () => {
   await app.db.$client.query("update profile set first_run_step = 'targets'");
   await finish({ step: "targets" });
   expect((await neighbor.call("GET", "/api/start")).data.step).toBe("targets");
-  expect(await step()).toBe("done");
+  expect(await step()).toBe("connect");
 });
 
 test("rıza yenilenince ilk açılış baştan başlamaz", async () => {
   const { app, call, finish } = await start();
-  await finish({ step: "targets" });
+  for (const step of ["targets", "connect"]) await finish({ step });
   await app.db.$client.query("update consents set notice_version = '2025-01-01'");
   expect((await call("POST", "/api/start/consent", { body: CONSENT })).data).toEqual({ consent: "given", step: "done" });
 });

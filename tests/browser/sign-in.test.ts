@@ -1,16 +1,14 @@
-import { Client, StreamableHTTPClientTransport, UnauthorizedError } from "@modelcontextprotocol/client";
 import type { Page } from "playwright";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { ClaudeLikeProvider } from "../claude-client.ts";
 import { CONTROLLER } from "../controller.ts";
 import type { Person } from "../google.ts";
 import { CLAUDE_CLIENT, CLAUDE_CODE_CLIENT } from "../helpers.ts";
+import { askAsClaude, CLAUDE_RETURN } from "./claude.ts";
 import { decorations, slidesSideways, tabStops } from "./plain.ts";
 import { DENIZ, openSite, type Site } from "./site.ts";
 
 /** Hesabı hazır olan ikinci kişi. */
 const OTHER: Person = { sub: "3002", email: "baska@example.com", name: "Başka Kişi" };
-const CLAUDE_RETURN = "https://claude.ai/api/mcp/auth_callback";
 
 let site: Site;
 let page: Page;
@@ -85,7 +83,7 @@ test("aydınlatma metni oturumsuz açılır, işleyeni ve adresini söyler; geri
   await heading("Beslenme Takibi");
 });
 
-test("kabuk: sayfalar arasında gezilir, hesap sayfası bağlayıcı adresini gösterir", async () => {
+test("kabuk: sayfalar arasında gezilir, sunucu yeniden başlayınca oturum açık kalır", async () => {
   await arrive(DENIZ);
   await withGoogle();
   await heading("Bugün");
@@ -95,17 +93,10 @@ test("kabuk: sayfalar arasında gezilir, hesap sayfası bağlayıcı adresini g�
   await heading("Hesap");
   expect(new URL(page.url()).pathname).toBe("/hesap");
   expect(await tab("Hesap").getAttribute("aria-current")).toBe("page");
-  expect(await page.locator("main").innerText()).toContain(`${appUrl}/mcp`);
   await page.goBack();
   await heading("Bugün");
   await page.goto(`${appUrl}/hesap`);
   await heading("Hesap");
-
-  // Adres tek dokunuşla panoya kopyalanır; olmazsa ne yapılacağı söylenir.
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: appUrl });
-  await click("Adresi kopyala");
-  await page.getByRole("status").getByText("Kopyalandı.").waitFor();
-  expect(await page.evaluate("navigator.clipboard.readText()")).toBe(`${appUrl}/mcp`);
 
   // Oturum veritabanındadır; sunucu yeniden başlayınca da açık kalır.
   expect(await site.stopServer()).toBe(0);
@@ -168,23 +159,7 @@ describe("girilemezse sayfa ne olduğunu ve ne yapılacağını söyler", () => 
   });
 });
 
-/** Claude'un bağlanma isteği: tarayıcının açacağı adres ve dönüşte alınan kodla kurulan bağlantı. */
-async function claudeAsks(clientId: string = CLAUDE_CLIENT.client_id, redirectUrl = CLAUDE_RETURN) {
-  const mcpUrl = new URL(`${appUrl}/mcp`);
-  const authProvider = new ClaudeLikeProvider(clientId, redirectUrl);
-  const transport = new StreamableHTTPClientTransport(mcpUrl, { authProvider });
-  await expect(new Client({ name: "Claude", version: "1.0.0" }).connect(transport)).rejects.toBeInstanceOf(UnauthorizedError);
-  return {
-    address: String(authProvider.authorizationUrl),
-    returned: () => page.waitForURL((url) => url.href.startsWith(redirectUrl)),
-    async connect() {
-      await transport.finishAuth(new URL(page.url()).searchParams);
-      const client = new Client({ name: "Claude", version: "1.0.0" });
-      await client.connect(new StreamableHTTPClientTransport(mcpUrl, { authProvider }));
-      return client;
-    },
-  };
-}
+const claudeAsks = (clientId?: string, redirectUrl?: string) => askAsClaude(page, appUrl, clientId, redirectUrl);
 
 describe("Claude bağlanırken", () => {
   test.each([

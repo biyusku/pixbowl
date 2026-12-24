@@ -19,7 +19,7 @@ import {
   text,
   unique,
 } from "drizzle-orm/pg-core";
-import { user } from "./auth-schema.ts";
+import { oauthConsent, user } from "./auth-schema.ts";
 
 /**
  * An: veritabanında `timestamptz`, uygulamada ve yanıtlarda `2026-12-19T12:00:00.000Z`. Metin olarak saklansaydı
@@ -64,7 +64,7 @@ export const ACTIVITY_LEVELS = ["sedentary", "light", "moderate", "active", "ver
 export const GOALS = ["lose", "maintain", "gain"] as const;
 
 /** İlk açılışın rızadan sonraki sayfaları, sırasıyla. */
-export const FIRST_RUN_STEPS = ["targets", "done"] as const;
+export const FIRST_RUN_STEPS = ["targets", "connect", "done"] as const;
 
 /**
  * Kullanıcı başına bir satır, hesapla birlikte açılır. Beden bilgileri doldurulana kadar boştur; saat ayarları hep doludur.
@@ -98,6 +98,18 @@ export const consents = pgTable(
   },
   (table) => [primaryKey({ columns: [table.user_id, table.consent_version, table.notice_version] })],
 );
+
+/**
+ * Bağlanan uygulamanın izni en son ne zaman kullanıldı. İznin satırına bağlıdır, izin silinince gider; satırı olmayan
+ * izin daha hiç kullanılmamıştır.
+ */
+export const connections = pgTable("connections", {
+  consent_id: text()
+    .primaryKey()
+    .references(() => oauthConsent.id, { onDelete: "cascade" }),
+  user_id: owner(),
+  last_used_at: instant().notNull(),
+});
 
 export const ACTORS = ["claude", "manual"] as const;
 export const AUDITED_ENTITIES = ["entry", "food", "target", "profile"] as const;

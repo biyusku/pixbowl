@@ -24,7 +24,7 @@ async function start({ old = false } = {}) {
 }
 
 /** Rızadan önce de açık olanlar. Buraya eklenen uç, kişisel veri verse de kimseden rıza istemez. */
-const FREE = ["GET /api/start", "POST /api/start/consent", "GET /api/account", "DELETE /api/account", "GET /api/export"];
+const FREE = ["GET /api/start", "POST /api/start/consent", "GET /api/account", "DELETE /api/account", "GET /api/export", "GET /api/connections", "DELETE /api/connections/:id"];
 
 test.each([{ old: false }, { old: true }])("rızasız hesaba açık olanlar dışında her uç kapalıdır, hiçbir şey yazılmaz: %j", async ({ old }) => {
   const { app, call } = await start({ old });

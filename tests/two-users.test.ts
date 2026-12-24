@@ -12,7 +12,7 @@ import { getSummary } from "../src/server/services/summary.ts";
 import { addUser, contentsOf, openTestUser } from "./database.ts";
 import { APP_URL, approve, authorizeUrl, callMcp, callTool, CLAUDE_CLIENT, MCP_URL, obtainTokens, pkce, requestToken, startApp, type TestApp } from "./helpers.ts";
 import { startSite } from "./http/helpers.ts";
-import { rowsOf, SHARED } from "./neighbor.ts";
+import { addConnection, rowsOf, SHARED } from "./neighbor.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "./services/helpers.ts";
 import { connect } from "./tools/helpers.ts";
 
@@ -115,7 +115,7 @@ async function signToken(app: TestApp, sub?: string) {
 
 test("kullanıcısı yazmayan ya da olmayan belirteç 401 alır; hiçbir araç çalışmaz", async () => {
   const app = await startApp();
-  await addUser(app.db, "ayla");
+  await addConnection(await addUser(app.db, "ayla"), "ayla-izni", CLAUDE_CLIENT.client_id);
   expect((await callTool(app, await signToken(app, "ayla"), "get_profile")).status).toBe(200);
 
   const before = await contentsOf(app.db);

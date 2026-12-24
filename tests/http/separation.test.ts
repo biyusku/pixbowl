@@ -5,7 +5,7 @@ import { createFood } from "../../src/server/services/foods.ts";
 import { ME } from "../database.ts";
 import { CONSENT } from "../settled.ts";
 import { startApp, type TestApp } from "../helpers.ts";
-import { addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, OWNED, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
+import { addConnection, addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_CONNECTION, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, OWNED, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { startSite } from "./helpers.ts";
 
@@ -36,6 +36,8 @@ const STEPS: Step[] = [
   ["GET /api/targets/:nutrient_key/history", "/api/targets/iron/history"],
   ["GET /api/profile", "/api/profile"],
   ["GET /api/changes", "/api/changes"],
+  ["GET /api/connections", "/api/connections"],
+  ["DELETE /api/connections/:id", "/api/connections/1"],
   ["DELETE /api/account", "/api/account"],
 ];
 
@@ -56,6 +58,7 @@ async function start({ neighbor: withNeighbor }: { neighbor: boolean }) {
   const neighbor = withNeighbor ? await addNeighbor(app.db) : undefined;
   const site = await startSite(app);
   await createFood(site.me, { actor: "claude" }, PUMPKIN_SEEDS);
+  await addConnection(site.me, "1");
   let writes = 0;
   const request = (route: string, path: string, body?: object) => {
     const [method = ""] = route.split(" ");
@@ -101,6 +104,7 @@ test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır v
     ["PATCH /api/entries/:id", `/api/entries/${id}`, { grams: 10 }],
     ["DELETE /api/entries/:id", `/api/entries/${id}`],
     ["POST /api/entries/:id/restore", `/api/entries/${id}/restore`],
+    ["DELETE /api/connections/:id", `/api/connections/${id}`],
   ];
   const withFood = (food_id: number): Step => ["POST /api/entries", "/api/entries", { entries: [freeEntry(), libraryEntry({ food_id })] }];
   // Adresinde numara taşıyan uçların hepsi burada da var.
@@ -116,6 +120,7 @@ test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır v
       data: JSON.parse(JSON.stringify(unknown.data).replaceAll(String(MISSING), String(id))),
     });
   };
+  expect(NEIGHBOR_ENTRIES).toContain(NEIGHBOR_CONNECTION);
   for (const id of NEIGHBOR_ENTRIES) {
     for (const [index, foreign] of attempts(id).entries()) await compare(foreign, attempts(MISSING)[index] as Step, id, 404);
   }

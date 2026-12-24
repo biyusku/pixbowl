@@ -5,6 +5,7 @@
 import { and, eq, getTableColumns, type SQL } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { type Db, readTransaction, type Tx, writeTransaction } from "./client.ts";
+import { profile } from "./nutrition-schema.ts";
 
 /** Bir kullanıcının verisi, işlem dışında: uçlar ve araçlar servislere bunu verir. */
 export type UserDb = { readonly db: Db; readonly userId: string };
@@ -33,3 +34,11 @@ export async function read<Result>(user: UserData, run: (user: UserTx) => Promis
 
 export const writeAs = <Result>({ db, userId }: UserDb, run: (user: UserTx) => Promise<Result>): Promise<Result> =>
   writeTransaction(db, (tx) => run({ tx, userId }));
+
+/**
+ * Kullanıcının yazmalarını sıraya koyar; işlemin ilk sorgusudur. Başka sırayla kilitleyen işlemler birbirini beklerdi.
+ *
+ * @returns Kullanıcının profili var mı; hesap az önce silinmiş olabilir.
+ */
+export const lockUser = async (user: UserTx): Promise<boolean> =>
+  (await user.tx.select({ user_id: profile.user_id }).from(profile).where(mine(profile, user)).for("update")).length > 0;

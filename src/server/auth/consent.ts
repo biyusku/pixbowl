@@ -71,8 +71,8 @@ export function askEveryTime(request: Request): Request {
   return new Request(url, request);
 }
 
-/** Onay verilirken oturumdaki hesap hâlâ sayfada görünen hesap mı? */
-export async function isShownAccount(auth: Auth, headers: Headers): Promise<boolean> {
+/** Onay verilirken oturumdaki hesap; artık sayfada görünen hesap değilse yok. */
+export async function shownUserId(auth: Auth, headers: Headers): Promise<string | undefined> {
   const session = await auth.api.getSession({ headers });
-  return session !== null && isShown(headers, session.user.email);
+  return session !== null && isShown(headers, session.user.email) ? session.user.id : undefined;
 }

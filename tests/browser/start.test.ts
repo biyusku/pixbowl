@@ -33,6 +33,12 @@ async function consent() {
   await next().click();
   await heading("Hedeflerin için");
 }
+/** Son sayfa: Claude'u sonraya bırakır. */
+async function connectLater() {
+  await heading("Claude’unu bağla");
+  await click("Sonra bağlarım");
+  await heading("Bugün");
+}
 async function sql(query: string) {
   const db = openPool(site.databaseUrl, { max: 1 });
   const { rows } = await db.$client.query(query);
@@ -92,7 +98,7 @@ test("rıza: kutular ayrı ve boştur, ikisi de işaretlenmeden ilerlenmez, meti
   await next().click();
   await heading("Hedeflerin için");
   await click("Şimdilik geç");
-  await heading("Bugün");
+  await connectLater();
   // Bitmiş ilk açılış adresiyle de açılmaz.
   await page.goto(`${appUrl}/basla`);
   await heading("Bugün");
@@ -116,7 +122,7 @@ test("vazgeçen çıkar; rızası olmayan da verisini indirip hesabını silebil
 test("metin değişince yeniden sorulur; açık duran sayfa da oraya gider", async () => {
   await consent();
   await click("Şimdilik geç");
-  await heading("Bugün");
+  await connectLater();
   await sql("update consents set notice_version = '2025-01-01'");
   await page.getByRole("link", { name: "Hafta" }).click();
   await heading("Metin yenilendi");
@@ -171,7 +177,7 @@ test("hedefler: ekrandaki her sayı yazılanın kendisidir, çift dokunuş bir k
   const start = page.getByRole("button", { name: "Bunlarla başla", exact: true });
   const writes = await requestsDuring(page, async () => {
     await start.dblclick();
-    await heading("Bugün");
+    await heading("Claude’unu bağla");
   });
   expect(writes.filter((request) => request.startsWith("PUT"))).toHaveLength(1);
 
@@ -181,6 +187,7 @@ test("hedefler: ekrandaki her sayı yazılanın kendisidir, çift dokunuş bir k
   const number = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
   for (const { nutrient_key, amount } of written) expect(shown, nutrient_key).toMatch(new RegExp(`(^|\\s)${number.format(Number(amount)).replaceAll(".", "\\.")}\\s`));
   expect(Object.fromEntries(written.map(({ nutrient_key, amount }) => [nutrient_key, Number(amount)]))).toMatchObject({ energy: 1829, protein: 99, iron: 18, calcium: 1000, vitamin_d: 15 });
+  await connectLater();
   expect(await page.getByRole("link", { name: "Hedeflerini hesapla" }).count()).toBe(0);
 });
 
@@ -203,6 +210,13 @@ test("yarıda bırakan kaldığı yerden sürer; geri dönünce yazdıkları dur
   await heading("Hedeflerin için");
   await page.goForward();
   await heading("Hedeflerin hazır");
+  // Bağlama sayfasında bırakan da oradan sürer; hedefler yeniden sorulmaz.
+  await click("Bunlarla başla");
+  await heading("Claude’unu bağla");
+  await page.goto(`${appUrl}/`);
+  await connectLater();
+  await page.goto(`${appUrl}/basla`);
+  await heading("Bugün");
 });
 
 test("kilosu düşük olan vermek isterse hesap kiloyu korur ve nedenini söyler", async () => {
@@ -218,7 +232,7 @@ test("kilosu düşük olan vermek isterse hesap kiloyu korur ve nedenini söyler
 test("geçen kişi sayfaları hedefsiz kullanır, hedeflerini sonradan hesaplar", async () => {
   await consent();
   await click("Şimdilik geç");
-  await heading("Bugün");
+  await connectLater();
   for (const [tab, title] of [["Hafta", "Hafta"], ["Hedefler", "Hedefler"]] as const) {
     await page.getByRole("link", { name: tab, exact: true }).click();
     await heading(title);
@@ -248,7 +262,7 @@ test("ilk açılış bitmeden Claude'a bir hedef yazdıran kişinin hedefine dok
   await consent();
   await sql(`insert into targets (user_id, nutrient_key, amount, type, valid_from) select id, 'protein', 140, 'min', '2026-12-01' from "user" where email = 'yeni${people}@example.com'`);
   await page.goto(`${appUrl}/`);
-  await heading("Bugün");
+  await connectLater();
   expect(await myTargets()).toHaveLength(1);
 });
 
@@ -262,7 +276,7 @@ test("hedefler yazılamazsa sayfa söyler, yeniden denenince bir kez yazılır",
   expect(await page.getByRole("alert").innerText()).toContain("Sunucuya ulaşılamadı");
   await page.context().setOffline(false);
   await click("Bunlarla başla");
-  await heading("Bugün");
+  await connectLater();
   expect(await myTargets()).toHaveLength(21);
 });
 
@@ -283,6 +297,9 @@ test("360 px'te hiçbir sayfa kaymaz; dokunulan her satır en az 48 px'tir", asy
   await heading("Hedeflerin hazır");
   await page.getByRole("button", { name: /^Öteki 13 hedef/ }).click();
   await check("main button, main li");
+  await click("Bunlarla başla");
+  await heading("Claude’unu bağla");
+  await check("main button, main li a");
 });
 
 test("betik ya da içerik güvenliği hatası çıkmadı", () => {

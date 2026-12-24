@@ -17,6 +17,7 @@ const IN_FILE: Record<string, Record<string, string>> = {
     notice_version: "consents[].notice_version",
     given_at: "consents[].given_at",
   },
+  connections: { last_used_at: "connections[].last_used_at" },
   profile: {
     birth_year: "profile.birth_year",
     sex: "profile.sex",
@@ -76,6 +77,7 @@ const IN_FILE: Record<string, Record<string, string>> = {
 /** Dosyaya girmiyor, çünkü… */
 const LEFT_OUT: Record<string, string> = {
   "profile.first_run_step": "ilk açılışta hangi sayfada kalındığı; beslenme bilgisi değildir",
+  "connections.consent_id": "iznin kütüphanedeki numarası; uygulamanın adı dosyadadır",
   "targets.id": "yalnızca veritabanının işine yarar",
   "food_nutrients.food_id": "değerler yiyeceğin satırındadır",
   "entry_nutrients.entry_id": "değerler kaydın satırındadır",
@@ -87,7 +89,7 @@ const LEFT_OUT: Record<string, string> = {
   oauth_client: "bağlanan uygulamanın kaydı, kişiye bağlanmaz",
   oauth_refresh_token: "Claude'un anahtarı: dosyayı ele geçiren veriyi okuyabilirdi",
   oauth_access_token: "Claude'un anahtarı: dosyayı ele geçiren veriyi okuyabilirdi",
-  oauth_consent: "Claude'a verilen iznin kütüphanedeki satırı, beslenme verisi değildir",
+  oauth_consent: "iznin kütüphanedeki satırı; hangi uygulamaya verildiği connections listesindedir",
 };
 
 const authTables = Object.values(auth).flatMap((value: unknown) => (is(value, PgTable) ? [getTableConfig(value)] : []));

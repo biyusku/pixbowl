@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { type Account as SignedIn, readAccount } from "../api.ts";
+import { ClaudeSection } from "../connect/claude-section.tsx";
 import { DeleteAccount, useReturnToDelete } from "../delete-account.tsx";
 import { ErrorMessage } from "../form.tsx";
 import { ChevronRightIcon } from "../icons.tsx";
@@ -51,7 +52,7 @@ export function Account() {
             </Link>
           </div>
         </div>
-        <ConnectorSection />
+        <ClaudeSection />
         <InstallSection />
         <Actions onDelete={account && (() => setAsked({ account }))} />
       </div>
@@ -69,39 +70,6 @@ function Who({ account }: { account?: SignedIn }) {
       <p className="type-strong text-lg leading-tight wrap-anywhere">{first}</p>
       {second && <p className="text-[14.5px] text-muted wrap-anywhere">{second}</p>}
     </div>
-  );
-}
-
-function ConnectorSection() {
-  const address = `${location.origin}/mcp`;
-  const [copied, setCopied] = useState<"yes" | "no">();
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(address);
-      setCopied("yes");
-    } catch {
-      setCopied("no");
-    }
-  }
-
-  return (
-    <section aria-labelledby="claude" className="flex flex-col gap-[11px]">
-      <SectionHeading id="claude">Claude bağlantısı</SectionHeading>
-      <div className={`${cardClass} flex flex-col gap-3 px-[18px] py-5`}>
-        <p>Claude’a özel bağlayıcı olarak bu adres eklenir; ilk bağlanışta izin sorulur.</p>
-        <code className="font-mono text-lg font-semibold break-all select-all">{address}</code>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button secondary className="" onClick={copy}>
-            Adresi kopyala
-          </Button>
-          <p role="status" className="text-sm font-semibold">
-            {copied === "yes" && "Kopyalandı."}
-            {copied === "no" && "Kopyalanamadı; adresi seçip kopyala."}
-          </p>
-        </div>
-      </div>
-    </section>
   );
 }
 

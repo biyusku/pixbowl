@@ -2,6 +2,7 @@ import { type ComponentType, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import type { PagePath } from "../server/http/pages.ts";
 import { START_PAGE, whenConsentRequired } from "./api.ts";
+import { ConnectClaude } from "./connect/connect-step.tsx";
 import { HistoryPage } from "./history/history.tsx";
 import { watchInstallOffer } from "./install.ts";
 import { Account } from "./pages/account.tsx";
@@ -26,6 +27,7 @@ const pages: Record<PagePath, ComponentType> = {
   "/giris": SignIn,
   "/basla": StartPage,
   "/hesapla": CalculateTargets,
+  "/bagla": ConnectClaude,
   "/onay": Consent,
   "/gizlilik": Privacy,
   "/hata": ErrorPage,
