@@ -26,11 +26,13 @@ pnpm dev
 
 Tablolar ve besin listesi sunucu ilk açılırken kurulur. Site http://localhost:3000 adresinde açılır. İlk passkey için http://localhost:3000/kurulum sayfasına git ve `SETUP_TOKEN` değerini gir. `127.0.0.1` kullanma: passkey `localhost` adına bağlıdır.
 
-Sayfayı dolu görmek için, veritabanı boşken bugüne örnek kayıtlar yaz ve sayfayı yenile:
+Siteyi Google olmadan ve dolu görmek için, sunucu açıkken ikinci bir uçbirimde:
 
 ```bash
 pnpm sample
 ```
+
+Komut "Örnek Hesap" adlı bir hesap açar, bugüne kayıtlar yazar ve bir bağlantı verir; bağlantıyı tarayıcıda açınca o hesapla girersin. Başka hesapların kayıtlarına dokunmaz. Yeniden çalıştırınca yeni bağlantı verir, kayıtları çoğaltmaz.
 
 Örnek kayıtlar gerçeklerle karışmasın: gerçek kullanıma geçerken sunucuyu durdur, veritabanını sıfırla ve passkey'i yeniden ekle. Bu komut yereldeki **bütün** kayıtları siler:
 
@@ -43,7 +45,7 @@ docker compose down --volumes
 | `pnpm dev` | Sunucu (3001) ve Vite (3000). Tarayıcıda yalnızca 3000 kullanılır |
 | `pnpm test` | Hızlı testler. Yukarıdaki veritabanı sunucusu açık olmalı; testler orada kendi veritabanlarını açar, seninkine dokunmaz |
 | `pnpm test:browser` | Derler, gerçek Chrome'da sanal passkey ile dener. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
-| `pnpm sample` | Boş veritabanına örnek yiyecekler ve dolu bir gün yazar; dolu veritabanına dokunmaz |
+| `pnpm sample` | Dolu bir örnek hesap açar ve ona giren tek kullanımlık bir bağlantı yazar. Yalnızca yerelde çalışır |
 | `pnpm shots` | Derler, örnek veriyle doldurulmuş sayfanın telefon görüntülerini [docs/ekran](docs/ekran) altına yazar. Veritabanı sunucusu ve kurulu Chrome gerekir |
 | `pnpm typecheck` | Sunucu ve site tip denetimi, beklenmesi unutulmuş işlem (Promise) denetimi |
 | `pnpm build`, `pnpm start` | Yayındaki hali. `start` ortam değişkenlerini kabuktan alır, `.env` okumaz |

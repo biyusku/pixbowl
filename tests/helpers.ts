@@ -1,10 +1,11 @@
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { createAuth, OWNER_ID } from "../src/server/auth/auth.ts";
 import { loadConfig } from "../src/server/config.ts";
 import { createApp } from "../src/server/http/app.ts";
 import type { RegisterTools } from "../src/server/mcp/handler.ts";
 import { addUser, openTestDatabase } from "./database.ts";
 import { GOOGLE_CLIENT } from "./google.ts";
+import { openSession } from "./session.ts";
 
 export const APP_URL = "https://beslenme.test";
 export const MCP_URL = `${APP_URL}/mcp`;
@@ -64,16 +65,11 @@ export async function startApp({ setupToken, registerTools, webRoot, connections
   const fetchApp = async (url: string | URL, init?: RequestInit) =>
     app.fetch(new Request(new URL(url, APP_URL), init));
 
-  /**
-   * Passkey töreni olmadan oturum açar. Yalnızca test klasöründe durur ve doğrudan veritabanına
-   * yazar; üretim kodunda karşılığı yoktur. Kullanıcı yoksa önce o açılır.
-   */
+  /** Google'a gitmeden oturum açar; kişi yoksa önce o açılır. Tarayıcının göndereceği çerez başlığını verir. */
   async function signIn(userId: string = OWNER_ID): Promise<string> {
     await addUser(db, userId);
-    const context = await auth.$context;
-    const session = await context.internalAdapter.createSession(userId);
-    const signature = createHmac("sha256", config.secret).update(session.token).digest("base64");
-    return `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${session.token}.${signature}`)}`;
+    const { name, value } = await openSession(auth, config.secret, userId);
+    return `${name}=${value}`;
   }
 
   return { app, auth, config, db, fetch: fetchApp, signIn, fetchedDocuments };

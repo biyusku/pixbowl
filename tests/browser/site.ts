@@ -25,10 +25,11 @@ export const DENIZ: Person = { sub: "1001", email: "deniz@example.com", name: "D
  * `port` verilmezse boş olan bulunur.
  */
 export async function openSite(options: BrowserContextOptions = {}, port?: number) {
-  const secret = randomBytes(32).toString("base64");
   const database = `follow_test_site_${randomBytes(6).toString("hex")}`;
   await createDatabase(database);
   const appUrl = `http://localhost:${port ?? (await freePort())}`;
+  /** Google dışındaki ortam değişkenleri. */
+  const environment = { APP_URL: appUrl, DATABASE_URL: databaseUrl(database), BETTER_AUTH_SECRET: randomBytes(32).toString("base64") };
   const pageErrors: string[] = [];
   let server: ChildProcess | undefined;
 
@@ -40,10 +41,8 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
       env: {
         PATH: process.env.PATH,
         NODE_ENV: "production",
-        APP_URL: appUrl,
+        ...environment,
         PORT: new URL(appUrl).port,
-        DATABASE_URL: databaseUrl(database),
-        BETTER_AUTH_SECRET: secret,
         ...GOOGLE_CLIENT,
         ...(clock && { CLOCK_START: clock }),
       },
@@ -100,7 +99,8 @@ export async function openSite(options: BrowserContextOptions = {}, port?: numbe
   return {
     start,
     appUrl,
-    databaseUrl: databaseUrl(database),
+    databaseUrl: environment.DATABASE_URL,
+    environment,
     /** `start` ile giren kişinin kimliği. */
     get userId() {
       if (!userId) throw new Error("Önce start çağrılmalı");
