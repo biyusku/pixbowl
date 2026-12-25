@@ -185,7 +185,9 @@ try {
   await shot("25-duzeltme");
   await shot("26-duzeltme-koyu", { dark: true });
   await dialog().evaluate((element) => element.scrollTo(0, element.scrollHeight));
-  await shot("27-duzeltme-alti");
+  // Gece saati: kaydın hangi güne yazılacağı sorulur.
+  await dialog().getByLabel("Saat", { exact: true }).fill("03:30");
+  await shot("27-duzeltme-gun-sorusu");
   await inDialog("Kaydı sil").click();
   await page.getByText("Silindi: Kabak çekirdeği").waitFor();
   await shot("28-silindi-geri-al");

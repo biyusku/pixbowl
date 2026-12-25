@@ -4,12 +4,20 @@ import { generalProblemText, problemText } from "./messages.ts";
 import { ChevronDownIcon, CloseIcon } from "./icons.tsx";
 import { ErrorText, inputClass, IconButton } from "./ui.tsx";
 
+type DialogProps = {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** İçinde sonradan soru çıkan pencere. Baştan onun da sığacağı boyda açılır: alttan tutunan pencere uzarsa kutular yukarı kayardı. */
+  roomy?: boolean;
+};
+
 /**
  * Alttan açılan pencere: zemin renginde, üst köşeleri 26, üstünde tutamak; arkadaki sayfa kararır. Başlığı
  * gösteri yazısıyla, sağında kapatma düğmesi. Tarayıcının kipli penceresidir: odak içine girer, içeride
  * kalır, Escape kapatır ve kapanınca odak açan düğmeye döner. Uzun içerik pencerenin içinde kayar.
  */
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, onClose, children, roomy }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   // İçindeki formun odağı koyan etkisinden önce açılmalı, yoksa tarayıcı odağı ilk düğmeye verir.
@@ -23,7 +31,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       ref={dialog}
       aria-labelledby={titleId}
       onClose={(event) => event.target === dialog.current && !dialog.current.open && onClose()}
-      className="mx-auto mt-auto mb-0 max-h-[94dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-sheet bg-paper text-ink shadow-warm transition-[translate] duration-200 backdrop:bg-scrim starting:open:translate-y-10"
+      className={`mx-auto mt-auto mb-0 max-h-[94dvh] ${roomy ? "min-h-[min(94dvh,60.25rem)]" : ""} w-full max-w-md overflow-y-auto overscroll-contain rounded-t-sheet bg-paper text-ink shadow-warm transition-[translate] duration-200 backdrop:bg-scrim starting:open:translate-y-10`}
     >
       <div className="flex flex-col gap-3.5 px-4 pt-2.5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div aria-hidden className="mx-auto h-[5px] w-11 rounded-full bg-line" />

@@ -155,31 +155,114 @@ test("başka güne taşınan kayıt saatini korur, listeden ve toplamdan düşer
   expect((await saved(seeds))?.day).toBe("2026-12-18");
 });
 
-test("saat düzelir; gün başlangıcından erken saat kaydı önceki güne, boş saat yalnızca güne yazar", async () => {
+/** Gün sorusu: görünen seçenekler ve seçili olan; soru yoksa null. */
+const dayQuestion = async () => {
+  const group = dialog().getByRole("group", { name: "Hangi güne yazılsın?" });
+  if ((await group.count()) === 0) return null;
+  const options = await group.getByRole("radio").all();
+  const checked = await Promise.all(options.map((option) => option.isChecked()));
+  return { days: await group.locator("label").allInnerTexts(), selected: checked.indexOf(true) };
+};
+
+test("saat düzelir; saatler gün başlangıcından sonraysa ya da boşsa gün sorulmaz", async () => {
   // Akşam yemeği ertesi sabah girilmiş: saat yazılır, kayıt yerinde kalır.
   await open("Kabak çekirdeği");
-  await field("Saat").fill("21:30");
+  expect(await dayQuestion()).toBeNull();
+  for (const time of ["04:00", "", "21:30"]) {
+    await field("Saat").fill(time);
+    expect(await dayQuestion(), time).toBeNull();
+  }
+  const sent = page.waitForRequest((request) => request.method() === "PATCH");
   await save();
+  expect((await sent).postDataJSON()).toEqual({ eaten_at: "2026-12-19T21:30:00+03:00" });
   expect(Date.parse((await saved(seeds))?.eaten_at ?? "")).toBe(Date.parse("2026-12-19T18:30:00Z"));
+});
 
-  // Gece 01:30 gün başlangıcından (04:00) önce: kayıt 18 Aralık'a düşer, bildirim nerede olduğunu söyler.
+test("gece saatinde kuralın günü seçili sorulur; dokunulmazsa önceki güne yazılır, saat boşalınca gün yazılan gündür", async () => {
   await open("Kabak çekirdeği");
-  expect(await field("Saat").inputValue()).toBe("21:30");
-  expect(await dialog().textContent()).toContain("Gün başlangıcı 04:00");
+  await field("Saat").fill("03:59");
+  expect(await dayQuestion()).toEqual({ days: ["18 Aralık", "19 Aralık"], selected: 0 });
+  // Gün değişince sorulan günler de değişir.
+  await field("Gün").fill("2026-12-18");
+  expect(await dayQuestion()).toEqual({ days: ["17 Aralık", "18 Aralık"], selected: 0 });
+  await field("Gün").fill("2026-12-19");
   await field("Saat").fill("01:30");
   await save();
+  // Bildirim kaydın nerede olduğunu söyler.
   expect(await entry("Kabak çekirdeği").count()).toBe(0);
   await page.getByRole("status").getByRole("link", { name: "18 Aralık Cuma" }).click();
   await page.getByRole("heading", { name: "Dün", level: 1, exact: true }).waitFor();
   expect((await saved(seeds))?.day).toBe("2026-12-18");
 
-  // Formdaki tarih yenen takvim günüdür (19), kaydın günü değil (18); saat boşaltılınca kayıt o güne saatsiz yazılır.
+  // Formdaki tarih yenen takvim günüdür (19), kaydın günü değil (18).
   await open("Kabak çekirdeği");
   expect(await field("Gün").inputValue()).toBe("2026-12-19");
   expect(await field("Saat").inputValue()).toBe("01:30");
   await field("Saat").fill("");
   await save();
   expect(await saved(seeds)).toMatchObject({ day: "2026-12-19", eaten_at: null });
+});
+
+test("03:30'da yenen klavyeyle bugüne alınır: saat kalır, yemek bugünün toplamına girer; saat düzelince gün kalır", async () => {
+  await claude.addEntries(freeEntry({ name: "Gece yemeği", eaten_at: "2026-12-19T03:30:00+03:00", nutrients: { energy: 400 } }));
+  await page.goto(`${site.appUrl}/?gun=2026-12-18`);
+  await open("Gece yemeği");
+  expect(await dayQuestion()).toEqual({ days: ["18 Aralık", "19 Aralık"], selected: 0 });
+  // Saat kutusundan sonraki durak sorunun seçili seçeneğidir; ok tuşu ötekini seçer.
+  await dialog().getByRole("radio", { name: "18 Aralık" }).focus();
+  await page.keyboard.press("ArrowRight");
+  expect(await dayQuestion()).toMatchObject({ selected: 1 });
+  let sent = page.waitForRequest((request) => request.method() === "PATCH");
+  await save();
+  expect((await sent).postDataJSON()).toEqual({ day: "2026-12-19" });
+  const night = async () => (await listEntries(claude.me, { query: "Gece yemeği" })).entries[0]!;
+  expect(await night()).toMatchObject({ day: "2026-12-19", eaten_at: "2026-12-19T03:30:00+03:00" });
+
+  await page.goto(site.appUrl);
+  await entry("Gece yemeği").waitFor();
+  expect(await headline()).toContain("1.154");
+  await open("Gece yemeği");
+  expect(await field("Saat").inputValue()).toBe("03:30");
+  expect(await dayQuestion()).toEqual({ days: ["18 Aralık", "19 Aralık"], selected: 1 });
+  await field("Saat").fill("03:40");
+  expect(await dayQuestion()).toMatchObject({ selected: 1 });
+  sent = page.waitForRequest((request) => request.method() === "PATCH");
+  await save();
+  expect((await sent).postDataJSON()).toEqual({ eaten_at: "2026-12-19T03:40:00+03:00", day: "2026-12-19" });
+  expect((await night()).day).toBe("2026-12-19");
+
+  // Seçim yapılıp vazgeçilirse gönderilecek bir şey kalmaz.
+  const writes: string[] = [];
+  page.on("request", (request) => request.method() !== "GET" && writes.push(request.method()));
+  await open("Gece yemeği");
+  await dialog().getByText("18 Aralık", { exact: true }).click();
+  await dialog().getByText("19 Aralık", { exact: true }).click();
+  await save();
+  expect(writes).toEqual([]);
+});
+
+test("gün sorusu çıkınca ne pencere ne saat kutusu yerinden oynar, 360 px'te yatay taşmaz", async () => {
+  const phone = page.viewportSize()!;
+  for (const size of [{ width: 360, height: 780 }, { width: 390, height: 844 }, { width: 430, height: 932 }, { width: 768, height: 1024 }]) {
+    await page.setViewportSize(size);
+    for (const name of ["Kabak çekirdeği", "Mercimek çorbası"]) {
+      await open(name);
+      await field("Saat").scrollIntoViewIfNeeded();
+      // Açılırken alttan kayar; durması beklenir.
+      await dialog().evaluate((element) => Promise.all(element.getAnimations().map((animation: { finished: Promise<unknown> }) => animation.finished)));
+      const places = async () => [(await field("Saat").boundingBox())?.y, (await dialog().boundingBox())?.y];
+      const before = await places();
+      await field("Saat").fill("03:30");
+      expect(await dayQuestion()).not.toBeNull();
+      expect(await places(), `${name}, ${size.width} px`).toEqual(before);
+      expect(await dialog().evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+      for (const option of await dialog().getByRole("group", { name: "Hangi güne yazılsın?" }).locator("label").all()) {
+        expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(48);
+      }
+      await dialog().getByRole("button", { name: "Kapat" }).click();
+    }
+  }
+  await page.setViewportSize(phone);
 });
 
 test("tahmin işareti konur ve kalkar, kaynağın izin verdiğinden fazla güven yazılmaz", async () => {

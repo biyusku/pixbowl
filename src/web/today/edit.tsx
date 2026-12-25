@@ -1,13 +1,14 @@
 import { type SubmitEvent, useState } from "react";
 import { changeEntry, type Entry, type EntryPatch, type Meta, removeEntry } from "../api.ts";
 import { ambiguousFields, amountText, parseAmount } from "../amount.ts";
-import { formatAmount, formatDate, formatTime, zonedTime } from "../format.ts";
-import { AmountField, Check, Dialog, Field, GeneralProblems, problemsOf } from "../form.tsx";
+import { formatAmount, formatDate, formatTime, shortDay, zonedTime } from "../format.ts";
+import { AmountField, Check, Dialog, Field, GeneralProblems, problemsOf, Segmented } from "../form.tsx";
 import { TrashIcon } from "../icons.tsx";
 import { leadOf } from "../labels.ts";
 import { Button, cardClass } from "../ui.tsx";
 import { useSubmit } from "../use-submit.ts";
 import { confidenceOf } from "./defaults.ts";
+import { dayQuestion } from "./entry-day.ts";
 import { MealChoice } from "./meal-choice.tsx";
 import { NutrientFields, nutrientFields } from "./nutrient-fields.tsx";
 
@@ -30,19 +31,23 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
     quantity: entry.quantity_text ?? "",
     meal: entry.meal,
     // Saati olan kaydın tarihi yendiği takvim günüdür; gün sınırından önce yenen kayıt bir önceki güne yazılmış olabilir.
-    day: entry.eaten_at === null ? entry.day : formatDate(entry.eaten_at, meta.time_zone),
+    date: entry.eaten_at === null ? entry.day : formatDate(entry.eaten_at, meta.time_zone),
     time: entry.eaten_at === null ? "" : formatTime(entry.eaten_at, meta.time_zone),
+    /** Gün sorusunun yanıtı; dokunulmadıysa yok. */
+    day: undefined as string | undefined,
     guessed: entry.confidence === "low",
   };
   const [form, setForm] = useState(initial);
   const set = (change: Partial<typeof initial>) => setForm((current) => ({ ...current, ...change }));
   const { submit, busy, error } = useSubmit(async (patch: EntryPatch, key) => onChanged(await changeEntry(entry.id, patch, key)));
   const removal = useSubmit(async (_body: null, key) => onRemoved(await removeEntry(entry.id, key)));
-  const fields = ["grams", "grams_basis", "meal", "eaten_at"];
+  const fields = ["grams", "grams_basis", "meal", "eaten_at", "day"];
   if (isFree) fields.push("name", "quantity_text", ...nutrientFields(meta.nutrients));
   const server = problemsOf(error, fields, meta.nutrients);
   const [unclear, setUnclear] = useState<Record<string, string>>({});
   const at = (field: string) => unclear[field] ?? server.at(field);
+  const question = dayQuestion(entry, initial, form, meta);
+  const day = form.day ?? question?.selected;
   const removalProblems = problemsOf(removal.error, [], meta.nutrients).general;
 
   function save(event: SubmitEvent<HTMLFormElement>) {
@@ -55,6 +60,7 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
       // Silinen değer sıfır değil, yeniden "bilinmiyor" olur.
       text === (initial.values[key] ?? "") ? [] : [[key, parseAmount(text) ?? null]],
     );
+    const isMoved = form.date !== initial.date || form.time !== initial.time;
     const patch: EntryPatch = {
       ...(form.name !== initial.name && { name: form.name.trim() }),
       // Boşaltılan kutu 0 gibi reddedilir; gram silinemez.
@@ -63,10 +69,9 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
       ...(nutrients.length > 0 && { nutrients: Object.fromEntries(nutrients) }),
       ...(form.quantity !== initial.quantity && { quantity_text: form.quantity.trim() || null }),
       ...(form.meal !== initial.meal && { meal: form.meal }),
-      // Saat boşsa kayıt yalnızca güne yazılır; doluysa tarihle birlikte gider ve günü sunucu bulur.
-      ...((form.day !== initial.day || form.time !== initial.time) && {
-        eaten_at: form.time === "" ? form.day : zonedTime(form.day, form.time, meta.time_zone),
-      }),
+      // Saat boşsa kayıt yalnızca güne yazılır; doluysa tarihle birlikte gider. Gün sorulmadıysa sunucu bulur, sorulduysa görünen gider.
+      ...(isMoved && { eaten_at: form.time === "" ? form.date : zonedTime(form.date, form.time, meta.time_zone) }),
+      ...(question && day && (isMoved || day !== entry.day) && { day }),
       ...(form.guessed !== initial.guessed && { confidence: confidenceAfter(entry, form.guessed) }),
     };
     if (Object.keys(patch).length === 0) onClose();
@@ -74,7 +79,7 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
   }
 
   return (
-    <Dialog title="Kaydı düzelt" onClose={onClose}>
+    <Dialog title="Kaydı düzelt" onClose={onClose} roomy>
       <form onSubmit={save} noValidate className="flex flex-col gap-5">
         <GeneralProblems problems={[...server.general, ...removalProblems]} />
         <Current entry={entry} meta={meta} />
@@ -108,12 +113,17 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
           />
         )}
         <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start gap-3">
-          <Field label="Gün" type="date" value={form.day} onChange={(day) => set({ day })} error={at("eaten_at")} />
+          <Field label="Gün" type="date" value={form.date} onChange={(date) => set({ date, day: undefined })} error={at("eaten_at") ?? at("day")} />
           <Field label="Saat" type="time" value={form.time} onChange={(time) => set({ time })} />
         </div>
-        <p className="-mt-3 px-1 text-sm text-muted">
-          Saat boş kalırsa kayıt yalnızca güne yazılır. {meta.day_start !== "00:00" && `Gün başlangıcı ${meta.day_start}; bundan erken saat bir önceki güne yazılır.`}
-        </p>
+        {question && (
+          <Segmented
+            label="Hangi güne yazılsın?"
+            options={Object.fromEntries(question.days.map((option) => [option, shortDay(option, meta.today)]))}
+            value={day}
+            onChange={(chosen) => set({ day: chosen })}
+          />
+        )}
         <Check label="Değerler tahmin" checked={form.guessed} onChange={(guessed) => set({ guessed })} />
         <Button type="submit" disabled={busy || removal.busy}>
           {busy ? "Kaydediliyor…" : "Kaydet"}
