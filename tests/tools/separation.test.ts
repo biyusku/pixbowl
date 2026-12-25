@@ -1,8 +1,10 @@
 /** Bir kullanıcının belirteciyle hiçbir araç ötekinin verisini göremez ve değiştiremez. Yeni araç, örneği yazılmadan bu dosyadan geçmez. */
 import { expect, test } from "vitest";
+import { createEntries, listEntries } from "../../src/server/services/entries.ts";
 import { ME } from "../database.ts";
 import { startApp } from "../helpers.ts";
 import { addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, OWNED, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
+import { freeEntry } from "../services/helpers.ts";
 import { EXAMPLES, WRITE_TOOLS } from "./examples.ts";
 import { connect } from "./helpers.ts";
 
@@ -68,6 +70,21 @@ test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır v
       }
     }
   }
-  expect(tried).toEqual(new Set(["upsert_food id", "log_entries food_id", "update_entry id", "delete_entry id", "restore_entry id"]));
+  expect(tried).toEqual(new Set(["upsert_food id", "log_entries food_id", "update_entries id", "delete_entry id", "restore_entry id"]));
+  expect([await rowsOf(me), await rowsOf(neighbor)]).toEqual(before);
+});
+
+test("listede komşunun tek kaydı varsa kullanıcının kendi kayıtları da düzeltilmez; yanıt hiç olmayan numaranınkiyle aynıdır", async () => {
+  const { request, me, neighbor } = await start({ neighbor: true });
+  await createEntries(me, { actor: "manual" }, { entries: [freeEntry(), freeEntry()] });
+  const mine = (await listEntries(me)).entries.map(({ id }) => id);
+  const before = [await rowsOf(me), await rowsOf(neighbor)];
+  const attempt = (id: number) => request("update_entries", { entries: [mine[0]!, id, mine[1]!].map((each) => ({ id: each, note: "olmamalı" })) });
+  for (const id of NEIGHBOR_ENTRIES) {
+    const seen = await attempt(id);
+    expect(seen.isError).toBe(true);
+    expect(seen).toEqual(JSON.parse(JSON.stringify(await attempt(987654)).replaceAll("987654", String(id))));
+    expectNoTrace(seen, "update_entries");
+  }
   expect([await rowsOf(me), await rowsOf(neighbor)]).toEqual(before);
 });

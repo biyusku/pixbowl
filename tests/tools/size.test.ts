@@ -63,7 +63,7 @@ async function typicalSizes() {
     search_foods: ["bir sonuç", await size("search_foods", { query: "çekirdek" })],
     upsert_food: ["yeni yiyecek", await size("upsert_food", { ...newId(), ...PUMPKIN_SEEDS, name: "Badem" })],
     log_entries: ["üç kayıt", await size("log_entries", { ...newId(), entries: [libraryEntry(), freeEntry(), freeEntry()] })],
-    update_entry: ["gram değişir", await size("update_entry", { ...newId(), id: 5, grams: 60 })],
+    update_entries: ["bir kayıtta gram değişir", await size("update_entries", { ...newId(), entries: [{ id: 5, grams: 60 }] })],
     delete_entry: ["", await size("delete_entry", { ...newId(), id: 5 })],
     restore_entry: ["", await size("restore_entry", { ...newId(), id: 5 })],
     list_entries: ["bugün, 6 kayıt", await size("list_entries", { date_from: "2026-12-19", date_to: "2026-12-19" })],
@@ -97,9 +97,12 @@ async function worstSizes() {
     ],
     upsert_food: ["30 uzun eş ad, 60 aynı adlı yiyecek", await size("upsert_food", { ...newId(), ...hugeFood() })],
     log_entries: ["100 kayıt, 100 ayrı gün, hepsi uyarılı", await size("log_entries", { ...newId(), entries: spread })],
-    update_entry: [
-      "gün değişir, bütün alanlar uzun",
-      await size("update_entry", { ...newId(), id: 2, eaten_at: "2026-12-18T13:30:00+03:00", nutrients: allNutrients(99999.99) }),
+    update_entries: [
+      "100 kayıt 100 ayrı güne, bütün besinler, hepsi uyarılı",
+      await size("update_entries", {
+        ...newId(),
+        entries: spread.map(({ eaten_at }, index) => ({ id: index + 2, eaten_at, name: quotes(200), nutrients: allNutrients(99999.99) })),
+      }),
     ],
     delete_entry: ["bütün sınırlar aşılmış gün", await size("delete_entry", { ...newId(), id: 3 })],
     restore_entry: ["aynı", await size("restore_entry", { ...newId(), id: 3 })],

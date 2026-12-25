@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import * as z from "zod";
 import { INSTRUCTIONS } from "../../src/server/mcp/handler.ts";
-import { createEntriesInput, entryIdInput, listEntriesInput, updateEntryInput } from "../../src/server/services/entries.ts";
+import { createEntriesInput, entryIdInput, listEntriesInput, updateEntriesInput } from "../../src/server/services/entries.ts";
 import { createFoodInput, searchFoodsInput, updateFoodInput } from "../../src/server/services/foods.ts";
 import { updateProfileInput } from "../../src/server/services/profile.ts";
 import { getSummaryInput } from "../../src/server/services/summary.ts";
@@ -16,7 +16,7 @@ type Json = { [key: string]: any };
 const SERVICES: Record<string, { schema?: z.ZodObject; extra?: string[] }> = {
   get_meta: {},
   log_entries: { schema: createEntriesInput },
-  update_entry: { schema: updateEntryInput },
+  update_entries: { schema: updateEntriesInput },
   delete_entry: { schema: entryIdInput },
   restore_entry: { schema: entryIdInput },
   list_entries: { schema: listEntriesInput, extra: ["include_nutrients"] },
@@ -63,7 +63,7 @@ const announcedOf = (name: string): Json => tools.get(name)?.inputSchema;
 
 test("tools/list birinci sürümün 13 aracını verir, kapsamına uygun işaretlerle", () => {
   expect([...tools.keys()].sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort());
-  const destructive = ["delete_entry", "set_targets", "update_entry", "update_profile", "upsert_food"];
+  const destructive = ["delete_entry", "set_targets", "update_entries", "update_profile", "upsert_food"];
   for (const [name, { annotations, title, description }] of tools) {
     expect([title, description]).toEqual([expect.any(String), expect.any(String)]);
     expect(annotations).toEqual(

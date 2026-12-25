@@ -15,59 +15,92 @@ async function start() {
 }
 const energy = (day: any) => day.nutrients.find((item: any) => item.key === "energy").total;
 
-describe("update_entry", () => {
-  test("gram değişince besinler yeniden hesaplanır, günün özeti döner", async () => {
+describe("update_entries", () => {
+  test("gram değişince besinler yeniden hesaplanır; yanıt kısa satır, makrolar ve günün özetidir", async () => {
     const { call, me } = await start();
     await updateFood(me, manual, { id: 1, nutrients_per_100g: { energy: 1 } });
-    const { isError, data } = await call("update_entry", { ...newId(), id: 1, grams: 50, grams_basis: "with_shell" });
+    const { isError, data } = await call("update_entries", { ...newId(), entries: [{ id: 1, grams: 50, grams_basis: "with_shell" }] });
     expect(isError).toBe(false);
-    // 50 g kabuklu × 0,70 = 35 g; 100 gramı 574 kcal → 200,9 kcal; günün toplamında 201. Yiyeceğin yeni değeri karışmaz.
-    expect(data.entry).toEqual({
-      id: 1,
-      day: "2026-12-19",
-      meal: "snack",
-      name: "Kabak çekirdeği",
-      food_id: 1,
-      grams: 50,
-      grams_basis: "with_shell",
-      edible_grams: 35,
-      source: "weighed",
-      confidence: "high",
-      note: "akşam üstü",
-      nutrients: { energy: 200.9, protein: 10.5, fat: 17.15, magnesium: 192.5, sodium: 6.3 },
-    });
+    // 50 g kabuklu × 0,70 = 35 g; 100 gramı 574 kcal → 200,9 kcal, gösterilen 201. Yiyeceğin yeni değeri karışmaz.
+    expect(data.entries).toEqual([
+      {
+        id: 1,
+        day: "2026-12-19",
+        meal: "snack",
+        name: "Kabak çekirdeği",
+        food_id: 1,
+        grams: 50,
+        edible_grams: 35,
+        macros: { energy: 201, protein: 11, carbs: null, fat: 17, fiber: null },
+      },
+    ]);
     expect(data.day_summaries.map((day: any) => [day.date, energy(day)])).toEqual([["2026-12-19", 381]]);
     expect((await listChanges(me)).changes[0]).toMatchObject({ action: "update", actor: "claude", entity_id: "1" });
   });
 
-  test("başka güne taşınan kayıt iki günün özetini döndürür", async () => {
+  test("yalnızca o düzeltmede verilen besinler, ince değeriyle ve son haliyle döner", async () => {
     const { call } = await start();
-    const { data } = await call("update_entry", { ...newId(), id: 2, eaten_at: "2026-12-18T20:00:00+03:00" });
-    expect(data.entry.eaten_at).toBe("2026-12-18T20:00:00+03:00");
-    expect(data.day_summaries.map((day: any) => [day.date, energy(day)])).toEqual([
-      ["2026-12-18", 180],
-      ["2026-12-19", 459],
+    const { data } = await call("update_entries", {
+      ...newId(),
+      entries: [{ id: 2, nutrients: { fiber: 2.3, energy: 412.5678, protein: null } }, { id: 1, grams: 40, nutrients: { iron: 1.23456 } }],
+    });
+    expect(data.entries).toMatchObject([
+      { id: 2, macros: { energy: 413, protein: null, fiber: 2 } },
+      { id: 1, macros: { energy: 230 } },
+    ]);
+    expect(data.entries.map((entry: any) => entry.nutrients)).toEqual([{ fiber: 2.3, energy: 412.57, protein: null }, { iron: 1.235 }]);
+    const fiber = data.day_summaries[0].nutrients.find((item: any) => item.key === "fiber");
+    expect(fiber.total).toBe(2);
+  });
+
+  test("iki kaydın saati tek çağrıda düzelir; etkilenen her günün özeti bir kez gelir", async () => {
+    const { call } = await start();
+    const { data } = await call("update_entries", {
+      ...newId(),
+      entries: [{ id: 1, eaten_at: "2026-12-18T20:00:00+03:00" }, { id: 2, eaten_at: "2026-12-19T03:30:00+03:00", day: "2026-12-19" }],
+    });
+    expect(data.entries.map(({ id, day }: any) => [id, day])).toEqual([[1, "2026-12-18"], [2, "2026-12-19"]]);
+    expect(data.day_summaries.map((day: any) => [day.date, day.entry_count, energy(day)])).toEqual([
+      ["2026-12-18", 1, 459],
+      ["2026-12-19", 1, 180],
     ]);
   });
 
   test("serbest kayıtta gram tek başına değişirse uyarı döner; aynı kimlik ikinci kez yazmaz", async () => {
     const { call, me } = await start();
-    const request = { ...newId(), id: 2, grams: 300 };
-    const first = await call("update_entry", request);
-    expect(first.data.warnings).toMatchObject([{ code: "nutrients_unchanged" }]);
-    expect(await call("update_entry", request)).toEqual(first);
+    const request = { ...newId(), entries: [{ id: 1, note: "x" }, { id: 2, grams: 300 }] };
+    const first = await call("update_entries", request);
+    expect(first.data.warnings).toMatchObject([{ code: "nutrients_unchanged", position: 2, message: expect.stringMatching(/^2\. kayıt: gram değişti/) }]);
+    expect(await call("update_entries", request)).toEqual(first);
     expect((await listChanges(me, { entity: "entry", entity_id: "2" })).changes).toHaveLength(2);
+    expect(await call("update_entries", { ...request, entries: [{ id: 1, note: "y" }] })).toMatchObject({ isError: true, data: { code: "conflict" } });
   });
 
-  test("olmayan kayıt, boş düzeltme ve yasak alan araç hatasıdır", async () => {
+  test("olmayan kayıt, boş düzeltme, boş liste ve yasak alan araç hatasıdır; sırası söylenir", async () => {
     const { call } = await start();
-    expect(await call("update_entry", { ...newId(), id: 99, note: "x" })).toMatchObject({
+    const edit = (...entries: object[]) => call("update_entries", { ...newId(), entries });
+    expect(await edit({ id: 1, note: "x" }, { id: 99, note: "x" })).toMatchObject({
       isError: true,
-      text: "id var olan bir kayıt olmalı, gelen: 99",
+      text: "2. kayıt: id var olan bir kayıt olmalı, gelen: 99",
       data: { code: "not_found" },
     });
-    expect((await call("update_entry", { ...newId(), id: 1 })).text).toContain("id dışında en az bir alan");
-    expect((await call("update_entry", { ...newId(), id: 1, food_id: 2 })).text).toContain("food_id bilinmeyen alan");
+    expect((await edit({ id: 1, note: "x" }, { id: 2 })).text).toMatch(/^2\. kayıt: .*id dışında en az bir alan/);
+    expect((await edit({ id: 1, food_id: 2 })).text).toContain("1. kayıt: food_id bilinmeyen alan");
+    expect((await edit()).text).toContain("1 ile 100 arasında düzeltme");
+    expect((await call("list_entries")).data.entries.map((entry: any) => entry.note)).toEqual(["akşam üstü", undefined]);
+  });
+
+  test("sığmayan besinler yazılmaz ama hangi kayıtlar olduğu söylenir", async () => {
+    const { call, me } = await startTools();
+    const keys = ["energy", "protein", "carbs", "fat", "fiber", "vitamin_c", "vitamin_a", "vitamin_d", "vitamin_e", "folate", "calcium", "iron", "magnesium", "zinc"];
+    const nutrients = Object.fromEntries(keys.map((key) => [key, 1.23]));
+    await createEntries(me, manual, { entries: Array.from({ length: 100 }, () => freeEntry()) });
+    const { data } = await call("update_entries", { ...newId(), entries: Array.from({ length: 100 }, (_, index) => ({ id: index + 1, nutrients })) });
+    const without = data.entries.filter((entry: any) => !entry.nutrients).map((entry: any) => entry.id);
+    expect(without.length).toBeGreaterThan(0);
+    expect(without.length).toBeLessThan(100);
+    expect(data.details_omitted_for).toEqual(without);
+    expect(data.entries[99].macros.energy).toBe(1);
   });
 });
 

@@ -9,16 +9,18 @@ import {
   listEntries,
   listEntriesInput,
   restoreEntry,
-  updateEntry,
-  updateEntryInput,
+  updateEntries,
+  updateEntriesInput,
 } from "../services/entries.ts";
 import { listNutrients } from "../services/nutrients.ts";
 import {
+  editResult,
   entryFields,
   entryLine,
   fitPage,
   macroValues,
   pageInfo,
+  toEditResult,
   toEntryFields,
   toEntryLine,
   toMacros,
@@ -46,7 +48,7 @@ Besinler ve birimleri: ${units.join(", ")}.
 Kabuğu, çekirdeği ya da kemiğiyle tartılan kütüphane yiyeceğinde grams_basis with_shell verilir; sunucu gramı yiyeceğin edible_ratio değeriyle çarpar. Kabuksuz tartıldıysa eaten.
 
 Yanıt: kayıtların kimlikleri ve etkilenen günlerin kısa özeti (en çok son üç gün; kalanlar days_without_summary'dedir). Kısa özette makrolar ve aşılan üst sınırlar vardır, kalan besinler get_summary ile alınır. total null ise o besinin verisi hiçbir kayıtta yoktur; entries_with_data entry_count'tan küçükse toplam eksiktir. target yoksa hedef konmamıştır.
-warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer yanlışsa update_entry ile düzeltilir.`,
+warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer yanlışsa update_entries ile düzeltilir.`,
     input: createEntriesInput.shape,
     output: z.object({ entries: z.array(entryLine), ...writeResult }),
     run: async (input, context) => {
@@ -55,23 +57,23 @@ warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer 
     },
   });
 
-  addTool(server, "update_entry", {
+  addTool(server, "update_entries", {
     scope: "nutrition:write",
     destructive: true,
-    title: "Kaydı düzelt",
-    description: `Var olan bir kaydı düzeltir; yalnızca verilen alanlar değişir. id, log_entries yanıtından ya da list_entries'ten alınır.
+    title: "Kayıtları düzelt",
+    description: `Var olan kayıtları düzeltir. Tek çağrıda 1-100 düzeltme, birkaç kayıt birlikte gönderilir; biri geçersizse hiçbiri yazılmaz. Her düzeltmede id ve yalnızca değişen alanlar verilir; id, log_entries yanıtından ya da list_entries'ten alınır.
 
 - Kütüphane kaydında grams ya da grams_basis değişince besinler yeni grama göre yeniden hesaplanır.
 - Serbest kayıtta hesaplanmaz: gram değişiyorsa yeni toplamlar nutrients ile birlikte verilir.
 - nutrients içinde yalnızca verilen besinler değişir; değerler yine kaydın toplamıdır, null "bilinmiyor" yapar.
 - Kaydın yiyeceği değiştirilemez; kayıt silinip doğrusu yeniden girilir.
 
-Yanıt: kaydın son hali (nutrients içinde olmayan besin bilinmiyor) ve günün log_entries'teki gibi kısa özeti. Kayıt başka güne taşınırsa iki günün özeti döner.`,
-    input: updateEntryInput.shape,
-    output: z.object({ entry: entryFields.extend({ nutrients: z.record(z.string(), z.number()) }), ...writeResult }),
+Yanıt: her kaydın kısa satırı, makroları ve bu çağrıda verilen besinlerin son hali; etkilenen günlerin log_entries'teki gibi kısa özeti.`,
+    input: updateEntriesInput.shape,
+    output: z.object({ ...editResult, ...writeResult }),
     run: async (input, context) => {
-      const result = await updateEntry(user, context, input);
-      return { entry: { ...toEntryFields(result.entry), nutrients: result.entry.precise_nutrients }, ...toWriteResult(result) };
+      const result = await updateEntries(user, context, input);
+      return { ...toEditResult(await listNutrients(user.db), input.entries, result.entries), ...toWriteResult(result) };
     },
   });
 

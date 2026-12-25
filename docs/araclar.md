@@ -82,7 +82,7 @@ Besinler ve birimleri: energy kcal, protein g, carbs g, fat g, fiber g, vitamin_
 Kabuğu, çekirdeği ya da kemiğiyle tartılan kütüphane yiyeceğinde grams_basis with_shell verilir; sunucu gramı yiyeceğin edible_ratio değeriyle çarpar. Kabuksuz tartıldıysa eaten.
 
 Yanıt: kayıtların kimlikleri ve etkilenen günlerin kısa özeti (en çok son üç gün; kalanlar days_without_summary'dedir). Kısa özette makrolar ve aşılan üst sınırlar vardır, kalan besinler get_summary ile alınır. total null ise o besinin verisi hiçbir kayıtta yoktur; entries_with_data entry_count'tan küçükse toplam eksiktir. target yoksa hedef konmamıştır.
-warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer yanlışsa update_entry ile düzeltilir.
+warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer yanlışsa update_entries ile düzeltilir.
 
 | Alan | Tip | Zorunlu | Açıklama |
 |---|---|---|---|
@@ -101,34 +101,35 @@ warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer 
 | `entries[].confidence` | low / medium / high | evet | Değerlere ne kadar güvenildiği. Tahmin edilen değerde low |
 | `entries[].note` | metin, null olabilir |  |  |
 
-## update_entry
+## update_entries
 
-**Kaydı düzelt** · yazar, var olanı değiştirebilir
+**Kayıtları düzelt** · yazar, var olanı değiştirebilir
 
-Var olan bir kaydı düzeltir; yalnızca verilen alanlar değişir. id, log_entries yanıtından ya da list_entries'ten alınır.
+Var olan kayıtları düzeltir. Tek çağrıda 1-100 düzeltme, birkaç kayıt birlikte gönderilir; biri geçersizse hiçbiri yazılmaz. Her düzeltmede id ve yalnızca değişen alanlar verilir; id, log_entries yanıtından ya da list_entries'ten alınır.
 
 - Kütüphane kaydında grams ya da grams_basis değişince besinler yeni grama göre yeniden hesaplanır.
 - Serbest kayıtta hesaplanmaz: gram değişiyorsa yeni toplamlar nutrients ile birlikte verilir.
 - nutrients içinde yalnızca verilen besinler değişir; değerler yine kaydın toplamıdır, null "bilinmiyor" yapar.
 - Kaydın yiyeceği değiştirilemez; kayıt silinip doğrusu yeniden girilir.
 
-Yanıt: kaydın son hali (nutrients içinde olmayan besin bilinmiyor) ve günün log_entries'teki gibi kısa özeti. Kayıt başka güne taşınırsa iki günün özeti döner.
+Yanıt: her kaydın kısa satırı, makroları ve bu çağrıda verilen besinlerin son hali; etkilenen günlerin log_entries'teki gibi kısa özeti.
 
 | Alan | Tip | Zorunlu | Açıklama |
 |---|---|---|---|
 | `client_request_id` | metin | evet | Bu yazma için üretilen benzersiz kimlik, örnek: UUID. Her yeni yazmada yenisi, aynı yazma yeniden denenirken aynısı |
-| `id` | tam sayı | evet |  |
-| `eaten_at` | zaman ya da gün |  | Yenme zamanı, saat dilimiyle: 2026-12-19T13:30:00+03:00. Saat bilinmiyorsa yalnızca gün: 2026-12-19. Saatle gelen kaydın gününü sunucu bulur; gün başlangıcından (day_start) önce yenen önceki güne yazılır |
-| `day` | gün |  | Kaydın yazılacağı gün. Yalnızca kullanıcı sunucunun bulacağından başka bir gün isterse verilir, her kayda yazılmaz; saat olduğu gibi kalır. Saatin takvim gününden en çok bir gün uzak olabilir |
-| `meal` | breakfast / lunch / dinner / snack / supplement |  |  |
-| `name` | metin |  |  |
-| `grams` | sayı |  | Yenen gram; with_shell ise kabuğuyla tartılan gram |
-| `grams_basis` | eaten / with_shell |  | Neyin tartıldığı |
-| `nutrients` | anahtar-değer |  | Yalnızca verilen besinler değişir, null o değeri bilinmiyor yapar. grams ile gelirse yeni gramın değerleridir |
-| `quantity_text` | metin, null olabilir |  | Serbest metin miktar, örnek: "2 küçük paket" |
-| `source` | weighed / label / database / photo_estimate / general_estimate |  | Değerlerin kaynağı. weighed: tartıldı, label: etiketten, database: besin veritabanından (USDA, TürKomp), photo_estimate: fotoğraftan tahmin, general_estimate: genel bilgiden tahmin |
-| `confidence` | low / medium / high |  | Değerlere ne kadar güvenildiği. Tahmin edilen değerde low |
-| `note` | metin, null olabilir |  |  |
+| `entries` | liste | evet |  |
+| `entries[].id` | tam sayı | evet |  |
+| `entries[].eaten_at` | zaman ya da gün |  | Yenme zamanı, saat dilimiyle: 2026-12-19T13:30:00+03:00. Saat bilinmiyorsa yalnızca gün: 2026-12-19. Saatle gelen kaydın gününü sunucu bulur; gün başlangıcından (day_start) önce yenen önceki güne yazılır |
+| `entries[].day` | gün |  | Kaydın yazılacağı gün. Yalnızca kullanıcı sunucunun bulacağından başka bir gün isterse verilir, her kayda yazılmaz; saat olduğu gibi kalır. Saatin takvim gününden en çok bir gün uzak olabilir |
+| `entries[].meal` | breakfast / lunch / dinner / snack / supplement |  |  |
+| `entries[].name` | metin |  |  |
+| `entries[].grams` | sayı |  | Yenen gram; with_shell ise kabuğuyla tartılan gram |
+| `entries[].grams_basis` | eaten / with_shell |  | Neyin tartıldığı |
+| `entries[].nutrients` | anahtar-değer |  | Yalnızca verilen besinler değişir, null o değeri bilinmiyor yapar. grams ile gelirse yeni gramın değerleridir |
+| `entries[].quantity_text` | metin, null olabilir |  | Serbest metin miktar, örnek: "2 küçük paket" |
+| `entries[].source` | weighed / label / database / photo_estimate / general_estimate |  | Değerlerin kaynağı. weighed: tartıldı, label: etiketten, database: besin veritabanından (USDA, TürKomp), photo_estimate: fotoğraftan tahmin, general_estimate: genel bilgiden tahmin |
+| `entries[].confidence` | low / medium / high |  | Değerlere ne kadar güvenildiği. Tahmin edilen değerde low |
+| `entries[].note` | metin, null olabilir |  |  |
 
 ## delete_entry
 

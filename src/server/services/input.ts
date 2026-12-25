@@ -69,11 +69,13 @@ export function parseInput<Schema extends z.ZodType>(schema: Schema, input: unkn
   if (result.success) return result.data;
 
   const toProblem = (path: PropertyKey[], expected: string): Problem => {
-    const inList = typeof path[1] === "number" && path.length > 2;
+    const received = path.reduce<unknown>((value, key) => (value as Record<PropertyKey, unknown> | null)?.[key], input);
+    // Listenin elemanı kaydın kendisiyse sorun onundur; metin listesinde (eş adlar) alan "aliases.0" diye söylenir.
+    const inList = typeof path[1] === "number" && (path.length > 2 || (typeof received === "object" && received !== null));
     return problem({
       position: inList ? (path[1] as number) + 1 : null,
       field: (inList ? path.slice(2) : path).join(".") || "girdi",
-      received: path.reduce<unknown>((value, key) => (value as Record<PropertyKey, unknown> | null)?.[key], input),
+      received,
       expected,
     });
   };

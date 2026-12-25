@@ -12,14 +12,14 @@ olarak iki kez gider. En kötü durumlarda adlar ve notlar, kaçışlanınca en 
 | `search_foods` | 1.300 (bir sonuç) | 80.000 (200'lük sayfa, 30 uzun eş ad, bütün besinler) |
 | `upsert_food` | 800 (yeni yiyecek) | 70.300 (30 uzun eş ad, 60 aynı adlı yiyecek) |
 | `log_entries` | 2.100 (üç kayıt) | 88.300 (100 kayıt, 100 ayrı gün, hepsi uyarılı) |
-| `update_entry` | 2.000 (gram değişir) | 26.500 (gün değişir, bütün alanlar uzun) |
-| `delete_entry` | 1.800 | 9.100 (bütün sınırlar aşılmış gün) |
-| `restore_entry` | 1.800 | 9.100 (aynı) |
+| `update_entries` | 1.900 (bir kayıtta gram değişir) | 88.800 (100 kayıt 100 ayrı güne, bütün besinler, hepsi uyarılı) |
+| `delete_entry` | 1.800 | 8.700 (bütün sınırlar aşılmış gün) |
+| `restore_entry` | 1.800 | 8.800 (aynı) |
 | `list_entries` | 2.800 (bugün, 6 kayıt) | 88.900 (200'lük sayfa, uzun notlar, bütün besinler) |
-| `get_summary` | 2.100 (bugün) | 11.200 (ay, her hedef değişmiş) |
+| `get_summary` | 2.100 (bugün) | 11.100 (ay, her hedef değişmiş) |
 | `get_targets` | 3.600 | 5.000 (24 hedef) |
 | `set_targets` | 4.000 (bir hedef) | 23.300 (100 hedef) |
 | `update_profile` | 800 (kilo) | 3.000 (dolu profil) |
 | `get_profile` | 800 (eksik profil) | 3.000 (dolu profil) |
 | Hata yanıtı | | 25.500 (100 kayıt, 200'den çok sorun) |
-| `tools/list` | 40.700 | aynı |
+| `tools/list` | 40.900 | aynı |

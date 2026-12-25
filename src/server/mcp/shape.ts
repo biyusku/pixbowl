@@ -3,7 +3,7 @@
  * ve tekrarlar atılır. Değişmeyen kural: "veri yok" ile "sıfır" hiçbir yerde karışmaz.
  */
 import * as z from "zod";
-import type { Entry } from "../services/entries.ts";
+import type { EntriesResult, Entry, ShownEntry } from "../services/entries.ts";
 import type { Warning } from "../services/errors.ts";
 import type { Nutrient } from "../services/nutrients.ts";
 import { STATUSES } from "../services/status.ts";
@@ -46,9 +46,6 @@ const daySummary = z.object({
   nutrients: z.array(nutrientLine),
 });
 
-/** Geniş bir içe aktarmada en son günlerin özeti yazılır, kalanların yalnızca tarihi söylenir. */
-const MAX_DAYS = 3;
-
 /** Yazan kayıt araçlarının ortak yanıtı: etkilenen günler ve uyarılar. */
 export const writeResult = {
   day_summaries: z.array(daySummary),
@@ -87,11 +84,10 @@ function toDaySummary(summary: Summary): z.input<typeof daySummary> {
   };
 }
 
-export function toWriteResult({ day_summaries, warnings }: { day_summaries: Summary[]; warnings: Warning[] }) {
-  const skipped = day_summaries.slice(0, -MAX_DAYS).map((summary) => summary.date_from);
+export function toWriteResult({ day_summaries, days_without_summary, warnings }: Omit<EntriesResult, "entries">) {
   return {
-    day_summaries: day_summaries.slice(-MAX_DAYS).map(toDaySummary),
-    ...(skipped.length > 0 && { days_without_summary: skipped }),
+    day_summaries: day_summaries.map(toDaySummary),
+    ...(days_without_summary && { days_without_summary }),
     ...toWarnings(warnings),
   };
 }
@@ -119,6 +115,69 @@ export function toEntryLine(entry: Entry): z.input<typeof entryLine> {
     ...withoutNulls({ food_id, grams, edible_grams }),
     energy: nutrients.energy ?? null,
   };
+}
+
+/** Makro grubunun değerleri; verisi olmayan null. Grup veridir, besin adı koda yazılmaz. */
+export const macroValues = z.record(z.string(), z.number().nullable());
+
+export function toMacros(nutrients: Nutrient[], values: Record<string, number>): z.input<typeof macroValues> {
+  return Object.fromEntries(
+    nutrients.filter((nutrient) => nutrient.group === "macro").map(({ key }) => [key, values[key] ?? null]),
+  );
+}
+
+/** Bir sayfanın satırlarının yanıtta tuttuğu yer. Yanıtın tamamı 100.000 karakterin altında kalır. */
+const PAGE_BUDGET = 90_000;
+
+/** Satır iki kez gider: yapı olarak ve metnin içinde, tırnakları bir daha kaçışlanmış halde. */
+function sizeInResult(row: unknown) {
+  const json = JSON.stringify(row);
+  return json.length + JSON.stringify(json).length;
+}
+
+/** Düzeltilen kayıtların tuttuğu yer; kalanı günlerin özeti ve uyarılarındır. */
+const EDITS_BUDGET = 55_000;
+export const editResult = {
+  entries: z.array(
+    entryLine
+      .omit({ energy: true })
+      .extend({ macros: macroValues.optional(), nutrients: z.record(z.string(), z.number().nullable()).optional() }),
+  ),
+  details_omitted_for: z.array(z.number()).optional(),
+};
+type EditLine = z.input<(typeof editResult)["entries"]>[number];
+
+/**
+ * Düzeltilen kaydın kısa satırı, makroları (kalori de oradadır) ve yalnızca o düzeltmede verilen besinlerin son hali;
+ * bilinmiyor yapılan null. Satırlar hep yazılır; sığmayan ayrıntı atılır, önce besinler, ve kimlikleri söylenir.
+ */
+export function toEditResult(tracked: Nutrient[], edits: { nutrients?: object }[], written: ShownEntry[]): z.input<z.ZodObject<typeof editResult>> {
+  const lines = written.map((entry): EditLine => {
+    const { energy: _energy, ...line } = toEntryLine(entry);
+    return line;
+  });
+  let size = lines.reduce((total, line) => total + sizeInResult(line), 0);
+  const omitted = new Set<number>();
+  const addDetail = (detailOf: (entry: ShownEntry, index: number) => Pick<EditLine, "macros" | "nutrients"> | null) => {
+    for (const [index, entry] of written.entries()) {
+      const detail = detailOf(entry, index);
+      if (!detail || omitted.has(entry.id)) continue;
+      const added = sizeInResult(detail);
+      if (size + added > EDITS_BUDGET) omitted.add(entry.id);
+      else {
+        size += added;
+        Object.assign(lines[index] ?? {}, detail);
+      }
+    }
+  };
+  addDetail((entry) => ({ macros: toMacros(tracked, entry.nutrients) }));
+  addDetail(({ precise_nutrients }, index) => {
+    const given = Object.keys(edits[index]?.nutrients ?? {});
+    if (given.length === 0) return null;
+    return { nutrients: Object.fromEntries(given.map((key) => [key, precise_nutrients[key] ?? null])) };
+  });
+  const ids = written.map(({ id }) => id).filter((id) => omitted.has(id));
+  return { entries: lines, ...(ids.length > 0 && { details_omitted_for: ids }) };
 }
 
 /** Kaydın bütün alanları; boş olanlar yazılmaz. Besinler ayrı verilir çünkü iki biçimi vardır. */
@@ -154,15 +213,6 @@ export function toEntryFields(entry: Entry): z.input<typeof entryFields> {
   };
 }
 
-/** Bir sayfanın satırlarının yanıtta tuttuğu yer. Yanıtın tamamı 100.000 karakterin altında kalır. */
-const PAGE_BUDGET = 90_000;
-
-/** Satır iki kez gider: yapı olarak ve metnin içinde, tırnakları bir daha kaçışlanmış halde. */
-function sizeInResult(row: unknown) {
-  const json = JSON.stringify(row);
-  return json.length + JSON.stringify(json).length;
-}
-
 export const pageInfo = { total: z.number(), next_offset: z.number().nullable() };
 
 /** İstenen sayfadan bütçeye sığan kadarı. Kalan ya da sonraki sayfa varsa `next_offset` doludur. */
@@ -175,13 +225,4 @@ export function fitPage<T>(rows: T[], { offset, total }: { offset: number; total
   const page = overflow === -1 ? rows : rows.slice(0, overflow);
   const next = offset + page.length;
   return { rows: page, total, next_offset: page.length > 0 && next < total ? next : null };
-}
-
-/** Makro grubunun değerleri; verisi olmayan null. Grup veridir, besin adı koda yazılmaz. */
-export const macroValues = z.record(z.string(), z.number().nullable());
-
-export function toMacros(nutrients: Nutrient[], values: Record<string, number>): z.input<typeof macroValues> {
-  return Object.fromEntries(
-    nutrients.filter((nutrient) => nutrient.group === "macro").map(({ key }) => [key, values[key] ?? null]),
-  );
 }
