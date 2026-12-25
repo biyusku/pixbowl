@@ -71,7 +71,7 @@ Yanıt: kaydın son hali (nutrients içinde olmayan besin bilinmiyor) ve günün
     output: z.object({ entry: entryFields.extend({ nutrients: z.record(z.string(), z.number()) }), ...writeResult }),
     run: async (input, context) => {
       const result = await updateEntry(user, context, input);
-      return { entry: { ...toEntryFields(result.entry), nutrients: result.entry.nutrients }, ...toWriteResult(result) };
+      return { entry: { ...toEntryFields(result.entry), nutrients: result.entry.precise_nutrients }, ...toWriteResult(result) };
     },
   });
 
@@ -110,7 +110,7 @@ Yanıt: kaydın son hali (nutrients içinde olmayan besin bilinmiyor) ve günün
     title: "Kayıtları listele",
     description: `Kayıtları en yeni gün başta listeler; tarih aralığı, öğün ve metinle süzülür. Kayıt kimliği bulmak ya da ne yendiğine bakmak içindir; toplamlar için get_summary kullanılır.
 
-Her kayıtta macros vardır; null o kaydın değeri bilinmiyor demektir. include_nutrients: true verilirse macros yerine nutrients gelir: bilinen bütün besinler, listede olmayan bilinmiyor. Boş alanlar yazılmaz.
+Her kayıtta macros vardır; null o kaydın değeri bilinmiyor demektir. include_nutrients: true verilirse macros yerine nutrients gelir: bilinen bütün besinler, listede olmayan bilinmiyor. Bunlar özetlerden ince yuvarlanır, hesap bunlardan yapılır. Boş alanlar yazılmaz.
 include_deleted: true silinmişleri de getirir; onlarda deleted_at doludur ve restore_entry ile geri alınabilirler.
 next_offset null değilse devamı vardır, offset olarak verilir.`,
     input: {
@@ -129,7 +129,7 @@ next_offset null değilse devamı vardır, offset olarak verilir.`,
       const { rows, ...page } = fitPage(
         entries.map((entry) => ({
           ...toEntryFields(entry),
-          ...(include_nutrients ? { nutrients: entry.nutrients } : { macros: toMacros(nutrients, entry.nutrients) }),
+          ...(include_nutrients ? { nutrients: entry.precise_nutrients } : { macros: toMacros(nutrients, entry.nutrients) }),
         })),
         { offset: input.offset, total },
       );

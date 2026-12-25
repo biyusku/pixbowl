@@ -10,13 +10,15 @@ import { FIRST_DAY, isoDate, notBefore, notEmpty, oneOf, pageLimit, pageOffset, 
 import { knownValues, nutrientValues, scaledValueProblems, unknownKeyProblems } from "./nutrient-values.ts";
 import { byKey, listNutrients, nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
-import { nutrientRounder, roundAmount } from "./round.ts";
+import { nutrientRounder, preciseRounder, roundAmount } from "./round.ts";
 import { matchesWords, normalizeText } from "./text.ts";
 import { getSummary, type Summary } from "./summary.ts";
 import { type Measures, readMeasures, unusualAmounts } from "./unusual.ts";
 import { type WriteContext, write } from "./write.ts";
 
 export type Entry = Omit<typeof entries.$inferSelect, "user_id"> & { nutrients: Record<string, number> };
+/** Dışarı verilen kayıt: `nutrients` gösterim, `precise_nutrients` kaydın kendi hassasiyetiyle. */
+export type ShownEntry = Entry & { precise_nutrients: Record<string, number> };
 
 const eatenAt =
   "saat dilimli ISO 8601 zamanı (2026-12-19T13:30:00+03:00) ya da yalnızca gün (2026-12-19) olmalı";
@@ -131,14 +133,18 @@ async function writeNutrients(user: UserTx, byEntry: Map<number, [key: string, a
   if (rows.length > 0) await user.tx.insert(entryNutrients).values(rows);
 }
 
-/** Dışarı verilen hali: besinler kendi ondalık sayısıyla. */
+/** Dışarı verilen hali. */
 export async function entryRounder(user: UserTx) {
-  const round = nutrientRounder(await listNutrients(user.tx));
-  return (entry: Entry): Entry => ({
+  const tracked = await listNutrients(user.tx);
+  const [shown, precise] = [nutrientRounder(tracked), preciseRounder(tracked)];
+  const rounded = (values: Entry["nutrients"], round: typeof shown) =>
+    Object.fromEntries(Object.entries(values).map(([key, amount]) => [key, round(key, amount)]));
+  return (entry: Entry): ShownEntry => ({
     ...entry,
     grams: entry.grams && roundAmount(entry.grams),
     edible_grams: entry.edible_grams && roundAmount(entry.edible_grams),
-    nutrients: Object.fromEntries(Object.entries(entry.nutrients).map(([key, amount]) => [key, round(key, amount)])),
+    nutrients: rounded(entry.nutrients, shown),
+    precise_nutrients: rounded(entry.nutrients, precise),
   });
 }
 
@@ -209,7 +215,7 @@ export async function createEntries(
   user: UserDb,
   context: WriteContext,
   input: z.input<typeof createEntriesInput>,
-): Promise<{ entries: Entry[]; warnings: Warning[]; day_summaries: Summary[] }> {
+): Promise<{ entries: ShownEntry[]; warnings: Warning[]; day_summaries: Summary[] }> {
   const list = parseInput(createEntriesInput, input).entries;
   return write(user, context, "create_entries", input, async ({ user, now, actor, record }) => {
     await requireRoom(user, "entries", list.length);
@@ -274,7 +280,7 @@ export async function createEntries(
   });
 }
 
-export type EntryResult = { entry: Entry; warnings: Warning[]; day_summaries: Summary[] };
+export type EntryResult = { entry: ShownEntry; warnings: Warning[]; day_summaries: Summary[] };
 
 async function activeEntry(user: UserTx, id: number, ifDeleted = "silinmemiş bir kayıt olmalı; önce geri getirilmeli"): Promise<Entry> {
   const [entry] = await readEntries(user, [id]);
@@ -403,7 +409,7 @@ const newestDayFirst = (a: Placed, b: Placed) => {
 export async function listEntries(
   user: UserData,
   input: z.input<typeof listEntriesInput> = {},
-): Promise<{ entries: Entry[]; total: number }> {
+): Promise<{ entries: ShownEntry[]; total: number }> {
   const { date_from, date_to, meal, query, include_deleted, limit, offset } = parseInput(listEntriesInput, input);
   const wanted = query === undefined ? undefined : normalizeText(query);
   if (wanted === "") return { entries: [], total: 0 };

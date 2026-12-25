@@ -26,7 +26,7 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
     name: entry.name,
     grams: amountText(entry.grams),
     withShell: entry.grams_basis === "with_shell",
-    values: Object.fromEntries(Object.entries(entry.nutrients).map(([key, amount]) => [key, amountText(amount)])),
+    values: Object.fromEntries(Object.entries(entry.precise_nutrients).map(([key, amount]) => [key, amountText(amount)])),
     quantity: entry.quantity_text ?? "",
     meal: entry.meal,
     // Saati olan kaydın tarihi yendiği takvim günüdür; gün sınırından önce yenen kayıt bir önceki güne yazılmış olabilir.

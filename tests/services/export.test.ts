@@ -7,8 +7,10 @@ import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { expect, test } from "vitest";
 import * as auth from "../../src/server/db/auth-schema.ts";
 import { exportData } from "../../src/server/services/export.ts";
-import { openTestDatabase, TABLES } from "../database.ts";
+import { createEntries } from "../../src/server/services/entries.ts";
+import { openTestDatabase, openTestUser, TABLES } from "../database.ts";
 import { addNeighbor } from "../neighbor.ts";
+import { freeEntry } from "./helpers.ts";
 
 /** Sütunun dosyadaki yeri; `[]` listenin her satırı. */
 const IN_FILE: Record<string, Record<string, string>> = {
@@ -129,4 +131,15 @@ test("sahibi olan her tablo ve sütun ya indirilen dosyadadır ya da neden girme
   // Şemadan kalkan tablo ya da sütun listelerde de kalmaz.
   const listed = [...Object.keys(LEFT_OUT), ...Object.entries(IN_FILE).flatMap(([table, columns]) => Object.keys(columns).map((column) => `${table}.${column}`))];
   expect(listed.filter((label) => !seen.has(label))).toEqual([]);
+});
+
+test("kaydın değerleri dosyada sitedeki listelerden ince durur, notlar bunu söyler", async () => {
+  const me = await openTestUser();
+  await createEntries(me, { actor: "manual" }, { entries: [freeEntry({ nutrients: { energy: 412.5678, fiber: 2.3 } })] });
+  const { parts } = await exportData(me);
+  const data = JSON.parse(Buffer.concat(parts).toString()) as any;
+  expect(data.entries[0].nutrients).toMatchObject({ energy: 412.57, fiber: 2.3, protein: null });
+  expect(data.entries[0]).not.toHaveProperty("precise_nutrients");
+  expect(data.notes.join(" ")).toContain("iki ondalık hane ince");
+  expect(data.format_version).toBe(1);
 });

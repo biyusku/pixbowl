@@ -113,6 +113,30 @@ test("serbest kayıtta yalnızca değişen değer gider; silinen değer sıfır 
   expect((await entriesById(claude.me, [soup]))[0]?.nutrients).toEqual({ energy: 200.5, iron: 2 });
 });
 
+test("kutular kaydın kendi değerini gösterir, liste ve toplam sade kalır; dokunulmayan kutu değeri değiştirmez", async () => {
+  const nutrients = { energy: 412.56789, fiber: 2.3, iron: 1.23456 };
+  await claude.addEntries(freeEntry({ name: "Bulgur", nutrients }));
+  await page.goto(site.appUrl);
+  expect(await entry("Bulgur").textContent()).toContain("413 kcal");
+  await open("Bulgur");
+  expect(await dialog().innerText()).toContain("Şimdi: 413 kcal");
+  expect(await field("Kalori").inputValue()).toBe("412,57");
+  expect(await field("Lif").inputValue()).toBe("2,3");
+  expect(await field("Demir").inputValue()).toBe("1,235");
+  await field("Protein").fill("4");
+  const sent = page.waitForRequest((request) => request.method() === "PATCH");
+  await save();
+  expect((await sent).postDataJSON()).toEqual({ nutrients: { protein: 4 } });
+  const id = (await listEntries(claude.me, { query: "Bulgur" })).entries[0]!.id;
+  expect((await entriesById(claude.me, [id]))[0]?.nutrients).toEqual({ ...nutrients, protein: 4 });
+
+  const writes: string[] = [];
+  page.on("request", (request) => request.method() !== "GET" && writes.push(request.method()));
+  await open("Bulgur");
+  await save();
+  expect(writes).toEqual([]);
+});
+
 test("başka güne taşınan kayıt saatini korur, listeden ve toplamdan düşer, nerede olduğu söylenir", async () => {
   await open("Kabak çekirdeği");
   expect(await field("Gün").inputValue()).toBe("2026-12-19");

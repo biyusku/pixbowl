@@ -21,7 +21,7 @@ describe("update_entry", () => {
     await updateFood(me, manual, { id: 1, nutrients_per_100g: { energy: 1 } });
     const { isError, data } = await call("update_entry", { ...newId(), id: 1, grams: 50, grams_basis: "with_shell" });
     expect(isError).toBe(false);
-    // 50 g kabuklu × 0,70 = 35 g; 100 gramı 574 kcal → 200,9 kcal, gösterilen 201. Yiyeceğin yeni değeri karışmaz.
+    // 50 g kabuklu × 0,70 = 35 g; 100 gramı 574 kcal → 200,9 kcal; günün toplamında 201. Yiyeceğin yeni değeri karışmaz.
     expect(data.entry).toEqual({
       id: 1,
       day: "2026-12-19",
@@ -34,7 +34,7 @@ describe("update_entry", () => {
       source: "weighed",
       confidence: "high",
       note: "akşam üstü",
-      nutrients: { energy: 201, protein: 11, fat: 17, magnesium: 193, sodium: 6 },
+      nutrients: { energy: 200.9, protein: 10.5, fat: 17.15, magnesium: 192.5, sodium: 6.3 },
     });
     expect(data.day_summaries.map((day: any) => [day.date, energy(day)])).toEqual([["2026-12-19", 381]]);
     expect((await listChanges(me)).changes[0]).toMatchObject({ action: "update", actor: "claude", entity_id: "1" });

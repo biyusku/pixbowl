@@ -30,9 +30,10 @@ describe("kayıt düzeltme", () => {
       note: null,
       nutrients: { energy: 200, iron: null, zinc: 1 },
     });
-    expect(entry).toEqual({ ...before, meal: "dinner", note: null, nutrients: { energy: 200, protein: 9, zinc: 1 } });
+    const after = { ...before, meal: "dinner", note: null, nutrients: { energy: 200, protein: 9, zinc: 1 } };
+    expect(entry).toEqual({ ...after, precise_nutrients: after.nutrients });
     expect(entry.created_by).toBe("claude");
-    expect((await listChanges(me)).changes[0]).toMatchObject({ action: "update", actor: "manual", before, after: entry });
+    expect((await listChanges(me)).changes[0]).toEqual(expect.objectContaining({ action: "update", actor: "manual", before, after }));
   });
 
   test("gün değişirse iki günün de özeti döner", async () => {

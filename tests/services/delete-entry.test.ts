@@ -35,7 +35,7 @@ test("silinen kayıt özetten düşer, geri getirilince döner; geçmişte kimin
   expect(await energyOn(me)).toBe(40);
 
   const restored = await restoreEntry(me, { ...claude, now }, { id: 1 });
-  expect(restored.entry).toEqual(original);
+  expect(restored.entry).toEqual({ ...original, precise_nutrients: original?.nutrients });
   expect(restored.day_summaries[0]?.entry_count).toBe(2);
   expect(await energyOn(me)).toBe(140);
 

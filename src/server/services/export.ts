@@ -21,7 +21,7 @@ const NOTES = [
   "connections: hesabına bağladığın uygulamalar ve en son ne zaman kullanıldıkları.",
   "targets: hedef valid_from gününden, aynı besinin sonraki satırına kadar geçerlidir. amount null ise hedef o gün kaldırılmıştır. type: min en az, max en çok, around yaklaşık.",
   "foods: nutrients_per_100g, 100 gram yenebilir kısım başınadır.",
-  "entries: nutrients, kaydın tamamınındır. grams tartılan gramdır, grams_basis with_shell ise kabuğuyla tartılmıştır; edible_grams yenen kısımdır. deleted_at doluysa kayıt o an silinmiştir ve toplamlara girmez.",
+  "entries: nutrients, kaydın tamamınındır ve sitedeki listelerden iki ondalık hane ince yazılır. grams tartılan gramdır, grams_basis with_shell ise kabuğuyla tartılmıştır; edible_grams yenen kısımdır. deleted_at doluysa kayıt o an silinmiştir ve toplamlara girmez.",
   "history: yapılan değişiklikler, en yenisi başta. actor: claude ya da manual (siteden). day ve time, profildeki saat dilimiyledir; at UTC'dir.",
 ];
 const UNITS = { grams: "g", edible_grams: "g", default_portion_g: "g", height_cm: "cm", weight_kg: "kg" };
@@ -57,7 +57,7 @@ function jsonFile(stop?: AbortSignal) {
 type ExportOptions = { now?: Date; /** Dosyayı bekleyen kalmayınca okuma yarıda bırakılır, bağlantı havuza döner. */ stop?: AbortSignal };
 
 /**
- * Kullanıcının bütün verisi, tek bir anın haliyle ve sitedeki yuvarlamayla. Kimliği ve istek kimlikleri girmez.
+ * Kullanıcının bütün verisi, tek bir anın haliyle. Kimliği ve istek kimlikleri girmez.
  *
  * @returns Dosyanın sırayla gönderilecek parçaları; birleştirmek belleği iki katına çıkarırdı.
  */
@@ -100,7 +100,7 @@ export async function exportData(user: UserData, { now = new Date(), stop }: Exp
     const diary = await user.tx.select({ id: entries.id }).from(entries).where(mine(entries, user)).orderBy(asc(entries.day), asc(entries.id));
     const round = await entryRounder(user);
     const entryBatches = inBatches(diary, async (ids) =>
-      (await readEntries(user, ids)).map(round).map((entry) => ({ ...entry, nutrients: withUnknown(entry.nutrients) })),
+      (await readEntries(user, ids)).map(round).map(({ precise_nutrients, ...entry }) => ({ ...entry, nutrients: withUnknown(precise_nutrients) })),
     );
     await file.list("entries", entryBatches);
 

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { openTestUser } from "../database.ts";
 import { createEntries, deleteEntry, listEntries } from "../../src/server/services/entries.ts";
-import { freeEntry, problemsOf } from "./helpers.ts";
+import { getSummary } from "../../src/server/services/summary.ts";
+import { entriesById, freeEntry, problemsOf } from "./helpers.ts";
 
 const claude = { actor: "claude" as const };
 type Filter = Parameters<typeof listEntries>[1];
@@ -49,6 +50,19 @@ test("toplam, sayfadan bağımsızdır ve kayıtlar besinleriyle döner", async 
   const page = await listEntries(me, { limit: 1 });
   expect(page.total).toBe(3);
   expect(page.entries).toMatchObject([{ id: 1, created_by: "manual", nutrients: { energy: 180, protein: 9 } }]);
+});
+
+test("kaydın kendi değerleri gösterimden iki hane ince verilir; gösterim ve günün toplamı değişmez", async () => {
+  const me = await openTestUser();
+  const nutrients = { energy: 412.5678, fiber: 2.3, iron: 7.1999999999, vitamin_b6: 0.123456, protein: 0.004 };
+  await createEntries(me, claude, { entries: [freeEntry({ nutrients })] });
+  const [entry] = (await listEntries(me)).entries;
+  expect(entry?.precise_nutrients).toEqual({ energy: 412.57, fiber: 2.3, iron: 7.2, vitamin_b6: 0.1235, protein: 0 });
+  expect(entry?.nutrients).toEqual({ energy: 413, fiber: 2, iron: 7.2, vitamin_b6: 0.12, protein: 0 });
+  // Saklanan değer yuvarlanmaz.
+  expect((await entriesById(me, [1]))[0]?.nutrients).toEqual(nutrients);
+  const { nutrients: totals } = await getSummary(me, { period: "day", date: "2026-12-19" });
+  expect(totals.filter(({ key }) => key === "fiber" || key === "energy").map(({ total }) => total)).toEqual([413, 2]);
 });
 
 test("ters tarih aralığı boş liste değil hata verir", async () => {

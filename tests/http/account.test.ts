@@ -20,7 +20,7 @@ test("oturumu açık kişinin e-postası; başka hiçbir alan verilmez", async (
 /** Bilinmeyeni null olan değerlerden yalnızca bilinenler: sitenin uçları bilinmeyeni hiç yazmaz. */
 const known = (values: Record<string, number | null>) => Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null));
 
-test("indirilen dosyadaki her sayı sitedekiyle aynıdır; silinen kayıt işaretli, bilinmeyen değer null", async () => {
+test("indirilen dosyadaki her sayı sitenin aldığıyla aynıdır; silinen kayıt işaretli, bilinmeyen değer null", async () => {
   const { me, call } = await startSite();
   await createFood(me, claude(), { ...PUMPKIN_SEEDS, nutrients_per_100g: { energy: 574, protein: 30.123456, sodium: 0 } });
   await createEntries(me, claude("gizli-istek"), {
@@ -58,7 +58,7 @@ test("indirilen dosyadaki her sayı sitedekiyle aynıdır; silinen kayıt işare
   expect(data.nutrients).toEqual(meta.nutrients.map(({ key, name, unit }: any) => ({ key, name, unit })));
   expect(data.profile).toEqual((await read("/api/profile")).profile);
   expect(byId(data.entries.map((entry: any) => ({ ...entry, nutrients: known(entry.nutrients) })))).toEqual(
-    byId((await read("/api/entries?include_deleted=true")).entries),
+    byId((await read("/api/entries?include_deleted=true")).entries.map(({ precise_nutrients, ...entry }: any) => ({ ...entry, nutrients: precise_nutrients }))),
   );
   expect(data.foods.map((food: any) => ({ ...food, nutrients_per_100g: known(food.nutrients_per_100g) }))).toEqual((await read("/api/foods")).foods);
   expect(data.history).toEqual((await read("/api/changes?limit=200")).changes.map(({ id: _id, ...change }: any) => change));
@@ -69,7 +69,7 @@ test("indirilen dosyadaki her sayı sitedekiyle aynıdır; silinen kayıt işare
 
   // Sayılar birbirine eşit çıksa da hiçbiri boş olmasın.
   expect(data.entries.map(({ id, deleted_at }: any) => [id, deleted_at])).toEqual([[2, null], [1, null], [3, "2026-12-19T12:00:00.000Z"]]);
-  expect(data.entries[0].nutrients).toMatchObject({ energy: 181, caffeine: 0, protein: null, iron: null });
+  expect(data.entries[0].nutrients).toMatchObject({ energy: 180.56, caffeine: 0, protein: null, iron: null });
   expect(data.foods[0].nutrients_per_100g).toMatchObject({ sodium: 0, iron: null });
   expect(data.targets).toContainEqual({ nutrient_key: "iron", amount: null, type: "min", valid_from: "2026-12-19" });
   expect(data.history[0]).toMatchObject({ entity: "profile", changed: [{ field: "weight_kg", before: null, after: 76.4 }] });

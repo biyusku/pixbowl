@@ -27,29 +27,28 @@ describe("serbest kayıt", () => {
         }),
       ],
     });
-    expect(created).toEqual([
-      {
-        id: 1,
-        day: "2026-12-19",
-        eaten_at: "2026-12-19T13:30:00+03:00",
-        meal: "lunch",
-        name: "Mercimek çorbası",
-        food_id: null,
-        grams: 250,
-        grams_basis: "eaten",
-        edible_grams: 250,
-        edible_ratio: null,
-        quantity_text: "1 kâse",
-        source: "general_estimate",
-        confidence: "medium",
-        note: "ev yapımı",
-        created_by: "claude",
-        deleted_at: null,
-        nutrients: { energy: 180, vitamin_c: 0 },
-      },
-    ]);
+    const stored = {
+      id: 1,
+      day: "2026-12-19",
+      eaten_at: "2026-12-19T13:30:00+03:00",
+      meal: "lunch",
+      name: "Mercimek çorbası",
+      food_id: null,
+      grams: 250,
+      grams_basis: "eaten",
+      edible_grams: 250,
+      edible_ratio: null,
+      quantity_text: "1 kâse",
+      source: "general_estimate",
+      confidence: "medium",
+      note: "ev yapımı",
+      created_by: "claude",
+      deleted_at: null,
+      nutrients: { energy: 180, vitamin_c: 0 },
+    };
+    expect(created).toEqual([{ ...stored, precise_nutrients: stored.nutrients }]);
     expect((await listChanges(me)).changes).toMatchObject([
-      { entity: "entry", entity_id: "1", action: "create", actor: "claude", before: null, after: created[0] },
+      { entity: "entry", entity_id: "1", action: "create", actor: "claude", before: null, after: stored },
     ]);
   });
 

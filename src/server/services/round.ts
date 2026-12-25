@@ -1,6 +1,9 @@
 /**
  * Yuvarlamanın tek yeri. Veritabanında ve ara hesaplarda tam hassasiyet kalır; yalnızca servisin
  * döndürdüğü değer yuvarlanır. Besinin kaç ondalıkla gösterileceği besin tablosundadır (`decimals`).
+ *
+ * İki hassasiyet vardır: toplamlar, ortalamalar ve listeler gösterim hassasiyetiyle (`nutrientRounder`),
+ * tek bir kaydın kendi değerleri ondan iki hane ince (`preciseRounder`).
  */
 export const roundTo = (value: number, digits: number) => {
   const factor = 10 ** digits;
@@ -20,3 +23,7 @@ export function nutrientRounder(nutrients: readonly { key: string; decimals: num
   const digits = new Map(nutrients.map(({ key, decimals }) => [key, decimals]));
   return (key: string, value: number) => roundTo(value, digits.get(key) ?? 2);
 }
+
+/** Tek kaydın değeri: yazılan 2,3 g lif 2,3 kalır, 7,199999 gibi ikili sayı artıkları görünmez. */
+export const preciseRounder = (nutrients: readonly { key: string; decimals: number }[]) =>
+  nutrientRounder(nutrients.map(({ key, decimals }) => ({ key, decimals: decimals + 2 })));

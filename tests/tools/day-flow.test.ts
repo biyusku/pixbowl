@@ -57,7 +57,7 @@ test("bir günün akışı: arama, yiyecek ekleme, kayıt, düzeltme, silme, ger
 
   // 90 g yulaf: 342 kcal, 11,7 g protein. 342 + 650 + 75 = 1067; 11,7 + 35 + 4 = 50,7, gösterilen 51.
   const updated = await write("update_entry", { id: oatsId, grams: 90 });
-  expect(updated.entry.nutrients).toEqual({ energy: 342, protein: 12, carbs: 54, fat: 6, fiber: 9, iron: 3.6 });
+  expect(updated.entry.nutrients).toEqual({ energy: 342, protein: 11.7, carbs: 54, fat: 6.3, fiber: 9, iron: 3.6 });
   expect(totals(updated.day_summaries[0], "energy", "protein")).toEqual([1067, 51]);
 
   // Ayran çıkınca 1067 - 75 = 992; sodyum 1500, sınırın altında olduğu için kısa özette yok.

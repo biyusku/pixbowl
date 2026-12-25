@@ -29,7 +29,7 @@ export async function registerTools(server: McpServer, user: UserDb) {
           name: z.string().describe("Türkçe adı"),
           unit: z.string().describe("Besinin tek birimi"),
           group: z.enum(NUTRIENT_GROUPS),
-          decimals: z.number().int().describe("Yanıtlardaki değerlerin ondalık sayısı; kullanıcıya da böyle söylenir"),
+          decimals: z.number().int().describe("Toplamların ondalık sayısı; kullanıcıya da böyle söylenir"),
         }),
       ),
       schema_version: z.number().int().describe("Araçların döndürdüğü veri biçiminin sürümü"),

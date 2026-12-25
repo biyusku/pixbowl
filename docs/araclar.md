@@ -156,7 +156,7 @@ Silinmiş kaydı geri getirir, özetlere yeniden girer. id bilinmiyorsa list_ent
 
 Kayıtları en yeni gün başta listeler; tarih aralığı, öğün ve metinle süzülür. Kayıt kimliği bulmak ya da ne yendiğine bakmak içindir; toplamlar için get_summary kullanılır.
 
-Her kayıtta macros vardır; null o kaydın değeri bilinmiyor demektir. include_nutrients: true verilirse macros yerine nutrients gelir: bilinen bütün besinler, listede olmayan bilinmiyor. Boş alanlar yazılmaz.
+Her kayıtta macros vardır; null o kaydın değeri bilinmiyor demektir. include_nutrients: true verilirse macros yerine nutrients gelir: bilinen bütün besinler, listede olmayan bilinmiyor. Bunlar özetlerden ince yuvarlanır, hesap bunlardan yapılır. Boş alanlar yazılmaz.
 include_deleted: true silinmişleri de getirir; onlarda deleted_at doludur ve restore_entry ile geri alınabilirler.
 next_offset null değilse devamı vardır, offset olarak verilir.
 
