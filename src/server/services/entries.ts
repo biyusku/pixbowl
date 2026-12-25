@@ -3,7 +3,7 @@ import * as z from "zod";
 import { mine, read, type UserData, type UserDb, type UserTx, withoutOwner } from "../db/user.ts";
 import { CONFIDENCES, entries, entryNutrients, GRAMS_BASES, MEALS, SOURCES } from "../db/nutrition-schema.ts";
 import { requireRoom } from "./capacity.ts";
-import { type DaySettings, dayOf } from "./day.ts";
+import { calendarDay, type DaySettings, dayOf } from "./day.ts";
 import { notFound, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
 import { FIRST_DAY, isoDate, notBefore, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject, zonedTime } from "./input.ts";
@@ -31,6 +31,12 @@ const entryFields = {
     "Yenme zamanı, saat dilimiyle: 2026-12-19T13:30:00+03:00. Saat bilinmiyorsa yalnızca gün: 2026-12-19. " +
       "Saatle gelen kaydın gününü sunucu bulur; gün başlangıcından (day_start) önce yenen önceki güne yazılır",
   ),
+  day: isoDate
+    .optional()
+    .describe(
+      "Kaydın yazılacağı gün. Yalnızca kullanıcı sunucunun bulacağından başka bir gün isterse verilir, her kayda yazılmaz; " +
+        "saat olduğu gibi kalır. Saatin takvim gününden en çok bir gün uzak olabilir",
+    ),
   meal: oneOf(MEALS),
   food_id: rowId.nullish().describe("Kütüphanedeki yiyecek. Verilirse grams zorunludur, name ve nutrients verilmez"),
   grams: positiveNumber.nullish().describe(gramsMeaning),
@@ -77,6 +83,7 @@ export const createEntriesInput = strictObject({
 export const updateEntryInput = strictObject({
   id: rowId,
   eaten_at: entryFields.eaten_at.optional(),
+  day: entryFields.day,
   meal: entryFields.meal.optional(),
   name: requiredText(200).optional(),
   grams: positiveNumber.optional().describe(gramsMeaning),
@@ -90,12 +97,32 @@ export const updateEntryInput = strictObject({
   note: entryFields.note,
 }).refine(({ id: _id, ...patch }) => notEmpty(patch), "id dışında en az bir alan içermeli");
 
-/** Saat verilmediyse kayıt doğrudan o güne aittir; gün sınırı yalnızca saati bilinen kayda uygulanır. */
-function placeInTime(eaten_at: string, settings: DaySettings): { day: string; eaten_at: string | null } {
-  if (!eaten_at.includes("T")) return { day: eaten_at, eaten_at: null };
-  return { day: dayOf(new Date(eaten_at), settings), eaten_at };
+type Placement = { day: string; eaten_at: string | null };
+type SentTime = { eaten_at?: string; day?: string };
+const hasTime = (eaten_at: string) => eaten_at.includes("T");
+
+/** Saat verilmediyse kayıt doğrudan o güne aittir; gün sınırı yalnızca saati bilinen kayda uygulanır. Elle seçilen gün geçer. */
+function placeInTime(eaten_at: string, settings: DaySettings, chosen?: string): Placement {
+  if (!hasTime(eaten_at)) return { day: chosen ?? eaten_at, eaten_at: null };
+  return { day: chosen ?? dayOf(new Date(eaten_at), settings), eaten_at };
 }
 
+/**
+ * Düzeltmenin zamanı. Saat değişince gün yeniden bulunur; yalnızca kuralın verdiğinden başka bir güne yazılmış kayıt,
+ * saati aynı takvim gününde düzelince yerinde kalır. Yoksa 03:30'u 03:40 yapmak elle seçilmiş günü geri alırdı.
+ */
+function moveInTime(before: Placement, { eaten_at, day }: SentTime, settings: DaySettings): Placement {
+  const calendar = (at: string) => calendarDay(new Date(at), settings.time_zone);
+  // Aynı an yeniden gönderilirse gün, o zamanki ayarla belirlenmiş haliyle kalır.
+  const isSame = before.eaten_at !== null && eaten_at !== undefined && hasTime(eaten_at) && Date.parse(eaten_at) === Date.parse(before.eaten_at);
+  if (eaten_at === undefined || isSame) return { day: day ?? before.day, eaten_at: before.eaten_at };
+  const moved = placeInTime(eaten_at, settings, day);
+  if (day !== undefined || moved.eaten_at === null || before.eaten_at === null) return moved;
+  const isChosen = before.day !== dayOf(new Date(before.eaten_at), settings);
+  return isChosen && calendar(before.eaten_at) === calendar(moved.eaten_at) ? { ...moved, day: before.day } : moved;
+}
+
+const DAY_MS = 86_400_000;
 const addMonths = (day: string, months: number) => {
   const [year = 0, month = 0, date = 0] = day.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1 + months, date)).toISOString().slice(0, 10);
@@ -104,11 +131,22 @@ const addMonths = (day: string, months: number) => {
 /**
  * Yılı yanlış yazılmış kayıt ("2206") bir daha hiçbir özette görünmez, o yüzden reddedilir. Bir yıla kadar
  * ilerisi ve altı aydan eskisi mümkündür ama olağan değildir; onlar `entryWarnings` ile uyarı döndürür.
+ * Elle seçilen gün ayrıca yemeğin yendiği güne bakar: iki gün ötesi yazım yanlışıdır.
  */
-function dayProblems(day: string, received: string, today: string, position: number | null): Problem[] {
+function dayProblems(placed: Placement, sent: SentTime, settings: DaySettings, today: string, position: number | null): Problem[] {
+  const problems: Problem[] = [];
+  const [field, received] = sent.day === undefined ? (["eaten_at", sent.eaten_at] as const) : (["day", sent.day] as const);
+  const reject = (expected: string) => problems.push(problem({ position, field, received, expected }));
   const last = addMonths(today, 12);
-  if (day >= FIRST_DAY && day <= last) return [];
-  return [problem({ position, field: "eaten_at", received, expected: `${FIRST_DAY} ile ${last} arasında bir gün olmalı` })];
+  if (placed.day < FIRST_DAY || placed.day > last) reject(`${FIRST_DAY} ile ${last} arasında bir gün olmalı`);
+  if (sent.day === undefined) return problems;
+  if (placed.eaten_at !== null) {
+    const eaten = calendarDay(new Date(placed.eaten_at), settings.time_zone);
+    if (Math.abs(Date.parse(sent.day) - Date.parse(eaten)) > DAY_MS) reject(`yendiği takvim gününden (${eaten}) en çok bir gün uzak olmalı`);
+  } else if (sent.eaten_at !== undefined && sent.eaten_at !== sent.day) {
+    reject(`eaten_at ile aynı gün olmalı (${sent.eaten_at}): saatsiz kayıtta tek gün vardır`);
+  }
+  return problems;
 }
 
 /** Kayıtları besinleriyle, yuvarlanmadan okur. Sıra, verilen kimliklerin sırasıdır; olmayan ve başkasının olan atlanır. */
@@ -228,8 +266,8 @@ export async function createEntries(
     const problems: Problem[] = [];
     const prepared = list.map((entry, index) => {
       const position = index + 1;
-      const time = placeInTime(entry.eaten_at, settings);
-      problems.push(...dayProblems(time.day, entry.eaten_at, today, position));
+      const time = placeInTime(entry.eaten_at, settings, entry.day);
+      problems.push(...dayProblems(time, entry, settings, today, position));
       problems.push(...unknownKeyProblems(checkKey, entry.nutrients ?? {}, { position, field: "nutrients" }));
       if (entry.food_id == null) return { entry, time, measured: measureFree(entry) };
       const food = library.get(entry.food_id);
@@ -296,7 +334,7 @@ async function activeEntry(user: UserTx, id: number, ifDeleted = "silinmemiş bi
  * yiyeceğin şimdiki değerlerinden değil kaydın kendi kopyasından, yenen gramın oranıyla hesaplanır.
  */
 export async function updateEntry(user: UserDb, context: WriteContext, input: z.input<typeof updateEntryInput>): Promise<EntryResult> {
-  const { id, eaten_at, grams, grams_basis, nutrients = {}, ...fields } = parseInput(updateEntryInput, input);
+  const { id, eaten_at, day, grams, grams_basis, nutrients = {}, ...fields } = parseInput(updateEntryInput, input);
   return write(user, context, "update_entry", input, async ({ user, now, record }) => {
     const before = await activeEntry(user, id);
     const settings = await getProfile(user);
@@ -308,12 +346,9 @@ export async function updateEntry(user: UserDb, context: WriteContext, input: z.
       problems.push(problem({ field: "grams_basis", received: grams_basis, expected }));
     }
     const changes: Partial<typeof entries.$inferInsert> = { ...fields };
-    const sameInstant =
-      before.eaten_at !== null && eaten_at?.includes("T") && Date.parse(eaten_at) === Date.parse(before.eaten_at);
-    // Aynı an yeniden gönderilirse gün, o zamanki ayarla belirlenmiş haliyle kalır.
-    if (eaten_at !== undefined && !sameInstant) {
-      const time = placeInTime(eaten_at, settings);
-      problems.push(...dayProblems(time.day, eaten_at, today, null));
+    if (eaten_at !== undefined || day !== undefined) {
+      const time = moveInTime(before, { eaten_at, day }, settings);
+      problems.push(...dayProblems(time, { eaten_at, day }, settings, today, null));
       Object.assign(changes, time);
     }
 

@@ -89,6 +89,7 @@ warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer 
 | `client_request_id` | metin | evet | Bu yazma için üretilen benzersiz kimlik, örnek: UUID. Her yeni yazmada yenisi, aynı yazma yeniden denenirken aynısı |
 | `entries` | liste | evet |  |
 | `entries[].eaten_at` | zaman ya da gün | evet | Yenme zamanı, saat dilimiyle: 2026-12-19T13:30:00+03:00. Saat bilinmiyorsa yalnızca gün: 2026-12-19. Saatle gelen kaydın gününü sunucu bulur; gün başlangıcından (day_start) önce yenen önceki güne yazılır |
+| `entries[].day` | gün |  | Kaydın yazılacağı gün. Yalnızca kullanıcı sunucunun bulacağından başka bir gün isterse verilir, her kayda yazılmaz; saat olduğu gibi kalır. Saatin takvim gününden en çok bir gün uzak olabilir |
 | `entries[].meal` | breakfast / lunch / dinner / snack / supplement | evet |  |
 | `entries[].food_id` | tam sayı, null olabilir |  | Kütüphanedeki yiyecek. Verilirse grams zorunludur, name ve nutrients verilmez |
 | `entries[].grams` | sayı, null olabilir |  | Yenen gram; with_shell ise kabuğuyla tartılan gram |
@@ -118,6 +119,7 @@ Yanıt: kaydın son hali (nutrients içinde olmayan besin bilinmiyor) ve günün
 | `client_request_id` | metin | evet | Bu yazma için üretilen benzersiz kimlik, örnek: UUID. Her yeni yazmada yenisi, aynı yazma yeniden denenirken aynısı |
 | `id` | tam sayı | evet |  |
 | `eaten_at` | zaman ya da gün |  | Yenme zamanı, saat dilimiyle: 2026-12-19T13:30:00+03:00. Saat bilinmiyorsa yalnızca gün: 2026-12-19. Saatle gelen kaydın gününü sunucu bulur; gün başlangıcından (day_start) önce yenen önceki güne yazılır |
+| `day` | gün |  | Kaydın yazılacağı gün. Yalnızca kullanıcı sunucunun bulacağından başka bir gün isterse verilir, her kayda yazılmaz; saat olduğu gibi kalır. Saatin takvim gününden en çok bir gün uzak olabilir |
 | `meal` | breakfast / lunch / dinner / snack / supplement |  |  |
 | `name` | metin |  |  |
 | `grams` | sayı |  | Yenen gram; with_shell ise kabuğuyla tartılan gram |

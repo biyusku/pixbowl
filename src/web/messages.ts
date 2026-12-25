@@ -22,6 +22,7 @@ const FIELDS: Record<string, string> = {
   grams_basis: "Kabuğuyla tartım",
   meal: "Öğün",
   eaten_at: "Gün",
+  day: "Kaydın günü",
   quantity_text: "Miktar",
   food_id: "Yiyecek",
   confidence: "Tahmin işareti",
@@ -50,6 +51,8 @@ const RULES: [RegExp, (match: RegExpMatchArray, problem: Problem) => string][] =
   [/^saat dilimli ISO 8601/, () => "Geçerli bir gün ve saat seç."],
   [/^(\d{4}-\d{2}-\d{2}) ile (\d{4}-\d{2}-\d{2}) arasında bir (gün|tarih) olmalı$/, ([, from = "", to = ""]) =>
     `${dateText(from)} ile ${dateText(to)} arasında bir gün seç.`],
+  [/^yendiği takvim gününden/, () => "Kayıt, yendiği günden en çok bir gün önceye ya da sonraya yazılabilir."],
+  [/^eaten_at ile aynı gün olmalı/, () => "Saat boşken kayıt seçtiğin güne yazılır; başka gün için günü değiştir."],
   [/^(\d+) ile (\d+) arasında sayı olmalı$/, ([, min, max]) => `${numbers.format(Number(min))} ile ${numbers.format(Number(max))} arasında bir sayı yaz.`],
   // Yıl basamaklara ayrılmaz: "1.900" değil "1900".
   [/^(\d{4}) ile (\d{4}) arasında tam sayı olmalı/, ([, min, max], { received }) =>

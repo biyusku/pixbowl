@@ -104,7 +104,7 @@ describe("log_entries", () => {
     });
     expect((await bad({ nutrients: { kalori: 5 } })).text).toMatch(/^2\. kayıt: nutrients\.kalori .*geçerli anahtarlar: energy, protein/);
     expect((await bad({ food_id: 1, grams: 10 })).text).toContain("2. kayıt: name food_id ile birlikte verilmemeli");
-    expect((await bad({ kalori: 5 })).text).toContain("2. kayıt: kalori bilinmeyen alan; geçerli alanlar: eaten_at, meal");
+    expect((await bad({ kalori: 5 })).text).toContain("2. kayıt: kalori bilinmeyen alan; geçerli alanlar: eaten_at, day, meal");
     expect(await me.db.select().from(entries)).toEqual([]);
   });
 

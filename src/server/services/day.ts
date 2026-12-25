@@ -36,6 +36,9 @@ export function dayOf(instant: Date, { time_zone, day_start }: DaySettings): str
   return day.toISOString().slice(0, 10);
 }
 
+/** Bir anın yerel takvim tarihi; gün başlangıcına bakmaz. */
+export const calendarDay = (instant: Date, time_zone: string): string => dayOf(instant, { time_zone, day_start: "00:00" });
+
 /** Bir anın yerel duvar saati: "14:20". */
 export const clockTime = (instant: Date, time_zone: string): string =>
   new Intl.DateTimeFormat("en-GB", { timeZone: time_zone, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).format(instant);

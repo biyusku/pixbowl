@@ -63,6 +63,9 @@ const CASES: [string, () => unknown][] = [
   ["gerçek olmayan gün", add(freeEntry({ eaten_at: "2026-02-30" }))],
   ["yıl yanlış yazılmış", add(freeEntry({ eaten_at: "2206-01-01" }))],
   ["boş gün", change({ eaten_at: "" })],
+  ["yendiği günden uzak gün", add(freeEntry({ eaten_at: "2026-12-19T03:30:00+03:00", day: "2026-12-21" }))],
+  ["saatsiz kayda ikinci bir gün", add(freeEntry({ eaten_at: "2026-12-19", day: "2026-12-18" }))],
+  ["yılı yanlış yazılmış seçili gün", add(freeEntry({ eaten_at: "2026-12-19", day: "2206-12-19" }))],
   ["düzeltmede boş gram", () => updateEntry(me, manual, { id: fromLibrary!, grams: "" as never })],
   ["serbest kayıtta kabuk", change({ grams_basis: "with_shell" })],
   ["düzeltmede boş ad", change({ name: "" })],
@@ -88,7 +91,7 @@ const CASES: [string, () => unknown][] = [
 
 /** Kullanıcıya görünmemesi gerekenler: kayıt sırası, gelen değer, null ve koddaki alan adları. */
 const CODE_WORDS = [
-  "name", "grams", "grams_basis", "meal", "eaten_at", "quantity_text", "food_id", "nutrients", "note",
+  "name", "grams", "grams_basis", "meal", "eaten_at", "day", "quantity_text", "food_id", "nutrients", "note",
   "confidence", "source", "client_request_id", "edible_ratio", "eaten", "with_shell", "id", "true", "false",
   "amount", "type", "valid_from", "birth_year", "height_cm", "weight_kg", "time_zone", "day_start", "iana", "min", "max", "around",
   "breakfast", "lunch", "dinner", "snack", "supplement",

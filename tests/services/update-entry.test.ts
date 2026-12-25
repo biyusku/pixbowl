@@ -46,11 +46,14 @@ describe("kayıt düzeltme", () => {
     ]);
   });
 
-  test("gün sınırı değişmiş olsa da başka alanı düzeltmek ya da aynı saati yeniden göndermek günü değiştirmez", async () => {
+  test("gün sınırı değişmiş olsa da kayıt, saati aynı takvim gününde düzelse bile günde kalır", async () => {
     const me = await withFree({ eaten_at: "2026-12-20T04:30:00+03:00" });
     await updateProfile(me, claude, { day_start: "05:00" });
     expect((await updateEntry(me, claude, { id: 1, note: "x" })).entry.day).toBe("2026-12-20");
     expect((await updateEntry(me, claude, { id: 1, eaten_at: "2026-12-20T01:30:00Z" })).entry.day).toBe("2026-12-20");
+    expect((await updateEntry(me, claude, { id: 1, eaten_at: "2026-12-20T04:40:00+03:00" })).entry.day).toBe("2026-12-20");
+    // Başka takvim gününe taşınınca gün, yeni sınırla bulunur.
+    expect((await updateEntry(me, claude, { id: 1, eaten_at: "2026-12-21T04:40:00+03:00" })).entry.day).toBe("2026-12-20");
     expect((await updateEntry(me, claude, { id: 1, eaten_at: "2026-12-20T04:40:00+03:00" })).entry.day).toBe("2026-12-19");
   });
 

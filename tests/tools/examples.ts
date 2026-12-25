@@ -13,7 +13,7 @@ export const EXAMPLES: [tool: string, args: object][] = [
     "log_entries",
     {
       entries: [
-        libraryEntry({ eaten_at: "2026-12-19T13:30:00+03:00", grams_basis: "with_shell" }),
+        libraryEntry({ eaten_at: "2026-12-19T13:30:00+03:00", day: "2026-12-19", grams_basis: "with_shell" }),
         freeEntry({ quantity_text: "1 kase", note: "evde", grams: 300, nutrients: { energy: 180, iron: null } }),
         freeEntry({ name: "Ayran", meal: "supplement", source: "database", confidence: "low" }),
       ],
@@ -24,6 +24,7 @@ export const EXAMPLES: [tool: string, args: object][] = [
     {
       id: 2,
       eaten_at: "2026-12-18T23:15:00+03:00",
+      day: "2026-12-19",
       meal: "dinner",
       name: "Ezogelin çorbası",
       grams: 250,
