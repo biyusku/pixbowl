@@ -241,6 +241,21 @@ test("03:30'da yenen klavyeyle bugüne alınır: saat kalır, yemek bugünün to
   expect(writes).toEqual([]);
 });
 
+test("gün seçildikten sonra tarih değişirse soru baştan sorulur; geçmeyen gün, kutusunun altında söylenir", async () => {
+  await open("Kabak çekirdeği");
+  await field("Saat").fill("03:30");
+  await dialog().getByText("19 Aralık", { exact: true }).click();
+  await field("Gün").fill("2026-12-18");
+  expect(await dayQuestion()).toEqual({ days: ["17 Aralık", "18 Aralık"], selected: 0 });
+
+  await field("Gün").fill("2099-12-18");
+  await dialog().getByRole("button", { name: "Kaydet" }).click();
+  await dialog().getByText(/^1 Ocak 2000 ile .* arasında bir gün seç\.$/).waitFor();
+  expect(await field("Gün").getAttribute("aria-invalid")).toBe("true");
+  expect((await saved(seeds))?.day).toBe("2026-12-19");
+  await dialog().getByRole("button", { name: "Kapat" }).click();
+});
+
 test("gün sorusu çıkınca ne pencere ne saat kutusu yerinden oynar, 360 px'te yatay taşmaz", async () => {
   const phone = page.viewportSize()!;
   for (const size of [{ width: 360, height: 780 }, { width: 390, height: 844 }, { width: 430, height: 932 }, { width: 768, height: 1024 }]) {

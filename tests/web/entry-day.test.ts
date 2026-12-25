@@ -20,6 +20,7 @@ test.each([
   ["elle seçilmiş", "2026-12-20", NIGHT, NIGHT, "2026-12-20"],
   ["elle seçilmiş, saati düzelen", "2026-12-20", NIGHT, at("2026-12-20", "03:40"), "2026-12-20"],
   ["elle seçilmiş, başka güne taşınan", "2026-12-20", NIGHT, at("2026-12-21", "03:30"), "2026-12-20"],
+  ["elle seçilmiş, önceki güne taşınan", "2026-12-20", NIGHT, at("2026-12-19", "03:30"), "2026-12-18"],
   ["gündüzden geceye alınan", "2026-12-20", at("2026-12-20", "13:00"), NIGHT, "2026-12-19"],
   ["saati yokken gece saati yazılan", "2026-12-20", at("2026-12-20", ""), NIGHT, "2026-12-19"],
   // Claude bir gün sonraya da yazabilir: iki seçenekten biri seçili gösterilseydi yanlış olurdu.

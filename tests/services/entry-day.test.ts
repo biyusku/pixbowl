@@ -124,6 +124,21 @@ describe("düzeltirken", () => {
     expect(await placeOf(me)).toEqual(["2026-12-19", NIGHT]);
   });
 
+  test("elle seçilmiş kayda saat düzelirken verilen gün geçer", async () => {
+    const me = await withEntry({ eaten_at: NIGHT, day: "2026-12-20" });
+    const eaten_at = "2026-12-20T03:40:00+03:00";
+    await updateEntry(me, claude, { id: 1, eaten_at, day: "2026-12-19" });
+    expect(await placeOf(me)).toEqual(["2026-12-19", eaten_at]);
+  });
+
+  test("aynı an başka yazılışla gelirse kayıt değişmez, geçmişe satır düşmez", async () => {
+    const me = await withEntry({ eaten_at: NIGHT });
+    const before = await listChanges(me);
+    await updateEntry(me, claude, { id: 1, eaten_at: new Date(NIGHT).toISOString() });
+    expect(await placeOf(me)).toEqual(["2026-12-19", NIGHT]);
+    expect(await listChanges(me)).toEqual(before);
+  });
+
   test.each([
     ["saklı saatten uzak gün", { day: "2026-12-22" }],
     ["yeni saatten uzak gün", { eaten_at: "2026-12-18T13:00:00+03:00", day: "2026-12-20" }],

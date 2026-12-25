@@ -120,7 +120,7 @@ function placeInTime(eaten_at: string, settings: DaySettings, chosen?: string): 
  */
 function moveInTime(before: Placement, { eaten_at, day }: SentTime, settings: DaySettings): Placement {
   const calendar = (at: string) => calendarDay(new Date(at), settings.time_zone);
-  // Aynı an yeniden gönderilirse gün, o zamanki ayarla belirlenmiş haliyle kalır.
+  // Aynı an başka yazılışla (Z, +03:00) gelirse zaman değişmiş sayılmaz; yoksa Geçmiş'e boş bir düzeltme düşerdi.
   const isSame = before.eaten_at !== null && eaten_at !== undefined && hasTime(eaten_at) && Date.parse(eaten_at) === Date.parse(before.eaten_at);
   if (eaten_at === undefined || isSame) return { day: day ?? before.day, eaten_at: before.eaten_at };
   const moved = placeInTime(eaten_at, settings, day);

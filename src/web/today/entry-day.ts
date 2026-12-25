@@ -16,7 +16,7 @@ const ruleDay = (written: Written, meta: Meta) => (isBeforeDayStart(written, met
 export function dayQuestion(entry: Pick<Entry, "day">, initial: Written, written: Written, meta: Meta): { days: [string, string]; selected: string | undefined } | undefined {
   if (!isBeforeDayStart(written, meta)) return undefined;
   const days: [string, string] = [addDays(written.date, -1), written.date];
-  const isChosen = initial.time !== "" && entry.day !== ruleDay(initial, meta) && written.date === initial.date;
+  const isChosen = entry.day !== ruleDay(initial, meta) && written.date === initial.date;
   const selected = isChosen ? entry.day : days[0];
   return { days, selected: days.includes(selected) ? selected : undefined };
 }
