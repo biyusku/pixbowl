@@ -198,6 +198,8 @@ export const foods = pgTable(
     default_portion_g: amount(),
     source: text({ enum: SOURCES }).notNull(),
     verified: boolean().notNull(),
+    /** Kütüphaneden çıkarıldığı an. Satır silinmez: ondan yapılmış kayıtlar ona bağlı kalır. */
+    deleted_at: instant(),
   },
   (table) => [
     // Kaydın yiyeceğe sahibiyle birlikte bağlanabilmesi için.

@@ -44,7 +44,7 @@ const IN_FILE: Record<string, Record<string, string>> = {
     edible_ratio: "foods[].edible_ratio",
     default_portion_g: "foods[].default_portion_g",
     source: "foods[].source",
-    verified: "foods[].verified",
+    verified: "foods[].verified", deleted_at: "foods[].deleted_at",
   },
   food_nutrients: { nutrient_key: "foods[].nutrients_per_100g.energy", amount: "foods[].nutrients_per_100g.energy" },
   entries: {

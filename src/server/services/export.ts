@@ -20,7 +20,7 @@ const NOTES = [
   "consents: verinin işlenmesine verilen açık rıza; hangi metinlerin hangi sürümüne, ne zaman.",
   "connections: hesabına bağladığın uygulamalar ve en son ne zaman kullanıldıkları.",
   "targets: hedef valid_from gününden, aynı besinin sonraki satırına kadar geçerlidir. amount null ise hedef o gün kaldırılmıştır. type: min en az, max en çok, around yaklaşık.",
-  "foods: nutrients_per_100g, 100 gram yenebilir kısım başınadır.",
+  "foods: nutrients_per_100g, 100 gram yenebilir kısım başınadır. deleted_at doluysa yiyecek o an kütüphaneden çıkarılmıştır; ondan yapılmış kayıtlar durur.",
   "entries: nutrients, kaydın tamamınındır ve sitedeki listelerden iki ondalık hane ince yazılır. grams tartılan gramdır, grams_basis with_shell ise kabuğuyla tartılmıştır; edible_grams yenen kısımdır. deleted_at doluysa kayıt o an silinmiştir ve toplamlara girmez.",
   "history: yapılan değişiklikler, en yenisi başta. actor: claude ya da manual (siteden). day ve time, profildeki saat dilimiyledir; at UTC'dir.",
 ];

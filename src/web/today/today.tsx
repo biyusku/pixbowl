@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { type ApiError, type Entry, restoreEntry } from "../api.ts";
+import { type ApiError, type Entry, restoreEntry, restoreFood } from "../api.ts";
 import { addDays, formatDay } from "../format.ts";
 import { leadOf } from "../labels.ts";
 import { Link, useAddress } from "../router.tsx";
@@ -29,12 +29,14 @@ function DayPage({ wanted }: { wanted: string | null }) {
   const [editing, setEditing] = useState<Entry>();
   const [notice, setNotice] = useState<NoticeContent & { id: string }>();
 
+  /** Her bildirim kendi bileşenidir: "geri al"ın istek kimliği bir öncekinden kalmasın. */
+  const say = (content: NoticeContent) => setNotice({ id: crypto.randomUUID(), ...content });
+
   /** Sonucu sayfaya işler ve ne olduğunu söyler. Kayıt başka güne yazıldıysa listede görünmez, nerede olduğu yazılır. */
   function show(written: Written, text: string, { warnings, undo }: Pick<NoticeContent, "warnings" | "undo"> = {}) {
     apply(written);
     const elsewhere = written.entries.find((entry) => entry.deleted_at === null && entry.day !== day?.date);
-    // Her bildirim kendi bileşenidir: "geri al"ın istek kimliği bir öncekinden kalmasın.
-    setNotice({ id: crypto.randomUUID(), text, warnings, undo, movedTo: elsewhere?.day });
+    say({ text, warnings, undo, movedTo: elsewhere?.day });
     // Bugün sayfası açıkken gün değişmiş olabilir.
     if (elsewhere && wanted === null) void reload();
   }
@@ -58,6 +60,16 @@ function DayPage({ wanted }: { wanted: string | null }) {
           onAdded={(written) => {
             setAdding(false);
             show(written, `Eklendi: ${written.entries.map(({ name }) => name).join(", ")}`, written);
+          }}
+          onFoodRemoved={(food) => {
+            setAdding(false);
+            say({
+              text: `Kütüphaneden çıkarıldı: ${food.name}`,
+              undo: async (key) => {
+                await restoreFood(food.id, key);
+                say({ text: `Geri alındı: ${food.name}` });
+              },
+            });
           }}
         />
       )}

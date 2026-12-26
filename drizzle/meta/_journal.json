@@ -43,6 +43,13 @@
       "when": 1798088220785,
       "tag": "0005_dizinler",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798284331725,
+      "tag": "0006_cikarilan_yiyecek",
+      "breakpoints": true
     }
   ]
 }

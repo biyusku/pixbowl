@@ -12,6 +12,7 @@ import type {
 import type { ErrorCode, Problem } from "../server/services/errors.ts";
 import type { getHistory as getHistoryService } from "../server/services/history.ts";
 import type { giveConsentInput } from "../server/services/consents.ts";
+import type { deleteFood, restoreFood as restoreFoodService } from "../server/services/food-writes.ts";
 import type { searchFoods } from "../server/services/foods.ts";
 import type { updateProfile } from "../server/services/profile.ts";
 import type { getSeries as getSeriesService } from "../server/services/series.ts";
@@ -172,6 +173,11 @@ export const removeEntry = (id: number, key: string) =>
   request<Awaited<ReturnType<typeof deleteEntry>>>("DELETE", `/entries/${id}`, { key });
 export const restoreEntry = (id: number, key: string) =>
   request<Awaited<ReturnType<typeof restoreEntryService>>>("POST", `/entries/${id}/restore`, { key });
+
+/** Kütüphaneden çıkarır; ondan yapılmış kayıtlar durur. */
+export const removeFood = (id: number, key: string) => request<Awaited<ReturnType<typeof deleteFood>>>("DELETE", `/foods/${id}`, { key });
+export const restoreFood = (id: number, key: string) =>
+  request<Awaited<ReturnType<typeof restoreFoodService>>>("POST", `/foods/${id}/restore`, { key });
 
 export const getTargetList = () => request<TargetList>("GET", "/targets");
 export const getTargetPast = (nutrientKey: string) => request<TargetHistory>("GET", `/targets/${encodeURIComponent(nutrientKey)}/history`);

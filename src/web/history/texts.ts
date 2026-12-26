@@ -114,7 +114,7 @@ function deedOf(change: Change): { verb: string; icon: ActionIcon } {
     return { verb: after && !before ? "koydu" : "değiştirdi", icon: "edit" };
   }
   if (action === "create") return { verb: entity === "food" ? "yiyeceklerine ekledi" : "ekledi", icon: "add" };
-  if (action === "delete") return { verb: "sildi", icon: "remove" };
+  if (action === "delete") return { verb: entity === "food" ? "yiyeceklerinden çıkardı" : "sildi", icon: "remove" };
   if (action === "restore") return { verb: "geri getirdi", icon: "back" };
   return { verb: entity === "profile" ? "değiştirdi" : "düzeltti", icon: "edit" };
 }

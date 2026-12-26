@@ -13,6 +13,7 @@ import type { UserDb } from "../db/user.ts";
 import { type ConsentState, consentState, giveConsent } from "../services/consents.ts";
 import { createEntries, deleteEntry, listEntries, listEntriesInput, restoreEntry, updateEntry } from "../services/entries.ts";
 import { type ErrorCode, problem, ServiceError } from "../services/errors.ts";
+import { deleteFood, restoreFood } from "../services/food-writes.ts";
 import { searchFoods, searchFoodsInput } from "../services/foods.ts";
 import { getHistory, getHistoryInput } from "../services/history.ts";
 import { parseInput, strictObject } from "../services/input.ts";
@@ -181,6 +182,8 @@ export function createNutritionApi({ auth, config, db, attempts, siteVersion }: 
 
   const foodsQuery = queryReader(searchFoodsInput);
   api.get("/foods", (c) => send(c, searchFoods(c.var.user, foodsQuery(c))));
+  api.delete("/foods/:id", (c) => send(c, deleteFood(c.var.user, writeContext(c), { id: rowId(c) })));
+  api.post("/foods/:id/restore", (c) => send(c, restoreFood(c.var.user, writeContext(c), { id: rowId(c) })));
 
   const targetsQuery = queryReader(getTargetsInput);
   api.get("/targets", (c) => send(c, getTargets(c.var.user, targetsQuery(c))));

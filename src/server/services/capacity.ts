@@ -5,7 +5,7 @@ import { problem, ServiceError } from "./errors.ts";
 
 /**
  * Hesap başına en çok satır: tek bir hesap diski doldurmasın, dosyası indirilebilir kalsın. Günde 20 kayıtla ilkine
- * yedi yılda ulaşılır. Silinen kayıt da sayılır, çünkü yerinde durur.
+ * yedi yılda ulaşılır. Silinen kayıt ve çıkarılan yiyecek de sayılır, çünkü yerinde durur.
  */
 export const CAPACITY = { entries: 50_000, foods: 5_000 };
 

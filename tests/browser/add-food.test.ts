@@ -345,6 +345,44 @@ test("geçmiş bir günde eklenen kayıt o güne, saatsiz yazılır", async () =
   expect(await saved()).toMatchObject([{ day: "2026-12-18", eaten_at: null }]);
 });
 
+test("yiyecek kütüphaneden çıkarılır, eski kaydı durur, bildirimden geri alınır", async () => {
+  await openAdd();
+  await dialog().getByRole("button", { name: /Zeytinyağı/ }).click();
+  await dialog().getByRole("button", { name: "Kaydet" }).click();
+  await entry("Zeytinyağı").waitFor();
+
+  await openAdd();
+  await dialog().getByRole("button", { name: /Zeytinyağı/ }).click();
+  // Çıkarma başarısız olursa pencere açık kalır, aynı istek yinelenir.
+  await page.route("**/api/foods/*", (route) => route.abort(), { times: 1 });
+  await dialog().getByRole("button", { name: "Kütüphaneden çıkar" }).click();
+  await dialog().getByText("Sunucuya ulaşılamadı.").waitFor();
+  await dialog().getByRole("button", { name: "Kütüphaneden çıkar" }).click();
+  await page.getByText("Kütüphaneden çıkarıldı: Zeytinyağı").waitFor();
+  expect(await dialog().count()).toBe(0);
+  expect(await entry("Zeytinyağı").textContent()).toMatch(/^Zeytinyağı 10 g88 kcal$/);
+  await openAdd();
+  await dialog().getByRole("button", { name: /Yoğurt/ }).waitFor();
+  expect(await dialog().getByRole("button", { name: /Zeytinyağı/ }).count()).toBe(0);
+  await dialog().getByRole("button", { name: "Kapat" }).click();
+
+  await page.getByRole("button", { name: "Geri al" }).click();
+  await page.getByText("Geri alındı: Zeytinyağı").waitFor();
+  expect(await page.getByRole("button", { name: "Geri al" }).count()).toBe(0);
+  await openAdd();
+  await dialog().getByRole("button", { name: /Zeytinyağı/ }).waitFor();
+});
+
+test("bu sırada Claude'un çıkardığı yiyecekten kayıt girilemez, form ne olduğunu söyler", async () => {
+  await openAdd();
+  await dialog().getByRole("button", { name: /Yoğurt/ }).click();
+  await amount("Gram").fill("100");
+  await claude.me.db.$client.query("update foods set deleted_at = now() where name = 'Yoğurt'");
+  await dialog().getByRole("button", { name: "Kaydet" }).click();
+  await dialog().getByText("Bu yiyecek kütüphaneden çıkarılmış; başka bir yiyecek seç.").waitFor();
+  await claude.me.db.$client.query("update foods set deleted_at = null");
+});
+
 test("arama bulamayınca söyler; oturum düşmüşse form kaybolmaz", async () => {
   await openAdd();
   await page.keyboard.type("lahmacun");

@@ -5,7 +5,7 @@ import { mine, read, type UserData, type UserDb, type UserTx, withoutOwner } fro
 import { entries, foodNutrients, foods, SOURCES } from "../db/nutrition-schema.ts";
 import { requireRoom } from "./capacity.ts";
 import { dayOf } from "./day.ts";
-import { notFound, ServiceError, type Warning } from "./errors.ts";
+import { notFound, problem, ServiceError, type Warning } from "./errors.ts";
 import { notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject } from "./input.ts";
 import { knownValues, type NutrientValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
 import { byKey, nutrientKeyChecker } from "./nutrients.ts";
@@ -51,7 +51,10 @@ export const updateFoodInput = strictObject({ id: rowId, ...strictObject(foodFie
   "id dışında en az bir alan içermeli",
 );
 
-/** Yiyecekleri besin değerleriyle okur. Sıra, verilen kimliklerin sırasıdır; olmayan ve başkasının olan atlanır. */
+/**
+ * Yiyecekleri besin değerleriyle okur. Sıra, verilen kimliklerin sırasıdır; olmayan ve başkasının olan atlanır.
+ * Kütüphaneden çıkarılmış olan gelir (`deleted_at` dolu): eski kaydı düzeltilebilir ve indirilen dosyada bulunur.
+ */
 export async function readFoods(user: UserTx, ids: number[]): Promise<Food[]> {
   const byId = new Map<number, Food>();
   for (const row of await user.tx.select(withoutOwner(foods)).from(foods).where(mine(foods, user, inArray(foods.id, ids)))) {
@@ -130,6 +133,10 @@ export async function updateFood(user: UserDb, context: WriteContext, input: z.i
   return write(user, context, "update_food", input, async ({ user, now, record }) => {
     const [before] = await readFoods(user, [id]);
     if (!before) throw notFound("yiyecek", "id", id);
+    if (before.deleted_at !== null) {
+      const expected = "kütüphanede duran bir yiyecek olmalı; bu yiyecek çıkarılmış, önce geri getirilmeli";
+      throw new ServiceError("conflict", [problem({ field: "id", received: id, expected })]);
+    }
     const problems = unknownKeyProblems(await nutrientKeyChecker(user.tx), nutrients_per_100g, { field: "nutrients_per_100g" });
     if (problems.length > 0) throw new ServiceError("invalid_input", problems);
 
@@ -204,7 +211,7 @@ export async function searchFoods(
     const library = await user.tx
       .select({ id: foods.id, name: foods.name, brand: foods.brand, aliases: foods.aliases })
       .from(foods)
-      .where(mine(foods, user));
+      .where(mine(foods, user, isNull(foods.deleted_at)));
     const matches = library
       .map(({ id, name, brand, aliases }) => {
         const names = [name, ...aliases].map(normalizeText);

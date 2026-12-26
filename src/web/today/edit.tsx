@@ -3,7 +3,6 @@ import { changeEntry, type Entry, type EntryPatch, type Meta, removeEntry } from
 import { ambiguousFields, amountText, parseAmount } from "../amount.ts";
 import { formatAmount, formatDate, formatTime, shortDay, zonedTime } from "../format.ts";
 import { AmountField, Check, Dialog, Field, GeneralProblems, problemsOf, Segmented } from "../form.tsx";
-import { TrashIcon } from "../icons.tsx";
 import { leadOf } from "../labels.ts";
 import { Button, cardClass } from "../ui.tsx";
 import { useSubmit } from "../use-submit.ts";
@@ -11,6 +10,7 @@ import { confidenceOf } from "./defaults.ts";
 import { dayQuestion } from "./entry-day.ts";
 import { MealChoice } from "./meal-choice.tsx";
 import { NutrientFields, nutrientFields } from "./nutrient-fields.tsx";
+import { RemoveRow } from "./remove-row.tsx";
 
 type Props = {
   entry: Entry;
@@ -128,19 +128,9 @@ export function EditDialog({ entry, meta, onChanged, onRemoved, onClose }: Props
         <Button type="submit" disabled={busy || removal.busy}>
           {busy ? "Kaydediliyor…" : "Kaydet"}
         </Button>
-        {/* Silme ana düğmeden çizgiyle ayrılır; geri alınabildiği için ayrıca sorulmaz. */}
-        <div className="-mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t-[1.5px] border-line px-5 pt-3">
-          <p className="text-sm text-muted">Silinen kayıt bildirimden geri alınır.</p>
-          <button
-            type="button"
-            disabled={busy || removal.busy}
-            onClick={() => removal.submit(null, () => null)}
-            className="-mr-2 inline-flex min-h-12 items-center gap-2 rounded-control px-2 font-semibold text-over disabled:opacity-60"
-          >
-            <TrashIcon />
-            {removal.busy ? "Siliniyor…" : "Kaydı sil"}
-          </button>
-        </div>
+        <RemoveRow hint="Silinen kayıt bildirimden geri alınır." disabled={busy || removal.busy} onRemove={() => removal.submit(null, () => null)}>
+          {removal.busy ? "Siliniyor…" : "Kaydı sil"}
+        </RemoveRow>
       </form>
     </Dialog>
   );

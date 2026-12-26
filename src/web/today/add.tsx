@@ -1,6 +1,6 @@
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { ambiguousFields, amountText, parseAmount } from "../amount.ts";
-import { addEntry, type ApiError, type Entry, type Food, type Meta, type NewEntry, searchLibrary, type Warning } from "../api.ts";
+import { addEntry, type ApiError, type Entry, type Food, type Meta, type NewEntry, removeFood, searchLibrary, type Warning } from "../api.ts";
 import {
   AmountField,
   Check,
@@ -18,6 +18,7 @@ import { useSubmit } from "../use-submit.ts";
 import { MealChoice } from "./meal-choice.tsx";
 import { NutrientFields, nutrientFields } from "./nutrient-fields.tsx";
 import { confidenceOf, likelyMeal, timeFor } from "./defaults.ts";
+import { RemoveRow } from "./remove-row.tsx";
 import type { Day, Written } from "./use-day.ts";
 
 type Props = {
@@ -25,9 +26,10 @@ type Props = {
   date: string;
   meta: Meta;
   onAdded: (written: Written & { warnings: Warning[] }) => void;
+  onFoodRemoved: (food: Food) => void;
 };
 
-type AddDialogProps = Pick<Props, "onAdded"> & {
+type AddDialogProps = Pick<Props, "onAdded" | "onFoodRemoved"> & {
   /** Gün yüklenmeden de açılır; yüklenince içi dolar. */
   day: Pick<Day, "date" | "meta"> | undefined;
   error: ApiError | undefined;
@@ -39,11 +41,11 @@ type AddDialogProps = Pick<Props, "onAdded"> & {
  * Kayıt ekleme penceresi. En üstte kip seçimi (kütüphaneden ya da serbest kayıt); kütüphanede ara, yiyeceği seç,
  * miktarı yaz, kaydet: açıldıktan sonra üç dokunuş. Aranan ad serbest kayda geçerken ad kutusuna taşınır.
  */
-export function AddDialog({ day, error, onRetry, onClose, onAdded }: AddDialogProps) {
+export function AddDialog({ day, error, onRetry, onClose, onAdded, onFoodRemoved }: AddDialogProps) {
   return (
     <Dialog title="Kayıt ekle" onClose={onClose}>
       {day ? (
-        <AddForm date={day.date} meta={day.meta} onAdded={onAdded} />
+        <AddForm date={day.date} meta={day.meta} onAdded={onAdded} onFoodRemoved={onFoodRemoved} />
       ) : error ? (
         <div role="alert" className="flex flex-col items-start gap-4 px-1 pb-2">
           <p>
@@ -173,7 +175,7 @@ function Library({ meta, query, onQuery, onPick }: LibraryProps) {
 
 const UNITS = { portions: "Porsiyon", grams: "Gram" };
 
-function FoodForm({ food, date, meta, onAdded, onBack }: Props & { food: Food; onBack: () => void }) {
+function FoodForm({ food, date, meta, onAdded, onFoodRemoved, onBack }: Props & { food: Food; onBack: () => void }) {
   const portion = food.default_portion_g;
   const [unit, setUnit] = useState<keyof typeof UNITS>(portion === null ? "grams" : "portions");
   const [amounts, setAmounts] = useState({ portions: "1", grams: amountText(portion) });
@@ -185,6 +187,7 @@ function FoodForm({ food, date, meta, onAdded, onBack }: Props & { food: Food; o
   const [meal, setMeal] = useState<Entry["meal"]>(() => likelyMeal(meta));
   const { submit, busy, error } = useSubmit(async (entry: NewEntry, key) => onAdded(await addEntry(entry, key)));
   const server = problemsOf(error, ["grams", "portions", "grams_basis", "meal"], meta.nutrients);
+  const removal = useSubmit(async (_body: null, key) => onFoodRemoved((await removeFood(food.id, key)).food));
   const [unclear, setUnclear] = useState<Record<string, string>>({});
   const at = (field: string) => unclear[field] ?? server.at(field);
   const form = useRef<HTMLFormElement>(null);
@@ -215,7 +218,7 @@ function FoodForm({ food, date, meta, onAdded, onBack }: Props & { food: Food; o
 
   return (
     <form ref={form} onSubmit={save} noValidate className="flex flex-col gap-5">
-      <GeneralProblems problems={server.general} />
+      <GeneralProblems problems={[...server.general, ...problemsOf(removal.error, [], meta.nutrients).general]} />
       <Picked food={food} meta={meta} onBack={onBack} />
       <div className="flex flex-col gap-2.5">
         {portion !== null && (
@@ -248,9 +251,12 @@ function FoodForm({ food, date, meta, onAdded, onBack }: Props & { food: Food; o
       )}
       <MealChoice value={meal} onChange={setMeal} error={at("meal")} />
       <Check label={inPortions ? "Miktarı tahmin ettim" : "Gramı tahmin ettim"} checked={guessed} onChange={setGuessed} />
-      <Button type="submit" disabled={busy}>
+      <Button type="submit" disabled={busy || removal.busy}>
         {busy ? "Kaydediliyor…" : "Kaydet"}
       </Button>
+      <RemoveRow hint="Eski kayıtların durur." disabled={busy || removal.busy} onRemove={() => removal.submit(null, () => null)}>
+        {removal.busy ? "Çıkarılıyor…" : "Kütüphaneden çıkar"}
+      </RemoveRow>
     </form>
   );
 }

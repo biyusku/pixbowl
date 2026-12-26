@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import type { UserDb } from "../../src/server/db/user.ts";
 import { openTestUser } from "../database.ts";
 import { createEntries, deleteEntry, restoreEntry, updateEntry } from "../../src/server/services/entries.ts";
+import { deleteFood, restoreFood } from "../../src/server/services/food-writes.ts";
 import { createFood, updateFood } from "../../src/server/services/foods.ts";
 import { getHistory } from "../../src/server/services/history.ts";
 import { listNutrients } from "../../src/server/services/nutrients.ts";
@@ -56,6 +57,10 @@ test("yiyecek: ekleme ve düzeltme; bilinmeyen değer 0 değil bilinmiyor", asyn
   expect(await sentence()).toBe("Sen düzelttin: kalori 130 kcal yerine bilinmiyor");
   await updateFood(me, sen, { id: 1, default_portion_g: 45 });
   expect(await sentence()).toBe("Sen düzelttin: porsiyon 30 g yerine 45 g");
+  await deleteFood(me, sen, { id: 1 });
+  expect(await line()).toEqual(["remove", "Kabak çekirdeği", "Sen yiyeceklerinden çıkardın"]);
+  await restoreFood(me, claude, { id: 1 });
+  expect(await line()).toEqual(["back", "Kabak çekirdeği", "Claude geri getirdi"]);
 });
 
 test("hedef: konan, aynı günün düzeltileni, kaldırılan ve ileri tarihli", async () => {

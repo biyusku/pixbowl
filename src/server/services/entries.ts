@@ -316,8 +316,8 @@ export async function createEntries(
       if (entry.food_id == null) return { entry, time, measured: measureFree(entry) };
       const food = library.get(entry.food_id);
       const basis = entry.grams_basis ?? "eaten";
-      if (!food) {
-        const expected = "kütüphanede var olan bir yiyecek olmalı";
+      if (!food || food.deleted_at !== null) {
+        const expected = food ? "kütüphanede duran bir yiyecek olmalı; bu yiyecek kütüphaneden çıkarılmış" : "kütüphanede var olan bir yiyecek olmalı";
         problems.push(problem({ position, field: "food_id", received: entry.food_id, expected }));
       } else if (basis === "with_shell" && food.edible_ratio === null) {
         problems.push(problem({ position, field: "grams_basis", received: basis, expected: noEdibleRatio }));

@@ -32,6 +32,9 @@ const STEPS: Step[] = [
   ["GET /api/entries", "/api/entries?query=corba"],
   ["GET /api/foods", "/api/foods"],
   ["GET /api/foods", "/api/foods?query=cekirdek"],
+  ["DELETE /api/foods/:id", "/api/foods/1"],
+  ["GET /api/foods", "/api/foods"],
+  ["POST /api/foods/:id/restore", "/api/foods/1/restore"],
   ["GET /api/targets", "/api/targets"],
   ["GET /api/targets/:nutrient_key/history", "/api/targets/iron/history"],
   ["GET /api/profile", "/api/profile"],
@@ -114,6 +117,8 @@ test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır v
     ["PATCH /api/entries/:id", `/api/entries/${id}`, { grams: 10 }],
     ["DELETE /api/entries/:id", `/api/entries/${id}`],
     ["POST /api/entries/:id/restore", `/api/entries/${id}/restore`],
+    ["DELETE /api/foods/:id", `/api/foods/${id}`],
+    ["POST /api/foods/:id/restore", `/api/foods/${id}/restore`],
     ["DELETE /api/connections/:id", `/api/connections/${id}`],
   ];
   const withFood = (food_id: number): Step => ["POST /api/entries", "/api/entries", { entries: [freeEntry(), libraryEntry({ food_id })] }];
@@ -134,6 +139,8 @@ test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır v
   for (const id of NEIGHBOR_ENTRIES) {
     for (const [index, foreign] of attempts(id).entries()) await compare(foreign, attempts(MISSING)[index] as Step, id, 404);
   }
+  // Komşunun yiyecek numaraları kayıtlarınınkiyle aynıdır, yiyecek uçları da yukarıda denendi.
+  expect(NEIGHBOR_ENTRIES).toEqual(expect.arrayContaining(NEIGHBOR_FOODS));
   for (const id of NEIGHBOR_FOODS) await compare(withFood(id), withFood(MISSING), id, 400);
   expect([await rowsOf(me), await rowsOf(neighbor)]).toEqual(before);
 });

@@ -28,14 +28,14 @@ test("kayıt tavanı: son yer kullanılır, sonrası yazılmaz; silinen de sayı
   await createEntries(other, claude, { entries: [freeEntry()] });
 });
 
-test("yiyecek tavanı", async () => {
+test("yiyecek tavanı: kütüphaneden çıkarılan da sayılır", async () => {
   const me = await openTestUser();
   await me.db.$client.query(
-    "insert into foods (user_id, name, aliases, source, verified) select $1, 'Dolgu ' || i, '[]', 'label', false from generate_series(1, $2::int) i",
+    "insert into foods (user_id, name, aliases, source, verified, deleted_at) select $1, 'Dolgu ' || i, '[]', 'label', false, case when i <= 100 then now() end from generate_series(1, $2::int) i",
     [me.userId, CAPACITY.foods - 1],
   );
   await createFood(me, claude, PUMPKIN_SEEDS);
   const { problems } = await errorOf(() => createFood(me, claude, PUMPKIN_SEEDS));
   expect(problems[0]?.message).toBe("foods için yer kalmadı: hesap başına en çok 5000 yiyecek tutulabilir, gelen: 1");
-  expect((await searchFoods(me)).total).toBe(CAPACITY.foods);
+  expect((await searchFoods(me)).total).toBe(CAPACITY.foods - 100);
 });

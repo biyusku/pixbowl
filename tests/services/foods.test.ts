@@ -12,7 +12,7 @@ describe("yiyecek ekleme", () => {
   test("bütün alanlarıyla saklanır, geçmişe yazılır", async () => {
     const me = await openTestUser();
     const { food, warnings } = await createFood(me, claude, PUMPKIN_SEEDS);
-    expect(food).toEqual({ id: 1, ...PUMPKIN_SEEDS });
+    expect(food).toEqual({ id: 1, ...PUMPKIN_SEEDS, deleted_at: null });
     expect(warnings).toEqual([]);
     expect(await foodsById(me, [1])).toEqual([food]);
     expect((await listChanges(me)).changes).toMatchObject([
@@ -36,6 +36,7 @@ describe("yiyecek ekleme", () => {
       default_portion_g: null,
       source: "label",
       verified: false,
+      deleted_at: null,
       nutrients_per_100g: { energy: 0, sodium: 12 },
     });
   });
@@ -133,7 +134,7 @@ describe("yiyecek güncelleme", () => {
     await createFood(me, claude, PUMPKIN_SEEDS);
     expect((await problemsOf(() => updateFood(me, claude, { id: 1 })))[0]?.expected).toBe("id dışında en az bir alan içermeli");
     expect(await problemsOf(() => updateFood(me, claude, { id: 1, nutrients_per_100g: { x: 1 } }))).toHaveLength(1);
-    expect((await foodsById(me, [1]))[0]).toEqual({ id: 1, ...PUMPKIN_SEEDS });
+    expect((await foodsById(me, [1]))[0]).toEqual({ id: 1, ...PUMPKIN_SEEDS, deleted_at: null });
   });
 
   test("ad başka bir yiyecekle aynı olunca uyarı döner", async () => {
