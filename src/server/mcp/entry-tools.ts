@@ -49,7 +49,7 @@ Besinler ve birimleri: ${units.join(", ")}.
 
 Kabuğu, çekirdeği ya da kemiğiyle tartılan kütüphane yiyeceğinde grams_basis with_shell verilir; sunucu gramı yiyeceğin edible_ratio değeriyle çarpar. Kabuksuz tartıldıysa eaten.
 
-Yanıt: kayıtların kimlikleri ve etkilenen günlerin kısa özeti (en çok son üç gün; kalanlar days_without_summary'dedir). Kısa özette makrolar ve aşılan üst sınırlar vardır, kalan besinler get_summary ile alınır. total null ise o besinin verisi hiçbir kayıtta yoktur; entries_with_data entry_count'tan küçükse toplam eksiktir. target yoksa hedef konmamıştır.
+Yanıt: kayıtların kimlikleri ve etkilenen günlerin kısa özeti (en çok son üç gün; kalanlar days_without_summary'dedir). Kısa özette makrolar ve aşılan üst sınırlar vardır, kalan besinler get_summary ile alınır. total null ise o besinin verisi hiçbir kayıtta yoktur; entries_with_data entry_count'tan küçükse toplam eksiktir. target yoksa hedef konmamıştır. remaining hedef eksi total'dir, hedef aşıldıysa eksi; toplam eksikse gerçek kalan daha azdır.
 save_to_library: son 30 günün en az 3 ayrı gününde (days) serbest yazılmış, kütüphanede olmayan yiyecekler. Sormadan upsert_foods from_entries ile eklenir (entry_id), kullanıcıya tek cümleyle söylenir.
 warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer yanlışsa update_entries ile düzeltilir.`,
     input: createEntriesInput.shape,

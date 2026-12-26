@@ -11,7 +11,7 @@ import type { Nutrient } from "../services/nutrients.ts";
 import { preciseRounder } from "../services/round.ts";
 import { STATUSES } from "../services/status.ts";
 import type { Summary } from "../services/summary.ts";
-import type { NutrientSummary } from "../services/totals.ts";
+import { type NutrientSummary, remainingOf } from "../services/totals.ts";
 import { TARGET_TYPES } from "../db/nutrition-schema.ts";
 import { shorten } from "./tool.ts";
 
@@ -27,18 +27,25 @@ export const nutrientLine = z.object({
   total: z.number().nullable(),
   entries_with_data: z.number(),
   target: target.optional(),
+  remaining: z.number().optional(),
   target_percent: z.number().optional(),
   status: z.enum(STATUSES).optional(),
 });
 
-export function toNutrientLine(nutrient: NutrientSummary): z.input<typeof nutrientLine> {
+/** @param oneDay Kalan yalnızca tek günde yazılır: hedef günlüktür, dönemin toplamından çıkarılamaz. */
+export function toNutrientLine(nutrient: NutrientSummary, oneDay = true): z.input<typeof nutrientLine> {
   const { key, unit, total, entries_with_data, target, target_percent, status } = nutrient;
   return {
     key,
     unit,
     total,
     entries_with_data,
-    ...withoutNulls({ target: target && { amount: target.amount, type: target.type }, target_percent, status }),
+    ...withoutNulls({
+      target: target && { amount: target.amount, type: target.type },
+      remaining: oneDay ? remainingOf(nutrient) : null,
+      target_percent,
+      status,
+    }),
   };
 }
 
@@ -83,7 +90,7 @@ function toDaySummary(summary: Summary): z.input<typeof daySummary> {
     low_confidence_energy_percent: summary.low_confidence_energy.percent,
     nutrients: summary.nutrients
       .filter((nutrient) => nutrient.group === "macro" || nutrient.status === "over")
-      .map(toNutrientLine),
+      .map((nutrient) => toNutrientLine(nutrient)),
   };
 }
 

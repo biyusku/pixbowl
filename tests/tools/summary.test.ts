@@ -68,6 +68,37 @@ describe("get_summary", () => {
     expect(lineOf(month.data, "energy")).toMatchObject({ total: 3995, daily_average: 1332 });
   });
 
+  test("remaining günde hedef eksi toplamdır; aşılan hedefte eksi, bilinmeyende ve hedefsizde yok, haftada ve ayda yok", async () => {
+    const { call, me } = await startTools();
+    const target = (nutrient_key: string, amount: number, type: "min" | "max" | "around" = "min") => ({ nutrient_key, amount, type, valid_from: "2026-01-01" });
+    await setTargets(me, manual, { targets: [target("energy", 2000, "around"), target("protein", 90.7), target("vitamin_b12", 2.4), target("sodium", 2300, "max"), target("zinc", 11)] });
+    const nutrients = { energy: 1999.6, protein: 31.4, vitamin_b12: 2.1, sodium: 2470, fat: 12 };
+    const request = { client_request_id: "kalan", entries: [freeEntry({ nutrients })] };
+    const written = await call("log_entries", request);
+    const day = await call("get_summary");
+    // Gösterilen toplamdan çıkarılır: 1999,6 kcal 2000 görünür, kalan 0'dır. 90,7 - 31 ikili sayı artığı bırakmaz.
+    const expected = { energy: [2000, 0], protein: [31, 59.7], vitamin_b12: [2.1, 0.3], sodium: [2470, -170] };
+    for (const [key, [total, remaining]] of Object.entries(expected)) {
+      const line = lineOf(day.data, key);
+      expect([line.total, line.remaining], key).toEqual([total, remaining]);
+      expect(line.total + line.remaining, key).toBeCloseTo(line.target.amount, 9);
+    }
+    expect(lineOf(day.data, "fat")).not.toHaveProperty("remaining");
+    expect(day.data.no_data).toContain("zinc");
+
+    const short = written.data.day_summaries[0];
+    expect(["energy", "protein", "sodium"].map((key) => lineOf(short, key).remaining)).toEqual([0, 59.7, -170]);
+    expect(lineOf(short, "fat")).not.toHaveProperty("remaining");
+    // Lifin hedefi vardır, verisi yoktur: kalan "hepsi" değil, bilinmiyor.
+    expect(lineOf(short, "fiber")).toMatchObject({ total: null, target: { amount: 38 } });
+    expect(lineOf(short, "fiber")).not.toHaveProperty("remaining");
+    expect(await call("log_entries", request)).toEqual(written);
+
+    for (const period of ["week", "month"]) {
+      expect(JSON.stringify((await call("get_summary", { period })).data), period).not.toContain("remaining");
+    }
+  });
+
   test("verilmeyen dönem ve tarih bugünün özetidir; sıfır ile bilinmeyen karışmaz", async () => {
     const { call, me } = await startTools();
     await createEntries(me, manual, { entries: [freeEntry({ nutrients: { energy: 0, iron: null } })] });
@@ -87,6 +118,7 @@ describe("get_summary", () => {
       total: 0,
       entries_with_data: 1,
       target: { amount: 8, type: "min" },
+      remaining: 8,
       target_percent: 0,
       status: "low",
     });

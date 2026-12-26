@@ -18,7 +18,7 @@ function toSummaryLine(
   nutrient: NutrientSummary,
   { period, date_from }: Pick<Summary, "period" | "date_from">,
 ): z.input<typeof summaryLine> {
-  const { target, ...line } = toNutrientLine(nutrient);
+  const { target, ...line } = toNutrientLine(nutrient, period === "day");
   const valid_from = nutrient.target?.valid_from;
   const changed = period !== "day" && valid_from !== undefined && valid_from > date_from;
   return {
@@ -38,6 +38,7 @@ export function registerSummaryTools(server: McpServer, user: UserDb) {
 - entries_with_data entry_count'tan küçükse bazı kayıtlarda o besin bilinmiyordur, gerçek toplam daha yüksek olabilir.
 - no_data: dönemde hiçbir kayıtta verisi olmayan besinler. Bilinmiyor demektir, sıfır değil.
 - target günlük hedeftir; type ${TARGET_TYPE_MEANING}. Yoksa hedef konmamıştır. target_percent ve status günlük ortalamaya göredir. Durumlar: ${STATUS_MEANING}.
+- remaining: hedef eksi total, hedef aşıldıysa eksi; yalnızca günde yazılır. entries_with_data eksikse gerçek kalan daha azdır.
 - Hedefler target_date gününden okunur; target.valid_from yazılıysa hedef dönem içinde o gün değişmiştir.
 - low_confidence_energy: kalorinin düşük güvenli tahminlerden gelen kısmı.`,
     input: getSummaryInput.shape,

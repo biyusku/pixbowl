@@ -91,7 +91,7 @@ Besinler ve birimleri: energy kcal, protein g, carbs g, fat g, fiber g, vitamin_
 
 Kabuğu, çekirdeği ya da kemiğiyle tartılan kütüphane yiyeceğinde grams_basis with_shell verilir; sunucu gramı yiyeceğin edible_ratio değeriyle çarpar. Kabuksuz tartıldıysa eaten.
 
-Yanıt: kayıtların kimlikleri ve etkilenen günlerin kısa özeti (en çok son üç gün; kalanlar days_without_summary'dedir). Kısa özette makrolar ve aşılan üst sınırlar vardır, kalan besinler get_summary ile alınır. total null ise o besinin verisi hiçbir kayıtta yoktur; entries_with_data entry_count'tan küçükse toplam eksiktir. target yoksa hedef konmamıştır.
+Yanıt: kayıtların kimlikleri ve etkilenen günlerin kısa özeti (en çok son üç gün; kalanlar days_without_summary'dedir). Kısa özette makrolar ve aşılan üst sınırlar vardır, kalan besinler get_summary ile alınır. total null ise o besinin verisi hiçbir kayıtta yoktur; entries_with_data entry_count'tan küçükse toplam eksiktir. target yoksa hedef konmamıştır. remaining hedef eksi total'dir, hedef aşıldıysa eksi; toplam eksikse gerçek kalan daha azdır.
 save_to_library: son 30 günün en az 3 ayrı gününde (days) serbest yazılmış, kütüphanede olmayan yiyecekler. Sormadan upsert_foods from_entries ile eklenir (entry_id), kullanıcıya tek cümleyle söylenir.
 warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer yanlışsa update_entries ile düzeltilir.
 
@@ -197,6 +197,7 @@ Bir günün, haftanın (pazartesiden pazara) ya da takvim ayının besin toplaml
 - entries_with_data entry_count'tan küçükse bazı kayıtlarda o besin bilinmiyordur, gerçek toplam daha yüksek olabilir.
 - no_data: dönemde hiçbir kayıtta verisi olmayan besinler. Bilinmiyor demektir, sıfır değil.
 - target günlük hedeftir; type min: ulaşılacak hedef, max: aşılmayacak üst sınır, around: yaklaşılacak değer (hedefin %90–110 arası tamam sayılır). Yoksa hedef konmamıştır. target_percent ve status günlük ortalamaya göredir. Durumlar: met: min hedefe ulaştı ya da around hedefin %90–110 arasında; low: min ya da around hedefin yarısının altında; over: max sınırı ya da around hedefin %110 üstü aşıldı; neutral: bunların hiçbiri.
+- remaining: hedef eksi total, hedef aşıldıysa eksi; yalnızca günde yazılır. entries_with_data eksikse gerçek kalan daha azdır.
 - Hedefler target_date gününden okunur; target.valid_from yazılıysa hedef dönem içinde o gün değişmiştir.
 - low_confidence_energy: kalorinin düşük güvenli tahminlerden gelen kısmı.
 

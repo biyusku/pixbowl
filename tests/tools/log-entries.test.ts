@@ -44,6 +44,7 @@ describe("log_entries", () => {
             total: 2470,
             entries_with_data: 3,
             target: { amount: 2300, type: "max" },
+            remaining: -170,
             target_percent: 107,
             status: "over",
           },

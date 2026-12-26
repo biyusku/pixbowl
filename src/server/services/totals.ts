@@ -27,6 +27,12 @@ export type NutrientSummary = Nutrient & {
   met_range: { from: number; to: number } | null;
 };
 
+/** Tek günde hedefe kalan. Gösterilen toplamdan çıkarılır ki ikisi birlikte hep hedefi versin; aşıldıysa eksidir. */
+export function remainingOf({ total, target }: Pick<NutrientSummary, "total" | "target">): number | null {
+  // toPrecision ikili sayı artıklarını temizler: 2,3 - 2 = 0,2999999999999998.
+  return total === null || target === null ? null : Number((target.amount - total).toPrecision(12));
+}
+
 /** Yuvarlanmamış toplamlar. `known`, besinin değeri bilinen kayıt sayısıdır. */
 export type Totals = { entry_count: number; nutrients: Map<string, { total: number; known: number }> };
 
