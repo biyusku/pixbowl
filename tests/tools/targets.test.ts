@@ -86,12 +86,12 @@ test("set_targets around türünü yazar; get_summary üç türü ayırt eder", 
 test("açıklamalar üç hedef türünü ve durumların anlamını söyler", async () => {
   const { client } = await startTools();
   const { tools } = await client.listTools();
-  for (const name of ["get_summary", "get_targets", "set_targets"]) {
-    const description = tools.find((tool) => tool.name === name)?.description ?? "";
-    expect(description).toContain("around: yaklaşılacak değer (hedefin %90–110 arası tamam sayılır)");
-    expect(description).toMatch(/max: aşılmayacak/);
+  // Uzun anlam tek yerdedir, hedef türü alanında; ötekiler oraya gönderir.
+  const type = JSON.stringify(tools.find(({ name }) => name === "set_targets")?.inputSchema);
+  expect(type).toContain("around: yaklaşılacak değer (hedefin %90–110 arası tamam sayılır)");
+  expect(type).toMatch(/max: aşılmayacak/);
+  for (const name of ["get_summary", "get_targets"]) {
+    expect(tools.find((tool) => tool.name === name)?.description).toContain("type'ın anlamı set_targets'ta");
   }
-  for (const name of ["get_summary", "set_targets"]) {
-    expect(tools.find((tool) => tool.name === name)?.description).toContain("around hedefin %110 üstü");
-  }
+  expect(tools.find(({ name }) => name === "get_summary")?.description).toContain("around hedefin %110 üstü");
 });

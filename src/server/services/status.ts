@@ -23,9 +23,8 @@ export const TARGET_TYPE_MEANING =
 
 /** Durumların araç açıklamalarındaki anlamı; sayılar yukarıdaki sabitlerden gelir. */
 export const STATUS_MEANING =
-  `met: min hedefe ulaştı ya da around hedefin %${AROUND.met_from}–${AROUND.met_to} arasında; ` +
-  `low: min ya da around hedefin yarısının altında; over: max sınırı ya da around hedefin %${AROUND.met_to} üstü aşıldı; ` +
-  "neutral: bunların hiçbiri";
+  `met: hedef tuttu (around için %${AROUND.met_from}–${AROUND.met_to}); low: min ya da around hedefin yarısının altında; ` +
+  `over: max sınırı ya da around hedefin %${AROUND.met_to} üstü aşıldı; neutral: hiçbiri`;
 
 /**
  * Gösterilen (yuvarlanmış) değerin hedefe oranı (tam sayı) ve durumu; sitenin renk kuralı da budur.

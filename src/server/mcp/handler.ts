@@ -23,9 +23,8 @@ import { registerTools } from "./tools.ts";
 export const INSTRUCTIONS = `Kullanıcının kişisel beslenme günlüğü: yenenleri kaydeder, günlük hedeflerle karşılaştırır. Toplam, oran ve öneri hesabını sunucu yapar.
 
 - Yemek kaydı: search_foods, bulunursa food_id ile, bulunmazsa serbest kayıtla log_entries.
-- Bugünün tarihi, gün sınırı ve besinlerin birimleri: get_meta.
-- Durum soruları: get_summary. Tek tek kayıtlar: list_entries.
-- Bilinmeyen değer 0 yazılmaz, boş bırakılır. Olmadığı bilinen değer ise 0 yazılır (sade kahvede protein, takviyede kalori ve makrolar); yoksa günün toplamı eksik görünür. Yanıtlarda null ve no_data "bilinmiyor" demektir.`;
+- Tarih, gün sınırı ve birimler: get_meta. Durum soruları: get_summary. Tek tek kayıtlar: list_entries.
+- Bilinmeyen besin yazılmaz. Olmadığı bilinen değer ise 0 yazılır. Yanıtlarda null ve no_data "bilinmiyor" demektir.`;
 
 export type RegisterTools = (server: McpServer, user: UserDb) => void | Promise<void>;
 

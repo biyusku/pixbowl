@@ -102,8 +102,8 @@ export async function getTargetHistory(
 }
 
 const targetInput = strictObject({
-  nutrient_key: z.string("besin anahtarı olmalı").describe('Besinin get_meta\'daki anahtarı, örnek: "protein"'),
-  amount: positiveNumber.nullable().describe("Günlük miktar, besinin kendi biriminde. null hedefi kaldırır"),
+  nutrient_key: z.string("besin anahtarı olmalı").describe('Besinin get_meta\'daki anahtarı'),
+  amount: positiveNumber.nullable().describe("Günlük miktar, get_meta'daki birimde. null hedefi kaldırır"),
   type: oneOf(TARGET_TYPES).describe(TARGET_TYPE_MEANING),
   valid_from: isoDate.describe("Hedefin geçerli olduğu ilk gün"),
 });

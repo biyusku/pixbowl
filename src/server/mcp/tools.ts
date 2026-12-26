@@ -15,9 +15,9 @@ export async function registerTools(server: McpServer, user: UserDb) {
     scope: "nutrition:read",
     title: "Sistem bilgisi",
     description:
-      "Saat dilimini, günün başladığı saati, sunucuya göre bugünün tarihini ve takip edilen besinleri " +
-      "birimleriyle verir. Besin miktarları her yerde buradaki anahtar ve birimle yazılır. " +
-      "Tarih içeren bir işlemden önce çağır: gece yarısı ile gün sınırı arasındaki saatler önceki güne aittir.",
+      "Saat dilimini, gün başlangıcını, bugünün tarihini ve takip edilen besinleri birimleriyle verir. " +
+      "Miktarlar her yerde bu anahtar ve birimle yazılır. Tarih içeren bir işlemden önce çağrılır: " +
+      "gece yarısı ile gün başlangıcı arasındaki saatler önceki güne aittir.",
     input: {},
     output: z.object({
       time_zone: z.string().describe("IANA saat dilimi"),

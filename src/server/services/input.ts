@@ -43,8 +43,8 @@ export const oneOf = <const Values extends readonly [string, ...string[]]>(value
 
 /** Kayıtta ve yiyecekte ortak `source` alanının anlamı. */
 export const sourceMeaning =
-  "Değerlerin kaynağı. weighed: tartıldı, label: etiketten, database: besin veritabanından (USDA, TürKomp), " +
-  "photo_estimate: fotoğraftan tahmin, general_estimate: genel bilgiden tahmin";
+  "Değerlerin kaynağı. weighed: tartıldı, label: etiket, database: besin veritabanı (USDA, TürKomp), " +
+  "photo_estimate: fotoğraf, general_estimate: genel bilgi";
 
 export const rowId = z.int("pozitif tam sayı olmalı").positive("pozitif tam sayı olmalı");
 

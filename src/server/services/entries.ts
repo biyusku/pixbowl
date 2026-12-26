@@ -25,8 +25,8 @@ export type ShownEntry = Entry & { precise_nutrients: Record<string, number> };
 
 const eatenAt =
   "saat dilimli ISO 8601 zamanı (2026-12-19T13:30:00+03:00) ya da yalnızca gün (2026-12-19) olmalı";
-const gramsMeaning = "Yenen gram; with_shell ise kabuğuyla tartılan gram";
-const portionsMeaning = "grams yerine: yiyeceğin porsiyonundan (default_portion_g) kaç tane yendiği; 0.5 olabilir";
+const gramsMeaning = "Yenen gram; with_shell ise tartılan gram";
+const portionsMeaning = "grams yerine: kaç porsiyon (default_portion_g) yendiği; 0.5 olabilir";
 /** Porsiyon yenen gramdır: ikisi aynı miktarı söyler, kabuklu ağırlık ise başka bir şeydir. */
 const onlyOneAmount = "grams ile birlikte verilmemeli, ikisinden biri yeter";
 const portionIsEaten = "portions ile birlikte eaten olmalı: porsiyon yenen gramdır";
@@ -36,26 +36,26 @@ const entryFields = {
     eatenAt,
   ).describe(
     "Yenme zamanı, saat dilimiyle: 2026-12-19T13:30:00+03:00. Saat bilinmiyorsa yalnızca gün: 2026-12-19. " +
-      "Saatle gelen kaydın gününü sunucu bulur; gün başlangıcından (day_start) önce yenen önceki güne yazılır",
+      "Günü sunucu bulur; gün başlangıcından (day_start) önce yenen önceki güne yazılır",
   ),
   day: isoDate
     .optional()
     .describe(
-      "Kaydın yazılacağı gün. Yalnızca kullanıcı sunucunun bulacağından başka bir gün isterse verilir, her kayda yazılmaz; " +
-        "saat olduğu gibi kalır. Saatin takvim gününden en çok bir gün uzak olabilir",
+      "Yalnızca kullanıcı sunucunun bulacağından başka bir gün isterse verilir, her kayda yazılmaz. " +
+        "Saatin takvim gününden en çok bir gün uzak olabilir",
     ),
   meal: oneOf(MEALS),
-  food_id: rowId.nullish().describe("Kütüphanedeki yiyecek. Verilirse grams ya da portions gerekir, name ve nutrients verilmez"),
+  food_id: rowId.nullish().describe("Kütüphanedeki yiyecek; name ve nutrients ile birlikte verilmez"),
   grams: positiveNumber.nullish().describe(gramsMeaning),
   portions: positiveNumber.nullish().describe(portionsMeaning),
   grams_basis: oneOf(GRAMS_BASES)
     .nullish()
-    .describe("Neyin tartıldığı; verilmezse eaten. with_shell ise sunucu yenebilir oranla çarpar"),
-  name: requiredText(200).nullish().describe("Yalnızca serbest kayıtta: nutrients ile birlikte"),
+    .describe("Kabuğu, çekirdeği ya da kemiğiyle tartıldıysa with_shell, yenen gramı sunucu hesaplar; verilmezse eaten"),
+  name: requiredText(200).nullish().describe("Yalnızca serbest kayıtta"),
   nutrients: nutrientValues
     .nullish()
-    .describe("Yalnızca serbest kayıtta: kaydın toplam değerleri (100 gram başına değil). Bilinmeyen yazılmaz"),
-  quantity_text: requiredText(200).nullish().describe('Serbest metin miktar, örnek: "2 küçük paket"'),
+    .describe("Yalnızca serbest kayıtta: kaydın toplamı, 100 gramın değeri değil. Bilinmeyen yazılmaz"),
+  quantity_text: requiredText(200).nullish().describe('Miktar metni, örnek: "2 küçük paket"'),
   source: oneOf(SOURCES).describe(sourceMeaning),
   confidence: oneOf(CONFIDENCES).describe("Değerlere ne kadar güvenildiği. Tahmin edilen değerde low"),
   note: requiredText(1000).nullish(),
@@ -91,21 +91,23 @@ export const createEntriesInput = strictObject({
   entries: z.array(newEntry, entryCount).min(1, entryCount).max(100, entryCount),
 });
 
+/** Alanın kuralı log_entries'tedir; araç metinleri her sohbette yüklenir, uzun kural iki kez yazılmaz. */
+const asInLog = "log_entries'teki gibi";
 export const updateEntryInput = strictObject({
   id: rowId,
-  eaten_at: entryFields.eaten_at.optional(),
-  day: entryFields.day,
+  eaten_at: entryFields.eaten_at.optional().describe(asInLog),
+  day: entryFields.day.describe(asInLog),
   meal: entryFields.meal.optional(),
   name: requiredText(200).optional(),
-  grams: positiveNumber.optional().describe(gramsMeaning),
-  portions: positiveNumber.optional().describe(portionsMeaning),
-  grams_basis: oneOf(GRAMS_BASES).optional().describe("Neyin tartıldığı"),
+  grams: positiveNumber.optional().describe(asInLog),
+  portions: positiveNumber.optional().describe(asInLog),
+  grams_basis: oneOf(GRAMS_BASES).optional().describe(asInLog),
   nutrients: nutrientValues
     .optional()
-    .describe("Yalnızca verilen besinler değişir, null o değeri bilinmiyor yapar. grams ile gelirse yeni gramın değerleridir"),
-  quantity_text: entryFields.quantity_text,
-  source: entryFields.source.optional(),
-  confidence: entryFields.confidence.optional(),
+    .describe("Yalnızca verilenler değişir. grams ile gelirse yeni gramın değerleridir"),
+  quantity_text: entryFields.quantity_text.describe(asInLog),
+  source: entryFields.source.optional().describe(asInLog),
+  confidence: entryFields.confidence.optional().describe(asInLog),
   note: entryFields.note,
 }).superRefine(({ id: _id, ...patch }, ctx) => {
   const reject = (path: string[], message: string) => ctx.addIssue({ code: "custom", path, message });

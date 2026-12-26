@@ -7,7 +7,7 @@ import { dayOf } from "./day.ts";
 import { type Entry, readEntries } from "./entries.ts";
 import { collectFailures, notFound, positionPrefix, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
-import { MAX_AMOUNT, notEmpty, oneOf, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject } from "./input.ts";
+import { MAX_AMOUNT, notEmpty, oneOf, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
 import { knownValues, type NutrientValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
 import { type KeyChecker, listNutrients, nutrientKeyChecker } from "./nutrients.ts";
 import { overwriteRows } from "./overwrite.ts";
@@ -27,15 +27,15 @@ const foodInput = strictObject({
   id: rowId.optional().describe("Düzeltilecek yiyecek. Verilmezse yeni eklenir"),
   name: requiredText(200).optional(),
   brand: requiredText(200).nullable().optional(),
-  aliases: z.array(requiredText(200), aliasCount).max(30, aliasCount).optional().describe("Aramada adla birlikte bakılan başka adlar"),
-  edible_ratio: z.number(ratio).positive(ratio).max(1, ratio).nullable().optional().describe("Kabuklu tartılınca yenen pay, örnek 0.70. Bilinmiyorsa null"),
-  default_portion_g: positiveNumber.nullable().optional().describe("Bir porsiyonun yenen gramı"),
-  source: oneOf(SOURCES).optional().describe(sourceMeaning),
-  verified: z.boolean("true ya da false olmalı").optional().describe("Değerler kullanıcı tarafından doğrulandı mı"),
-  nutrients_per_100g: nutrientValues.optional().describe("100 gram yenebilir kısım başına değerler"),
-  nutrients_per_portion: nutrientValues.optional().describe("Bir porsiyonun değerleri; default_portion_g gerekir"),
-  from_entries: z.array(rowId, sourceCount).min(1, sourceCount).max(30, sourceCount).optional().describe("Yalnızca yeni yiyecekte: toplamı bir porsiyon olacak kayıtların kimlikleri"),
-  removed: z.boolean("true ya da false olmalı").optional().describe("true kütüphaneden çıkarır, false geri getirir. Yalnızca id ile verilir"),
+  aliases: z.array(requiredText(200), aliasCount).max(30, aliasCount).optional().describe("Aramada bakılan başka adlar"),
+  edible_ratio: z.number(ratio).positive(ratio).max(1, ratio).nullable().optional().describe("Kabuğu, çekirdeği ya da kemiğiyle tartılınca yenen pay, örnek 0.70. Bilinmiyorsa verilmez"),
+  default_portion_g: positiveNumber.nullable().optional().describe("Bir porsiyonun (tabletin) yenen gramı"),
+  source: oneOf(SOURCES).optional().describe("Değerlerin kaynağı, log_entries'teki gibi"),
+  verified: z.boolean("true ya da false olmalı").optional().describe("Değerleri kullanıcı doğruladı mı"),
+  nutrients_per_100g: nutrientValues.optional().describe("Yenebilir 100 gramın değerleri"),
+  nutrients_per_portion: nutrientValues.optional().describe("Bir porsiyonun değerleri"),
+  from_entries: z.array(rowId, sourceCount).min(1, sourceCount).max(30, sourceCount).optional().describe("Yalnızca yeni yiyecekte: kayıtların kimlikleri"),
+  removed: z.boolean("true ya da false olmalı").optional().describe("true kütüphaneden çıkarır, eski kayıtlar durur; false geri getirir. id ile verilir"),
 }).superRefine(({ id, removed, ...fields }, ctx) => {
   const reject = (field: string, message: string) => ctx.addIssue({ code: "custom", path: field ? [field] : [], message });
   if (removed !== undefined) {

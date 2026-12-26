@@ -5,7 +5,7 @@ import { PERIODS } from "../services/period.ts";
 import { getSummary, getSummaryInput, type Summary } from "../services/summary.ts";
 import type { NutrientSummary } from "../services/totals.ts";
 import { nutrientLine, toNutrientLine } from "./shape.ts";
-import { STATUS_MEANING, TARGET_TYPE_MEANING } from "../services/status.ts";
+import { STATUS_MEANING } from "../services/status.ts";
 import { addTool } from "./tool.ts";
 
 const summaryLine = nutrientLine.extend({
@@ -32,13 +32,13 @@ export function registerSummaryTools(server: McpServer, user: UserDb) {
   addTool(server, "get_summary", {
     scope: "nutrition:read",
     title: "Gün, hafta ya da ay özeti",
-    description: `Bir günün, haftanın (pazartesiden pazara) ya da takvim ayının besin toplamlarını hedeflerle karşılaştırır. "Bugün ne durumdayım", "bu hafta ortalamam" gibi sorular için; tek tek kayıtlar list_entries'tedir.
+    description: `Bir günün, haftanın (pazartesiden pazara) ya da takvim ayının besin toplamlarını hedeflerle karşılaştırır.
 
-- total: dönemin toplamı. daily_average: kayıtlı gün ortalaması (takvim günü değil, logged_days); yalnızca hafta ve ayda yazılır.
-- entries_with_data entry_count'tan küçükse bazı kayıtlarda o besin bilinmiyordur, gerçek toplam daha yüksek olabilir.
-- no_data: dönemde hiçbir kayıtta verisi olmayan besinler. Bilinmiyor demektir, sıfır değil.
-- target günlük hedeftir; type ${TARGET_TYPE_MEANING}. Yoksa hedef konmamıştır. target_percent ve status günlük ortalamaya göredir. Durumlar: ${STATUS_MEANING}.
-- remaining: hedef eksi total, hedef aşıldıysa eksi; yalnızca günde yazılır. entries_with_data eksikse gerçek kalan daha azdır.
+- daily_average kayıtlı günlerin (logged_days) ortalamasıdır, takvim gününün değil; haftada ve ayda yazılır.
+- entries_with_data entry_count'tan küçükse toplam eksiktir: gerçek toplam daha yüksek, gerçek kalan daha az olabilir.
+- no_data: verisi hiçbir kayıtta olmayan besinler. Bilinmiyor demektir, sıfır değil.
+- target günlük hedeftir (type'ın anlamı set_targets'ta), yoksa hedef konmamıştır. target_percent ve status günlük ortalamaya göredir; ${STATUS_MEANING}.
+- remaining: hedef eksi total, hedef aşıldıysa eksi; yalnızca günde yazılır.
 - Hedefler target_date gününden okunur; target.valid_from yazılıysa hedef dönem içinde o gün değişmiştir.
 - low_confidence_energy: kalorinin düşük güvenli tahminlerden gelen kısmı.`,
     input: getSummaryInput.shape,

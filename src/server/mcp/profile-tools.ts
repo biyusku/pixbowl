@@ -27,12 +27,13 @@ export function registerProfileTools(server: McpServer, user: UserDb) {
   addTool(server, "get_profile", {
     scope: "nutrition:read",
     title: "Profil ve kalori önerisi",
-    description: `Beden bilgilerini, saat ayarlarını, bunlardan hesaplanan günlük kalori ve makro önerisini ve öteki besinlerin yaşa ve cinsiyete göre resmî değerlerini verir.
+    description: `Beden bilgilerini, saat ayarlarını, bunlardan hesaplanan günlük kalori ve makro önerisini (suggestion) ve öteki besinlerin yaşa ve cinsiyete göre resmî değerlerini (reference_values) verir.
 
-suggestion sunucunun hesabıdır (Mifflin-St Jeor, hareket ve amaç katsayısı): energy kcal, ötekiler gram. Hedef olarak yazılmış değildir; geçerli hedefler get_targets'tadır, öneri kullanıcı onaylarsa set_targets ile yazılır: kalori, karbonhidrat ve yağ type around, protein type min.
-reference_values: sağlıklı yetişkinin resmî günlük değerleri, set_targets'ın istediği biçimde; hamilelik ve emzirme için değildir. Bunlar da yazılmış hedef değildir. Kullanıcının get_targets'taki hedefi farklıysa onu kendisi koymuş olabilir, sormadan değiştirilmez.
-missing_fields boş değilse ikisi de hesaplanamamıştır (null); eksik bilgiler kullanıcıdan alınıp update_profile ile yazılır, tahmin edilmez.
-basis: yaş, bazal metabolizma, amaç uygulanmadan önceki günlük harcama (kcal) ve hesapta kullanılan amaç. Profilde lose, burada maintain ise kişinin kilosu boyuna göre düşüktür ve öneri kilo verdirmez.`,
+İkisi de yazılmış hedef değildir, geçerli hedefler get_targets'tadır; kullanıcı onaylarsa set_targets ile yazılır.
+suggestion sunucunun hesabıdır (Mifflin-St Jeor): energy kcal, ötekiler gram; kalori, karbonhidrat ve yağ type around, protein type min.
+reference_values sağlıklı yetişkin içindir, hamilelik ve emzirme için değildir. Kullanıcının hedefi farklıysa onu kendisi koymuş olabilir, sormadan değiştirilmez.
+missing_fields boş değilse ikisi de null'dur; eksik bilgiler kullanıcıdan alınıp update_profile ile yazılır, tahmin edilmez.
+basis: hesaptaki yaş, bazal metabolizma, amaç uygulanmadan önceki günlük harcama (kcal) ve amaç. Profilde lose, burada maintain ise kişinin kilosu boyuna göre düşüktür ve öneri kilo verdirmez.`,
     input: {},
     output: profileResult,
     run: async () => withSuggestion(await getProfile(user)),
@@ -42,12 +43,10 @@ basis: yaş, bazal metabolizma, amaç uygulanmadan önceki günlük harcama (kca
     scope: "nutrition:write",
     destructive: true,
     title: "Profili güncelle",
-    description: `Beden bilgilerini ya da saat ayarlarını değiştirir; yalnızca verilen alanlar değişir, beden bilgileri null ile silinir. Yalnızca kullanıcının söylediği bilgiler yazılır. Hedefleri değiştirmez.
+    description: `Beden bilgilerini ya da saat ayarlarını değiştirir, hedefleri değiştirmez. Yalnızca verilen alanlar değişir, beden bilgileri null ile silinir. Yalnızca kullanıcının söylediği bilgiler yazılır.
 
 activity_level: ${ACTIVITY_MEANING}. goal: ${GOAL_MEANING}.
-day_start günün başladığı saattir: 04:00 ise gece 03:30'da yenen önceki güne yazılır. Bu ve time_zone değişince eski kayıtların günü değişmez.
-
-Yanıt get_profile ile aynıdır, öneri yeni bilgilerle hesaplanır.`,
+day_start 04:00 ise gece 03:30'da yenen önceki güne yazılır. Bu ve time_zone değişince eski kayıtların günü değişmez.`,
     input: updateProfileInput.shape,
     output: profileResult,
     run: async (input, context) => withSuggestion(await updateProfile(user, context, input)),

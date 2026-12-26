@@ -30,7 +30,7 @@ type Access =
 
 const writeInput = {
   client_request_id: clientRequestId.describe(
-    "Bu yazma için üretilen benzersiz kimlik, örnek: UUID. Her yeni yazmada yenisi, aynı yazma yeniden denenirken aynısı",
+    "Benzersiz kimlik (UUID). Her yazmada yenisi, yeniden denenirken aynısı",
   ),
 };
 

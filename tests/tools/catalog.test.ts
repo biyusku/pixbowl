@@ -86,7 +86,8 @@ test("adından anlaşılmayan her alanın açıklaması vardır", () => {
 
 test("besin miktarı alan her araç birimleri yazar ya da nerede olduğunu söyler", () => {
   for (const name of ["log_entries", "set_targets", "upsert_foods"]) {
-    expect(tools.get(name)?.description, name).toMatch(/energy kcal, protein g|get_meta/);
+    const texts = [tools.get(name)?.description, ...[...fieldsOf(announcedOf(name)).values()].map(({ description }) => description)];
+    expect(texts.join("\n"), name).toMatch(/energy kcal, protein g|Birimler get_meta'da|get_meta'daki birimde/);
   }
   expect(tools.get("get_meta")?.description).toContain("birimleriyle");
 });

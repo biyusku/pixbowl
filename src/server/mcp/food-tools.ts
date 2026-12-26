@@ -34,13 +34,12 @@ export function registerFoodTools(server: McpServer, user: UserDb) {
   addTool(server, "search_foods", {
     scope: "nutrition:read",
     title: "Yiyecek ara",
-    description: `Kullanıcının kişisel yiyecek kütüphanesinde arar. Yenen bir şeyi kaydetmeden önce çağrılır: yiyecek buradaysa log_entries'e food_id olarak id ve gram vermek yeter.
+    description: `Kullanıcının yiyecek kütüphanesinde arar. Bir şey kaydedilmeden ya da kütüphaneye eklenmeden önce çağrılır; yiyecek buradaysa log_entries'e food_id ve miktarı yeter.
 
-Büyük-küçük harf, Türkçe karakter ve ek farkı aranırken önemsizdir; aranan bütün sözcükler adda, eş adlarda ya da markada geçmelidir. Sıra: adı tam eşleşen, sonra son ve sık kayda girenler, sonra alfabetik. Boş liste hata değildir, yiyecek kütüphanede yok demektir: daha kısa bir adla aranabilir, upsert_foods ile eklenebilir ya da serbest kayıt girilir.
+Harf büyüklüğü, Türkçe karakter ve ek farkı önemsizdir; aranan bütün sözcükler adda, eş adlarda ya da markada geçmelidir. Önce adı tam eşleşen, sonra son ve sık yenenler gelir. Boş liste "kütüphanede yok" demektir: daha kısa bir adla aranabilir ya da serbest kayıt girilir.
 
-macros_per_100g yenebilir 100 gramın değerleridir; null bilinmiyor demektir. include_nutrients: true verilirse yerine nutrients_per_100g gelir: bilinen bütün besinler, listede olmayan bilinmiyor.
-edible_ratio yoksa kabuklu tartım (with_shell) bu yiyecekte kullanılamaz. Öteki boş alanlar da yazılmaz.
-next_offset null değilse devamı vardır, offset olarak verilir.`,
+macros_per_100g yenebilir 100 gramın, macros_per_portion bir porsiyonun değerleridir; null olan ve nutrients_per_100g listesinde olmayan bilinmiyor demektir.
+Boş alanlar yazılmaz; edible_ratio yoksa with_shell bu yiyecekte kullanılamaz. next_offset null değilse devamı vardır, offset olarak verilir.`,
     input: {
       ...searchFoodsInput.shape,
       include_nutrients: z.boolean("true ya da false olmalı").default(false).describe("Makrolar yerine bütün besinler"),
@@ -78,21 +77,19 @@ next_offset null değilse devamı vardır, offset olarak verilir.`,
     scope: "nutrition:write",
     destructive: true,
     title: "Yiyecek ekle, düzelt ya da çıkar",
-    description: `Kişisel kütüphaneye yiyecek ekler, var olanı düzeltir ya da çıkarır. Tek çağrıda 1-50 yiyecek; biri geçersizse hiçbiri yazılmaz. Takviye ve sık yenen öğün de yiyecektir: tableti ya da öğünü 1 porsiyondur.
+    description: `Kütüphaneye 1-50 yiyecek ekler, var olanı düzeltir ya da çıkarır; biri geçersizse hiçbiri yazılmaz. Takviye ve sık yenen öğün de yiyecektir: tableti ya da öğünü 1 porsiyondur.
 
-Sormadan eklenir, kullanıcıya tek cümleyle söylenir: log_entries yanıtında save_to_library geldiğinde; etiketi okunmuş paketli ürün ilk kez kaydedildiğinde; kullanıcı "bunu sık yiyorum", "her zamanki" gibi bir şey söylediğinde. Bir kez yenen ev yemeği eklenmez.
+Sormadan ekle, kullanıcıya tek cümleyle söyle: log_entries save_to_library verdiğinde; etiketi okunmuş paketli ürün ilk kez kaydedildiğinde; kullanıcı "bunu sık yiyorum", "her zamanki" gibi bir şey söylediğinde. Bir kez yenen ev yemeği eklenmez.
 
-- id yoksa yeni yiyecektir. Önce search_foods ile bakılır. Değerleri üç yoldan tam biriyle gelir:
+- id yoksa yeni yiyecektir, önce search_foods ile bakılır. Değerleri üç yoldan tam biriyle gelir:
   - nutrients_per_100g: etiket 100 gramı yazıyorsa. name ve source gerekir.
-  - nutrients_per_portion: etiket porsiyonu ya da tableti yazıyorsa. name, source ve default_portion_g (tabletin gramı) gerekir; çevirmeyi sunucu yapar.
-  - from_entries: yenmiş bir şey saklanacaksa kayıtlarının kimlikleri. Bir porsiyonu o kayıtların toplamıdır. Tek kayıtta adı kayıttan gelir, birkaç kayıtta name gerekir. Gramı bilinmeyen kayıt varsa default_portion_g gerekir, tahmini olabilir.
-- id varsa yalnızca verilen alanlar değişir. Besinlerde de yalnızca verilenler değişir, null "bilinmiyor" yapar. aliases bütün olarak yenisiyle değişir. Eski kayıtlar etkilenmez.
-- removed: true kütüphaneden çıkarır, eski kayıtlar durur; false geri getirir.
+  - nutrients_per_portion: etiket porsiyonu ya da tableti yazıyorsa. name, source ve default_portion_g gerekir; çevirmeyi sunucu yapar.
+  - from_entries: yenmiş kayıtların toplamı bir porsiyon olur. Birkaç kayıtta name, gramı bilinmeyen kayıtta default_portion_g (tahmini olabilir) gerekir.
+- id varsa yalnızca verilen alan ve besinler değişir; null "bilinmiyor" yapar, aliases bütün olarak yenisiyle değişir. Eski kayıtlar etkilenmez.
 
-Birimler get_meta'dadır. Bilinmeyen besin yazılmaz, olmadığı bilinen 0 yazılır (takviyede kalori ve makrolar).
-edible_ratio kabuklu, çekirdekli ya da kemikli tartılan yiyecekte yenen paydır; bilinmiyorsa verilmez.
+Birimler get_meta'dadır. Bilinmeyen besin yazılmaz, olmadığı bilinen 0 yazılır.
 
-Yanıt: her yiyeceğin kısa satırı, bir porsiyonunun (porsiyon yoksa 100 gramının) makroları ve bu çağrıda verilen besinler. incomplete_nutrients, kayıtların hepsinde bilinmediği için bilinmiyor kalan besinlerdir. warnings hata değildir, yazma yapılmıştır; duplicate_food aynı ad ve markayla başka bir yiyeceğin kimliğini söyler ve kullanıcıya iletilir.`,
+Yanıtta incomplete_nutrients, kayıtların birinde bilinmediği için bilinmiyor kalan besinlerdir. warnings hata değildir, yazma yapılmıştır; duplicate_food aynı adlı başka bir yiyeceğin kimliğini söyler, kullanıcıya iletilir.`,
     input: upsertFoodsInput.shape,
     output: z.object({ ...foodsResult, warnings: writeResult.warnings, omitted_warnings: writeResult.omitted_warnings }),
     run: async (input, context) => {
