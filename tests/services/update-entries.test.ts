@@ -2,11 +2,12 @@
 import { expect, test } from "vitest";
 import type { UserDb } from "../../src/server/db/user.ts";
 import { createEntries, deleteEntry, listEntries, updateEntries, updateEntry } from "../../src/server/services/entries.ts";
+import { deleteFood } from "../../src/server/services/food-writes.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
 import { addUser, openTestUser } from "../database.ts";
 import { queriesDuring } from "../neighbor.ts";
-import { entriesById, errorOf, freeEntry, libraryEntry, problemsOf, PUMPKIN_SEEDS } from "./helpers.ts";
+import { entriesById, errorOf, foodsById, freeEntry, libraryEntry, problemsOf, PUMPKIN_SEEDS } from "./helpers.ts";
 import { saveFood } from "../foods.ts";
 
 const claude = { actor: "claude" as const };
@@ -161,4 +162,21 @@ test("sorgu sayısı ne düzeltilen kayıtla ne de günle artar; en son üç gü
   expect(queries.length).toBeLessThan(60);
   expect(result?.day_summaries.map(({ date_from }) => date_from)).toEqual(["2026-12-08", "2026-12-09", "2026-12-19"]);
   expect(result?.days_without_summary).toEqual(spread.slice(0, 98).map(({ eaten_at }) => eaten_at));
+});
+
+test("kimlik 2,1 milyarı aşınca da kayıt ve yiyecek düzelir, çıkarılır", async () => {
+  const me = await openTestUser();
+  // `integer`in sınırı 2.147.483.647'dir; sütunlar ve toplu düzeltme `bigint`tir.
+  await me.db.$client.query("select setval(oid, 3000000000, false) from pg_class where relkind = 'S' and relnamespace = 'public'::regnamespace");
+  const id = 3_000_000_000;
+  expect((await saveFood(me, claude, PUMPKIN_SEEDS)).food.id).toBe(id);
+  await createEntries(me, claude, { entries: [libraryEntry({ food_id: id }), freeEntry({ name: "Ayran" })] });
+
+  await updateEntries(me, claude, { entries: [{ id, grams: 40 }, { id: id + 1, name: "Ayran, büyük" }] });
+  expect(await entriesById(me, [id, id + 1])).toMatchObject([{ id, food_id: id, grams: 40 }, { id: id + 1, name: "Ayran, büyük" }]);
+
+  await saveFood(me, claude, { id, name: "Kabak çekirdeği, tuzlu" });
+  expect(await foodsById(me, [id])).toMatchObject([{ id, name: "Kabak çekirdeği, tuzlu", nutrients_per_100g: PUMPKIN_SEEDS.nutrients_per_100g }]);
+  await deleteFood(me, claude, { id });
+  expect((await foodsById(me, [id]))[0]?.deleted_at).not.toBeNull();
 });
