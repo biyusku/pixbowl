@@ -135,10 +135,11 @@ function planFromEntries(item: FoodInput, ids: number[], { position, entries, ke
     throw new ServiceError("invalid_input", [reject("portions", item.portions, expected)]);
   }
   const { portions = 1 } = item;
-  // 0,1 + 0,2 gibi toplamların ikili sayı artığını temizler.
-  const tidy = (grams: number) => Number(grams.toPrecision(12));
-  const weighed = tidy(chosen.reduce((sum, { edible_grams }) => sum + (edible_grams ?? 0), 0));
-  const default_portion_g = item.default_portion_g ?? (isWeighed ? tidy(weighed / portions) : null);
+  // toPrecision, 0,1 + 0,2 gibi toplamların ikili sayı artığını temizler.
+  const weighed = Number(chosen.reduce((sum, { edible_grams }) => sum + (edible_grams ?? 0), 0).toPrecision(12));
+  // Bölünen porsiyon ekranda görünür: 33,3333333333 g değil 33,333 g. 100 gramın değeri bundan etkilenmez.
+  const share = portions === 1 ? weighed : Number((weighed / portions).toPrecision(5));
+  const default_portion_g = item.default_portion_g ?? (isWeighed ? share : null);
   if (default_portion_g === null) {
     const expected = `verilmeli: gramı bilinmeyen kayıt var (${unweighed.join(", ")}). Tahmini olabilir, porsiyonun besinlerini değiştirmez`;
     throw new ServiceError("invalid_input", [reject("default_portion_g", item.default_portion_g, expected)]);

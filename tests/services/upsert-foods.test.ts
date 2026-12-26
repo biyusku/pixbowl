@@ -160,7 +160,14 @@ describe("kayıttan yiyecek", () => {
     expect((await upsert({ name: "Baharat", from_entries: [1, 2] })).foods).toMatchObject([{ default_portion_g: 0.3 }]);
   });
 
-  test("rastgele değerlerle: porsiyonlar kaynağı olan kayıtların gösterilen ve kesin toplamını verir", async () => {
+  test("bölünmeyen porsiyon kısa yazılır, 100 gramın değeri bundan etkilenmez", async () => {
+    await log(freeEntry({ grams: 100, nutrients: { energy: 500 } }), freeEntry({ grams: 1234.567 }));
+    expect((await upsert({ from_entries: [1], portions: 3 })).foods).toMatchObject([{ default_portion_g: 33.333, nutrients_per_100g: { energy: 500 } }]);
+    // Bölünmeyen toplam olduğu gibi kalır.
+    expect((await upsert({ from_entries: [2] })).foods).toMatchObject([{ default_portion_g: 1234.567 }]);
+  });
+
+  test("rastgele değerlerle: yiyecek, kaynağı olan kayıtların gösterilen ve kesin toplamını verir", async () => {
     let seed = 20261226;
     const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     const KEYS = ["energy", "protein", "fat", "sodium", "vitamin_b12", "vitamin_d", "iron", "water"];
@@ -179,13 +186,15 @@ describe("kayıttan yiyecek", () => {
       const portions = round % 3 === 0 ? 1 : (1 + Math.floor(random() * 12)) / 2;
       const portion = [{}, { portions }, { default_portion_g: grams / portions }][round % 3];
       const { foods } = await upsert({ name: `Öğün ${round}`, from_entries: entries.map(({ id }) => id), ...portion });
-      const [copy] = await log(libraryEntry({ food_id: foods[0]!.id, grams: undefined, portions, eaten_at: `2026-10-${String(round + 1).padStart(2, "0")}` }));
+      expect(Math.abs(foods[0]!.default_portion_g! * portions - grams)).toBeLessThanOrEqual(grams * 5e-5);
+      // Sayıyla bölünen porsiyon kısa yazılır; orada toplam gramıyla kaydedilir.
+      const amount = round % 3 === 1 ? { grams } : { grams: undefined, portions };
+      const [copy] = await log(libraryEntry({ food_id: foods[0]!.id, ...amount, eaten_at: `2026-10-${String(round + 1).padStart(2, "0")}` }));
       expect(await day(copy!.day), `tur ${round}`).toEqual(expected);
       const [stored, ...sources] = await entriesById(me, [copy!.id, ...entries.map(({ id }) => id)]);
       for (const key of KEYS) {
         const sum = sources.reduce((so, { nutrients }) => so + nutrients[key]!, 0);
-        // Bölünen porsiyonun gramı 12 basamakla saklanır; bölünmeyende sapma yalnızca ikili sayınınkidir.
-        expect(Math.abs(stored!.nutrients[key]! - sum), `${round} ${key}`).toBeLessThanOrEqual(sum * (portions === 1 ? 1e-12 : 1e-11));
+        expect(Math.abs(stored!.nutrients[key]! - sum), `${round} ${key}`).toBeLessThanOrEqual(sum * 1e-11);
       }
     }
   });
