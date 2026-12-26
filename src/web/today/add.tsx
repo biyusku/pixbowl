@@ -171,29 +171,41 @@ function Library({ meta, query, onQuery, onPick }: LibraryProps) {
   );
 }
 
+const UNITS = { portions: "Porsiyon", grams: "Gram" };
+
 function FoodForm({ food, date, meta, onAdded, onBack }: Props & { food: Food; onBack: () => void }) {
-  const [grams, setGrams] = useState(amountText(food.default_portion_g));
+  const portion = food.default_portion_g;
+  const [unit, setUnit] = useState<keyof typeof UNITS>(portion === null ? "grams" : "portions");
+  const [amounts, setAmounts] = useState({ portions: "1", grams: amountText(portion) });
+  /** Sunucunun hatası gönderilen birimindir; öteki seçilince onun kutusunda durmaz. */
+  const [sentUnit, setSentUnit] = useState(unit);
+  const inPortions = unit === "portions";
   const [withShell, setWithShell] = useState(false);
   const [guessed, setGuessed] = useState(false);
   const [meal, setMeal] = useState<Entry["meal"]>(() => likelyMeal(meta));
   const { submit, busy, error } = useSubmit(async (entry: NewEntry, key) => onAdded(await addEntry(entry, key)));
-  const server = problemsOf(error, ["grams", "grams_basis", "meal"], meta.nutrients);
+  const server = problemsOf(error, ["grams", "portions", "grams_basis", "meal"], meta.nutrients);
   const [unclear, setUnclear] = useState<Record<string, string>>({});
   const at = (field: string) => unclear[field] ?? server.at(field);
   const form = useRef<HTMLFormElement>(null);
 
-  // Hazır gelen porsiyon seçili durur: doğruysa dokunmadan kaydedilir, değilse üstüne yazılır.
-  useEffect(() => form.current?.querySelector("input")?.select(), []);
+  const byTouch = useRef(true);
+  // Hazır gelen miktar seçili durur: doğruysa dokunmadan kaydedilir, değilse üstüne yazılır. Birimi ok tuşuyla
+  // değiştirenin odağı seçimde kalır.
+  useEffect(() => {
+    if (byTouch.current) form.current?.querySelector<HTMLInputElement>("input[inputmode]")?.select();
+  }, [unit]);
 
   function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const questions = ambiguousFields({ grams });
+    const questions = ambiguousFields({ [unit]: amounts[unit] });
     setUnclear(questions);
     if (Object.keys(questions).length > 0) return;
+    setSentUnit(unit);
     const entry = {
       food_id: food.id,
-      grams: parseAmount(grams),
-      ...(withShell && { grams_basis: "with_shell" as const }),
+      [unit]: parseAmount(amounts[unit]),
+      ...(!inPortions && withShell && { grams_basis: "with_shell" as const }),
       meal,
       source: food.source,
       confidence: guessed ? ("low" as const) : confidenceOf(food),
@@ -205,18 +217,37 @@ function FoodForm({ food, date, meta, onAdded, onBack }: Props & { food: Food; o
     <form ref={form} onSubmit={save} noValidate className="flex flex-col gap-5">
       <GeneralProblems problems={server.general} />
       <Picked food={food} meta={meta} onBack={onBack} />
-      <AmountField label="Gram" unit="g" enterKeyHint="done" value={grams} onChange={setGrams} error={at("grams")} />
-      {food.edible_ratio !== null && (
-        <Check
-          label="Kabuğuyla tarttım"
-          hint={`Yenen kısmı ${formatPercent(Number((food.edible_ratio * 100).toPrecision(12)))}; gerisi sayılmaz`}
-          checked={withShell}
-          onChange={setWithShell}
-          error={at("grams_basis")}
+      <div className="flex flex-col gap-2.5">
+        {portion !== null && (
+          <div onPointerDown={() => (byTouch.current = true)} onKeyDown={() => (byTouch.current = false)}>
+            <Segmented label="Miktar neyle?" hideLabel options={UNITS} value={unit} onChange={setUnit} />
+          </div>
+        )}
+        <AmountField
+          label={UNITS[unit]}
+          unit={inPortions ? undefined : "g"}
+          // Birim değişince pencere sıçramasın diye iki seçimde de durur.
+          hint={portion !== null && `1 porsiyon ${formatAmount(portion, "g")}`}
+          enterKeyHint="done"
+          value={amounts[unit]}
+          onChange={(text) => setAmounts({ ...amounts, [unit]: text })}
+          error={unclear[unit] ?? (sentUnit === unit ? (server.at(unit) ?? server.at("grams")) : undefined)}
         />
+      </div>
+      {food.edible_ratio !== null && (
+        // Porsiyon zaten yenen kısımdır, soru yalnızca gramdadır; yeri durur ki alttakiler ve pencere oynamasın.
+        <div className={inPortions ? "invisible" : undefined}>
+          <Check
+            label="Kabuğuyla tarttım"
+            hint={`Yenen kısmı ${formatPercent(Number((food.edible_ratio * 100).toPrecision(12)))}; gerisi sayılmaz`}
+            checked={withShell}
+            onChange={setWithShell}
+            error={at("grams_basis")}
+          />
+        </div>
       )}
       <MealChoice value={meal} onChange={setMeal} error={at("meal")} />
-      <Check label="Gramı tahmin ettim" checked={guessed} onChange={setGuessed} />
+      <Check label={inPortions ? "Miktarı tahmin ettim" : "Gramı tahmin ettim"} checked={guessed} onChange={setGuessed} />
       <Button type="submit" disabled={busy}>
         {busy ? "Kaydediliyor…" : "Kaydet"}
       </Button>

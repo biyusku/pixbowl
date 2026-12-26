@@ -90,7 +90,10 @@ test("360 px'te Bugün sayfası, pencereler ve bildirim yatay kaymaz", async () 
   await page.getByRole("button", { name: "Ekle", exact: true }).click();
   await dialog().getByRole("searchbox").fill("Ev yapımı");
   await dialog().getByRole("button", { name: new RegExp(LONG.slice(0, 30)) }).click();
-  await dialog().getByLabel("Gram", { exact: true }).fill("12345,5");
+  await dialog().getByRole("textbox", { name: "Porsiyon", exact: true }).fill("12345,5");
+  expect(await overflow(), "porsiyon").toBeNull();
+  await dialog().getByText("Gram", { exact: true }).click();
+  await dialog().getByRole("textbox", { name: "Gram", exact: true }).fill("12345,5");
   expect(await overflow(), "miktar").toBeNull();
   await dialog().getByRole("button", { name: "Değiştir" }).click();
   expect(await overflow(), "yiyecek listesi").toBeNull();

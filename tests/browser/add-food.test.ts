@@ -18,6 +18,8 @@ const tap = async (role: "button" | "radio" | "checkbox", name: string | RegExp)
   taps++;
 };
 const dialog = () => page.getByRole("dialog");
+/** Miktar kutusu; aynı adlı seçenek (Porsiyon, Gram) radyo düğmesidir. */
+const amount = (unit: "Porsiyon" | "Gram") => dialog().getByRole("textbox", { name: unit, exact: true });
 const entry = (name: string) => page.getByRole("region", { name: "Ne yedin" }).getByRole("listitem", { name, exact: true });
 const saved = async () => (await listEntries(claude.me)).entries;
 const openAdd = () => page.getByRole("button", { name: "Ekle", exact: true }).click();
@@ -78,20 +80,95 @@ test("arama listesi 100 gramdaki kaloriyi gösterir; bilinmeyen kalori sıfır d
   expect(await dialog().getByRole("button", { name: /Ada çayı/ }).innerText()).toBe("Ada çayı");
 });
 
-test("olağan porsiyon hazır gelir, öğün saate göre seçilidir: iki dokunuş yeter", async () => {
+test("porsiyonu olan yiyecek 1 porsiyonla açılır, öğün saate göre seçilidir: iki dokunuş yeter", async () => {
   await openAdd();
   taps = 0;
   await tap("button", /Zeytinyağı/);
-  expect(await page.getByLabel("Gram", { exact: true }).inputValue()).toBe("10");
+  expect(await dialog().getByRole("radio", { name: "Porsiyon", exact: true }).isChecked()).toBe(true);
+  expect(await amount("Porsiyon").inputValue()).toBe("1");
+  expect(await dialog().innerText()).toContain("1 porsiyon 10 g");
+  // Gramı sunucu bulur, site çarpmaz.
+  const sent = page.waitForRequest((request) => request.method() === "POST");
   await tap("button", "Kaydet");
   await entry("Zeytinyağı").waitFor();
   expect(taps).toBe(2);
+  const [body] = (await sent).postDataJSON().entries;
+  expect(body).toMatchObject({ portions: 1 });
+  expect(body).not.toHaveProperty("grams");
   expect(await saved()).toMatchObject([{ grams: 10, meal: "lunch" }]);
 });
+
+test("iki buçuk porsiyon yazılır; boş ve belirsiz porsiyon kutusunda söylenir, Gram'a geçince iletisi kalkar", async () => {
+  await openAdd();
+  await tap("button", /Zeytinyağı/);
+  await amount("Porsiyon").fill("");
+  await tap("button", "Kaydet");
+  await dialog().getByText("Boş bırakılamaz; sıfırdan büyük bir sayı yaz.", { exact: true }).waitFor();
+  expect(await amount("Porsiyon").getAttribute("aria-invalid")).toBe("true");
+  await tap("radio", "Gram");
+  expect(await amount("Gram").getAttribute("aria-invalid")).toBe("false");
+  await tap("radio", "Porsiyon");
+  await amount("Porsiyon").fill("1.250");
+  await tap("button", "Kaydet");
+  await dialog().getByText(/1\.250 iki türlü okunabilir/).waitFor();
+  await amount("Porsiyon").fill("2,5");
+  await tap("button", "Kaydet");
+  await entry("Zeytinyağı").waitFor();
+  expect(await saved()).toMatchObject([{ grams: 25 }]);
+});
+
+test("Gram'a dokununca miktar üstüne yazılacak halde seçilidir; ok tuşuyla geçenin odağı seçimde kalır", async () => {
+  await openAdd();
+  await tap("button", /Zeytinyağı/);
+  await tap("radio", "Gram");
+  expect(await amount("Gram").inputValue()).toBe("10");
+  await page.keyboard.type("15");
+  expect(await amount("Gram").inputValue()).toBe("15");
+  await dialog().getByRole("radio", { name: "Gram", exact: true }).focus();
+  await page.keyboard.press("ArrowLeft");
+  expect(await amount("Porsiyon").inputValue()).toBe("1");
+  expect(await page.evaluate<string>("document.activeElement.type")).toBe("radio");
+  // Yazılan gram, porsiyona bakıp dönünce durur.
+  await page.keyboard.press("ArrowRight");
+  expect(await amount("Gram").inputValue()).toBe("15");
+});
+
+test("porsiyonu olmayan yiyecekte birim sorulmaz; kabuk yalnızca gramda sorulur ve porsiyona geçince gitmez", async () => {
+  await openAdd();
+  await tap("button", /Yoğurt/);
+  expect(await dialog().getByRole("radio", { name: "Porsiyon", exact: true }).count()).toBe(0);
+  expect(await dialog().innerText()).not.toMatch(/porsiyon/i);
+  await tap("button", "Değiştir");
+  await tap("button", /Kabak çekirdeği/);
+  expect(await dialog().getByRole("checkbox", { name: /Kabuğuyla tarttım/ }).count()).toBe(0);
+  await tap("radio", "Gram");
+  await tap("checkbox", /Kabuğuyla tarttım/);
+  await tap("radio", "Porsiyon");
+  await tap("button", "Kaydet");
+  await entry("Kabak çekirdeği").waitFor();
+  expect(await saved()).toMatchObject([{ grams: 30, grams_basis: "eaten", edible_grams: 30 }]);
+});
+
+for (const [name, viewport] of [["390", { width: 390, height: 844 }], ["360", { width: 360, height: 740 }], ["uzun", { width: 430, height: 1400 }]] as const) {
+  test(`Porsiyon ile Gram arasında geçince pencere ve alttaki kutular oynamaz: ${name}`, async () => {
+    await page.setViewportSize(viewport);
+    for (const food of [/Kabak çekirdeği/, /Zeytinyağı/]) {
+      await openAdd();
+      await tap("button", food);
+      const places = async () => [await dialog().boundingBox(), await dialog().getByText("Öğün", { exact: true }).boundingBox(), await dialog().getByRole("button", { name: "Kaydet" }).boundingBox()];
+      const before = await places();
+      await tap("radio", "Gram");
+      expect(await places()).toEqual(before);
+      await page.keyboard.press("Escape");
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
+}
 
 test("kabuğuyla tartılan yiyecek yenen gram üzerinden hesaplanır; pencere ikisini de gösterir", async () => {
   await openAdd();
   await tap("button", /Kabak çekirdeği/);
+  await tap("radio", "Gram");
   await page.keyboard.type("80");
   await tap("checkbox", /Kabuğuyla tarttım/);
   await tap("button", "Kaydet");
@@ -179,6 +256,7 @@ test("sunucunun reddettiği form açık kalır; hata kutusunda, içerik yerinde"
 test("uyarı veren kayıt yazılır, uyarı kapatılana kadar görünür", async () => {
   await openAdd();
   await tap("button", /Zeytinyağı/);
+  await tap("radio", "Gram");
   await page.keyboard.type("400");
   await tap("button", "Kaydet");
   await entry("Zeytinyağı").waitFor();
@@ -209,7 +287,7 @@ test("çift dokunma ve yanıtı kaybolan istekten sonra yeniden deneme tek kayı
   await tap("button", /Zeytinyağı/);
   await tap("button", "Kaydet");
   await dialog().getByText("Sunucuya ulaşılamadı.").waitFor();
-  expect(await page.getByLabel("Gram", { exact: true }).inputValue()).toBe("10");
+  expect(await amount("Porsiyon").inputValue()).toBe("1");
   expect(await saved()).toHaveLength(2);
   await tap("button", "Kaydet");
   await entry("Zeytinyağı").waitFor();
@@ -277,7 +355,7 @@ test("arama bulamayınca söyler; oturum düşmüşse form kaybolmaz", async () 
   await page.context().clearCookies();
   await tap("button", "Kaydet");
   await dialog().getByText("Oturumun kapanmış.").waitFor();
-  expect(await page.getByLabel("Gram", { exact: true }).inputValue()).toBe("10");
+  expect(await amount("Porsiyon").inputValue()).toBe("1");
   await page.context().addCookies(cookies);
   await tap("button", "Kaydet");
   await entry("Zeytinyağı").waitFor();
