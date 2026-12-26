@@ -84,7 +84,7 @@ Sormadan ekle, kullanıcıya tek cümleyle söyle: log_entries save_to_library v
 - id yoksa yeni yiyecektir, önce search_foods ile bakılır. Değerleri üç yoldan tam biriyle gelir:
   - nutrients_per_100g: etiket 100 gramı yazıyorsa. name ve source gerekir.
   - nutrients_per_portion: etiket porsiyonu ya da tableti yazıyorsa. name, source ve default_portion_g gerekir; çevirmeyi sunucu yapar.
-  - from_entries: yenmiş kayıtların toplamı bir porsiyon olur. Birkaç kayıtta name, gramı bilinmeyen kayıtta default_portion_g (tahmini olabilir) gerekir.
+  - from_entries: yenmiş kayıtların toplamı bir porsiyon olur; toplam birden çok porsiyonsa ("2 paket") portions: 2 verilir. Birkaç kayıtta name, gramı bilinmeyen kayıtta bir porsiyonun default_portion_g'si (tahmini olabilir) gerekir.
 - id varsa yalnızca verilen alan ve besinler değişir; null "bilinmiyor" yapar, aliases bütün olarak yenisiyle değişir. Eski kayıtlar etkilenmez.
 
 Birimler get_meta'dadır. Bilinmeyen besin yazılmaz, olmadığı bilinen 0 yazılır.

@@ -117,12 +117,50 @@ describe("kayıttan yiyecek", () => {
     }
   });
 
+  test.each<[string, Pick<FoodInput, "default_portion_g" | "portions">]>([
+    ["tek porsiyonun gramıyla", { default_portion_g: 70 }],
+    ["porsiyon sayısıyla", { portions: 2 }],
+  ])("iki paketlik kayıt %s saklanınca bir porsiyon tek paketin, 140 gram iki paketin değerini verir", async (_how, portion) => {
+    await log(freeEntry({ name: "Paket makarna", quantity_text: "2 paket", grams: 140, nutrients: { energy: 640, protein: 14 } }));
+    expect((await upsert({ from_entries: [1], ...portion })).foods).toMatchObject([{ default_portion_g: 70 }]);
+    expect(await onePortion(1)).toMatchObject({ grams: 70, nutrients: { energy: 320, protein: 7 } });
+    const [both] = await log(libraryEntry({ food_id: 1, grams: 140 }));
+    expect(both!.nutrients).toEqual({ energy: 640, protein: 14 });
+  });
+
+  test("gramı bilinmeyen iki paket: bir porsiyonun besinleri tahmin ne olursa olsun yarısıdır", async () => {
+    await log(freeEntry({ quantity_text: "2 paket", nutrients: { energy: 640, protein: 14 } }));
+    expect(await failure({ from_entries: [1], portions: 2 })).toMatchObject({ problems: [[1, "default_portion_g", expect.stringContaining("(1)")]] });
+    for (const [id, default_portion_g] of [[1, 70], [2, 9]] as const) {
+      expect((await upsert({ name: `Makarna ${id}`, from_entries: [1], portions: 2, default_portion_g })).foods).toMatchObject([{ id, default_portion_g }]);
+      expect(await onePortion(id)).toMatchObject({ grams: default_portion_g, nutrients: { energy: 320, protein: 7 } });
+    }
+  });
+
+  test("tartılmış öğünde verilen porsiyon toplamı değiştirmez; kabukluda yenen gram sayılır", async () => {
+    await saveFood(me, claude, PUMPKIN_SEEDS);
+    // Kabuğuyla 80 g, yenen 56 g; 574 × 0,56 = 321,44 kcal.
+    await log(freeEntry({ grams: 144, nutrients: { energy: 78.56 } }), libraryEntry({ grams_basis: "with_shell" }));
+    expect((await upsert({ name: "Öğün", from_entries: [1, 2], default_portion_g: 50 })).foods).toMatchObject([{ id: 2, default_portion_g: 50 }]);
+    // Toplam 200 g, 400 kcal: 50 gramı 100 kcal.
+    expect((await onePortion(2)).nutrients.energy).toBe(100);
+  });
+
+  test("gramı bilinen kayıtta porsiyonun gramı ile sayısı birlikte verilmez", async () => {
+    await log(freeEntry({ grams: 140 }));
+    expect(await failure({ from_entries: [1], default_portion_g: 70, portions: 2 })).toEqual({
+      code: "invalid_input",
+      problems: [[1, "portions", expect.stringContaining("ikisinden biri yeter")]],
+    });
+    expect(await total()).toBe(0);
+  });
+
   test("porsiyon kayıtların gram toplamıdır, ikili sayı artığı bırakmaz", async () => {
     await log(freeEntry({ grams: 0.1 }), freeEntry({ grams: 0.2 }));
     expect((await upsert({ name: "Baharat", from_entries: [1, 2] })).foods).toMatchObject([{ default_portion_g: 0.3 }]);
   });
 
-  test("rastgele değerlerle: bir porsiyon, kaynağı olan kayıtların gösterilen ve kesin toplamını verir", async () => {
+  test("rastgele değerlerle: porsiyonlar kaynağı olan kayıtların gösterilen ve kesin toplamını verir", async () => {
     let seed = 20261226;
     const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     const KEYS = ["energy", "protein", "fat", "sodium", "vitamin_b12", "vitamin_d", "iron", "water"];
@@ -136,13 +174,18 @@ describe("kayıttan yiyecek", () => {
       );
       const day = async (date: string) => (await getSummary(me, { date })).nutrients.map(({ key, total }) => [key, total]);
       const expected = await day(eaten_at);
-      const { foods } = await upsert({ name: `Öğün ${round}`, from_entries: entries.map(({ id }) => id) });
-      const [copy] = await log(libraryEntry({ food_id: foods[0]!.id, grams: undefined, portions: 1, eaten_at: `2026-10-${String(round + 1).padStart(2, "0")}` }));
+      // Sırayla: sayı verilmez, 0,5 ile 6 arası porsiyon, tek porsiyonun gramı.
+      const grams = (await entriesById(me, entries.map(({ id }) => id))).reduce((sum, { edible_grams }) => sum + edible_grams!, 0);
+      const portions = round % 3 === 0 ? 1 : (1 + Math.floor(random() * 12)) / 2;
+      const portion = [{}, { portions }, { default_portion_g: grams / portions }][round % 3];
+      const { foods } = await upsert({ name: `Öğün ${round}`, from_entries: entries.map(({ id }) => id), ...portion });
+      const [copy] = await log(libraryEntry({ food_id: foods[0]!.id, grams: undefined, portions, eaten_at: `2026-10-${String(round + 1).padStart(2, "0")}` }));
       expect(await day(copy!.day), `tur ${round}`).toEqual(expected);
       const [stored, ...sources] = await entriesById(me, [copy!.id, ...entries.map(({ id }) => id)]);
       for (const key of KEYS) {
         const sum = sources.reduce((so, { nutrients }) => so + nutrients[key]!, 0);
-        expect(Math.abs(stored!.nutrients[key]! - sum), `${round} ${key}`).toBeLessThanOrEqual(sum * 1e-12);
+        // Bölünen porsiyonun gramı 12 basamakla saklanır; bölünmeyende sapma yalnızca ikili sayınınkidir.
+        expect(Math.abs(stored!.nutrients[key]! - sum), `${round} ${key}`).toBeLessThanOrEqual(sum * (portions === 1 ? 1e-12 : 1e-11));
       }
     }
   });
@@ -169,6 +212,14 @@ describe("kayıttan yiyecek", () => {
   test("toplamı bir kayda sığmayan kayıtlardan yiyecek yapılmaz: bir porsiyonu hiç kaydedilemezdi", async () => {
     await log(...[1, 2].map(() => freeEntry({ grams: 10, nutrients: { sodium: 600_000 } })));
     expect(await failure({ name: "Öğün", from_entries: [1, 2] })).toMatchObject({ code: "invalid_input", problems: [[1, "from_entries", expect.anything()]] });
+    // Porsiyonun gramı da, 100 grama çevrilen değer de sığmalı.
+    await log(freeEntry({ grams: 600_000 }), freeEntry({ grams: 0.001, nutrients: { sodium: 5000 } }));
+    for (const food of [{ from_entries: [3], portions: 0.5 }, { from_entries: [4] }]) {
+      expect(await failure(food)).toMatchObject({ code: "invalid_input", problems: [[1, "from_entries", expect.anything()]] });
+    }
+    // Sığması gereken porsiyondur, toplam değil.
+    expect((await upsert({ name: "Öğün", from_entries: [1, 2], portions: 2 })).foods).toHaveLength(1);
+    expect(await failure({ name: "Öğün", from_entries: [1, 2], default_portion_g: 40 })).toMatchObject({ problems: [[1, "from_entries", expect.anything()]] });
   });
 });
 
@@ -189,6 +240,9 @@ describe("hangi alanlar birlikte", () => {
     ["aynı kayıt iki kez", { name: "Deneme", from_entries: [1, 1] }, ["from_entries"]],
     ["boş kayıt listesi", { name: "Deneme", from_entries: [] }, ["from_entries"]],
     ["31 kayıt", { name: "Deneme", from_entries: Array.from({ length: 31 }, (_, index) => index + 1) }, ["from_entries"]],
+    ["kayıtsız porsiyon sayısı", { ...label, ...perPortion, default_portion_g: 5, portions: 2 }, ["portions"]],
+    ["düzeltmede porsiyon sayısı", { id: 1, portions: 2 }, ["portions"]],
+    ["sıfır porsiyon", { from_entries: [1], portions: 0 }, ["portions"]],
     ["düzeltmede kayıt", { id: 1, from_entries: [1] }, ["from_entries"]],
     ["düzeltmede iki yoldan değer", { id: 1, ...per100, ...perPortion }, ["nutrients_per_portion"]],
     ["düzeltmede boş porsiyonla porsiyon değeri", { id: 1, ...perPortion, default_portion_g: null }, ["default_portion_g"]],

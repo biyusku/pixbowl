@@ -49,6 +49,7 @@ export const EXAMPLES: [tool: string, args: object][] = [
       foods: [
         { name: "Magnezyum tableti", source: "label", default_portion_g: 1, nutrients_per_portion: { energy: 0, magnesium: 200 } },
         { name: "Çorba ve ayran", from_entries: [2, 3], default_portion_g: 500 },
+        { name: "Yarım çorba ve ayran", from_entries: [2, 3], portions: 2, default_portion_g: 250 },
       ],
     },
   ],

@@ -35,6 +35,7 @@ const foodInput = strictObject({
   nutrients_per_100g: nutrientValues.optional().describe("Yenebilir 100 gramın değerleri"),
   nutrients_per_portion: nutrientValues.optional().describe("Bir porsiyonun değerleri"),
   from_entries: z.array(rowId, sourceCount).min(1, sourceCount).max(30, sourceCount).optional().describe("Yalnızca yeni yiyecekte: kayıtların kimlikleri"),
+  portions: positiveNumber.optional().describe("Yalnızca from_entries ile: kayıtların toplamı kaç porsiyondu. Verilmezse 1"),
   removed: z.boolean("true ya da false olmalı").optional().describe("true kütüphaneden çıkarır, eski kayıtlar durur; false geri getirir. id ile verilir"),
 }).superRefine(({ id, removed, ...fields }, ctx) => {
   const reject = (field: string, message: string) => ctx.addIssue({ code: "custom", path: field ? [field] : [], message });
@@ -45,6 +46,7 @@ const foodInput = strictObject({
   }
   const [first, ...others] = VALUE_FIELDS.filter((field) => fields[field] !== undefined);
   for (const other of others) reject(other, `${first} ile birlikte verilmemeli: değerler tek yoldan gelir`);
+  if (fields.portions !== undefined && !fields.from_entries) reject("portions", "yalnızca from_entries ile verilmeli");
   if (id !== undefined) {
     if (!notEmpty(fields)) reject("", "id dışında en az bir alan içermeli");
     if (fields.from_entries) reject("from_entries", "yalnızca yeni yiyecekte verilmeli, id ile birlikte verilmemeli");
@@ -108,8 +110,10 @@ function planGiven(item: FoodInput, rules: Rules): Planned {
 }
 
 /**
- * Yenmiş bir ya da birkaç kaydın toplamı bir porsiyon olur. Bir besin kayıtların birinde bile bilinmiyorsa bilinmiyor
- * kalır: eksik toplam tam gibi yazılmaz.
+ * Yenmiş bir ya da birkaç kayıttan yiyecek; toplamları `portions` porsiyondur. 100 gramın değeri kayıtların kendi
+ * gramından bulunur: "2 paket" kaydına tek paketin gramı verilince değerler katlanmaz. Gram bilinmiyorsa verilen porsiyona
+ * güvenilir; o yanlış olsa da bir porsiyonun besinleri doğru çıkar. Bir besin kayıtların birinde bile bilinmiyorsa
+ * bilinmiyor kalır: eksik toplam tam gibi yazılmaz.
  */
 function planFromEntries(item: FoodInput, ids: number[], { position, entries, keys }: Rules): Planned {
   const reject = (field: string, received: unknown, expected: string) => problem({ position, field, received, expected });
@@ -125,9 +129,16 @@ function planFromEntries(item: FoodInput, ids: number[], { position, entries, ke
     throw new ServiceError("invalid_input", [reject("from_entries", only.id, expected)]);
   }
   const unweighed = chosen.filter(({ edible_grams }) => edible_grams === null).map(({ id }) => id);
-  // toPrecision, 0,1 + 0,2 gibi toplamların ikili sayı artığını temizler.
-  const total = Number(chosen.reduce((sum, { edible_grams }) => sum + (edible_grams ?? 0), 0).toPrecision(12));
-  const default_portion_g = item.default_portion_g ?? (unweighed.length === 0 ? total : null);
+  const isWeighed = unweighed.length === 0;
+  if (isWeighed && item.default_portion_g != null && item.portions !== undefined) {
+    const expected = "default_portion_g ile birlikte verilmemeli: kayıtların gramı biliniyor, ikisinden biri yeter";
+    throw new ServiceError("invalid_input", [reject("portions", item.portions, expected)]);
+  }
+  const { portions = 1 } = item;
+  // 0,1 + 0,2 gibi toplamların ikili sayı artığını temizler.
+  const tidy = (grams: number) => Number(grams.toPrecision(12));
+  const weighed = tidy(chosen.reduce((sum, { edible_grams }) => sum + (edible_grams ?? 0), 0));
+  const default_portion_g = item.default_portion_g ?? (isWeighed ? tidy(weighed / portions) : null);
   if (default_portion_g === null) {
     const expected = `verilmeli: gramı bilinmeyen kayıt var (${unweighed.join(", ")}). Tahmini olabilir, porsiyonun besinlerini değiştirmez`;
     throw new ServiceError("invalid_input", [reject("default_portion_g", item.default_portion_g, expected)]);
@@ -138,8 +149,8 @@ function planFromEntries(item: FoodInput, ids: number[], { position, entries, ke
   const sums = known
     .filter((key) => !incomplete.includes(key))
     .map((key): [string, number] => [key, chosen.reduce((sum, { nutrients }) => sum + (nutrients[key] ?? 0), 0)]);
-  const nutrients_per_100g = perHundred(sums, default_portion_g);
-  const isTooLarge = default_portion_g > MAX_AMOUNT || sums.some(([key, amount]) => amount > MAX_AMOUNT || (nutrients_per_100g[key] ?? 0) > MAX_PER_100G);
+  const nutrients_per_100g = perHundred(sums, isWeighed ? weighed : default_portion_g * portions);
+  const isTooLarge = default_portion_g > MAX_AMOUNT || Object.values(nutrients_per_100g).some((amount) => amount > MAX_PER_100G || (amount * default_portion_g) / 100 > MAX_AMOUNT);
   if (isTooLarge) throw new ServiceError("invalid_input", [reject("from_entries", ids, "toplamı bir porsiyona sığacak kayıtlar olmalı")]);
 
   const weakest = SOURCES[Math.max(...chosen.map(({ source }) => SOURCES.indexOf(source)))] ?? "general_estimate";
@@ -162,7 +173,7 @@ function planEdit(before: Food, item: FoodInput, now: Date, rules: Rules): Plann
   }
   if (isOut) throw conflict("kütüphanede duran bir yiyecek olmalı; bu yiyecek çıkarılmış, önce removed: false ile geri getirilmeli");
 
-  const { id: _id, removed: _removed, nutrients_per_100g: _values, nutrients_per_portion: _portion, from_entries: _entries, ...fields } = item;
+  const { id: _id, removed: _removed, nutrients_per_100g: _values, nutrients_per_portion: _portion, from_entries: _entries, portions: _portions, ...fields } = item;
   const given = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<NewFood>;
   const after = { ...before, ...given };
   const values = { ...before.nutrients_per_100g, ...givenValues(item, after.default_portion_g, rules) };
