@@ -21,5 +21,5 @@ olarak iki kez gider. En kötü durumlarda adlar ve notlar, kaçışlanınca en 
 | `set_targets` | 4.000 (bir hedef) | 23.300 (100 hedef) |
 | `update_profile` | 800 (kilo) | 3.000 (dolu profil) |
 | `get_profile` | 800 (eksik profil) | 3.000 (dolu profil) |
-| Hata yanıtı | | 25.500 (100 kayıt, 200'den çok sorun) |
-| `tools/list` | 40.900 | aynı |
+| Hata yanıtı | | 25.600 (100 kayıt, 200'den çok sorun) |
+| `tools/list` | 41.400 | aynı |

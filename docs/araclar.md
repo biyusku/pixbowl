@@ -73,7 +73,7 @@ Yanıt: yiyeceğin son hali. warnings hata değildir, yazma yapılmıştır. dup
 Yenen ve içilenleri kaydeder. Tek çağrıda 1-100 kayıt; biri geçersizse hiçbiri yazılmaz.
 
 Önce search_foods ile yiyecek kütüphanesine bakılır. Her kayıt iki biçimden biridir:
-- Kütüphaneden: food_id ve grams. Adı ve besinleri sunucu yazar; name ve nutrients verilmez.
+- Kütüphaneden: food_id ve grams ya da portions. Porsiyonun gramını sunucu bilir: "iki paket" için portions 2 yeter. Adı ve besinleri sunucu yazar; name ve nutrients verilmez.
 - Serbest: name ve nutrients. Buradaki nutrients kaydın TOPLAMIDIR, 100 gramın değeri değildir: 100 gramı 200 kcal olan yiyecekten 150 g yendiyse energy 300 yazılır.
 
 Bilinmeyen besin hiç yazılmaz. 0 "bu yiyecekte yok" demektir, "bilmiyorum" yerine yazılmaz. Olmadığı bilinen değer ise 0 yazılır: sade kahvede protein ve yağ, mineral tabletinde kalori ve makrolar. Yazılmazsa günün toplamı "eksik veri" görünür.
@@ -91,8 +91,9 @@ warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer 
 | `entries[].eaten_at` | zaman ya da gün | evet | Yenme zamanı, saat dilimiyle: 2026-12-19T13:30:00+03:00. Saat bilinmiyorsa yalnızca gün: 2026-12-19. Saatle gelen kaydın gününü sunucu bulur; gün başlangıcından (day_start) önce yenen önceki güne yazılır |
 | `entries[].day` | gün |  | Kaydın yazılacağı gün. Yalnızca kullanıcı sunucunun bulacağından başka bir gün isterse verilir, her kayda yazılmaz; saat olduğu gibi kalır. Saatin takvim gününden en çok bir gün uzak olabilir |
 | `entries[].meal` | breakfast / lunch / dinner / snack / supplement | evet |  |
-| `entries[].food_id` | tam sayı, null olabilir |  | Kütüphanedeki yiyecek. Verilirse grams zorunludur, name ve nutrients verilmez |
+| `entries[].food_id` | tam sayı, null olabilir |  | Kütüphanedeki yiyecek. Verilirse grams ya da portions gerekir, name ve nutrients verilmez |
 | `entries[].grams` | sayı, null olabilir |  | Yenen gram; with_shell ise kabuğuyla tartılan gram |
+| `entries[].portions` | sayı, null olabilir |  | grams yerine: yiyeceğin porsiyonundan (default_portion_g) kaç tane yendiği; 0.5 olabilir |
 | `entries[].grams_basis` | eaten / with_shell, null olabilir |  | Neyin tartıldığı; verilmezse eaten. with_shell ise sunucu yenebilir oranla çarpar |
 | `entries[].name` | metin, null olabilir |  | Yalnızca serbest kayıtta: nutrients ile birlikte |
 | `entries[].nutrients` | anahtar-değer, null olabilir |  | Yalnızca serbest kayıtta: kaydın toplam değerleri (100 gram başına değil). Bilinmeyen yazılmaz |
@@ -107,7 +108,7 @@ warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer 
 
 Var olan kayıtları düzeltir. Tek çağrıda 1-100 düzeltme, birkaç kayıt birlikte gönderilir; biri geçersizse hiçbiri yazılmaz. Her düzeltmede id ve yalnızca değişen alanlar verilir; id, log_entries yanıtından ya da list_entries'ten alınır.
 
-- Kütüphane kaydında grams ya da grams_basis değişince besinler yeni grama göre yeniden hesaplanır.
+- Kütüphane kaydında grams, portions ya da grams_basis değişince besinler yeni grama göre yeniden hesaplanır.
 - Serbest kayıtta hesaplanmaz: gram değişiyorsa yeni toplamlar nutrients ile birlikte verilir.
 - nutrients içinde yalnızca verilen besinler değişir; değerler yine kaydın toplamıdır, null "bilinmiyor" yapar.
 - Kaydın yiyeceği değiştirilemez; kayıt silinip doğrusu yeniden girilir.
@@ -124,6 +125,7 @@ Yanıt: her kaydın kısa satırı, makroları ve bu çağrıda verilen besinler
 | `entries[].meal` | breakfast / lunch / dinner / snack / supplement |  |  |
 | `entries[].name` | metin |  |  |
 | `entries[].grams` | sayı |  | Yenen gram; with_shell ise kabuğuyla tartılan gram |
+| `entries[].portions` | sayı |  | grams yerine: yiyeceğin porsiyonundan (default_portion_g) kaç tane yendiği; 0.5 olabilir |
 | `entries[].grams_basis` | eaten / with_shell |  | Neyin tartıldığı |
 | `entries[].nutrients` | anahtar-değer |  | Yalnızca verilen besinler değişir, null o değeri bilinmiyor yapar. grams ile gelirse yeni gramın değerleridir |
 | `entries[].quantity_text` | metin, null olabilir |  | Serbest metin miktar, örnek: "2 küçük paket" |

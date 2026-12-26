@@ -65,6 +65,7 @@ describe("kayıt düzeltme", () => {
     [{ id: 1, nutrients: { energy: -1 } }, "invalid_input", "nutrients.energy"],
     [{ id: 1, food_id: 2 }, "invalid_input", "food_id"],
     [{ id: 1, grams: 10, grams_basis: "with_shell" }, "invalid_input", "grams_basis"],
+    [{ id: 1, portions: 2 }, "invalid_input", "portions"],
   ])("geçersiz düzeltme bir şey yazmaz: %j", async (input, code, field) => {
     const me = await withFree();
     const before = await entriesById(me, [1]);
@@ -113,6 +114,29 @@ describe("gram değişince", () => {
       nutrients: { energy: 459, protein: 24 },
     });
     expect((await entriesById(me, [1]))[0]?.nutrients).not.toHaveProperty("iron");
+  });
+
+  test("porsiyon yiyeceğin şimdiki porsiyonudur; besinler yine kaydın kendi kopyasından ölçeklenir", async () => {
+    const me = await withLibrary({ grams: 80, grams_basis: "with_shell" });
+    await updateFood(me, claude, { id: 1, default_portion_g: 40, edible_ratio: 0.5, nutrients_per_100g: { energy: 1 } });
+    // Porsiyon yenen gramdır: kabuklu tartılmış kayıt da yenen grama geçer.
+    expect((await updateEntry(me, claude, { id: 1, portions: 0.5 })).entry).toMatchObject({
+      grams: 20,
+      grams_basis: "eaten",
+      edible_grams: 20,
+      edible_ratio: 0.7,
+      precise_nutrients: { energy: 114.8, protein: 6 },
+    });
+    expect((await updateEntry(me, claude, { id: 1, portions: 2, grams_basis: "eaten" })).entry).toMatchObject({ grams: 80, precise_nutrients: { energy: 459.2 } });
+  });
+
+  test("porsiyon tek başına verilir; tanımlı değilse kayıt değişmez", async () => {
+    const me = await withLibrary({}, { default_portion_g: null });
+    const problems = (patch: object) => problemsOf(() => updateEntry(me, claude, { id: 1, ...patch }));
+    expect(await problems({ portions: 1, grams: 10 })).toMatchObject([{ field: "portions", expected: expect.stringContaining("grams ile birlikte verilmemeli") }]);
+    expect(await problems({ portions: 1, grams_basis: "with_shell" })).toMatchObject([{ field: "grams_basis" }]);
+    expect(await problems({ portions: 1 })).toMatchObject([{ field: "portions", expected: expect.stringContaining("porsiyonu tanımlı değil") }]);
+    expect((await entriesById(me, [1]))[0]?.grams).toBe(80);
   });
 
   test("gramla birlikte verilen besin, yeni gramın değeri sayılır", async () => {

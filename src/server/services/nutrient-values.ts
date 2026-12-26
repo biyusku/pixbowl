@@ -24,15 +24,15 @@ export function unknownKeyProblems(
   );
 }
 
-/** Gramdan hesaplanan değer, girilen değerin sınırına uymuyorsa sorun gramdadır. */
+/** Gramdan ya da porsiyondan hesaplanan değer, girilen değerin sınırına uymuyorsa sorun verilen miktardadır. */
 export function scaledValueProblems(
   values: Iterable<[key: string, amount: number]>,
-  { position = null, grams }: { position?: number | null; grams: number },
+  { position = null, grams, portions }: { position?: number | null; grams?: number | null; portions?: number | null },
 ): Problem[] {
   const over = [...values].filter(([, amount]) => amount > MAX_AMOUNT).map(([key]) => key);
   if (over.length === 0) return [];
   const expected = `hesaplanan besinleri ${MAX_AMOUNT} üstüne çıkarmamalı (${over.join(", ")})`;
-  return [problem({ position, field: "grams", received: grams, expected })];
+  return [problem({ position, ...(portions == null ? { field: "grams", received: grams } : { field: "portions", received: portions }), expected })];
 }
 
 /** Bilinmeyenleri (null) ayıklar. Sıfır kalır: bilinen bir değerdir. */

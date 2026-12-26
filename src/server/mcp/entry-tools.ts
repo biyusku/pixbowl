@@ -39,7 +39,7 @@ export async function registerEntryTools(server: McpServer, user: UserDb) {
     description: `Yenen ve içilenleri kaydeder. Tek çağrıda 1-100 kayıt; biri geçersizse hiçbiri yazılmaz.
 
 Önce search_foods ile yiyecek kütüphanesine bakılır. Her kayıt iki biçimden biridir:
-- Kütüphaneden: food_id ve grams. Adı ve besinleri sunucu yazar; name ve nutrients verilmez.
+- Kütüphaneden: food_id ve grams ya da portions. Porsiyonun gramını sunucu bilir: "iki paket" için portions 2 yeter. Adı ve besinleri sunucu yazar; name ve nutrients verilmez.
 - Serbest: name ve nutrients. Buradaki nutrients kaydın TOPLAMIDIR, 100 gramın değeri değildir: 100 gramı 200 kcal olan yiyecekten 150 g yendiyse energy 300 yazılır.
 
 Bilinmeyen besin hiç yazılmaz. 0 "bu yiyecekte yok" demektir, "bilmiyorum" yerine yazılmaz. Olmadığı bilinen değer ise 0 yazılır: sade kahvede protein ve yağ, mineral tabletinde kalori ve makrolar. Yazılmazsa günün toplamı "eksik veri" görünür.
@@ -63,7 +63,7 @@ warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer 
     title: "Kayıtları düzelt",
     description: `Var olan kayıtları düzeltir. Tek çağrıda 1-100 düzeltme, birkaç kayıt birlikte gönderilir; biri geçersizse hiçbiri yazılmaz. Her düzeltmede id ve yalnızca değişen alanlar verilir; id, log_entries yanıtından ya da list_entries'ten alınır.
 
-- Kütüphane kaydında grams ya da grams_basis değişince besinler yeni grama göre yeniden hesaplanır.
+- Kütüphane kaydında grams, portions ya da grams_basis değişince besinler yeni grama göre yeniden hesaplanır.
 - Serbest kayıtta hesaplanmaz: gram değişiyorsa yeni toplamlar nutrients ile birlikte verilir.
 - nutrients içinde yalnızca verilen besinler değişir; değerler yine kaydın toplamıdır, null "bilinmiyor" yapar.
 - Kaydın yiyeceği değiştirilemez; kayıt silinip doğrusu yeniden girilir.

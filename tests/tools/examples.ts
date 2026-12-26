@@ -16,6 +16,7 @@ export const EXAMPLES: [tool: string, args: object][] = [
         libraryEntry({ eaten_at: "2026-12-19T13:30:00+03:00", day: "2026-12-19", grams_basis: "with_shell" }),
         freeEntry({ quantity_text: "1 kase", note: "evde", grams: 300, nutrients: { energy: 180, iron: null } }),
         freeEntry({ name: "Ayran", meal: "supplement", source: "database", confidence: "low" }),
+        libraryEntry({ grams: undefined, portions: 2 }),
       ],
     },
   ],
@@ -24,6 +25,7 @@ export const EXAMPLES: [tool: string, args: object][] = [
     {
       entries: [
         { id: 1, grams: 60 },
+        { id: 4, portions: 1.5 },
         {
           id: 2,
           eaten_at: "2026-12-18T23:15:00+03:00",

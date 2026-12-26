@@ -212,6 +212,10 @@ describe("kütüphaneden kayıt", () => {
   test.each([
     ["iki biçim birden", { name: "Çekirdek", nutrients: { energy: 5 } }, ["name", "nutrients"]],
     ["kütüphaneden ama gramsız", { grams: undefined }, ["grams"]],
+    ["hem gram hem porsiyon", { portions: 1 }, ["portions"]],
+    ["kabuklu porsiyon", { grams: undefined, portions: 1, grams_basis: "with_shell" }, ["grams_basis"]],
+    ["sıfır porsiyon", { grams: undefined, portions: 0 }, ["portions"]],
+    ["serbest kayıtta porsiyon", { food_id: undefined, grams: undefined, portions: 1, name: "Çorba", nutrients: { energy: 5 } }, ["portions"]],
     ["hiçbir biçim", { food_id: undefined }, ["food_id"]],
     ["serbest ama besinsiz", { food_id: undefined, name: "Çorba" }, ["nutrients"]],
     ["serbest ama adsız", { food_id: null, nutrients: { energy: 5 } }, ["name"]],
@@ -221,6 +225,58 @@ describe("kütüphaneden kayıt", () => {
     const problems = await problemsOf(() => createEntries(me, claude, { entries: [libraryEntry(), libraryEntry(over)] }));
     expect(problems.map(({ position, field }) => [position, field])).toEqual(fields.map((field) => [2, field]));
     expect(await countEntries(me)).toBe(0);
+  });
+});
+
+describe("porsiyonla kayıt", () => {
+  const NOODLE = { name: "Paket makarna", source: "label" as const, default_portion_g: 70, nutrients_per_100g: { energy: 450, protein: 9.1, sodium: 1700 } };
+  const portions = (count: number, over: object = {}) => libraryEntry({ grams: undefined, portions: count, ...over });
+  const withFood = async (over: object = {}) => {
+    const me = await openTestUser();
+    await createFood(me, claude, { ...NOODLE, ...over });
+    return me;
+  };
+
+  test("2 porsiyon, 140 gramlık kaydın aynısını yazar; yarım porsiyon da olur", async () => {
+    const me = await withFood();
+    const { entries: written } = await createEntries(me, claude, { entries: [portions(2), libraryEntry({ grams: 140 }), portions(0.5, { grams_basis: "eaten" })] });
+    const [byPortion, byGrams, half] = await entriesById(me, written.map(({ id }) => id));
+    expect(byPortion).toEqual({ ...byGrams, id: byPortion!.id });
+    expect(byPortion).toMatchObject({ grams: 140, grams_basis: "eaten", edible_grams: 140, nutrients: { energy: 630, sodium: 2380 } });
+    expect(half).toMatchObject({ grams: 35, edible_grams: 35 });
+  });
+
+  test("yenebilir oranı olan yiyecekte de porsiyon yenen gramdır", async () => {
+    const me = await withFood({ edible_ratio: 0.5 });
+    expect((await createEntries(me, claude, { entries: [portions(1)] })).entries[0]).toMatchObject({ grams: 70, edible_grams: 70 });
+  });
+
+  test("porsiyonu tanımlı olmayan yiyecekte ne yapılacağı söylenir", async () => {
+    const me = await withFood({ default_portion_g: null });
+    expect(await problemsOf(() => createEntries(me, claude, { entries: [libraryEntry(), portions(1)] }))).toMatchObject([
+      { position: 2, field: "portions", received: 1, expected: expect.stringMatching(/porsiyonu tanımlı değil: grams verilmeli ya da default_portion_g upsert_food/) },
+    ]);
+    expect(await countEntries(me)).toBe(0);
+  });
+
+  test.each([
+    ["ağırlığı sınırı aşan", 70, 20_000],
+    ["ağırlığı sıfıra inen", 1e-200, 1e-200],
+    ["besinleri sınırı aşan", 1000, 1000],
+  ])("%s porsiyon reddedilir, sorun porsiyondadır", async (_name, default_portion_g, count) => {
+    const me = await withFood({ default_portion_g });
+    expect(await problemsOf(() => createEntries(me, claude, { entries: [portions(count)] }))).toMatchObject([
+      { position: 1, field: "portions", received: count, expected: expect.stringMatching(/^hesaplanan/) },
+    ]);
+  });
+
+  test("porsiyon sonradan değişince eski kayıt değişmez, yenisi yeni porsiyonla yazılır", async () => {
+    const me = await withFood();
+    await createEntries(me, claude, { entries: [portions(1)] });
+    const before = await entriesById(me, [1]);
+    await updateFood(me, claude, { id: 1, default_portion_g: 80 });
+    expect(await entriesById(me, [1])).toEqual(before);
+    expect((await createEntries(me, claude, { entries: [portions(1)] })).entries[0]?.grams).toBe(80);
   });
 });
 

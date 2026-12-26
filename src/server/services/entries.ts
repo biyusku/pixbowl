@@ -7,7 +7,7 @@ import { requireRoom } from "./capacity.ts";
 import { calendarDay, type DaySettings, dayOf } from "./day.ts";
 import { notFound, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
-import { FIRST_DAY, isoDate, notBefore, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject, zonedTime } from "./input.ts";
+import { FIRST_DAY, isoDate, MAX_AMOUNT, notBefore, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject, zonedTime } from "./input.ts";
 import { knownValues, nutrientValues, scaledValueProblems, unknownKeyProblems } from "./nutrient-values.ts";
 import { byKey, type KeyChecker, listNutrients, nutrientKeyChecker } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
@@ -24,6 +24,10 @@ export type ShownEntry = Entry & { precise_nutrients: Record<string, number> };
 const eatenAt =
   "saat dilimli ISO 8601 zamanı (2026-12-19T13:30:00+03:00) ya da yalnızca gün (2026-12-19) olmalı";
 const gramsMeaning = "Yenen gram; with_shell ise kabuğuyla tartılan gram";
+const portionsMeaning = "grams yerine: yiyeceğin porsiyonundan (default_portion_g) kaç tane yendiği; 0.5 olabilir";
+/** Porsiyon yenen gramdır: ikisi aynı miktarı söyler, kabuklu ağırlık ise başka bir şeydir. */
+const onlyOneAmount = "grams ile birlikte verilmemeli, ikisinden biri yeter";
+const portionIsEaten = "portions ile birlikte eaten olmalı: porsiyon yenen gramdır";
 const entryFields = {
   eaten_at: z.union(
     [...zonedTime, z.iso.date()],
@@ -39,8 +43,9 @@ const entryFields = {
         "saat olduğu gibi kalır. Saatin takvim gününden en çok bir gün uzak olabilir",
     ),
   meal: oneOf(MEALS),
-  food_id: rowId.nullish().describe("Kütüphanedeki yiyecek. Verilirse grams zorunludur, name ve nutrients verilmez"),
+  food_id: rowId.nullish().describe("Kütüphanedeki yiyecek. Verilirse grams ya da portions gerekir, name ve nutrients verilmez"),
   grams: positiveNumber.nullish().describe(gramsMeaning),
+  portions: positiveNumber.nullish().describe(portionsMeaning),
   grams_basis: oneOf(GRAMS_BASES)
     .nullish()
     .describe("Neyin tartıldığı; verilmezse eaten. with_shell ise sunucu yenebilir oranla çarpar"),
@@ -54,12 +59,14 @@ const entryFields = {
   note: requiredText(1000).nullish(),
 };
 
-/** İki biçim vardır: kütüphaneden (food_id, grams) ya da serbest (name, nutrients). */
+/** İki biçim vardır: kütüphaneden (food_id ile grams ya da portions) ya da serbest (name, nutrients). */
 const newEntry = strictObject(entryFields).superRefine((entry, ctx) => {
   const reject = (field: keyof typeof entryFields, message: string) =>
     ctx.addIssue({ code: "custom", path: [field], message });
   if (entry.food_id != null) {
-    if (entry.grams == null) reject("grams", "food_id ile birlikte pozitif sayı olarak verilmeli");
+    if (entry.grams == null && entry.portions == null) reject("grams", "ya da portions food_id ile birlikte verilmeli");
+    if (entry.grams != null && entry.portions != null) reject("portions", onlyOneAmount);
+    if (entry.portions != null && entry.grams_basis === "with_shell") reject("grams_basis", portionIsEaten);
     if (entry.name != null) reject("name", "food_id ile birlikte verilmemeli, ad kütüphaneden gelir");
     if (entry.nutrients != null) reject("nutrients", "food_id ile birlikte verilmemeli, besinler kütüphaneden hesaplanır");
   } else if (entry.name == null && entry.nutrients == null) {
@@ -72,6 +79,7 @@ const newEntry = strictObject(entryFields).superRefine((entry, ctx) => {
     if (entry.grams_basis === "with_shell") {
       reject("grams_basis", "serbest kayıtta eaten olmalı, yenebilir oran yalnızca kütüphanede var");
     }
+    if (entry.portions != null) reject("portions", "yalnızca food_id ile verilmeli, serbest kaydın porsiyonu bilinmez");
   }
 });
 type NewEntry = z.output<typeof newEntry>;
@@ -88,6 +96,7 @@ export const updateEntryInput = strictObject({
   meal: entryFields.meal.optional(),
   name: requiredText(200).optional(),
   grams: positiveNumber.optional().describe(gramsMeaning),
+  portions: positiveNumber.optional().describe(portionsMeaning),
   grams_basis: oneOf(GRAMS_BASES).optional().describe("Neyin tartıldığı"),
   nutrients: nutrientValues
     .optional()
@@ -96,7 +105,13 @@ export const updateEntryInput = strictObject({
   source: entryFields.source.optional(),
   confidence: entryFields.confidence.optional(),
   note: entryFields.note,
-}).refine(({ id: _id, ...patch }) => notEmpty(patch), "id dışında en az bir alan içermeli");
+}).superRefine(({ id: _id, ...patch }, ctx) => {
+  const reject = (path: string[], message: string) => ctx.addIssue({ code: "custom", path, message });
+  if (!notEmpty(patch)) reject([], "id dışında en az bir alan içermeli");
+  if (patch.portions === undefined) return;
+  if (patch.grams !== undefined) reject(["portions"], onlyOneAmount);
+  if (patch.grams_basis === "with_shell") reject(["grams_basis"], portionIsEaten);
+});
 type Edit = z.output<typeof updateEntryInput>;
 
 const editCount = "1 ile 100 arasında düzeltme içeren liste olmalı";
@@ -201,6 +216,19 @@ type Measured = Pick<
 
 const noEdibleRatio = "eaten olmalı: yiyeceğin yenebilir oranı (edible_ratio) kütüphanede tanımlı değil";
 
+type Portioned = Pick<Food, "default_portion_g">;
+
+/** Kütüphane kaydının gramı: ya doğrudan verilmiştir ya da yiyeceğin şimdiki porsiyonundan bulunur. */
+function gramsOf({ grams, portions }: Pick<NewEntry, "grams" | "portions">, food: Portioned, position: number | null): { grams: number } | { failure: Problem } {
+  if (portions == null) return { grams: grams ?? Number.NaN };
+  const reject = (expected: string) => ({ failure: problem({ position, field: "portions", received: portions, expected }) });
+  if (food.default_portion_g === null) {
+    return reject("verilemez, yiyeceğin porsiyonu tanımlı değil: grams verilmeli ya da default_portion_g upsert_food ile eklenmeli");
+  }
+  const total = portions * food.default_portion_g;
+  return total > 0 && total <= MAX_AMOUNT ? { grams: total } : reject(`hesaplanan gramı 0 ile ${MAX_AMOUNT} arasında tutmalı`);
+}
+
 /** Yiyeceğin o andaki değerlerinden kaydın kendi kopyasını çıkarır. */
 function measureFood(food: Food, grams: number, basis: Basis): Measured {
   const edible_grams = basis === "with_shell" ? grams * (food.edible_ratio ?? Number.NaN) : grams;
@@ -294,10 +322,13 @@ export async function createEntries(
       } else if (basis === "with_shell" && food.edible_ratio === null) {
         problems.push(problem({ position, field: "grams_basis", received: basis, expected: noEdibleRatio }));
       } else {
-        const grams = entry.grams ?? 0;
-        const measured = measureFood(food, grams, basis);
-        problems.push(...scaledValueProblems(measured.nutrients, { position, grams }));
-        return { entry, time, measured };
+        const amount = gramsOf(entry, food, position);
+        if ("failure" in amount) problems.push(amount.failure);
+        else {
+          const measured = measureFood(food, amount.grams, basis);
+          problems.push(...scaledValueProblems(measured.nutrients, { position, ...entry }));
+          return { entry, time, measured };
+        }
       }
       return { entry, time, measured: measureFree(entry) };
     });
@@ -344,14 +375,21 @@ function whyNotActive(entry: Entry | undefined, id: number, ifDeleted: string, p
   return new ServiceError("conflict", [problem({ position, field: "id", received: id, expected: ifDeleted })]);
 }
 
-type EditRules = { settings: DaySettings; today: string; checkKey: KeyChecker; position: number | null };
+type EditRules = {
+  settings: DaySettings;
+  today: string;
+  checkKey: KeyChecker;
+  position: number | null;
+  /** Kaydın yiyeceği, şimdiki haliyle; yalnızca porsiyonuna bakılır. Serbest kayıtta yoktur. */
+  food: Portioned | undefined;
+};
 
 /**
  * Yalnızca verilen alanlar değişir. Kütüphane kaydında gram ya da tartım biçimi değişince besinler,
  * yiyeceğin şimdiki değerlerinden değil kaydın kendi kopyasından, yenen gramın oranıyla hesaplanır.
  */
-function editEntry(before: Entry, edit: Edit, { settings, today, checkKey, position }: EditRules): { after: Entry; problems: Problem[] } {
-  const { id: _id, eaten_at, day, grams, grams_basis, nutrients = {}, ...fields } = edit;
+function editEntry(before: Entry, edit: Edit, { settings, today, checkKey, position, food }: EditRules): { after: Entry; problems: Problem[] } {
+  const { id: _id, eaten_at, day, grams, portions, grams_basis, nutrients = {}, ...fields } = edit;
   const problems = unknownKeyProblems(checkKey, nutrients, { position, field: "nutrients" });
   const after: Entry = { ...before, nutrients: { ...before.nutrients } };
   Object.assign(after, Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)));
@@ -366,15 +404,25 @@ function editEntry(before: Entry, edit: Edit, { settings, today, checkKey, posit
     problems.push(...dayProblems(time, { eaten_at, day }, settings, today, position));
     Object.assign(after, time);
   }
-  const measured = grams ?? before.grams;
-  if (measured !== null && (grams !== undefined || grams_basis !== undefined)) {
-    const basis = grams_basis ?? before.grams_basis ?? "eaten";
+  let measured = grams ?? before.grams;
+  if (portions !== undefined) {
+    if (food) {
+      const amount = gramsOf({ portions }, food, position);
+      if ("failure" in amount) problems.push(amount.failure);
+      else measured = amount.grams;
+    } else {
+      const expected = "yalnızca kütüphane kaydında verilmeli; serbest kaydın gramı grams, toplamları nutrients ile düzeltilir";
+      problems.push(problem({ position, field: "portions", received: portions, expected }));
+    }
+  }
+  if (measured !== null && (grams !== undefined || portions !== undefined || grams_basis !== undefined)) {
+    const basis = grams_basis ?? (portions === undefined ? before.grams_basis : null) ?? "eaten";
     const edible_grams = basis === "with_shell" ? measured * (before.edible_ratio ?? Number.NaN) : measured;
     Object.assign(after, { grams: measured, grams_basis: basis, edible_grams });
     if (fromLibrary && before.edible_grams !== null) {
       const scale = edible_grams / before.edible_grams;
       after.nutrients = Object.fromEntries(Object.entries(before.nutrients).map(([key, amount]) => [key, amount * scale]));
-      problems.push(...scaledValueProblems(Object.entries(after.nutrients), { position, grams: measured }));
+      problems.push(...scaledValueProblems(Object.entries(after.nutrients), { position, grams: measured, portions }));
     }
   }
   for (const [key, amount] of Object.entries(nutrients)) {
@@ -399,7 +447,7 @@ async function overwriteEntries(user: UserTx, changed: { before: Entry; after: E
   await user.tx
     .update(entries)
     .set(values)
-    .from(sql`jsonb_to_recordset(${rows}::jsonb) as edited(id int, ${columns})`)
+    .from(sql`jsonb_to_recordset(${rows}::jsonb) as edited(id bigint, ${columns})`)
     .where(mine(entries, user, sql`${entries.id} = edited.id`));
   const revalued = changed.filter(({ before, after }) => !isDeepStrictEqual(before.nutrients, after.nutrients)).map(({ after }) => after);
   if (revalued.length === 0) return;
@@ -414,6 +462,9 @@ function applyEdits(user: UserDb, context: WriteContext, input: unknown, edits: 
     const settings = await getProfile(user);
     const today = dayOf(now, settings);
     const checkKey = await nutrientKeyChecker(user.tx);
+    // Porsiyon yiyeceğin bugünkü porsiyonudur; besinler yine kaydın kendi kopyasından ölçeklenir.
+    const portioned = edits.flatMap(({ id, portions }) => (portions === undefined ? [] : (found.get(id)?.food_id ?? [])));
+    const library = new Map((await readFoods(user, [...new Set(portioned)])).map((food) => [food.id, food]));
     const seen = new Set<number>();
     const failures: ServiceError[] = [];
     const changed = edits.flatMap((edit, index) => {
@@ -428,7 +479,7 @@ function applyEdits(user: UserDb, context: WriteContext, input: unknown, edits: 
       const failure = whyNotActive(before, edit.id, "silinmemiş bir kayıt olmalı; önce geri getirilmeli", position);
       if (failure) failures.push(failure);
       if (failure || !before) return [];
-      const { after, problems } = editEntry(before, edit, { settings, today, checkKey, position });
+      const { after, problems } = editEntry(before, edit, { settings, today, checkKey, position, food: library.get(before.food_id ?? 0) });
       if (problems.length > 0) failures.push(new ServiceError("invalid_input", problems));
       return [{ edit, position, before, after }];
     });

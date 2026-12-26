@@ -18,6 +18,7 @@ const manual = { actor: "manual" as const };
 const me = await openTestUser();
 await createFood(me, claude, PUMPKIN_SEEDS);
 await createFood(me, claude, { ...PUMPKIN_SEEDS, name: "Muz", aliases: [], edible_ratio: null });
+await createFood(me, claude, { ...PUMPKIN_SEEDS, name: "Üzüm", aliases: [], default_portion_g: null });
 const [free, fromLibrary, removed] = (await createEntries(me, claude, {
   entries: [freeEntry(), libraryEntry(), freeEntry({ name: "Silinen" })],
 })).entries.map(({ id }) => id);
@@ -48,6 +49,10 @@ const CASES: [string, () => unknown][] = [
   ["bilinmeyen besin", add(freeEntry({ nutrients: { unobtainium: 1 } }))],
   ["boş gram", add(libraryEntry({ grams: "" }))],
   ["gram yazılmamış", add(libraryEntry({ grams: undefined }))],
+  ["porsiyon yazılmamış", add(libraryEntry({ grams: undefined, portions: undefined }))],
+  ["sıfır porsiyon", add(libraryEntry({ grams: undefined, portions: 0 }))],
+  ["olamayacak kadar çok porsiyon", add(libraryEntry({ grams: undefined, portions: 900_000 }))],
+  ["porsiyonu kalkmış yiyecek", add(libraryEntry({ food_id: 3, grams: undefined, portions: 1 }))],
   ["ad yazılmamış", add(freeEntry({ name: undefined }))],
   ["hiç besin yazılmamış", add(freeEntry({ nutrients: {} }))],
   ["değişen alan yok", () => updateEntry(me, manual, { id: free! })],
@@ -91,7 +96,7 @@ const CASES: [string, () => unknown][] = [
 
 /** Kullanıcıya görünmemesi gerekenler: kayıt sırası, gelen değer, null ve koddaki alan adları. */
 const CODE_WORDS = [
-  "name", "grams", "grams_basis", "meal", "eaten_at", "day", "quantity_text", "food_id", "nutrients", "note",
+  "name", "grams", "portions", "grams_basis", "default_portion_g", "meal", "eaten_at", "day", "quantity_text", "food_id", "nutrients", "note",
   "confidence", "source", "client_request_id", "edible_ratio", "eaten", "with_shell", "id", "true", "false",
   "amount", "type", "valid_from", "birth_year", "height_cm", "weight_kg", "time_zone", "day_start", "iana", "min", "max", "around",
   "breakfast", "lunch", "dinner", "snack", "supplement",
