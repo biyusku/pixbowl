@@ -148,6 +148,11 @@ try {
   await inDialog(/Muz/).waitFor({ state: "detached" });
   await shot("17-ekle-2-ara");
   await inDialog(/Kabak çekirdeği/).click();
+  // Porsiyonu olan yiyecek 1 porsiyonla açılır; kabuk yalnızca gramda sorulur.
+  await shot("porsiyon-01");
+  await shot("porsiyon-02-koyu", { dark: true });
+  await shot("porsiyon-03-360", { narrow: true });
+  await dialog().getByText("Gram", { exact: true }).click();
   await dialog().getByLabel("Kabuğuyla tarttım").check();
   await shot("18-ekle-3-miktar");
   await shot("19-ekle-3-miktar-koyu", { dark: true });
@@ -326,6 +331,15 @@ try {
   await inDialog("Kapat").click();
   await details(/^Sodyum/, "71-gecmis-ayrinti-hedef");
   await inDialog("Kapat").click();
+
+  // Yiyeceği kütüphaneden çıkarma; pencere kapanınca bildirimden geri alınır.
+  await open("/");
+  await addButton().click();
+  await inDialog(/Tavuk göğsü/).click();
+  await inDialog("Kütüphaneden çıkar").click();
+  await page.getByText("Kütüphaneden çıkarıldı: Tavuk göğsü").waitFor();
+  await shot("cikarma-01-geri-al");
+  await shot("cikarma-02-geri-al-360-koyu", { narrow: true, dark: true });
 
   // Hesap'ın üç hali. Testin tarayıcısında teklif kendiliğinden gelmez, Chrome'unkiyle aynı olay gönderilir.
   await open("/hesap");
