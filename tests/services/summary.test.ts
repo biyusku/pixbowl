@@ -2,11 +2,11 @@ import { describe, expect, test } from "vitest";
 import { nutrients } from "../../src/server/db/nutrition-schema.ts";
 import { openTestUser } from "../database.ts";
 import { createEntries, deleteEntry } from "../../src/server/services/entries.ts";
-import { createFood } from "../../src/server/services/foods.ts";
 import { periodRange } from "../../src/server/services/period.ts";
 import { getSummary, type Summary } from "../../src/server/services/summary.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
 import { freeEntry, libraryEntry, problemsOf, PUMPKIN_SEEDS, THREE_ENTRIES } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 const claude = { actor: "claude" as const };
 const of = (summary: Summary, key: string) => summary.nutrients.find((item) => item.key === key);
@@ -143,7 +143,7 @@ describe("hedefle karşılaştırma", () => {
     // 100 gramda 300 mg, 56 g kabuklu × 0,70 = 117,6 mg; ama ikili sayıyla 117.59999999999998 çıkar.
     expect((300 * (56 * 0.7)) / 100 + 282.4).toBeLessThan(400);
     const me = await openTestUser();
-    await createFood(me, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { magnesium: 300 } });
+    await saveFood(me, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { magnesium: 300 } });
     await createEntries(me, claude, {
       entries: [libraryEntry({ grams: 56, grams_basis: "with_shell" }), freeEntry({ nutrients: { magnesium: 282.4 } })],
     });

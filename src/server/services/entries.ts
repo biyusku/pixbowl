@@ -1,15 +1,16 @@
 import { isDeepStrictEqual } from "node:util";
-import { eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import * as z from "zod";
 import { mine, read, type UserData, type UserDb, type UserTx, withoutOwner } from "../db/user.ts";
 import { CONFIDENCES, entries, entryNutrients, GRAMS_BASES, MEALS, SOURCES } from "../db/nutrition-schema.ts";
 import { requireRoom } from "./capacity.ts";
 import { calendarDay, type DaySettings, dayOf } from "./day.ts";
-import { notFound, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
+import { collectFailures, notFound, positionPrefix, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
 import { FIRST_DAY, isoDate, MAX_AMOUNT, notBefore, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject, zonedTime } from "./input.ts";
 import { knownValues, nutrientValues, scaledValueProblems, unknownKeyProblems } from "./nutrient-values.ts";
 import { byKey, type KeyChecker, listNutrients, nutrientKeyChecker } from "./nutrients.ts";
+import { overwriteRows } from "./overwrite.ts";
 import { getProfile } from "./profile.ts";
 import { nutrientRounder, preciseRounder, roundAmount } from "./round.ts";
 import { matchesWords, normalizeText } from "./text.ts";
@@ -223,7 +224,7 @@ function gramsOf({ grams, portions }: Pick<NewEntry, "grams" | "portions">, food
   if (portions == null) return { grams: grams ?? Number.NaN };
   const reject = (expected: string) => ({ failure: problem({ position, field: "portions", received: portions, expected }) });
   if (food.default_portion_g === null) {
-    return reject("verilemez, yiyeceğin porsiyonu tanımlı değil: grams verilmeli ya da default_portion_g upsert_food ile eklenmeli");
+    return reject("verilemez, yiyeceğin porsiyonu tanımlı değil: grams verilmeli ya da default_portion_g upsert_foods ile eklenmeli");
   }
   const total = portions * food.default_portion_g;
   return total > 0 && total <= MAX_AMOUNT ? { grams: total } : reject(`hesaplanan gramı 0 ile ${MAX_AMOUNT} arasında tutmalı`);
@@ -252,7 +253,6 @@ function measureFree({ name, grams, nutrients }: NewEntry): Measured {
 }
 
 const HIGH_ENERGY_KCAL = 3000;
-const positionPrefix = (position: number | null) => (position === null ? "" : `${position}. kayıt: `);
 
 /** Mümkün ama sıra dışı değerler. Kayıt yine de yazılır. */
 function entryWarnings(measures: Measures, entry: Entry, today: string, position: number | null): Warning[] {
@@ -317,7 +317,7 @@ export async function createEntries(
       const food = library.get(entry.food_id);
       const basis = entry.grams_basis ?? "eaten";
       if (!food || food.deleted_at !== null) {
-        const expected = food ? "kütüphanede duran bir yiyecek olmalı; bu yiyecek kütüphaneden çıkarılmış" : "kütüphanede var olan bir yiyecek olmalı";
+        const expected = food ? "kütüphanede duran bir yiyecek olmalı; bu yiyecek çıkarılmış, kullanıcı isterse upsert_foods removed: false ile geri getirir" : "kütüphanede var olan bir yiyecek olmalı";
         problems.push(problem({ position, field: "food_id", received: entry.food_id, expected }));
       } else if (basis === "with_shell" && food.edible_ratio === null) {
         problems.push(problem({ position, field: "grams_basis", received: basis, expected: noEdibleRatio }));
@@ -436,19 +436,10 @@ function editEntry(before: Entry, edit: Edit, { settings, today, checkKey, posit
 const EDITED = {
   day: "date", eaten_at: "text", meal: "text", name: "text", grams: "float8", grams_basis: "text", edible_grams: "float8",
   quantity_text: "text", source: "text", confidence: "text", note: "text",
-} as const;
+};
 
-/** Kayıt başına değil toptan yazar: her sorgu ağdan geçer. */
 async function overwriteEntries(user: UserTx, changed: { before: Entry; after: Entry }[]) {
-  // Yarım kalmış bir emoji JSON'da geçersiz kaçış olur ve bütün yazmayı düşürürdü; düz metin sütununda "\uFFFD" olarak saklanır.
-  const rows = JSON.stringify(changed.map(({ after }) => after), (_key, value: unknown) => (typeof value === "string" ? Buffer.from(value).toString() : value));
-  const columns = sql.raw(Object.entries(EDITED).map(([name, type]) => `${name} ${type}`).join(", "));
-  const values = Object.fromEntries(Object.keys(EDITED).map((name) => [name, sql.raw(`edited.${name}`)]));
-  await user.tx
-    .update(entries)
-    .set(values)
-    .from(sql`jsonb_to_recordset(${rows}::jsonb) as edited(id bigint, ${columns})`)
-    .where(mine(entries, user, sql`${entries.id} = edited.id`));
+  await overwriteRows(user, entries, EDITED, changed.map(({ after }) => after));
   const revalued = changed.filter(({ before, after }) => !isDeepStrictEqual(before.nutrients, after.nutrients)).map(({ after }) => after);
   if (revalued.length === 0) return;
   await user.tx.delete(entryNutrients).where(inArray(entryNutrients.entry_id, revalued.map(({ id }) => id)));
@@ -466,28 +457,20 @@ function applyEdits(user: UserDb, context: WriteContext, input: unknown, edits: 
     const portioned = edits.flatMap(({ id, portions }) => (portions === undefined ? [] : (found.get(id)?.food_id ?? [])));
     const library = new Map((await readFoods(user, [...new Set(portioned)])).map((food) => [food.id, food]));
     const seen = new Set<number>();
-    const failures: ServiceError[] = [];
-    const changed = edits.flatMap((edit, index) => {
+    const changed = collectFailures(edits, (edit, index) => {
       const position = single ? null : index + 1;
       const before = found.get(edit.id);
       if (seen.has(edit.id)) {
         const expected = "listede bir kez geçmeli; bir kaydın bütün değişiklikleri tek düzeltmede verilir";
-        failures.push(new ServiceError("invalid_input", [problem({ position, field: "id", received: edit.id, expected })]));
-        return [];
+        throw new ServiceError("invalid_input", [problem({ position, field: "id", received: edit.id, expected })]);
       }
       seen.add(edit.id);
       const failure = whyNotActive(before, edit.id, "silinmemiş bir kayıt olmalı; önce geri getirilmeli", position);
-      if (failure) failures.push(failure);
-      if (failure || !before) return [];
+      if (failure || !before) throw failure;
       const { after, problems } = editEntry(before, edit, { settings, today, checkKey, position, food: library.get(before.food_id ?? 0) });
-      if (problems.length > 0) failures.push(new ServiceError("invalid_input", problems));
-      return [{ edit, position, before, after }];
+      if (problems.length > 0) throw new ServiceError("invalid_input", problems);
+      return { edit, position, before, after };
     });
-    const [first] = failures;
-    if (first) {
-      const isMixed = failures.some(({ code }) => code !== first.code);
-      throw new ServiceError(isMixed ? "invalid_input" : first.code, failures.flatMap(({ problems }) => problems));
-    }
 
     await overwriteEntries(user, changed);
     const written = await readEntries(user, edits.map(({ id }) => id));

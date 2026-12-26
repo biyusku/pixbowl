@@ -63,7 +63,7 @@ test("sitenin ve araçların hiçbir sorgusu herkesin satırlarını okumaz", as
       expect(response.status, path).toBe(200);
       return response.json();
     };
-    await tool(token, "upsert_food", { client_request_id: "yiyecek", name: "Yoğurt", source: "label", nutrients_per_100g: { protein: 4 } });
+    await tool(token, "upsert_foods", { client_request_id: "yiyecek", foods: [{ name: "Yoğurt", source: "label", nutrients_per_100g: { protein: 4 } }] });
     await tool(token, "log_entries", {
       client_request_id: "kayıt",
       entries: [{ eaten_at: "2026-12-19", meal: "lunch", food_id: 1, grams: 100, source: "label", confidence: "high" }],

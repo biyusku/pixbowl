@@ -2,11 +2,11 @@ import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { createEntries, deleteEntry, listEntries } from "../../src/server/services/entries.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
-import { createFood } from "../../src/server/services/foods.ts";
 import { contentsOf } from "../database.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { connect, newId } from "../tools/helpers.ts";
 import { startSite } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 const claude = { actor: "claude" } as const;
 
@@ -145,7 +145,7 @@ describe("POST /api/entries", () => {
 describe("PATCH /api/entries/:id", () => {
   test("yalnızca verilen alan değişir; iki günün özeti döner, geçmişte manual görünür", async () => {
     const { me, call } = await startSite();
-    await createFood(me, claude, PUMPKIN_SEEDS);
+    await saveFood(me, claude, PUMPKIN_SEEDS);
     await createEntries(me, claude, { entries: [libraryEntry()] });
     const { status, data } = await call("PATCH", "/api/entries/1", {
       body: { grams: 40, grams_basis: "with_shell", eaten_at: "2026-12-18" },

@@ -1,13 +1,13 @@
 /** Bir kullanıcı ötekinin verisini hiçbir uçtan göremez ve değiştiremez. Yeni uç eklenince denemesi yazılmadan bu dosya geçmez. */
 import { expect, test } from "vitest";
 import { shownAccount } from "../../src/server/auth/shown-account.ts";
-import { createFood } from "../../src/server/services/foods.ts";
 import { givePassword, ME, PASSWORD } from "../database.ts";
 import { CONSENT } from "../settled.ts";
 import { startApp, type TestApp } from "../helpers.ts";
 import { addConnection, addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_CONNECTION, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, OWNED, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { startSite } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 type Step = [route: string, path: string, body?: object];
 
@@ -69,7 +69,7 @@ async function start({ neighbor: withNeighbor }: { neighbor: boolean }) {
   const app = await startApp();
   const neighbor = withNeighbor ? await addNeighbor(app.db) : undefined;
   const site = await startSite(app);
-  await createFood(site.me, { actor: "claude" }, PUMPKIN_SEEDS);
+  await saveFood(site.me, { actor: "claude" }, PUMPKIN_SEEDS);
   await addConnection(site.me, "1");
   await givePassword(site.me);
   let writes = 0;

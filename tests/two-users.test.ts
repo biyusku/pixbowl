@@ -5,7 +5,6 @@ import { shownAccount } from "../src/server/auth/shown-account.ts";
 import { entries } from "../src/server/db/nutrition-schema.ts";
 import type { UserDb } from "../src/server/db/user.ts";
 import { createEntries, listEntries } from "../src/server/services/entries.ts";
-import { createFood } from "../src/server/services/foods.ts";
 import { listChanges } from "../src/server/services/history.ts";
 import { getProfile, updateProfile } from "../src/server/services/profile.ts";
 import { getSummary } from "../src/server/services/summary.ts";
@@ -15,6 +14,7 @@ import { startSite } from "./http/helpers.ts";
 import { addConnection, rowsOf, SHARED } from "./neighbor.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "./services/helpers.ts";
 import { connect } from "./tools/helpers.ts";
+import { saveFood } from "./foods.ts";
 
 const claude = (client_request_id?: string) => ({ actor: "claude" as const, client_request_id });
 
@@ -41,7 +41,7 @@ test("iki kullanıcının aynı kimlikli, farklı içerikli istekleri çakışma
 test("başkasının yiyeceğine bağlı kaydı servis atlansa da veritabanı reddeder", async () => {
   const ayla = await openTestUser();
   const bora = await addUser(ayla.db, "bora");
-  const { food } = await createFood(bora, claude(), PUMPKIN_SEEDS);
+  const { food } = await saveFood(bora, claude(), PUMPKIN_SEEDS);
   await expect(createEntries(ayla, claude(), { entries: [libraryEntry({ food_id: food.id })] })).rejects.toThrow(/food_id/);
   await createEntries(bora, claude(), { entries: [libraryEntry({ food_id: food.id })] });
   const [row] = await ayla.db.select().from(entries);
@@ -153,7 +153,7 @@ test("hesap silinince o kullanıcının hiçbir satırı kalmaz; ötekinin veris
   for (const userId of ["ayla-kimligi", "bora-kimligi"]) {
     const tokens = await obtainTokens(app, { userId });
     const site = await startSite(app, userId);
-    await createFood(site.me, claude("1"), PUMPKIN_SEEDS);
+    await saveFood(site.me, claude("1"), PUMPKIN_SEEDS);
     const food_id = (await site.call("GET", "/api/foods")).data.foods[0].id as number;
     await createEntries(site.me, claude("2"), { entries: [libraryEntry({ food_id }), freeEntry()] });
     await updateProfile(site.me, claude("3"), { weight_kg: 70 });

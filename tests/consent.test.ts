@@ -2,7 +2,6 @@
 import { expect, test, vi } from "vitest";
 import { shownAccount } from "../src/server/auth/shown-account.ts";
 import { giveConsent } from "../src/server/services/consents.ts";
-import { createFood } from "../src/server/services/foods.ts";
 import { lastBirthYear } from "../src/server/services/profile.ts";
 import { contentsOf, givePassword, ME, PASSWORD } from "./database.ts";
 import { authorizeUrl, pkce, startApp } from "./helpers.ts";
@@ -11,6 +10,7 @@ import { PUMPKIN_SEEDS } from "./services/helpers.ts";
 import { CONSENT } from "./settled.ts";
 import { EXAMPLES, WRITE_TOOLS } from "./tools/examples.ts";
 import { connect } from "./tools/helpers.ts";
+import { saveFood } from "./foods.ts";
 
 type Text = "notice_version" | "consent_version";
 /** Rızanın geçmediği üç hal: hiç verilmemiş; aydınlatma metni ya da beyanın kendisi sonradan değişmiş. */
@@ -21,7 +21,7 @@ async function start({ old }: { old?: Text } = {}) {
   const app = await startApp();
   const site = await startSite(app);
   const { client, call: callTool } = await connect(app);
-  await createFood(site.me, { actor: "claude" }, PUMPKIN_SEEDS);
+  await saveFood(site.me, { actor: "claude" }, PUMPKIN_SEEDS);
   await site.call("PATCH", "/api/profile", { body: { weight_kg: 71.3 }, key: "kilo" });
   await app.db.$client.query(old ? `update consents set ${old} = '2025-01-01'` : "delete from consents");
   return { ...site, client, callTool };

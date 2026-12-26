@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, test } from "vitest";
 import type { UserDb } from "../../src/server/db/user.ts";
 import { openTestUser } from "../database.ts";
 import { createEntries, deleteEntry, listEntries, restoreEntry, updateEntry } from "../../src/server/services/entries.ts";
-import { createFood, updateFood } from "../../src/server/services/foods.ts";
 import { getHistory, type HistoryChange, listChanges } from "../../src/server/services/history.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
 import { freeEntry, libraryEntry, problemsOf, PUMPKIN_SEEDS } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 // 19 Aralık 2026, 20:30 (İstanbul).
 const NOW = new Date("2026-12-19T17:30:00Z");
@@ -54,7 +54,7 @@ describe("kayıtlar", () => {
   });
 
   test("gram düzeltilince en başta gram, ardından besinler gelir; değerler Bugün'dekiyle aynı yuvarlanır", async () => {
-    await createFood(me, manual, PUMPKIN_SEEDS);
+    await saveFood(me, manual, PUMPKIN_SEEDS);
     await createEntries(me, claude, { entries: [libraryEntry({ grams: 33.3 })] });
     const before = (await listEntries(me, { date_from: "2026-12-19" })).entries[0]!;
     await updateEntry(me, manual, { id: 1, grams: 77.777 });
@@ -86,7 +86,7 @@ describe("kayıtlar", () => {
   });
 
   test("kabuğuyla tartım: yenen gram yalnızca orada görünür", async () => {
-    await createFood(me, manual, PUMPKIN_SEEDS);
+    await saveFood(me, manual, PUMPKIN_SEEDS);
     await createEntries(me, claude, { entries: [libraryEntry({ grams: 80 })] });
     expect(await values()).toMatchObject({ grams: 80 });
     expect(await values()).not.toHaveProperty("edible_grams");
@@ -118,10 +118,10 @@ describe("kayıtlar", () => {
 });
 
 test("yiyecek: 100 gramdaki değerler yuvarlanır, yenebilir oran dışarı çıkmaz", async () => {
-  await createFood(me, claude, PUMPKIN_SEEDS);
+  await saveFood(me, claude, PUMPKIN_SEEDS);
   expect(await latest()).toMatchObject({ entity: "food", action: "create", subject: { name: "Kabak çekirdeği", day: null } });
   expect(await values()).toMatchObject({ "nutrients.energy": 574, default_portion_g: 30, aliases: ["kabuklu kavrulmuş çekirdek"], verified: false });
-  await updateFood(me, manual, { id: 1, nutrients_per_100g: { energy: 560.6 }, aliases: [], edible_ratio: 0.6 });
+  await saveFood(me, manual, { id: 1, nutrients_per_100g: { energy: 560.6 }, aliases: [], edible_ratio: 0.6 });
   expect(await changed()).toEqual({ "nutrients.energy": [574, 561], aliases: [["kabuklu kavrulmuş çekirdek"], null] });
 });
 
@@ -193,9 +193,9 @@ test("sayfalar boşluksuz ve yinelemesiz ilerler, en yenisi başta", async () =>
 });
 
 test("hiçbir değişiklikte iç alan yoktur", async () => {
-  await createFood(me, claude, PUMPKIN_SEEDS);
+  await saveFood(me, claude, PUMPKIN_SEEDS);
   await createEntries(me, claude, { entries: [libraryEntry(), freeEntry()] });
-  await updateFood(me, claude, { id: 1, edible_ratio: 0.5 });
+  await saveFood(me, claude, { id: 1, edible_ratio: 0.5 });
   await updateEntry(me, manual, { id: 1, grams: 90, grams_basis: "with_shell" });
   await deleteEntry(me, manual, { id: 1 });
   await restoreEntry(me, manual, { id: 1 });

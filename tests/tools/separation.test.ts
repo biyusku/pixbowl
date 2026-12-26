@@ -54,15 +54,15 @@ test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır v
   const { request, me, neighbor } = await start({ neighbor: true });
   const MISSING = 987654;
   const before = [await rowsOf(me), await rowsOf(neighbor)];
-  /** Örnekteki numaranın yerine başka bir numara. */
+  /** Örnekteki numaranın (listeyse ilkinin) yerine başka bir numara. */
   const replaceId = (args: object, key: string, id: number) =>
-    JSON.parse(JSON.stringify(args, (name, value: unknown) => (name === key ? id : value))) as object;
+    JSON.parse(JSON.stringify(args, (name, value: unknown) => (name !== key ? value : Array.isArray(value) ? [id, ...value.slice(1)] : id))) as object;
   const tried = new Set<string>();
   for (const [name, args] of EXAMPLES) {
-    for (const key of ["id", "food_id"]) {
+    for (const key of ["id", "food_id", "from_entries"]) {
       if (!JSON.stringify(args).includes(`"${key}":`)) continue;
       tried.add(`${name} ${key}`);
-      for (const id of name === "upsert_food" || key === "food_id" ? NEIGHBOR_FOODS : NEIGHBOR_ENTRIES) {
+      for (const id of (name === "upsert_foods" && key === "id") || key === "food_id" ? NEIGHBOR_FOODS : NEIGHBOR_ENTRIES) {
         const seen = await request(name, replaceId(args, key, id));
         const unknown = await request(name, replaceId(args, key, MISSING));
         expect(seen.isError, name).toBe(true);
@@ -70,7 +70,7 @@ test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır v
       }
     }
   }
-  expect(tried).toEqual(new Set(["upsert_food id", "log_entries food_id", "update_entries id", "delete_entry id", "restore_entry id"]));
+  expect(tried).toEqual(new Set(["upsert_foods id", "upsert_foods from_entries", "log_entries food_id", "update_entries id", "delete_entry id", "restore_entry id"]));
   expect([await rowsOf(me), await rowsOf(neighbor)]).toEqual(before);
 });
 

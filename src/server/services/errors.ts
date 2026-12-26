@@ -14,6 +14,8 @@ export type Problem = {
   message: string;
 };
 
+export const positionPrefix = (position: number | null) => (position === null ? "" : `${position}. kayıt: `);
+
 export function problem(input: {
   position?: number | null;
   field: string;
@@ -21,13 +23,12 @@ export function problem(input: {
   expected: string;
 }): Problem {
   const { position = null, field, received, expected } = input;
-  const prefix = position === null ? "" : `${position}. kayıt: `;
   return {
     position,
     field,
     received: received ?? null,
     expected,
-    message: `${prefix}${field} ${expected}, gelen: ${describe(received)}`,
+    message: `${positionPrefix(position)}${field} ${expected}, gelen: ${describe(received)}`,
   };
 }
 
@@ -64,3 +65,21 @@ export type Warning = {
 
 export const notFound = (what: string, field: string, received: unknown, position: number | null = null) =>
   new ServiceError("not_found", [problem({ position, field, received, expected: `var olan bir ${what} olmalı` })]);
+
+/** Listenin her satırını dener ve hatalarını birlikte verir: Claude hepsini tek seferde düzeltebilsin. */
+export function collectFailures<Item, Result>(items: Item[], run: (item: Item, index: number) => Result): Result[] {
+  const failures: ServiceError[] = [];
+  const results = items.flatMap((item, index) => {
+    try {
+      return [run(item, index)];
+    } catch (error) {
+      if (!(error instanceof ServiceError)) throw error;
+      failures.push(error);
+      return [];
+    }
+  });
+  const [first] = failures;
+  if (!first) return results;
+  const isMixed = failures.some(({ code }) => code !== first.code);
+  throw new ServiceError(isMixed ? "invalid_input" : first.code, failures.flatMap(({ problems }) => problems));
+}

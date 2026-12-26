@@ -1,8 +1,8 @@
 import { createEntries, deleteEntry, restoreEntry, updateEntry } from "../../src/server/services/entries.ts";
-import { createFood } from "../../src/server/services/foods.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
 import type { asClaude } from "./sample.ts";
+import { saveFood } from "../foods.ts";
 
 type Claude = ReturnType<typeof asClaude>;
 type Me = Claude["me"];
@@ -28,7 +28,7 @@ const entry = async (me: Me, context: ReturnType<typeof claudeAt>, over: object)
 /** Örnek ekrandaki iki gün (docs/tasarim/ornek-gecmis.png): 19 Aralık bugün, 18 Aralık dün. Öncesinde birkaç eski satır. */
 export async function addSampleHistory({ me }: Claude) {
   await updateProfile(me, claudeAt("2026-12-14T09:00"), { weight_kg: 78, height_cm: 180, birth_year: 1990, sex: "male", activity_level: "light", goal: "lose" });
-  const chicken = (await createFood(me, claudeAt("2026-12-15T12:00"), {
+  const chicken = (await saveFood(me, claudeAt("2026-12-15T12:00"), {
     name: "Tavuk göğsü", brand: null, aliases: [], edible_ratio: null, default_portion_g: 200, source: "database", verified: true,
     nutrients_per_100g: { energy: 165, protein: 31, fat: 3.6, calcium: 15, iron: 1 },
   })).food.id;
@@ -36,7 +36,7 @@ export async function addSampleHistory({ me }: Claude) {
   const ceviz = await entry(me, claudeAt("2026-12-15T16:00"), { name: "Ceviz", meal: "snack", grams: 30, nutrients: { energy: 196, fat: 19.6 } });
   await deleteEntry(me, senAt("2026-12-15T16:05"), { id: ceviz });
 
-  await createFood(me, claudeAt("2026-12-18T19:12"), {
+  await saveFood(me, claudeAt("2026-12-18T19:12"), {
     name: "Ev yapımı mercimek çorbası", brand: null, aliases: ["mercimek", "annemin çorbası"], edible_ratio: null, default_portion_g: 250,
     source: "general_estimate", verified: false, nutrients_per_100g: { energy: 62, protein: 3.6, carbs: 9.1, fat: 1.4, fiber: 1.9, iron: 1.1 },
   });

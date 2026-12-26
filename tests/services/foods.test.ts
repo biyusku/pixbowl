@@ -2,16 +2,17 @@ import { beforeAll, describe, expect, test } from "vitest";
 import type { UserDb } from "../../src/server/db/user.ts";
 import { openTestUser } from "../database.ts";
 import { createEntries, deleteEntry } from "../../src/server/services/entries.ts";
-import { createFood, searchFoods, updateFood } from "../../src/server/services/foods.ts";
+import { searchFoods } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { errorOf, foodsById, libraryEntry, problemsOf, PUMPKIN_SEEDS } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 const claude = { actor: "claude" as const };
 
 describe("yiyecek ekleme", () => {
   test("bütün alanlarıyla saklanır, geçmişe yazılır", async () => {
     const me = await openTestUser();
-    const { food, warnings } = await createFood(me, claude, PUMPKIN_SEEDS);
+    const { food, warnings } = await saveFood(me, claude, PUMPKIN_SEEDS);
     expect(food).toEqual({ id: 1, ...PUMPKIN_SEEDS, deleted_at: null });
     expect(warnings).toEqual([]);
     expect(await foodsById(me, [1])).toEqual([food]);
@@ -22,7 +23,7 @@ describe("yiyecek ekleme", () => {
 
   test("verilmeyen alanlar bilinmiyor sayılır; null besin yazılmaz, sıfır yazılır", async () => {
     const me = await openTestUser();
-    const { food } = await createFood(me, claude, {
+    const { food } = await saveFood(me, claude, {
       name: "Maden suyu",
       source: "label",
       nutrients_per_100g: { energy: 0, sodium: 12, iron: null },
@@ -42,24 +43,24 @@ describe("yiyecek ekleme", () => {
   });
 
   test.each([
-    [{ edible_ratio: 70 }, "edible_ratio 0'dan büyük, en fazla 1 olan sayı olmalı, gelen: 70"],
-    [{ edible_ratio: 0 }, "edible_ratio 0'dan büyük, en fazla 1 olan sayı olmalı, gelen: 0"],
+    [{ edible_ratio: 70 }, "1. kayıt: edible_ratio 0'dan büyük, en fazla 1 olan sayı olmalı, gelen: 70"],
+    [{ edible_ratio: 0 }, "1. kayıt: edible_ratio 0'dan büyük, en fazla 1 olan sayı olmalı, gelen: 0"],
     [
       { nutrients_per_100g: { iron: -1 } },
-      "nutrients_per_100g.iron sıfır ya da pozitif sayı olmalı (bilinmiyorsa null), gelen: -1",
+      "1. kayıt: nutrients_per_100g.iron sıfır ya da pozitif sayı olmalı (bilinmiyorsa null), gelen: -1",
     ],
   ])("geçersiz değer reddedilir: %j", async (over, message) => {
     const me = await openTestUser();
-    expect((await problemsOf(() => createFood(me, claude, { ...PUMPKIN_SEEDS, ...over })))[0]?.message).toBe(message);
+    expect((await problemsOf(() => saveFood(me, claude, { ...PUMPKIN_SEEDS, ...over })))[0]?.message).toBe(message);
     expect(await foodsById(me, [1])).toEqual([]);
   });
 
   test("besin veritabanından alınan değer kendi kaynağıyla saklanır, kayıtta da kullanılır", async () => {
     const me = await openTestUser();
-    expect((await createFood(me, claude, { ...PUMPKIN_SEEDS, source: "database" })).food.source).toBe("database");
+    expect((await saveFood(me, claude, { ...PUMPKIN_SEEDS, source: "database" })).food.source).toBe("database");
     const { entries } = await createEntries(me, claude, { entries: [libraryEntry({ source: "database" })] });
     expect(entries[0]?.source).toBe("database");
-    expect(await problemsOf(() => createFood(me, claude, { ...PUMPKIN_SEEDS, source: "usda" as "database" }))).toMatchObject([
+    expect(await problemsOf(() => saveFood(me, claude, { ...PUMPKIN_SEEDS, source: "usda" as "database" }))).toMatchObject([
       { field: "source", expected: expect.stringContaining("label, database, photo_estimate") },
     ]);
   });
@@ -67,24 +68,24 @@ describe("yiyecek ekleme", () => {
   test("bilinmeyen besinde geçerli anahtarlar söylenir", async () => {
     const me = await openTestUser();
     const food = { ...PUMPKIN_SEEDS, nutrients_per_100g: { energy: 500, magnezyum: 1 } };
-    expect(await problemsOf(() => createFood(me, claude, food))).toMatchObject([
+    expect(await problemsOf(() => saveFood(me, claude, food))).toMatchObject([
       { field: "nutrients_per_100g.magnezyum", received: 1, expected: expect.stringContaining("magnesium") },
     ]);
   });
 
   test("aynı ad ve marka yazılır ama uyarı döner", async () => {
     const me = await openTestUser();
-    await createFood(me, claude, PUMPKIN_SEEDS);
-    const same = await createFood(me, claude, { ...PUMPKIN_SEEDS, name: "KABAK ÇEKİRDEĞİ" });
+    await saveFood(me, claude, PUMPKIN_SEEDS);
+    const same = await saveFood(me, claude, { ...PUMPKIN_SEEDS, name: "KABAK ÇEKİRDEĞİ" });
     expect(same.warnings).toMatchObject([{ code: "duplicate_food", message: expect.stringContaining("id 1") }]);
-    expect((await createFood(me, claude, { ...PUMPKIN_SEEDS, brand: "Başka" })).warnings).toEqual([]);
+    expect((await saveFood(me, claude, { ...PUMPKIN_SEEDS, brand: "Başka" })).warnings).toEqual([]);
   });
 });
 
 test("100 gramında 900 kcal'den fazlası olan yiyecek yazılır ama uyarı döner", async () => {
   const me = await openTestUser();
   const add = async (energy: number) =>
-    (await createFood(me, claude, { name: `Yağ ${energy}`, source: "label", nutrients_per_100g: { energy } })).warnings;
+    (await saveFood(me, claude, { name: `Yağ ${energy}`, source: "label", nutrients_per_100g: { energy } })).warnings;
   expect(await add(900)).toEqual([]);
   expect(await add(5000)).toMatchObject([
     {
@@ -98,12 +99,12 @@ test("100 gramında 900 kcal'den fazlası olan yiyecek yazılır ama uyarı dön
 
 test("100 gramda olağan dışı miktar yazılır ama uyarı döner, düzeltme dışındaki güncellemede yinelenmez", async () => {
   const me = await openTestUser();
-  const { warnings } = await createFood(me, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { magnesium: 550_000, fat: 101 } });
+  const { warnings } = await saveFood(me, claude, { ...PUMPKIN_SEEDS, default_portion_g: null, nutrients_per_100g: { magnesium: 550_000, fat: 101 } });
   expect(warnings).toMatchObject([
-    { code: "unusual_amount", field: "nutrients_per_100g", position: null, received: { fat: 101, magnesium: 550_000 } },
+    { code: "unusual_amount", field: "nutrients_per_100g", position: 1, received: { fat: 101, magnesium: 550_000 } },
   ]);
-  expect((await updateFood(me, claude, { id: 1, verified: true })).warnings).toEqual([]);
-  expect((await updateFood(me, claude, { id: 1, nutrients_per_100g: { magnesium: 550 } })).warnings).toMatchObject([
+  expect((await saveFood(me, claude, { id: 1, verified: true })).warnings).toEqual([]);
+  expect((await saveFood(me, claude, { id: 1, nutrients_per_100g: { magnesium: 550 } })).warnings).toMatchObject([
     { received: { fat: 101 } },
   ]);
 });
@@ -111,8 +112,8 @@ test("100 gramda olağan dışı miktar yazılır ama uyarı döner, düzeltme d
 describe("yiyecek güncelleme", () => {
   test("yalnızca verilen alanlar ve besinler değişir", async () => {
     const me = await openTestUser();
-    const { food: before } = await createFood(me, claude, PUMPKIN_SEEDS);
-    const { food } = await updateFood(me, { actor: "manual" }, {
+    const { food: before } = await saveFood(me, claude, PUMPKIN_SEEDS);
+    const { food } = await saveFood(me, { actor: "manual" }, {
       id: before.id,
       verified: true,
       nutrients_per_100g: { energy: 559, iron: 8.8, sodium: null },
@@ -127,22 +128,22 @@ describe("yiyecek güncelleme", () => {
 
   test("olmayan yiyecek, boş güncelleme ve bilinmeyen besin hata verir", async () => {
     const me = await openTestUser();
-    expect(await errorOf(() => updateFood(me, claude, { id: 99, verified: true }))).toMatchObject({
+    expect(await errorOf(() => saveFood(me, claude, { id: 99, verified: true }))).toMatchObject({
       code: "not_found",
-      message: "id var olan bir yiyecek olmalı, gelen: 99",
+      message: "1. kayıt: id var olan bir yiyecek olmalı, gelen: 99",
     });
-    await createFood(me, claude, PUMPKIN_SEEDS);
-    expect((await problemsOf(() => updateFood(me, claude, { id: 1 })))[0]?.expected).toBe("id dışında en az bir alan içermeli");
-    expect(await problemsOf(() => updateFood(me, claude, { id: 1, nutrients_per_100g: { x: 1 } }))).toHaveLength(1);
+    await saveFood(me, claude, PUMPKIN_SEEDS);
+    expect((await problemsOf(() => saveFood(me, claude, { id: 1 })))[0]?.expected).toBe("id dışında en az bir alan içermeli");
+    expect(await problemsOf(() => saveFood(me, claude, { id: 1, nutrients_per_100g: { x: 1 } }))).toHaveLength(1);
     expect((await foodsById(me, [1]))[0]).toEqual({ id: 1, ...PUMPKIN_SEEDS, deleted_at: null });
   });
 
   test("ad başka bir yiyecekle aynı olunca uyarı döner", async () => {
     const me = await openTestUser();
-    await createFood(me, claude, PUMPKIN_SEEDS);
-    await createFood(me, claude, { ...PUMPKIN_SEEDS, name: "Ayçekirdeği" });
-    expect((await updateFood(me, claude, { id: 2, name: "kabak cekirdegi" })).warnings).toHaveLength(1);
-    expect((await updateFood(me, claude, { id: 2, verified: true })).warnings).toEqual([]);
+    await saveFood(me, claude, PUMPKIN_SEEDS);
+    await saveFood(me, claude, { ...PUMPKIN_SEEDS, name: "Ayçekirdeği" });
+    expect((await saveFood(me, claude, { id: 2, name: "kabak cekirdegi" })).warnings).toHaveLength(1);
+    expect((await saveFood(me, claude, { id: 2, verified: true })).warnings).toEqual([]);
   });
 });
 
@@ -150,7 +151,7 @@ describe("yiyecek arama", () => {
   const library = async () => {
     const me = await openTestUser();
     const add = (name: string, over: object = {}) =>
-      createFood(me, claude, { name, source: "label", nutrients_per_100g: { energy: 1 }, ...over });
+      saveFood(me, claude, { name, source: "label", nutrients_per_100g: { energy: 1 }, ...over });
     await add("Kabak çekirdeği");
     await add("Çilekli IŞIL İçecek", { brand: "Doğanay" });
     await add("Süzme yoğurt", { aliases: ["torba yoğurdu"] });
@@ -205,7 +206,7 @@ describe("yiyecek arama", () => {
   ])("yalnızca aranan sözcük ek almışsa da bulur: %s", async (query, names) => {
     const me = await openTestUser();
     for (const name of ["Yoğurt (tam yağlı)", "Ekmek", "Mercimek çorba", "Peynir"]) {
-      await createFood(me, claude, { name, source: "label", nutrients_per_100g: { energy: 1 } });
+      await saveFood(me, claude, { name, source: "label", nutrients_per_100g: { energy: 1 } });
     }
     expect((await searchFoods(me, { query })).foods.map((food) => food.name)).toEqual(names);
   });
@@ -219,7 +220,7 @@ describe("yiyecek arama", () => {
 
   test("marka ve uzun ekli ad birlikte aranır", async () => {
     const me = await openTestUser();
-    await createFood(me, claude, { name: "Yoğurt", brand: "Sütaş", source: "label", nutrients_per_100g: { energy: 60 } });
+    await saveFood(me, claude, { name: "Yoğurt", brand: "Sütaş", source: "label", nutrients_per_100g: { energy: 60 } });
     expect((await searchFoods(me, { query: "sütaş yoğurdundan" })).total).toBe(1);
     expect((await searchFoods(me, { query: "pınar yoğurdundan" })).total).toBe(0);
   });
@@ -240,7 +241,7 @@ describe("yiyecek arama", () => {
   test("sayfalanır", async () => {
     const me = await openTestUser();
     for (const name of ["Elma", "Armut", "Çilek"]) {
-      await createFood(me, claude, { name, source: "label", nutrients_per_100g: { energy: 50 } });
+      await saveFood(me, claude, { name, source: "label", nutrients_per_100g: { energy: 50 } });
     }
     const page = await searchFoods(me, { limit: 2, offset: 1 });
     expect(page.total).toBe(3);
@@ -253,7 +254,7 @@ describe("son ve sık kullanılanlar başta", () => {
   const library = async (uses: Record<string, string[]>, extra: string[] = []) => {
     const me = await openTestUser();
     for (const name of [...Object.keys(uses), ...extra]) {
-      await createFood(me, claude, { name, source: "label", nutrients_per_100g: { energy: 100 } });
+      await saveFood(me, claude, { name, source: "label", nutrients_per_100g: { energy: 100 } });
     }
     const ids = new Map((await searchFoods(me)).foods.map((food) => [food.name, food.id]));
     const list = Object.entries(uses).flatMap(([name, days]) =>

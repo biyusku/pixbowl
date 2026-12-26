@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { openTestUser } from "../database.ts";
 import { createEntries, updateEntry } from "../../src/server/services/entries.ts";
-import { createFood, updateFood } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { entriesById, errorOf, freeEntry, libraryEntry, problemsOf, PUMPKIN_SEEDS } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 const claude = { actor: "claude" as const };
 const manual = { actor: "manual" as const };
@@ -15,7 +15,7 @@ const withFree = async (over: object = {}) => {
 };
 const withLibrary = async (over: object = {}, food: object = {}) => {
   const me = await openTestUser();
-  await createFood(me, claude, { ...PUMPKIN_SEEDS, ...food });
+  await saveFood(me, claude, { ...PUMPKIN_SEEDS, ...food });
   await createEntries(me, claude, { entries: [libraryEntry(over)] });
   return me;
 };
@@ -96,7 +96,7 @@ test("aralık dışı gün reddedilir ve kayıt değişmez", async () => {
 describe("gram değişince", () => {
   test("kütüphane kaydı kendi kopyasından hesaplanır, yiyeceğin yeni değerleri girmez", async () => {
     const me = await withLibrary({ grams: 80 });
-    await updateFood(me, claude, { id: 1, edible_ratio: 0.5, nutrients_per_100g: { energy: 1, protein: 1, iron: 50 } });
+    await saveFood(me, claude, { id: 1, edible_ratio: 0.5, nutrients_per_100g: { energy: 1, protein: 1, iron: 50 } });
     expect((await updateEntry(me, claude, { id: 1, grams: 40 })).entry).toMatchObject({
       grams: 40,
       edible_grams: 40,
@@ -118,7 +118,7 @@ describe("gram değişince", () => {
 
   test("porsiyon yiyeceğin şimdiki porsiyonudur; besinler yine kaydın kendi kopyasından ölçeklenir", async () => {
     const me = await withLibrary({ grams: 80, grams_basis: "with_shell" });
-    await updateFood(me, claude, { id: 1, default_portion_g: 40, edible_ratio: 0.5, nutrients_per_100g: { energy: 1 } });
+    await saveFood(me, claude, { id: 1, default_portion_g: 40, edible_ratio: 0.5, nutrients_per_100g: { energy: 1 } });
     // Porsiyon yenen gramdır: kabuklu tartılmış kayıt da yenen grama geçer.
     expect((await updateEntry(me, claude, { id: 1, portions: 0.5 })).entry).toMatchObject({
       grams: 20,

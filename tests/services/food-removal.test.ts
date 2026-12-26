@@ -4,11 +4,12 @@ import type { UserDb } from "../../src/server/db/user.ts";
 import { createEntries, updateEntry } from "../../src/server/services/entries.ts";
 import { exportData } from "../../src/server/services/export.ts";
 import { deleteFood, restoreFood } from "../../src/server/services/food-writes.ts";
-import { createFood, searchFoods, updateFood } from "../../src/server/services/foods.ts";
+import { searchFoods } from "../../src/server/services/foods.ts";
 import { getHistory, listChanges } from "../../src/server/services/history.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
 import { openTestUser } from "../database.ts";
 import { entriesById, errorOf, foodsById, freeEntry, libraryEntry, PUMPKIN_SEEDS } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 const claude = { actor: "claude" as const };
 const sen = { actor: "manual" as const, now: new Date("2026-12-19T12:00:00Z") };
@@ -16,8 +17,8 @@ const sen = { actor: "manual" as const, now: new Date("2026-12-19T12:00:00Z") };
 let me: UserDb;
 beforeEach(async () => {
   me = await openTestUser();
-  await createFood(me, claude, PUMPKIN_SEEDS);
-  await createFood(me, claude, { ...PUMPKIN_SEEDS, name: "Ayran", aliases: [] });
+  await saveFood(me, claude, PUMPKIN_SEEDS);
+  await saveFood(me, claude, { ...PUMPKIN_SEEDS, name: "Ayran", aliases: [] });
 });
 const names = async (query?: string) => (await searchFoods(me, { query })).foods.map(({ name }) => name);
 
@@ -47,7 +48,7 @@ test("çıkarılan yiyecekten yeni kayıt girilemez, kendisi düzeltilemez; eski
     code: "invalid_input",
     problems: [{ position: 2, field: "food_id", received: 1, expected: expect.stringMatching(/^kütüphanede duran bir yiyecek olmalı/) }],
   });
-  expect(await errorOf(() => updateFood(me, claude, { id: 1, verified: true }))).toMatchObject({ code: "conflict", problems: [{ field: "id", received: 1 }] });
+  expect(await errorOf(() => saveFood(me, claude, { id: 1, verified: true }))).toMatchObject({ code: "conflict", problems: [{ field: "id", received: 1 }] });
 
   expect((await updateEntry(me, sen, { id: 1, grams: 50 })).entry).toMatchObject({ grams: 50, nutrients: { energy: 287 } });
   expect((await updateEntry(me, sen, { id: 1, portions: 2 })).entry).toMatchObject({ grams: 60, food_id: 1 });

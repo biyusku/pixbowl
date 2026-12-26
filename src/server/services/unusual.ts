@@ -1,5 +1,5 @@
 import type { UserTx } from "../db/user.ts";
-import type { Warning } from "./errors.ts";
+import { positionPrefix, type Warning } from "./errors.ts";
 import { listNutrients, type Nutrient } from "./nutrients.ts";
 import { roundAmount } from "./round.ts";
 import { readTargets, type TargetsOn } from "./targets.ts";
@@ -57,7 +57,6 @@ export function unusualAmounts(
     details.push(`${key} ${amount} ${unit} (${reason})`);
   }
   if (details.length === 0) return [];
-  const prefix = position === null ? "" : `${position}. kayıt: `;
-  const message = `${prefix}olağan dışı miktar, birimi denetlenmeli: ${details.join(", ")}`;
+  const message = `${positionPrefix(position)}olağan dışı miktar, birimi denetlenmeli: ${details.join(", ")}`;
   return [{ code: "unusual_amount", position, field, received, message }];
 }

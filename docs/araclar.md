@@ -26,7 +26,7 @@ Girdisi yok.
 
 Kullanıcının kişisel yiyecek kütüphanesinde arar. Yenen bir şeyi kaydetmeden önce çağrılır: yiyecek buradaysa log_entries'e food_id olarak id ve gram vermek yeter.
 
-Büyük-küçük harf, Türkçe karakter ve ek farkı aranırken önemsizdir; aranan bütün sözcükler adda, eş adlarda ya da markada geçmelidir. Sıra: adı tam eşleşen, sonra son ve sık kayda girenler, sonra alfabetik. Boş liste hata değildir, yiyecek kütüphanede yok demektir: daha kısa bir adla aranabilir, upsert_food ile eklenebilir ya da serbest kayıt girilir.
+Büyük-küçük harf, Türkçe karakter ve ek farkı aranırken önemsizdir; aranan bütün sözcükler adda, eş adlarda ya da markada geçmelidir. Sıra: adı tam eşleşen, sonra son ve sık kayda girenler, sonra alfabetik. Boş liste hata değildir, yiyecek kütüphanede yok demektir: daha kısa bir adla aranabilir, upsert_foods ile eklenebilir ya da serbest kayıt girilir.
 
 macros_per_100g yenebilir 100 gramın değerleridir; null bilinmiyor demektir. include_nutrients: true verilirse yerine nutrients_per_100g gelir: bilinen bütün besinler, listede olmayan bilinmiyor.
 edible_ratio yoksa kabuklu tartım (with_shell) bu yiyecekte kullanılamaz. Öteki boş alanlar da yazılmaz.
@@ -39,32 +39,40 @@ next_offset null değilse devamı vardır, offset olarak verilir.
 | `offset` | tam sayı |  |  |
 | `include_nutrients` | true / false |  | Makrolar yerine bütün besinler |
 
-## upsert_food
+## upsert_foods
 
-**Yiyecek ekle ya da düzelt** · yazar, var olanı değiştirebilir
+**Yiyecek ekle, düzelt ya da çıkar** · yazar, var olanı değiştirebilir
 
-Kişisel kütüphaneye yiyecek ekler ya da var olanı düzeltir. Sık yenen, etiketi ya da değerleri bilinen yiyecekler içindir; bir kez yenen için serbest kayıt yeter.
+Kişisel kütüphaneye yiyecek ekler, var olanı düzeltir ya da çıkarır. Tek çağrıda 1-50 yiyecek; biri geçersizse hiçbiri yazılmaz. Takviye ve sık yenen öğün de yiyecektir: tableti ya da öğünü 1 porsiyondur.
 
-- id yoksa yeni yiyecek eklenir: name, source ve nutrients_per_100g gerekir. Önce search_foods ile bakılır.
-- id varsa o yiyecek güncellenir ve yalnızca verilen alanlar değişir. Besinlerde de yalnızca verilenler değişir, null "bilinmiyor" yapar. aliases bütün olarak yenisiyle değişir. Eski kayıtlar etkilenmez.
+- id yoksa yeni yiyecektir. Önce search_foods ile bakılır. Değerleri üç yoldan tam biriyle gelir:
+  - nutrients_per_100g: etiket 100 gramı yazıyorsa. name ve source gerekir.
+  - nutrients_per_portion: etiket porsiyonu ya da tableti yazıyorsa. name, source ve default_portion_g (tabletin gramı) gerekir; çevirmeyi sunucu yapar.
+  - from_entries: yenmiş bir şey saklanacaksa kayıtlarının kimlikleri. Bir porsiyonu o kayıtların toplamıdır. Tek kayıtta adı kayıttan gelir, birkaç kayıtta name gerekir. Gramı bilinmeyen kayıt varsa default_portion_g gerekir, tahmini olabilir.
+- id varsa yalnızca verilen alanlar değişir. Besinlerde de yalnızca verilenler değişir, null "bilinmiyor" yapar. aliases bütün olarak yenisiyle değişir. Eski kayıtlar etkilenmez.
+- removed: true kütüphaneden çıkarır, eski kayıtlar durur; false geri getirir.
 
-nutrients_per_100g 100 GRAM yenebilir kısmın değerleridir, porsiyonun değil: 30 gramlık porsiyonu 150 kcal olan yiyecekte energy 500 yazılır. Birimler get_meta'dadır. Bilinmeyen besin hiç yazılmaz; 0 "bu yiyecekte yok" demektir ve olmadığı bilinen değer 0 yazılır (sade kahvede protein, takviyede kalori ve makrolar), yoksa bu yiyecekten yapılan her kayıt günün toplamını "eksik veri" gösterir.
+Birimler get_meta'dadır. Bilinmeyen besin yazılmaz, olmadığı bilinen 0 yazılır (takviyede kalori ve makrolar).
 edible_ratio kabuklu, çekirdekli ya da kemikli tartılan yiyecekte yenen paydır; bilinmiyorsa verilmez.
 
-Yanıt: yiyeceğin son hali. warnings hata değildir, yazma yapılmıştır. duplicate_food aynı ad ve markayla başka bir yiyeceğin kimliğini söyler; kullanıcıya iletilir.
+Yanıt: her yiyeceğin kısa satırı, bir porsiyonunun (porsiyon yoksa 100 gramının) makroları ve bu çağrıda verilen besinler. incomplete_nutrients, kayıtların hepsinde bilinmediği için bilinmiyor kalan besinlerdir. warnings hata değildir, yazma yapılmıştır; duplicate_food aynı ad ve markayla başka bir yiyeceğin kimliğini söyler ve kullanıcıya iletilir.
 
 | Alan | Tip | Zorunlu | Açıklama |
 |---|---|---|---|
 | `client_request_id` | metin | evet | Bu yazma için üretilen benzersiz kimlik, örnek: UUID. Her yeni yazmada yenisi, aynı yazma yeniden denenirken aynısı |
-| `id` | tam sayı |  | Güncellenecek yiyecek. Verilmezse yeni eklenir |
-| `name` | metin |  |  |
-| `brand` | metin, null olabilir |  |  |
-| `aliases` | liste |  | Aramada adla birlikte bakılan başka adlar |
-| `edible_ratio` | sayı, null olabilir |  | Kabuklu tartılınca yenen pay, örnek 0.70. Bilinmiyorsa null |
-| `default_portion_g` | sayı, null olabilir |  | Olağan bir porsiyonun gramı |
-| `source` | weighed / label / database / photo_estimate / general_estimate |  | Değerlerin kaynağı. weighed: tartıldı, label: etiketten, database: besin veritabanından (USDA, TürKomp), photo_estimate: fotoğraftan tahmin, general_estimate: genel bilgiden tahmin |
-| `verified` | true / false |  | Değerler kullanıcı tarafından doğrulandı mı |
-| `nutrients_per_100g` | anahtar-değer |  | 100 gram yenebilir kısım başına değerler |
+| `foods` | liste | evet |  |
+| `foods[].id` | tam sayı |  | Düzeltilecek yiyecek. Verilmezse yeni eklenir |
+| `foods[].name` | metin |  |  |
+| `foods[].brand` | metin, null olabilir |  |  |
+| `foods[].aliases` | liste |  | Aramada adla birlikte bakılan başka adlar |
+| `foods[].edible_ratio` | sayı, null olabilir |  | Kabuklu tartılınca yenen pay, örnek 0.70. Bilinmiyorsa null |
+| `foods[].default_portion_g` | sayı, null olabilir |  | Bir porsiyonun yenen gramı |
+| `foods[].source` | weighed / label / database / photo_estimate / general_estimate |  | Değerlerin kaynağı. weighed: tartıldı, label: etiketten, database: besin veritabanından (USDA, TürKomp), photo_estimate: fotoğraftan tahmin, general_estimate: genel bilgiden tahmin |
+| `foods[].verified` | true / false |  | Değerler kullanıcı tarafından doğrulandı mı |
+| `foods[].nutrients_per_100g` | anahtar-değer |  | 100 gram yenebilir kısım başına değerler |
+| `foods[].nutrients_per_portion` | anahtar-değer |  | Bir porsiyonun değerleri; default_portion_g gerekir |
+| `foods[].from_entries` | liste |  | Yalnızca yeni yiyecekte: toplamı bir porsiyon olacak kayıtların kimlikleri |
+| `foods[].removed` | true / false |  | true kütüphaneden çıkarır, false geri getirir. Yalnızca id ile verilir |
 
 ## log_entries
 

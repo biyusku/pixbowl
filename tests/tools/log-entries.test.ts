@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { entries, nutrients } from "../../src/server/db/nutrition-schema.ts";
-import { createFood } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS, THREE_ENTRIES } from "../services/helpers.ts";
 import { newId, startTools } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 const manual = { actor: "manual" as const };
 const line = (data: any, key: string, day = 0) => data.day_summaries[day].nutrients.find((item: any) => item.key === key);
@@ -15,7 +15,7 @@ describe("log_entries", () => {
     const { call, me } = await startTools();
     // 80 g kabuklu × 0,70 = 56 g; 100 gramı 574 kcal → 321,44 kcal, 30 g → 16,8 g, 18 mg → 10,08 mg.
     // Toplam tam hassasiyetle alınır, sonra besinin ondalığıyla gösterilir.
-    await createFood(me, manual, PUMPKIN_SEEDS);
+    await saveFood(me, manual, PUMPKIN_SEEDS);
     const [makarna, juice] = THREE_ENTRIES;
     const seeds = libraryEntry({ grams_basis: "with_shell" });
     const { isError, text, data } = await call("log_entries", { ...newId(), entries: [makarna, juice, seeds] });
@@ -143,7 +143,7 @@ describe("log_entries", () => {
     const { tools } = await client.listTools();
     const of = (name: string) => tools.find((tool) => tool.name === name)?.description ?? "";
     expect(of("log_entries")).toContain("Olmadığı bilinen değer ise 0 yazılır: sade kahvede protein ve yağ, mineral tabletinde kalori ve makrolar");
-    expect(of("upsert_food")).toContain("olmadığı bilinen değer 0 yazılır");
+    expect(of("upsert_foods")).toContain("olmadığı bilinen 0 yazılır");
   });
 
   test("hedefi konan makro yüzdesi ve durumuyla gelir", async () => {

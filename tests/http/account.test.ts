@@ -1,13 +1,13 @@
 /** Hesap: kimin oturumu açık, verisinin kopyası ve silinmesi. */
 import { expect, test } from "vitest";
 import { createEntries, deleteEntry, updateEntry } from "../../src/server/services/entries.ts";
-import { createFood } from "../../src/server/services/foods.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
 import { ME } from "../database.ts";
 import { addNeighbor, expectNoTrace } from "../neighbor.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { startSite } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 const claude = (client_request_id?: string) => ({ actor: "claude" as const, client_request_id });
 
@@ -22,7 +22,7 @@ const known = (values: Record<string, number | null>) => Object.fromEntries(Obje
 
 test("indirilen dosyadaki her sayı sitenin aldığıyla aynıdır; silinen kayıt işaretli, bilinmeyen değer null", async () => {
   const { me, call } = await startSite();
-  await createFood(me, claude(), { ...PUMPKIN_SEEDS, nutrients_per_100g: { energy: 574, protein: 30.123456, sodium: 0 } });
+  await saveFood(me, claude(), { ...PUMPKIN_SEEDS, nutrients_per_100g: { energy: 574, protein: 30.123456, sodium: 0 } });
   await createEntries(me, claude("gizli-istek"), {
     entries: [
       libraryEntry({ grams: 33.3333, grams_basis: "with_shell" }),
@@ -79,7 +79,7 @@ test("dosyaya kimlik, istek kimliği, oturum ve komşudan hiçbir şey girmez", 
   const { app } = await startSite();
   await addNeighbor(app.db);
   const { me, cookie, call } = await startSite(app);
-  await createFood(me, claude("gizli-istek"), PUMPKIN_SEEDS);
+  await saveFood(me, claude("gizli-istek"), PUMPKIN_SEEDS);
   await createEntries(me, claude("gizli-istek-2"), { entries: [libraryEntry()] });
   const { data } = await call("GET", "/api/export");
   expect(data.entries).toHaveLength(1);

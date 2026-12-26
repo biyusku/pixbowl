@@ -3,12 +3,12 @@ import type { UserDb } from "../../src/server/db/user.ts";
 import { openTestUser } from "../database.ts";
 import { entries, nutrients } from "../../src/server/db/nutrition-schema.ts";
 import { createEntries } from "../../src/server/services/entries.ts";
-import { createFood, updateFood } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
 import { entriesById, errorOf, freeEntry, libraryEntry, problemsOf, PUMPKIN_SEEDS } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 const claude = { actor: "claude" as const };
 const countEntries = async (me: UserDb) => (await me.db.select().from(entries)).length;
@@ -180,7 +180,7 @@ describe("toplu yazma", () => {
 describe("kütüphaneden kayıt", () => {
   const withFood = async () => {
     const me = await openTestUser();
-    await createFood(me, claude, PUMPKIN_SEEDS);
+    await saveFood(me, claude, PUMPKIN_SEEDS);
     return me;
   };
 
@@ -204,7 +204,7 @@ describe("kütüphaneden kayıt", () => {
     const me = await withFood();
     await createEntries(me, claude, { entries: [libraryEntry()] });
     const before = await entriesById(me, [1]);
-    await updateFood(me, claude, { id: 1, name: "Başka ad", edible_ratio: 0.5, nutrients_per_100g: { energy: 1, iron: 9 } });
+    await saveFood(me, claude, { id: 1, name: "Başka ad", edible_ratio: 0.5, nutrients_per_100g: { energy: 1, iron: 9 } });
     expect(await entriesById(me, [1])).toEqual(before);
     expect((await createEntries(me, claude, { entries: [libraryEntry()] })).entries[0]?.name).toBe("Başka ad");
   });
@@ -233,7 +233,7 @@ describe("porsiyonla kayıt", () => {
   const portions = (count: number, over: object = {}) => libraryEntry({ grams: undefined, portions: count, ...over });
   const withFood = async (over: object = {}) => {
     const me = await openTestUser();
-    await createFood(me, claude, { ...NOODLE, ...over });
+    await saveFood(me, claude, { ...NOODLE, ...over });
     return me;
   };
 
@@ -254,7 +254,7 @@ describe("porsiyonla kayıt", () => {
   test("porsiyonu tanımlı olmayan yiyecekte ne yapılacağı söylenir", async () => {
     const me = await withFood({ default_portion_g: null });
     expect(await problemsOf(() => createEntries(me, claude, { entries: [libraryEntry(), portions(1)] }))).toMatchObject([
-      { position: 2, field: "portions", received: 1, expected: expect.stringMatching(/porsiyonu tanımlı değil: grams verilmeli ya da default_portion_g upsert_food/) },
+      { position: 2, field: "portions", received: 1, expected: expect.stringMatching(/porsiyonu tanımlı değil: grams verilmeli ya da default_portion_g upsert_foods/) },
     ]);
     expect(await countEntries(me)).toBe(0);
   });
@@ -274,7 +274,7 @@ describe("porsiyonla kayıt", () => {
     const me = await withFood();
     await createEntries(me, claude, { entries: [portions(1)] });
     const before = await entriesById(me, [1]);
-    await updateFood(me, claude, { id: 1, default_portion_g: 80 });
+    await saveFood(me, claude, { id: 1, default_portion_g: 80 });
     expect(await entriesById(me, [1])).toEqual(before);
     expect((await createEntries(me, claude, { entries: [portions(1)] })).entries[0]?.grams).toBe(80);
   });
@@ -283,7 +283,7 @@ describe("porsiyonla kayıt", () => {
 describe("kabuklu tartım", () => {
   const log = async (food: object, entry: object) => {
     const me = await openTestUser();
-    await createFood(me, claude, { ...PUMPKIN_SEEDS, ...food });
+    await saveFood(me, claude, { ...PUMPKIN_SEEDS, ...food });
     return (await createEntries(me, claude, { entries: [libraryEntry(entry)] })).entries[0];
   };
 
@@ -411,7 +411,7 @@ describe("uyarılar", () => {
 
   test("gramdan hesaplanan değer de sınırı aşamaz", async () => {
     const me = await openTestUser();
-    await createFood(me, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { energy: 900 } });
+    await saveFood(me, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { energy: 900 } });
     const problems = await problemsOf(() => createEntries(me, claude, { entries: [libraryEntry({ grams: 1_000_000 })] }));
     expect(problems).toMatchObject([{ position: 1, field: "grams", expected: expect.stringContaining("(energy)") }]);
   });

@@ -6,7 +6,7 @@ import { mine, type UserDb, writeAs } from "../src/server/db/user.ts";
 import { createEntries, listEntries, updateEntry } from "../src/server/services/entries.ts";
 import { ServiceError } from "../src/server/services/errors.ts";
 import { exportData } from "../src/server/services/export.ts";
-import { createFood, searchFoods, updateFood } from "../src/server/services/foods.ts";
+import { searchFoods } from "../src/server/services/foods.ts";
 import { getHistory, listChanges } from "../src/server/services/history.ts";
 import { getMeta } from "../src/server/services/meta.ts";
 import { getProfile, updateProfile } from "../src/server/services/profile.ts";
@@ -15,6 +15,7 @@ import { getSummary } from "../src/server/services/summary.ts";
 import { getTargetHistory, getTargets, setTargets } from "../src/server/services/targets.ts";
 import { addUser, contentsOf, openTestUser } from "./database.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "./services/helpers.ts";
+import { saveFood } from "./foods.ts";
 
 const claude = (client_request_id?: string) => ({ actor: "claude" as const, client_request_id });
 const times = <Result>(count: number, run: (index: number) => Promise<Result>) => Promise.all(Array.from({ length: count }, (_, index) => run(index)));
@@ -120,14 +121,14 @@ const READS: [name: string, read: (me: UserDb) => Promise<unknown>][] = [
 
 test.each(READS)("%s: araya giren yazma yanıtı ikiye bölmez", async (_name, read) => {
   const me = await openTestUser({ max: 4 });
-  await createFood(me, claude(), PUMPKIN_SEEDS);
-  await createFood(me, claude(), { ...PUMPKIN_SEEDS, name: "Ayçekirdeği" });
+  await saveFood(me, claude(), PUMPKIN_SEEDS);
+  await saveFood(me, claude(), { ...PUMPKIN_SEEDS, name: "Ayçekirdeği" });
   await createEntries(me, claude(), { entries: [freeEntry(), libraryEntry()] });
   let round = 0;
   const changeAll = async () => {
     round += 1;
     await updateEntry(me, claude(), { id: 1, name: `Çorba ${round}`, eaten_at: round % 2 ? "2026-12-18" : "2026-12-19", nutrients: { energy: 100 * round } });
-    await updateFood(me, claude(), { id: 1, nutrients_per_100g: { energy: 10 * round } });
+    await saveFood(me, claude(), { id: 1, nutrients_per_100g: { energy: 10 * round } });
     await createEntries(me, claude(), { entries: [libraryEntry({ food_id: 2 })] });
     await setTargets(me, claude(), { targets: [{ nutrient_key: "energy", amount: 2000 + round, type: "min", valid_from: "2026-12-19" }] });
     await updateProfile(me, claude(), { time_zone: round % 2 ? "Pacific/Auckland" : "Europe/Istanbul" });

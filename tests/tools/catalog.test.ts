@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, test } from "vitest";
 import * as z from "zod";
 import { INSTRUCTIONS } from "../../src/server/mcp/handler.ts";
 import { createEntriesInput, entryIdInput, listEntriesInput, updateEntriesInput } from "../../src/server/services/entries.ts";
-import { createFoodInput, searchFoodsInput, updateFoodInput } from "../../src/server/services/foods.ts";
+import { upsertFoodsInput } from "../../src/server/services/food-writes.ts";
+import { searchFoodsInput } from "../../src/server/services/foods.ts";
 import { updateProfileInput } from "../../src/server/services/profile.ts";
 import { getSummaryInput } from "../../src/server/services/summary.ts";
 import { getTargetsInput, setTargetsInput } from "../../src/server/services/targets.ts";
@@ -24,14 +25,14 @@ const SERVICES: Record<string, { schema?: z.ZodObject; extra?: string[] }> = {
   get_targets: { schema: getTargetsInput },
   set_targets: { schema: setTargetsInput },
   search_foods: { schema: searchFoodsInput, extra: ["include_nutrients"] },
-  upsert_food: { schema: updateFoodInput },
+  upsert_foods: { schema: upsertFoodsInput },
   get_profile: {},
   update_profile: { schema: updateProfileInput },
 };
 
 /** Adı ve tipi (seçenek listesi, birimi adında) ne olduğunu söyleyen ya da araç açıklamasının anlattığı alanlar. */
 const SELF_EVIDENT = new Set(
-  "id entries targets meal name brand note limit offset birth_year sex height_cm weight_kg activity_level goal".split(" "),
+  "id entries foods targets meal name brand note limit offset birth_year sex height_cm weight_kg activity_level goal".split(" "),
 );
 
 /** Şemadaki bütün alanlar, iç içe olanlar dahil: "entries[].grams" → alanın şeması. */
@@ -63,7 +64,7 @@ const announcedOf = (name: string): Json => tools.get(name)?.inputSchema;
 
 test("tools/list birinci sürümün 13 aracını verir, kapsamına uygun işaretlerle", () => {
   expect([...tools.keys()].sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort());
-  const destructive = ["delete_entry", "set_targets", "update_entries", "update_profile", "upsert_food"];
+  const destructive = ["delete_entry", "set_targets", "update_entries", "update_profile", "upsert_foods"];
   for (const [name, { annotations, title, description }] of tools) {
     expect([title, description]).toEqual([expect.any(String), expect.any(String)]);
     expect(annotations).toEqual(
@@ -84,7 +85,7 @@ test("adından anlaşılmayan her alanın açıklaması vardır", () => {
 });
 
 test("besin miktarı alan her araç birimleri yazar ya da nerede olduğunu söyler", () => {
-  for (const name of ["log_entries", "set_targets", "upsert_food"]) {
+  for (const name of ["log_entries", "set_targets", "upsert_foods"]) {
     expect(tools.get(name)?.description, name).toMatch(/energy kcal, protein g|get_meta/);
   }
   expect(tools.get("get_meta")?.description).toContain("birimleriyle");
@@ -97,9 +98,7 @@ describe.each(Object.entries(SERVICES))("%s: duyurulan şema ile servis ayrışm
     const service = schema ? (z.toJSONSchema(schema, { io: "input" }) as Json) : {};
     expect([...announced.keys()].filter((path) => !own.includes(path)).sort()).toEqual([...fieldsOf(service).keys()].sort());
 
-    // upsert_food'da id yoksa yeni yiyecek eklenir; onun dışında zorunlu alanlar servisinkilerdir.
-    const required = name === "upsert_food" ? [] : (service.required ?? []);
-    expect((announcedOf(name).required ?? []).filter((field: string) => !own.includes(field)).sort()).toEqual([...required].sort());
+    expect((announcedOf(name).required ?? []).filter((field: string) => !own.includes(field)).sort()).toEqual([...(service.required ?? [])].sort());
 
     const options = (field?: Json) => field?.enum ?? field?.anyOf?.find((option: Json) => option.enum)?.enum;
     for (const [path, field] of fieldsOf(service)) expect(options(announced.get(path)), path).toEqual(options(field));
@@ -167,11 +166,6 @@ test("docs/araclar.md Claude'un gördüğü metinlerle aynı", async () => {
     ...sections,
   ].join("\n");
   await expect(document).toMatchFileSnapshot("../../docs/araclar.md");
-});
-
-test("yeni yiyecek de güncelleme de aynı alanları alır", () => {
-  const { id: _id, ...update } = updateFoodInput.shape;
-  expect(Object.keys(createFoodInput.shape).sort()).toEqual(Object.keys(update).sort());
 });
 
 test("duyurulan şemaya uyan örneklerin hepsini servis kabul eder", async () => {

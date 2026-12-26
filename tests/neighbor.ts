@@ -7,11 +7,11 @@ import type { Db } from "../src/server/db/client.ts";
 import { connections } from "../src/server/db/nutrition-schema.ts";
 import type { UserDb } from "../src/server/db/user.ts";
 import { createEntries, deleteEntry } from "../src/server/services/entries.ts";
-import { createFood } from "../src/server/services/foods.ts";
 import { updateProfile } from "../src/server/services/profile.ts";
 import { setTargets } from "../src/server/services/targets.ts";
 import { addUser, TABLES } from "./database.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "./services/helpers.ts";
+import { saveFood } from "./foods.ts";
 
 export const NEIGHBOR_ID = "komsu-kimligi";
 /** Komşunun yazdığı her adda ve notta geçer; başkasının yanıtında görünmemelidir. */
@@ -46,8 +46,8 @@ export async function addNeighbor(db: Db): Promise<UserDb> {
   await updateProfile(neighbor, context(), {
     birth_year: 1961, sex: "female", height_cm: 151, weight_kg: 47, activity_level: "sedentary", goal: "gain", time_zone: "Pacific/Auckland", day_start: "00:00",
   });
-  await createFood(neighbor, context(), { ...PUMPKIN_SEEDS, aliases: [MARK], nutrients_per_100g: { energy: 111 } });
-  await createFood(neighbor, context(), { ...PUMPKIN_SEEDS, name: `${MARK} çekirdek`, brand: MARK });
+  await saveFood(neighbor, context(), { ...PUMPKIN_SEEDS, aliases: [MARK], nutrients_per_100g: { energy: 111 } });
+  await saveFood(neighbor, context(), { ...PUMPKIN_SEEDS, name: `${MARK} çekirdek`, brand: MARK });
   await setTargets(neighbor, context(), {
     targets: ["energy", "protein", "iron", "sodium", "caffeine"].flatMap((nutrient_key) =>
       ["2026-12-01", "2026-12-19"].map((valid_from) => ({ nutrient_key, amount: 7, type: "max" as const, valid_from })),

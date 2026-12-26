@@ -3,13 +3,13 @@ import type { UserDb } from "../../src/server/db/user.ts";
 import { openTestUser } from "../database.ts";
 import { createEntries, deleteEntry, restoreEntry, updateEntry } from "../../src/server/services/entries.ts";
 import { deleteFood, restoreFood } from "../../src/server/services/food-writes.ts";
-import { createFood, updateFood } from "../../src/server/services/foods.ts";
 import { getHistory } from "../../src/server/services/history.ts";
 import { listNutrients } from "../../src/server/services/nutrients.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
 import { fieldName, iconOf, sentenceOf, titleOf, valueText, whoAndWhen } from "../../src/web/history/texts.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
+import { saveFood } from "../foods.ts";
 
 // Geçmiş'in cümleleri (docs/parca-4d.md, ölçüt 1 ve 4): değişikliği gerçek servis yazar, cümle sunucunun yanıtından çıkar.
 
@@ -32,7 +32,7 @@ const target = (who: Who, amount: number | null, valid_from = TODAY, type: "min"
 const edit = (patch: Omit<Parameters<typeof updateEntry>[2], "id">) => updateEntry(me, sen, { id: 1, ...patch });
 
 test("kayıt: ekleme, düzeltme, silme, geri getirme", async () => {
-  await createFood(me, claude, PUMPKIN_SEEDS);
+  await saveFood(me, claude, PUMPKIN_SEEDS);
   await createEntries(me, claude, { entries: [libraryEntry({ meal: "lunch", grams: 200 })] });
   expect(await line()).toEqual(["add", "Kabak çekirdeği", "Claude ekledi: öğle, 200 g"]);
   await edit({ grams: 250 });
@@ -47,15 +47,15 @@ test("kayıt: ekleme, düzeltme, silme, geri getirme", async () => {
 });
 
 test("yiyecek: ekleme ve düzeltme; bilinmeyen değer 0 değil bilinmiyor", async () => {
-  await createFood(me, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { energy: 120 } });
+  await saveFood(me, claude, { ...PUMPKIN_SEEDS, nutrients_per_100g: { energy: 120 } });
   expect(await line()).toEqual(["add", "Kabak çekirdeği", "Claude yiyeceklerine ekledi"]);
-  await updateFood(me, claude, { id: 1, nutrients_per_100g: { energy: 130, protein: 5 } });
+  await saveFood(me, claude, { id: 1, nutrients_per_100g: { energy: 130, protein: 5 } });
   expect(await line()).toEqual(["edit", "Kabak çekirdeği", "Claude düzeltti: kalori 120 kcal yerine 130 kcal"]);
-  await updateFood(me, sen, { id: 1, nutrients_per_100g: { vitamin_b12: 0, protein: 5 } });
+  await saveFood(me, sen, { id: 1, nutrients_per_100g: { vitamin_b12: 0, protein: 5 } });
   expect(await sentence()).toBe("Sen düzelttin: B12 0 mcg");
-  await updateFood(me, sen, { id: 1, nutrients_per_100g: { energy: null } });
+  await saveFood(me, sen, { id: 1, nutrients_per_100g: { energy: null } });
   expect(await sentence()).toBe("Sen düzelttin: kalori 130 kcal yerine bilinmiyor");
-  await updateFood(me, sen, { id: 1, default_portion_g: 45 });
+  await saveFood(me, sen, { id: 1, default_portion_g: 45 });
   expect(await sentence()).toBe("Sen düzelttin: porsiyon 30 g yerine 45 g");
   await deleteFood(me, sen, { id: 1 });
   expect(await line()).toEqual(["remove", "Kabak çekirdeği", "Sen yiyeceklerinden çıkardın"]);
@@ -137,7 +137,7 @@ describe("birden çok alan değişince satır en anlamlısını söyler", () => 
 });
 
 test("pencerede her alanın Türkçe adı ve değeri vardır; koddaki ad ya da seçenek görünmez", async () => {
-  await createFood(me, claude, PUMPKIN_SEEDS);
+  await saveFood(me, claude, PUMPKIN_SEEDS);
   await createEntries(me, claude, { entries: [libraryEntry({ grams_basis: "with_shell", eaten_at: "2026-12-19T13:00:00+03:00", quantity_text: "1 avuç", note: "x" })] });
   await target(sen, 2000);
   await updateProfile(me, sen, { weight_kg: 76, height_cm: 180, birth_year: 1990, sex: "male", activity_level: "light", goal: "gain", day_start: "05:00", time_zone: "Asia/Tokyo" });

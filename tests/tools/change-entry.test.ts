@@ -1,15 +1,15 @@
 import { describe, expect, test } from "vitest";
 import { createEntries, listEntries } from "../../src/server/services/entries.ts";
-import { createFood, updateFood } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { newId, startTools } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 const manual = { actor: "manual" as const };
 /** Elle girilmiş iki kayıt: 1 kütüphaneden (80 g), 2 serbest (180 kcal, 9 g protein). */
 async function start() {
   const tools = await startTools();
-  await createFood(tools.me, manual, PUMPKIN_SEEDS);
+  await saveFood(tools.me, manual, PUMPKIN_SEEDS);
   await createEntries(tools.me, manual, { entries: [libraryEntry({ note: "akşam üstü" }), freeEntry()] });
   return tools;
 }
@@ -18,7 +18,7 @@ const energy = (day: any) => day.nutrients.find((item: any) => item.key === "ene
 describe("update_entries", () => {
   test("gram değişince besinler yeniden hesaplanır; yanıt kısa satır, makrolar ve günün özetidir", async () => {
     const { call, me } = await start();
-    await updateFood(me, manual, { id: 1, nutrients_per_100g: { energy: 1 } });
+    await saveFood(me, manual, { id: 1, nutrients_per_100g: { energy: 1 } });
     const { isError, data } = await call("update_entries", { ...newId(), entries: [{ id: 1, grams: 50, grams_basis: "with_shell" }] });
     expect(isError).toBe(false);
     // 50 g kabuklu × 0,70 = 35 g; 100 gramı 574 kcal → 200,9 kcal, gösterilen 201. Yiyeceğin yeni değeri karışmaz.

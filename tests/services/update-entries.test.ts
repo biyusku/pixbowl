@@ -2,12 +2,12 @@
 import { expect, test } from "vitest";
 import type { UserDb } from "../../src/server/db/user.ts";
 import { createEntries, deleteEntry, listEntries, updateEntries, updateEntry } from "../../src/server/services/entries.ts";
-import { createFood } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
 import { addUser, openTestUser } from "../database.ts";
 import { queriesDuring } from "../neighbor.ts";
 import { entriesById, errorOf, freeEntry, libraryEntry, problemsOf, PUMPKIN_SEEDS } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 const claude = { actor: "claude" as const };
 const all = async (me: UserDb) => (await listEntries(me, { include_deleted: true, limit: 200 })).entries;
@@ -15,7 +15,7 @@ const all = async (me: UserDb) => (await listEntries(me, { include_deleted: true
 /** 1 kütüphaneden (80 g), 2 ve 3 serbest, 4 silinmiş. */
 async function start() {
   const me = await openTestUser();
-  await createFood(me, claude, PUMPKIN_SEEDS);
+  await saveFood(me, claude, PUMPKIN_SEEDS);
   await createEntries(me, claude, {
     entries: [
       libraryEntry({ eaten_at: "2026-12-19T13:00:00+03:00" }),
@@ -148,7 +148,7 @@ test("başkasının kaydı listede olmayan bir numara gibidir ve hiçbiri yazıl
 
 test("sorgu sayısı ne düzeltilen kayıtla ne de günle artar; en son üç gün özetlenir, kalanların tarihi söylenir", async () => {
   const me = await openTestUser();
-  await createFood(me, claude, PUMPKIN_SEEDS);
+  await saveFood(me, claude, PUMPKIN_SEEDS);
   await createEntries(me, claude, { entries: Array.from({ length: 100 }, () => libraryEntry()) });
   const count = async (length: number, grams: number) =>
     (await queriesDuring(() => updateEntries(me, claude, { entries: Array.from({ length }, (_, index) => ({ id: index + 1, grams })) }))).length;

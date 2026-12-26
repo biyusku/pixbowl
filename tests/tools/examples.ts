@@ -6,8 +6,8 @@ import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
  */
 export const EXAMPLES: [tool: string, args: object][] = [
   ["get_meta", {}],
-  ["upsert_food", { ...PUMPKIN_SEEDS, brand: "Köy" }],
-  ["upsert_food", { id: 1, brand: null, verified: true, nutrients_per_100g: { sodium: null } }],
+  ["upsert_foods", { foods: [{ ...PUMPKIN_SEEDS, brand: "Köy" }] }],
+  ["upsert_foods", { foods: [{ id: 1, brand: null, verified: true, nutrients_per_100g: { sodium: null } }] }],
   ["search_foods", { query: "çekirdek", limit: 10, offset: 0, include_nutrients: true }],
   [
     "log_entries",
@@ -43,6 +43,16 @@ export const EXAMPLES: [tool: string, args: object][] = [
       ],
     },
   ],
+  [
+    "upsert_foods",
+    {
+      foods: [
+        { name: "Magnezyum tableti", source: "label", default_portion_g: 1, nutrients_per_portion: { energy: 0, magnesium: 200 } },
+        { name: "Çorba ve ayran", from_entries: [2, 3], default_portion_g: 500 },
+      ],
+    },
+  ],
+  ["upsert_foods", { foods: [{ id: 2, removed: true }] }],
   ["delete_entry", { id: 1 }],
   ["restore_entry", { id: 1 }],
   [
@@ -91,7 +101,7 @@ export const WRITE_TOOLS = [
   "delete_entry",
   "restore_entry",
   "set_targets",
-  "upsert_food",
+  "upsert_foods",
   "update_profile",
 ];
 export const READ_TOOLS = ["get_meta", "list_entries", "get_summary", "get_targets", "search_foods", "get_profile"];

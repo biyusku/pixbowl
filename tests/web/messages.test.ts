@@ -3,12 +3,12 @@ import { addUser, openTestUser } from "../database.ts";
 import { CAPACITY } from "../../src/server/services/capacity.ts";
 import { createEntries, deleteEntry, restoreEntry, updateEntry } from "../../src/server/services/entries.ts";
 import type { Problem, Warning } from "../../src/server/services/errors.ts";
-import { createFood } from "../../src/server/services/foods.ts";
 import { listNutrients } from "../../src/server/services/nutrients.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
 import { generalProblemText, problemText, warningText } from "../../src/web/messages.ts";
 import { errorOf, freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
+import { saveFood } from "../foods.ts";
 
 // Sitenin formlarının servisten alabileceği her sorun, gerçekten servise yaptırılarak üretilir; site
 // iletisi bunlardan çevrilir. Servisin bir metni değişirse burası genel cümleye düştüğünü yakalar.
@@ -16,9 +16,9 @@ import { errorOf, freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/hel
 const claude = { actor: "claude" as const };
 const manual = { actor: "manual" as const };
 const me = await openTestUser();
-await createFood(me, claude, PUMPKIN_SEEDS);
-await createFood(me, claude, { ...PUMPKIN_SEEDS, name: "Muz", aliases: [], edible_ratio: null });
-await createFood(me, claude, { ...PUMPKIN_SEEDS, name: "Üzüm", aliases: [], default_portion_g: null });
+await saveFood(me, claude, PUMPKIN_SEEDS);
+await saveFood(me, claude, { ...PUMPKIN_SEEDS, name: "Muz", aliases: [], edible_ratio: null });
+await saveFood(me, claude, { ...PUMPKIN_SEEDS, name: "Üzüm", aliases: [], default_portion_g: null });
 const [free, fromLibrary, removed] = (await createEntries(me, claude, {
   entries: [freeEntry(), libraryEntry(), freeEntry({ name: "Silinen" })],
 })).entries.map(({ id }) => id);
@@ -62,7 +62,7 @@ const CASES: [string, () => unknown][] = [
   ["hesaplanan değer çok büyük", add(libraryEntry({ grams: 500_000 }))],
   ["kabuk oranı olmayan yiyecek", add(libraryEntry({ food_id: 2, grams_basis: "with_shell" }))],
   ["kütüphanede olmayan yiyecek", add(libraryEntry({ food_id: 99 }))],
-  ["hesabı dolu", () => createFood(full, manual, PUMPKIN_SEEDS)],
+  ["hesabı dolu", () => saveFood(full, manual, PUMPKIN_SEEDS)],
   ["öğün seçilmemiş", add(freeEntry({ meal: undefined }))],
   ["olmayan öğün", add(freeEntry({ meal: "brunch" }))],
   ["gerçek olmayan gün", add(freeEntry({ eaten_at: "2026-02-30" }))],

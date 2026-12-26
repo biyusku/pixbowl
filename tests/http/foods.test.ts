@@ -1,13 +1,14 @@
 import { expect, test } from "vitest";
-import { createFood, searchFoods } from "../../src/server/services/foods.ts";
+import { searchFoods } from "../../src/server/services/foods.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { startSite } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 test("yiyecek araması servisin yanıtının aynısıdır; sorgusuz istek hepsini verir", async () => {
   const { me, call } = await startSite();
-  await createFood(me, { actor: "claude" }, PUMPKIN_SEEDS);
-  await createFood(me, { actor: "claude" }, { ...PUMPKIN_SEEDS, name: "Ayran", aliases: [] });
+  await saveFood(me, { actor: "claude" }, PUMPKIN_SEEDS);
+  await saveFood(me, { actor: "claude" }, { ...PUMPKIN_SEEDS, name: "Ayran", aliases: [] });
   const { status, data } = await call("GET", `/api/foods?query=${encodeURIComponent("ÇEKİRDEĞİ")}`);
   expect(status).toBe(200);
   expect(data).toEqual(await searchFoods(me, { query: "çekirdeği" }));
@@ -18,7 +19,7 @@ test("yiyecek araması servisin yanıtının aynısıdır; sorgusuz istek hepsin
 
 test("yiyecek çıkarılır ve geri getirilir; yazan kullanıcıdır, aynı kimlikle ikinci istek yeniden yazmaz", async () => {
   const { me, call } = await startSite();
-  await createFood(me, { actor: "claude" }, PUMPKIN_SEEDS);
+  await saveFood(me, { actor: "claude" }, PUMPKIN_SEEDS);
   const removed = await call("DELETE", "/api/foods/1", { key: "bir" });
   expect(removed).toMatchObject({ status: 200, data: { food: { id: 1, name: "Kabak çekirdeği", deleted_at: expect.any(String) } } });
   expect((await call("DELETE", "/api/foods/1", { key: "bir" })).data).toEqual(removed.data);

@@ -1,19 +1,20 @@
 /** Başka bir veritabanında ya da yanlış sütun tipinde hata vermeden değişecek değerler. */
 import { expect, test } from "vitest";
 import { createEntries, deleteEntry, listEntries, updateEntry } from "../../src/server/services/entries.ts";
-import { createFood, searchFoods, updateFood } from "../../src/server/services/foods.ts";
+import { searchFoods } from "../../src/server/services/foods.ts";
 import { getProfile, updateProfile } from "../../src/server/services/profile.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
 import { getTargets, setTargets } from "../../src/server/services/targets.ts";
 import { openTestUser } from "../database.ts";
 import { entriesById, errorOf, foodsById, freeEntry, PUMPKIN_SEEDS } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 const claude = { actor: "claude" as const };
 
 test("ondalıklar bozulmadan saklanır: kayıtta, kütüphanede, hedefte ve profilde", async () => {
   const me = await openTestUser();
   const amounts = { energy: 0.1, protein: 0.2, fat: 1 / 3, sodium: 123456.789012345 };
-  await createFood(me, claude, { ...PUMPKIN_SEEDS, edible_ratio: 0.7, default_portion_g: 33.3, nutrients_per_100g: amounts });
+  await saveFood(me, claude, { ...PUMPKIN_SEEDS, edible_ratio: 0.7, default_portion_g: 33.3, nutrients_per_100g: amounts });
   expect((await foodsById(me, [1]))[0]).toMatchObject({ edible_ratio: 0.7, default_portion_g: 33.3, nutrients_per_100g: amounts });
   await createEntries(me, claude, { entries: [freeEntry({ grams: 0.1, nutrients: amounts }), freeEntry({ nutrients: { energy: 0.2 } })] });
   expect((await entriesById(me, [1]))[0]).toMatchObject({ grams: 0.1, nutrients: amounts });
@@ -55,7 +56,7 @@ test("tam sayının sınırındaki numara bulunamadı yanıtı alır, beklenmeye
   const id = Number.MAX_SAFE_INTEGER;
   expect((await errorOf(() => updateEntry(me, claude, { id, note: "x" }))).code).toBe("not_found");
   expect((await errorOf(() => deleteEntry(me, claude, { id }))).code).toBe("not_found");
-  expect((await errorOf(() => updateFood(me, claude, { id, name: "x" }))).code).toBe("not_found");
+  expect((await errorOf(() => saveFood(me, claude, { id, name: "x" }))).code).toBe("not_found");
 });
 
 test("metnin içindeki sıfır karakteri girdi hatasıdır; Postgres saklayamaz", async () => {
@@ -64,7 +65,7 @@ test("metnin içindeki sıfır karakteri girdi hatasıdır; Postgres saklayamaz"
   for (const entry of [{ name: bad }, { note: bad }, { quantity_text: bad }]) {
     expect((await errorOf(() => createEntries(me, claude, { entries: [freeEntry(entry)] }))).code, JSON.stringify(entry)).toBe("invalid_input");
   }
-  expect((await errorOf(() => createFood(me, claude, { ...PUMPKIN_SEEDS, aliases: [bad] }))).code).toBe("invalid_input");
+  expect((await errorOf(() => saveFood(me, claude, { ...PUMPKIN_SEEDS, aliases: [bad] }))).code).toBe("invalid_input");
   expect((await errorOf(() => createEntries(me, { ...claude, client_request_id: bad }, { entries: [freeEntry()] }))).code).toBe("invalid_input");
   // Arama metni veritabanına gitmez, burada hata olması gerekmez.
   expect((await searchFoods(me, { query: bad })).total).toBe(0);

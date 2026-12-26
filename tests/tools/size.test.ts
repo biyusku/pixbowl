@@ -7,10 +7,10 @@ import type { Client } from "@modelcontextprotocol/client";
 import { expect, test } from "vitest";
 import { SEED_NUTRIENTS } from "../../src/server/db/seed.ts";
 import { createEntries, deleteEntry } from "../../src/server/services/entries.ts";
-import { createFood } from "../../src/server/services/foods.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS, THREE_ENTRIES } from "../services/helpers.ts";
 import { newId, startTools } from "./helpers.ts";
+import { saveFood } from "../foods.ts";
 
 const LIMIT = 100_000;
 const manual = { actor: "manual" as const };
@@ -53,15 +53,15 @@ const hugeTargets = (from: number) =>
 
 async function typicalSizes() {
   const { client, me } = await startTools();
-  await createFood(me, manual, PUMPKIN_SEEDS);
-  await createFood(me, manual, { ...PUMPKIN_SEEDS, name: "Ekmek", edible_ratio: null });
+  await saveFood(me, manual, PUMPKIN_SEEDS);
+  await saveFood(me, manual, { ...PUMPKIN_SEEDS, name: "Ekmek", edible_ratio: null });
   await createEntries(me, manual, { entries: [...THREE_ENTRIES, freeEntry({ eaten_at: "2026-12-18" })] });
   const size = (name: string, args?: object) => sizeOf(client, name, args);
   const energy = { nutrient_key: "energy", amount: 2200, type: "min", valid_from: "2026-12-19" };
   return {
     get_meta: ["", await size("get_meta")],
     search_foods: ["bir sonuç", await size("search_foods", { query: "çekirdek" })],
-    upsert_food: ["yeni yiyecek", await size("upsert_food", { ...newId(), ...PUMPKIN_SEEDS, name: "Badem" })],
+    upsert_foods: ["yeni yiyecek", await size("upsert_foods", { ...newId(), foods: [{ ...PUMPKIN_SEEDS, name: "Badem" }] })],
     log_entries: ["üç kayıt", await size("log_entries", { ...newId(), entries: [libraryEntry(), freeEntry(), freeEntry()] })],
     update_entries: ["bir kayıtta gram değişir", await size("update_entries", { ...newId(), entries: [{ id: 5, grams: 60 }] })],
     delete_entry: ["", await size("delete_entry", { ...newId(), id: 5 })],
@@ -78,7 +78,7 @@ async function typicalSizes() {
 async function worstSizes() {
   const { client, me } = await startTools();
   const size = (name: string, args?: object) => sizeOf(client, name, args);
-  for (let index = 0; index < 60; index++) await createFood(me, manual, hugeFood());
+  for (let index = 0; index < 60; index++) await saveFood(me, manual, hugeFood());
   // Ay içinde her hedef değişir, her gün 200 kayıtlık sayfayı dolduracak kadar kayıt vardır.
   await setTargets(me, manual, { targets: hugeTargets(0) });
   await setTargets(me, manual, { targets: hugeTargets(95) });
@@ -95,7 +95,10 @@ async function worstSizes() {
       "200'lük sayfa, 30 uzun eş ad, bütün besinler",
       await size("search_foods", { limit: 200, include_nutrients: true }),
     ],
-    upsert_food: ["30 uzun eş ad, 60 aynı adlı yiyecek", await size("upsert_food", { ...newId(), ...hugeFood() })],
+    upsert_foods: [
+      "50 yiyecek, bütün besinler, 60 aynı adlı yiyecek",
+      await size("upsert_foods", { ...newId(), foods: Array.from({ length: 50 }, () => ({ ...hugeFood(), nutrients_per_100g: allNutrients(88888.88) })) }),
+    ],
     log_entries: ["100 kayıt, 100 ayrı gün, hepsi uyarılı", await size("log_entries", { ...newId(), entries: spread })],
     update_entries: [
       "100 kayıt 100 ayrı güne, bütün besinler, hepsi uyarılı",

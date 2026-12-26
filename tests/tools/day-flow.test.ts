@@ -17,17 +17,16 @@ test("bir günün akışı: arama, yiyecek ekleme, kayıt, düzeltme, silme, ger
   expect(await call("get_meta")).toMatchObject({ today: "2026-12-19", day_start: "04:00" });
   expect((await call("search_foods", { query: "yulaf" })).foods).toEqual([]);
 
-  const oats = await write("upsert_food", {
-    name: "Yulaf ezmesi",
-    source: "label",
-    nutrients_per_100g: { energy: 380, protein: 13, carbs: 60, fat: 7, fiber: 10, iron: 4 },
+  const added = await write("upsert_foods", {
+    foods: [{ name: "Yulaf ezmesi", source: "label", nutrients_per_100g: { energy: 380, protein: 13, carbs: 60, fat: 7, fiber: 10, iron: 4 } }],
   });
-  expect((await call("search_foods", { query: "yulaf" })).foods).toMatchObject([{ id: oats.food.id }]);
+  const [oats] = added.foods;
+  expect((await call("search_foods", { query: "yulaf" })).foods).toMatchObject([{ id: oats.id }]);
 
   const free = { source: "general_estimate", confidence: "medium" };
   const logged = await write("log_entries", {
     entries: [
-      { eaten_at: "2026-12-19T08:30:00+03:00", meal: "breakfast", food_id: oats.food.id, grams: 60, source: "weighed", confidence: "high" },
+      { eaten_at: "2026-12-19T08:30:00+03:00", meal: "breakfast", food_id: oats.id, grams: 60, source: "weighed", confidence: "high" },
       { ...free, eaten_at: "2026-12-19T13:00:00+03:00", meal: "lunch", name: "Tavuklu pilav", nutrients: { energy: 650, protein: 35, sodium: 1500 } },
       { ...free, eaten_at: "2026-12-19", meal: "lunch", name: "Ayran", nutrients: { energy: 75, protein: 4, sodium: 900 } },
       // Gün 04:00'te başlar: 01:30 önceki güne aittir.

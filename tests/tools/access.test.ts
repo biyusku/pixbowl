@@ -40,6 +40,7 @@ test("araçların her yazması geçmişte claude olarak görünür", async () =>
     new Set([
       "food create",
       "food update",
+      "food delete",
       "entry create",
       "entry update",
       "entry delete",
