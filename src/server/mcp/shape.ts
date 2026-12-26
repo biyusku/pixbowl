@@ -3,7 +3,7 @@
  * ve tekrarlar atılır. Değişmeyen kural: "veri yok" ile "sıfır" hiçbir yerde karışmaz.
  */
 import * as z from "zod";
-import type { EntriesResult, Entry, ShownEntry } from "../services/entries.ts";
+import type { CreatedEntries, EntriesResult, Entry, ShownEntry } from "../services/entries.ts";
 import type { Warning } from "../services/errors.ts";
 import { portionValues, type WrittenFood } from "../services/food-writes.ts";
 import type { Food } from "../services/foods.ts";
@@ -119,6 +119,14 @@ export function toEntryLine(entry: Entry): z.input<typeof entryLine> {
     energy: nutrients.energy ?? null,
   };
 }
+
+export const suggestionResult = {
+  save_to_library: z.array(z.object({ entry_id: z.number(), name: z.string(), days: z.number() })).optional(),
+};
+
+/** Öneri yoksa alan da yoktur. */
+export const toSuggestionResult = ({ save_to_library }: CreatedEntries): z.input<z.ZodObject<typeof suggestionResult>> =>
+  save_to_library ? { save_to_library: save_to_library.map((suggestion) => ({ ...suggestion, name: shortName(suggestion.name) })) } : {};
 
 /** Makro grubunun değerleri; verisi olmayan null. Grup veridir, besin adı koda yazılmaz. */
 export const macroValues = z.record(z.string(), z.number().nullable());

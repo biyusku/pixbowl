@@ -10,6 +10,7 @@ import { type Food, readFoods } from "./foods.ts";
 import { FIRST_DAY, isoDate, MAX_AMOUNT, notBefore, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject, zonedTime } from "./input.ts";
 import { knownValues, nutrientValues, scaledValueProblems, unknownKeyProblems } from "./nutrient-values.ts";
 import { byKey, type KeyChecker, listNutrients, nutrientKeyChecker } from "./nutrients.ts";
+import { type LibrarySuggestion, suggestForLibrary } from "./library-suggestions.ts";
 import { overwriteRows } from "./overwrite.ts";
 import { getProfile } from "./profile.ts";
 import { nutrientRounder, preciseRounder, roundAmount } from "./round.ts";
@@ -297,7 +298,7 @@ export async function createEntries(
   user: UserDb,
   context: WriteContext,
   input: z.input<typeof createEntriesInput>,
-): Promise<EntriesResult> {
+): Promise<CreatedEntries> {
   const list = parseInput(createEntriesInput, input).entries;
   return write(user, context, "create_entries", input, async ({ user, now, actor, record }) => {
     await requireRoom(user, "entries", list.length);
@@ -354,8 +355,11 @@ export async function createEntries(
       ...created.map((entry) => ({ entity: "entry" as const, entity_id: String(entry.id), action: "create" as const, before: null, after: entry })),
     );
     const measures = await readMeasures(user);
+    // Öneri Claude içindir, siteden girilen kayıtta kimse okumaz.
+    const suggestions = actor === "claude" ? await suggestForLibrary(user, created, today) : [];
     return {
       entries: created.map(await entryRounder(user)),
+      ...(suggestions.length > 0 && { save_to_library: suggestions }),
       warnings: created.flatMap((entry, index) => entryWarnings(measures, entry, today, index + 1)),
       ...(await summarizeDays(
         user,
@@ -366,6 +370,7 @@ export async function createEntries(
 }
 
 export type EntriesResult = TouchedDays & { entries: ShownEntry[]; warnings: Warning[] };
+export type CreatedEntries = EntriesResult & { save_to_library?: LibrarySuggestion[] };
 export type EntryResult = TouchedDays & { entry: ShownEntry; warnings: Warning[] };
 
 /** Kayıt düzeltilip silinebilir durumda değilse nedeni. */

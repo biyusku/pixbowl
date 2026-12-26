@@ -11,7 +11,7 @@ olarak iki kez gider. En kötü durumlarda adlar ve notlar, kaçışlanınca en 
 | `get_meta` | 4.600 | 4.600 |
 | `search_foods` | 1.600 (bir sonuç) | 80.400 (200'lük sayfa, 30 uzun eş ad, bütün besinler) |
 | `upsert_foods` | 700 (yeni yiyecek) | 89.900 (50 yiyecek, bütün besinler, 60 aynı adlı yiyecek) |
-| `log_entries` | 2.100 (üç kayıt) | 88.300 (100 kayıt, 100 ayrı gün, hepsi uyarılı) |
+| `log_entries` | 2.100 (üç kayıt) | 91.900 (100 kayıt, 100 ayrı gün, hepsi uyarılı) |
 | `update_entries` | 1.900 (bir kayıtta gram değişir) | 88.800 (100 kayıt 100 ayrı güne, bütün besinler, hepsi uyarılı) |
 | `delete_entry` | 1.800 | 8.700 (bütün sınırlar aşılmış gün) |
 | `restore_entry` | 1.800 | 8.800 (aynı) |
@@ -22,4 +22,4 @@ olarak iki kez gider. En kötü durumlarda adlar ve notlar, kaçışlanınca en 
 | `update_profile` | 800 (kilo) | 3.000 (dolu profil) |
 | `get_profile` | 800 (eksik profil) | 3.000 (dolu profil) |
 | Hata yanıtı | | 25.600 (100 kayıt, 200'den çok sorun) |
-| `tools/list` | 43.000 | aynı |
+| `tools/list` | 43.700 | aynı |

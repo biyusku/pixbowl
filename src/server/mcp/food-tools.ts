@@ -80,6 +80,8 @@ next_offset null değilse devamı vardır, offset olarak verilir.`,
     title: "Yiyecek ekle, düzelt ya da çıkar",
     description: `Kişisel kütüphaneye yiyecek ekler, var olanı düzeltir ya da çıkarır. Tek çağrıda 1-50 yiyecek; biri geçersizse hiçbiri yazılmaz. Takviye ve sık yenen öğün de yiyecektir: tableti ya da öğünü 1 porsiyondur.
 
+Sormadan eklenir, kullanıcıya tek cümleyle söylenir: log_entries yanıtında save_to_library geldiğinde; etiketi okunmuş paketli ürün ilk kez kaydedildiğinde; kullanıcı "bunu sık yiyorum", "her zamanki" gibi bir şey söylediğinde. Bir kez yenen ev yemeği eklenmez.
+
 - id yoksa yeni yiyecektir. Önce search_foods ile bakılır. Değerleri üç yoldan tam biriyle gelir:
   - nutrients_per_100g: etiket 100 gramı yazıyorsa. name ve source gerekir.
   - nutrients_per_portion: etiket porsiyonu ya da tableti yazıyorsa. name, source ve default_portion_g (tabletin gramı) gerekir; çevirmeyi sunucu yapar.

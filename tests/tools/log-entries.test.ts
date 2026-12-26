@@ -146,6 +146,21 @@ describe("log_entries", () => {
     expect(of("upsert_foods")).toContain("olmadığı bilinen 0 yazılır");
   });
 
+  test("üçüncü günde yiyecek önerilir; önerilen kayıttan eklenince öneri biter, porsiyonla kaydedilir", async () => {
+    const { call } = await startTools();
+    const eat = async (eaten_at: string) => (await call("log_entries", { ...newId(), entries: [freeEntry({ name: "Soslu makarna", eaten_at })] })).data;
+    expect(await eat("2026-12-17")).not.toHaveProperty("save_to_library");
+    await eat("2026-12-18");
+    const { save_to_library } = await eat("2026-12-19");
+    expect(save_to_library).toEqual([{ entry_id: 3, name: "Soslu makarna", days: 3 }]);
+
+    const saved = await call("upsert_foods", { ...newId(), foods: [{ from_entries: [save_to_library[0].entry_id], default_portion_g: 150 }] });
+    expect(saved.data.foods).toMatchObject([{ id: 1, name: "Soslu makarna", macros_per_portion: { energy: 180 } }]);
+    expect(await eat("2026-12-19")).not.toHaveProperty("save_to_library");
+    const { data } = await call("log_entries", { ...newId(), entries: [libraryEntry({ food_id: 1, grams: undefined, portions: 2 })] });
+    expect(data.entries).toMatchObject([{ grams: 300, energy: 360 }]);
+  });
+
   test("hedefi konan makro yüzdesi ve durumuyla gelir", async () => {
     const { call, me } = await startTools();
     await setTargets(me, manual, { targets: [{ nutrient_key: "energy", amount: 2000, type: "min", valid_from: "2026-01-01" }] });

@@ -86,7 +86,12 @@ async function worstSizes() {
     await createEntries(me, manual, { entries: Array.from({ length: 100 }, () => hugeEntry()) });
   }
   await deleteEntry(me, manual, { id: 1 });
-  const spread = Array.from({ length: 100 }, (_, index) => hugeEntry({ eaten_at: `${day(index)}T13:30:00+03:00` }));
+  // On uzun ad üç gündür yeniyor: kayıt yanıtına en çok sayıda öneri de girer.
+  const longName = (index: number) => `${index % 10} ${quotes(190)}`;
+  await createEntries(me, manual, {
+    entries: Array.from({ length: 30 }, (_, index) => hugeEntry({ name: longName(index), eaten_at: `${day(100 + (index % 3))}T13:30:00+03:00` })),
+  });
+  const spread = Array.from({ length: 100 }, (_, index) => hugeEntry({ name: longName(index), eaten_at: `${day(index)}T13:30:00+03:00` }));
   const changes = Array.from({ length: 5 }, (_, index) => hugeTargets(100 + index)).flat().slice(0, 100);
   const body = { birth_year: 1996, sex: "female", height_cm: 165.55, weight_kg: 60.55, activity_level: "very_active", goal: "maintain" };
   return {

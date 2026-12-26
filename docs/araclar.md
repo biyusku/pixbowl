@@ -45,6 +45,8 @@ next_offset null değilse devamı vardır, offset olarak verilir.
 
 Kişisel kütüphaneye yiyecek ekler, var olanı düzeltir ya da çıkarır. Tek çağrıda 1-50 yiyecek; biri geçersizse hiçbiri yazılmaz. Takviye ve sık yenen öğün de yiyecektir: tableti ya da öğünü 1 porsiyondur.
 
+Sormadan eklenir, kullanıcıya tek cümleyle söylenir: log_entries yanıtında save_to_library geldiğinde; etiketi okunmuş paketli ürün ilk kez kaydedildiğinde; kullanıcı "bunu sık yiyorum", "her zamanki" gibi bir şey söylediğinde. Bir kez yenen ev yemeği eklenmez.
+
 - id yoksa yeni yiyecektir. Önce search_foods ile bakılır. Değerleri üç yoldan tam biriyle gelir:
   - nutrients_per_100g: etiket 100 gramı yazıyorsa. name ve source gerekir.
   - nutrients_per_portion: etiket porsiyonu ya da tableti yazıyorsa. name, source ve default_portion_g (tabletin gramı) gerekir; çevirmeyi sunucu yapar.
@@ -90,6 +92,7 @@ Besinler ve birimleri: energy kcal, protein g, carbs g, fat g, fiber g, vitamin_
 Kabuğu, çekirdeği ya da kemiğiyle tartılan kütüphane yiyeceğinde grams_basis with_shell verilir; sunucu gramı yiyeceğin edible_ratio değeriyle çarpar. Kabuksuz tartıldıysa eaten.
 
 Yanıt: kayıtların kimlikleri ve etkilenen günlerin kısa özeti (en çok son üç gün; kalanlar days_without_summary'dedir). Kısa özette makrolar ve aşılan üst sınırlar vardır, kalan besinler get_summary ile alınır. total null ise o besinin verisi hiçbir kayıtta yoktur; entries_with_data entry_count'tan küçükse toplam eksiktir. target yoksa hedef konmamıştır.
+save_to_library: son 30 günün en az 3 ayrı gününde (days) serbest yazılmış, kütüphanede olmayan yiyecekler. Sormadan upsert_foods from_entries ile eklenir (entry_id), kullanıcıya tek cümleyle söylenir.
 warnings hata değildir, kayıt yazılmıştır: kullanıcıya iletilir, değer yanlışsa update_entries ile düzeltilir.
 
 | Alan | Tip | Zorunlu | Açıklama |
