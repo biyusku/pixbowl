@@ -45,7 +45,6 @@ const foodInput = strictObject({
   }
   const [first, ...others] = VALUE_FIELDS.filter((field) => fields[field] !== undefined);
   for (const other of others) reject(other, `${first} ile birlikte verilmemeli: değerler tek yoldan gelir`);
-  if (fields.nutrients_per_portion && fields.default_portion_g === null) reject("default_portion_g", "nutrients_per_portion ile birlikte pozitif sayı olmalı");
   if (id !== undefined) {
     if (!notEmpty(fields)) reject("", "id dışında en az bir alan içermeli");
     if (fields.from_entries) reject("from_entries", "yalnızca yeni yiyecekte verilmeli, id ile birlikte verilmemeli");
@@ -56,7 +55,6 @@ const foodInput = strictObject({
     reject("name", fields.from_entries ? "verilmeli: birden çok kayıttan yapılan yiyeceğin adı kayıtlardan bulunamaz" : "yeni yiyecekte verilmeli");
   }
   if (fields.source === undefined && !fields.from_entries) reject("source", `yeni yiyecekte verilmeli, şunlardan biri: ${SOURCES.join(", ")}`);
-  if (fields.nutrients_per_portion && fields.default_portion_g === undefined) reject("default_portion_g", "nutrients_per_portion ile birlikte verilmeli");
   if (fields.from_entries && new Set(fields.from_entries).size < fields.from_entries.length) reject("from_entries", "aynı kaydı iki kez içermemeli");
 });
 type FoodInput = z.output<typeof foodInput>;
@@ -273,7 +271,7 @@ function saveFoods(user: UserDb, context: WriteContext, operation: string, input
     const library = await user.tx.select(columns).from(foods).where(mine(foods, user)).orderBy(asc(foods.id));
     const warnings = planned.flatMap(({ position, before }, index) => {
       const food = written[index];
-      if (!food || food.deleted_at !== null) return [];
+      if (!food) return [];
       const isNamed = !before || before.deleted_at !== null || food.name !== before.name || food.brand !== before.brand;
       const known = new Set(before && amountWarnings(measures, before, today, position).map(({ message }) => message));
       const amounts = amountWarnings(measures, food, today, position).filter(({ message }) => !known.has(message));

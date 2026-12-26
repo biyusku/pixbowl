@@ -117,6 +117,11 @@ describe("kayıttan yiyecek", () => {
     }
   });
 
+  test("porsiyon kayıtların gram toplamıdır, ikili sayı artığı bırakmaz", async () => {
+    await log(freeEntry({ grams: 0.1 }), freeEntry({ grams: 0.2 }));
+    expect((await upsert({ name: "Baharat", from_entries: [1, 2] })).foods).toMatchObject([{ default_portion_g: 0.3 }]);
+  });
+
   test("rastgele değerlerle: bir porsiyon, kaynağı olan kayıtların gösterilen ve kesin toplamını verir", async () => {
     let seed = 20261226;
     const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -296,5 +301,12 @@ describe("aynı adlı yiyecek uyarısı", () => {
     expect(warnings).toMatchObject([{ code: "duplicate_food", position: 2, message: "2. kayıt: Aynı ad ve markayla bir yiyecek kütüphaneden çıkarılmıştı: id 1" }]);
     expect((await upsert({ id: 1, removed: false })).warnings).toMatchObject([{ position: 1, message: expect.stringMatching(/başka bir yiyecek var: id 3$/) }]);
     expect((await upsert({ id: 1, removed: true })).warnings).toEqual([]);
+  });
+
+  test("düzeltme yalnızca yeni doğan uyarıyı söyler", async () => {
+    const odd = { ...PUMPKIN_SEEDS, nutrients_per_100g: { magnesium: 200_000 } };
+    expect((await upsert(PUMPKIN_SEEDS, odd)).warnings.map(({ code }) => code)).toEqual(["duplicate_food", "duplicate_food", "unusual_amount"]);
+    expect((await upsert({ id: 2, aliases: ["çekirdek"] })).warnings).toEqual([]);
+    expect((await upsert({ id: 2, removed: true })).warnings).toEqual([]);
   });
 });

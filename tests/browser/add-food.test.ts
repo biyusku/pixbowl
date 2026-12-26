@@ -354,8 +354,14 @@ test("yiyecek kütüphaneden çıkarılır, eski kaydı durur, bildirimden geri 
   await openAdd();
   await dialog().getByRole("button", { name: /Zeytinyağı/ }).click();
   // Çıkarma başarısız olursa pencere açık kalır, aynı istek yinelenir.
-  await page.route("**/api/foods/*", (route) => route.abort(), { times: 1 });
+  let letGo = () => {};
+  const checked = new Promise<void>((resolve) => (letGo = resolve));
+  await page.route("**/api/foods/*", async (route) => { await checked; await route.abort(); }, { times: 1 });
   await dialog().getByRole("button", { name: "Kütüphaneden çıkar" }).click();
+  // Çıkarılırken aynı yiyecekten kayıt gönderilemez.
+  await dialog().getByRole("button", { name: "Çıkarılıyor…" }).waitFor();
+  expect(await dialog().getByRole("button", { name: "Kaydet" }).isDisabled()).toBe(true);
+  letGo();
   await dialog().getByText("Sunucuya ulaşılamadı.").waitFor();
   await dialog().getByRole("button", { name: "Kütüphaneden çıkar" }).click();
   await page.getByText("Kütüphaneden çıkarıldı: Zeytinyağı").waitFor();

@@ -260,13 +260,13 @@ describe("porsiyonla kayıt", () => {
   });
 
   test.each([
-    ["ağırlığı sınırı aşan", 70, 20_000],
-    ["ağırlığı sıfıra inen", 1e-200, 1e-200],
-    ["besinleri sınırı aşan", 1000, 1000],
-  ])("%s porsiyon reddedilir, sorun porsiyondadır", async (_name, default_portion_g, count) => {
+    ["ağırlığı sınırı aşan", 70, 20_000, "gramı"],
+    ["ağırlığı sıfıra inen", 1e-200, 1e-200, "gramı"],
+    ["besinleri sınırı aşan", 1000, 1000, "besinleri"],
+  ])("%s porsiyon reddedilir, sorun porsiyondadır", async (_name, default_portion_g, count, what) => {
     const me = await withFood({ default_portion_g });
     expect(await problemsOf(() => createEntries(me, claude, { entries: [portions(count)] }))).toMatchObject([
-      { position: 1, field: "portions", received: count, expected: expect.stringMatching(/^hesaplanan/) },
+      { position: 1, field: "portions", received: count, expected: expect.stringContaining(`hesaplanan ${what}`) },
     ]);
   });
 

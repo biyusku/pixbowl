@@ -38,6 +38,8 @@ test("pencere bugün dahil 30 gündür", async () => {
   await eat("Çorba", "2026-11-19", "2026-12-18");
   expect(await eat("Çorba", TODAY)).toBeUndefined();
   expect(await eat("Çorba", "2026-11-20")).toEqual([{ entry_id: 4, name: "Çorba", days: 3 }]);
+  // İleri günlere yazılan plan henüz yenmemiştir.
+  expect(await eat("Mantı", TODAY, "2026-12-20", "2026-12-21")).toBeUndefined();
 });
 
 test("silinen kayıt ve kütüphaneden girilen kayıt sayılmaz", async () => {
@@ -50,6 +52,10 @@ test("silinen kayıt ve kütüphaneden girilen kayıt sayılmaz", async () => {
   const days = ["2026-12-16", "2026-12-17", "2026-12-18"];
   const { save_to_library } = await createEntries(me, claude, { entries: days.map((eaten_at) => libraryEntry({ eaten_at })) });
   expect(save_to_library).toBeUndefined();
+
+  // Yiyeceğin adı değişince eski ad kütüphanede kalmaz; o adla kütüphaneden girilenler yine serbest sayılmaz.
+  await saveFood(me, claude, { id: 1, name: "Çekirdek içi", aliases: [] });
+  expect(await eat("Kabak çekirdeği", TODAY)).toBeUndefined();
 });
 
 test("kütüphanede adı, eş adı ya da markasıyla adı olan önerilmez; çıkarılmış yiyecek de önerilmez", async () => {
