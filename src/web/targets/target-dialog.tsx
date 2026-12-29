@@ -11,7 +11,7 @@ import { type EffectText, effectTexts, periodText, rowText } from "./effect.ts";
 import { TARGET_TYPE_MEANINGS } from "../../server/services/status.ts";
 
 type Props = {
-  item: NutrientTarget;
+  item: Pick<NutrientTarget, "key" | "name" | "unit" | "target">;
   /** Sunucunun günü; başlangıcın ilk değeri. */
   today: string;
   onSaved: (current: TargetList, text: string) => void;

@@ -28,8 +28,8 @@ function Solid({ children, className = "size-8" }: { children: ReactNode; classN
 export const PreviousIcon = () => <Line>{<path d="m12.5 4-6 6 6 6" />}</Line>;
 export const NextIcon = () => <Line>{<path d="m7.5 4 6 6-6 6" />}</Line>;
 export const CloseIcon = () => <Line>{<path d="m5 5 10 10M15 5 5 15" />}</Line>;
-export const PlusIcon = () => (
-  <Line className="size-6 stroke-3">
+export const PlusIcon = ({ className = "size-6" }: { className?: string }) => (
+  <Line className={`stroke-3 ${className}`}>
     <path d="M10 3.5v13M3.5 10h13" />
   </Line>
 );

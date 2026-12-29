@@ -19,6 +19,7 @@ import type { getSeries as getSeriesService } from "../server/services/series.ts
 import type { withSuggestion } from "../server/services/suggestion.ts";
 import type { getSummary } from "../server/services/summary.ts";
 import type { getTargetHistory, getTargets, setTargets } from "../server/services/targets.ts";
+import type { deleteWater, logWater, restoreWater as restoreWaterService } from "../server/services/water.ts";
 import { noteServedVersion } from "./version.ts";
 
 /** Yanıt tipleri servislerden gelir, burada yeniden yazılmaz: servisteki bir alan değişirse site derlenmez. */
@@ -36,6 +37,10 @@ export type NewEntry = Parameters<typeof createEntries>[2]["entries"][number];
 export type EntryPatch = Omit<Parameters<typeof updateEntry>[2], "id">;
 export type Warning = Awaited<ReturnType<typeof createEntries>>["warnings"][number];
 export type Entry = Awaited<ReturnType<typeof listEntries>>["entries"][number];
+export type NewDrink = NonNullable<Parameters<typeof logWater>[2]["drinks"]>[number];
+/** Su yazan uçların ortak yanıtı: eklenen, silinen ve etkilenen günlerin suyu. */
+export type WaterResult = Awaited<ReturnType<typeof logWater>>;
+export type Drink = WaterResult["added"][number];
 export type TargetList = Awaited<ReturnType<typeof getTargets>>;
 /** Besin, bugünkü hedefiyle; hedefi yoksa `target` null. */
 export type NutrientTarget = TargetList["targets"][number];
@@ -173,6 +178,12 @@ export const removeEntry = (id: number, key: string) =>
   request<Awaited<ReturnType<typeof deleteEntry>>>("DELETE", `/entries/${id}`, { key });
 export const restoreEntry = (id: number, key: string) =>
   request<Awaited<ReturnType<typeof restoreEntryService>>>("POST", `/entries/${id}/restore`, { key });
+
+export const addWater = (drink: NewDrink, key: string) =>
+  request<WaterResult>("POST", "/water", { body: { drinks: [drink] }, key });
+export const removeWater = (id: number, key: string) => request<Awaited<ReturnType<typeof deleteWater>>>("DELETE", `/water/${id}`, { key });
+export const restoreWater = (id: number, key: string) =>
+  request<Awaited<ReturnType<typeof restoreWaterService>>>("POST", `/water/${id}/restore`, { key });
 
 /** Kütüphaneden çıkarır; ondan yapılmış kayıtlar durur. */
 export const removeFood = (id: number, key: string) => request<Awaited<ReturnType<typeof deleteFood>>>("DELETE", `/foods/${id}`, { key });

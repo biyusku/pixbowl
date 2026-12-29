@@ -43,6 +43,10 @@
   --color-meal-snack: var(--meal-snack);
   --color-meal-supplement: var(--meal-supplement);
   --color-on-meal: var(--on-meal);
+  /* Su kartının bardağı: camı, suyu ve suyun yüzü. */
+  --color-glass: var(--glass);
+  --color-water: var(--water);
+  --color-water-top: var(--water-top);
 
   --font-sans: "Archivo Variable", system-ui, sans-serif;
   /* Gösteri yazısının boyları: giriş sayfasındaki ad, sayfa adı, pencere başlığı, bölüm başlığı, miktar kutusu. Ana sayınınki ui.tsx'te. */
@@ -112,6 +116,9 @@
   --meal-supplement: #6b4566;
   --on-meal: #f7efdf;
 
+  --glass: #6a5f4f;
+  --water: #2f6f9e;
+  --water-top: #7fb3d3;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -136,6 +143,9 @@
     --on-over: #ffffff;
     --scrim: rgb(0 0 0 / 0.6);
     --warm-shadow: 0 14px 28px -18px rgb(0 0 0 / 0.9);
+    --glass: #ab9e88;
+    --water: #3f86b8;
+    --water-top: #9ccbe6;
   }
 }
 

@@ -44,14 +44,20 @@ beforeEach(async () => {
   await claude.me.db.$client.query("delete from entry_nutrients where entry_id in (select id from entries where created_by = 'manual'); delete from entries where created_by = 'manual'");
 });
 
-test("390 × 844 pikselde ilk ekranda özet, dört besin ve ilk öğünün adı kaydırmadan görünür", async () => {
+// 4c'nin 27. ölçütü ilk öğünün adını da istiyordu; araya giren su kartıyla (docs/parca-6c.md, örnek ekran) ilk ekran "Ne yedin" başlığında biter.
+test("390 × 844 pikselde ilk ekranda özet, su, dört besin ve \"Ne yedin\" başlığı kaydırmadan görünür", async () => {
   await open("/");
   await list().waitFor();
   await page.evaluate("document.fonts.ready");
   const nav = (await page.getByRole("navigation", { name: "Sayfalar" }).boundingBox())!;
   const attention = page.getByRole("region", { name: "Dikkat çekenler" }).getByRole("listitem");
   expect(await attention.count()).toBe(4);
-  const parts = [page.getByRole("region", { name: "Günün özeti" }), attention.nth(3), list().getByRole("heading", { level: 3 }).first()];
+  const parts = [
+    page.getByRole("region", { name: "Günün özeti" }),
+    page.getByRole("region", { name: "Su", exact: true }),
+    attention.nth(3),
+    list().getByRole("heading", { level: 2 }),
+  ];
   for (const part of parts) {
     const box = (await part.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0);

@@ -2,6 +2,7 @@ import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { addSampleDay } from "../../scripts/sample-data.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
+import { withoutWater } from "../../src/server/services/water-nutrient.ts";
 import { asClaude } from "./sample.ts";
 import { openSite, type Site } from "./site.ts";
 
@@ -82,7 +83,8 @@ test("Tüm besinler aynı yerde açılır, açık olduğunu söyler; başlık da
   expect((await all.boundingBox())!.y).toBeCloseTo(before, 0);
   expect(await list("Dikkat çekenler").count()).toBe(0);
   expect(await closer().getAttribute("aria-expanded")).toBe("true");
-  const { nutrients } = await getSummary(claude.me, { date: DAY });
+  // Su kendi kartındadır, listede bir daha yazılmaz.
+  const nutrients = withoutWater((await getSummary(claude.me, { date: DAY })).nutrients);
   expect(await rows("Tüm besinler")).toEqual(
     // Gruplar sabit sıradadır, grubun içi sunucunun sırasıdır.
     ["macro", "vitamin", "mineral", "brain", "other"].flatMap((group) =>
@@ -123,7 +125,7 @@ test("hepsinin verisi varken dikkat isteyen besin yoksa tek cümle söyler, Tüm
   expect(await page.getByText(/^Kalorinin/).count()).toBe(0);
   expect(await list("Dikkat çekenler").getByRole("listitem").count()).toBe(0);
   await opener().click();
-  expect(await rows("Tüm besinler")).toHaveLength(24);
+  expect(await rows("Tüm besinler")).toHaveLength(23);
   // Eksik veri yok: işaretin anlamı da yazmaz.
   expect(await page.getByText(/işaretli değerin/).count()).toBe(0);
   expect(await page.locator("[data-at-least]").count()).toBe(0);

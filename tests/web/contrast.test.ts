@@ -42,6 +42,10 @@ const PAIRS: [string, string, number][] = [
     `meal-${meal}`,
     GRAPHIC,
   ]),
+  // Bardağın camı ve suyu kartın üstündedir; suyun yüzü suyun kendisinden ayrılır.
+  ["glass", "card", GRAPHIC],
+  ["water", "card", GRAPHIC],
+  ["water-top", "water", 1.5],
   // Sahne kartı iki temada da gecedir.
   ...["on-night", "on-night-muted", "night-low", "night-met", "night-over"].map((fg): [string, string, number] => [fg, "night", TEXT]),
   ...["night-low", "night-met", "night-over", "on-night"].map((fill): [string, string, number] => [

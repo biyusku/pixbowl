@@ -190,7 +190,7 @@ export function BoxField({ label, unit, error, onChange, ...props }: Omit<FieldP
  * Miktar kutusu: tek sayılık ana kutu. Sayı gösteri yazısıyla, birimi yanında, etiketi kutunun içinde sağda;
  * 2 px mürekkep çerçeve. Kutu genişliği yazılan sayıya göre büyür; kutunun her yerine dokunmak odağı verir.
  */
-export function AmountField({ label, unit, hint, error, onChange, ...props }: FieldProps) {
+export function AmountField({ label, hideLabel, unit, hint, error, onChange, ...props }: FieldProps & { /** Adı yalnızca ekran okuyucuya: pencerenin başlığı neyin miktarı olduğunu söylüyorsa. */ hideLabel?: boolean }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -212,7 +212,7 @@ export function AmountField({ label, unit, hint, error, onChange, ...props }: Fi
           className="field-sizing-content min-w-[2ch] max-w-full bg-transparent type-display text-amount tabular-nums focus-visible:outline-none"
         />
         {unit && <span className="type-display text-lg">{unit}</span>}
-        <label htmlFor={id} className={`ml-auto cursor-text self-center ${nameClass}`}>
+        <label htmlFor={id} className={hideLabel ? "sr-only" : `ml-auto cursor-text self-center ${nameClass}`}>
           {label}
         </label>
       </div>

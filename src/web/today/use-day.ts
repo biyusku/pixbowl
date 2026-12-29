@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { type Entry, getDaySummary, getMeta, listDay, type Meta, type Summary } from "../api.ts";
+import { type Entry, getDaySummary, getMeta, listDay, type Meta, type Summary, type WaterResult } from "../api.ts";
 import { useLoaded } from "../use-loaded.ts";
 
 export type Day = { date: string; meta: Meta; summary: Summary; entries: Entry[] };
@@ -16,6 +16,15 @@ function applyTo(day: Day, { entries, day_summaries }: Written): Day {
     summary: day_summaries.find(({ date_from }) => date_from === day.date) ?? day.summary,
     entries: [...day.entries.filter(({ id }) => !changed.has(id)), ...here].sort(inEatingOrder),
   };
+}
+
+/** Suyun yanıtı bütün özeti değil, günün su satırını ve kayıtlarını taşır. */
+function applyWaterTo(day: Day, { days }: WaterResult): Day {
+  const written = days.find(({ date }) => date === day.date);
+  if (!written) return day;
+  const { nutrient, drinks, next_amount_ml } = written;
+  const nutrients = day.summary.nutrients.map((item) => (item.key === nutrient.key ? { ...item, ...nutrient } : item));
+  return { ...day, summary: { ...day.summary, nutrients, water: { drinks, next_amount_ml } } };
 }
 
 /** Sunucunun listesiyle aynı sıra: yenme anı, anı bilinmeyen sonda, sonra giriş sırası. */
@@ -36,5 +45,10 @@ async function loadDay(wanted: string | null): Promise<Day> {
 /** Bir günün verisi. `wanted` null ise bugün. */
 export function useDay(wanted: string | null) {
   const { data: day, apply, ...rest } = useLoaded(useCallback(() => loadDay(wanted), [wanted]));
-  return { ...rest, day, apply: (written: Written) => apply((current) => applyTo(current, written)) };
+  return {
+    ...rest,
+    day,
+    apply: (written: Written) => apply((current) => applyTo(current, written)),
+    applyWater: (result: WaterResult) => apply((current) => applyWaterTo(current, result)),
+  };
 }

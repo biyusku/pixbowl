@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
-import { type ApiError, type Entry, restoreEntry, restoreFood } from "../api.ts";
-import { addDays, formatDay } from "../format.ts";
+import { isWater } from "../../server/services/water-nutrient.ts";
+import { type ApiError, type Entry, type NewDrink, type NutrientTarget, removeWater, restoreEntry, restoreFood, restoreWater, type WaterResult } from "../api.ts";
+import { addDays, formatAmount, formatDay } from "../format.ts";
 import { leadOf } from "../labels.ts";
 import { Link, useAddress } from "../router.tsx";
 import { Shell } from "../shell.tsx";
@@ -9,13 +10,18 @@ import { Notice, type NoticeContent } from "../notice.tsx";
 import { Failed, Loading, StaleNotice } from "../page-state.tsx";
 import { hasTarget } from "../start/target-setup.tsx";
 import { CalculateLink } from "../targets/calculate-link.tsx";
+import { TargetDialog } from "../targets/target-dialog.tsx";
 import { cardClass, headerClass, iconButtonClass, linkClass, titleClass, underlinedClass } from "../ui.tsx";
 import { AddDialog } from "./add.tsx";
+import { timeFor } from "./defaults.ts";
 import { EditDialog } from "./edit.tsx";
 import { EntryList } from "./entries.tsx";
 import { Nutrients } from "./nutrients.tsx";
 import { EmptyScene, Scene } from "./scene.tsx";
 import { type Day, useDay, type Written } from "./use-day.ts";
+import { useQuickWater } from "./use-quick-water.ts";
+import { WaterCard } from "./water.tsx";
+import { WaterDialog } from "./water-dialog.tsx";
 
 /** Adreste `gun` varsa o gün, yoksa bugün. Gün değişince sayfanın durumu baştan kurulur. */
 export function Today() {
@@ -24,9 +30,11 @@ export function Today() {
 }
 
 function DayPage({ wanted }: { wanted: string | null }) {
-  const { day, error, reload, apply } = useDay(wanted);
+  const { day, error, reload, apply, applyWater } = useDay(wanted);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Entry>();
+  const [drinking, setDrinking] = useState(false);
+  const [target, setTarget] = useState<NutrientTarget>();
   const [notice, setNotice] = useState<NoticeContent & { id: string }>();
 
   /** Her bildirim kendi bileşenidir: "geri al"ın istek kimliği bir öncekinden kalmasın. */
@@ -35,20 +43,48 @@ function DayPage({ wanted }: { wanted: string | null }) {
   /** Sonucu sayfaya işler ve ne olduğunu söyler. Kayıt başka güne yazıldıysa listede görünmez, nerede olduğu yazılır. */
   function show(written: Written, text: string, { warnings, undo }: Pick<NoticeContent, "warnings" | "undo"> = {}) {
     apply(written);
-    const elsewhere = written.entries.find((entry) => entry.deleted_at === null && entry.day !== day?.date);
-    say({ text, warnings, undo, movedTo: elsewhere?.day });
-    // Bugün sayfası açıkken gün değişmiş olabilir.
-    if (elsewhere && wanted === null) void reload();
+    tell(written.entries.find((entry) => entry.deleted_at === null && entry.day !== day?.date)?.day, { text, warnings, undo });
   }
+
+  function tell(movedTo: string | undefined, content: NoticeContent) {
+    say({ ...content, movedTo });
+    // Bugün sayfası açıkken gün değişmiş olabilir.
+    if (movedTo !== undefined && wanted === null) void reload();
+  }
+
+  /** `show` gibi, su için. */
+  function showWater(written: WaterResult, text: string, undo?: NoticeContent["undo"]) {
+    applyWater(written);
+    tell(written.added.find((drink) => drink.day !== day?.date)?.day, { text, warnings: written.warnings, undo });
+  }
+  const showAdded = (written: WaterResult) => {
+    const amount = amountOf(written.added);
+    showWater(written, `Su eklendi: ${amount}`, async (key) => {
+      for (const { id } of written.added) showWater(await removeWater(id, key), `Geri alındı: ${amount} su`);
+    });
+  };
+  const quick = useQuickWater(showAdded);
 
   // Adresteki gün geçersizse eklenecek gün yoktur; Ekle bugünün penceresini açar. Bağlantı hatasında gün bellidir.
   const isInvalidDay = !day && error?.status === 400;
+
+  // Yazılamamış su öteki bildirimlerin önündedir: arada kalıp sonraki dokunuşla habersizce gitmesin.
+  const unsent = quick.failure && {
+    text: quick.failure.drinks.length === 1 ? `Su eklenemedi: ${amountOf(quick.failure.drinks)}` : `${quick.failure.drinks.length} su kaydı eklenemedi`,
+    failure: quick.failure.error,
+    retry: quick.failure.again ? quick.retry : undefined,
+    onClose: () => {
+      quick.drop();
+      // Yanıtı yolda kaybolan istek yazılmış olabilir; ne olduğunu sunucu söyler.
+      void reload();
+    },
+  };
 
   return (
     <Shell
       onAdd={isInvalidDay ? undefined : () => setAdding(true)}
       notice={
-        notice && day && <Notice key={notice.id} {...notice} today={day.meta.today} nutrients={day.meta.nutrients} onClose={() => setNotice(undefined)} />
+        day && (unsent ? <Notice {...unsent} {...namesOf(day)} /> : notice && <Notice key={notice.id} {...notice} {...namesOf(day)} onClose={() => setNotice(undefined)} />)
       }
     >
       {adding && (
@@ -93,8 +129,54 @@ function DayPage({ wanted }: { wanted: string | null }) {
           }}
         />
       )}
+      {drinking && day?.summary.water && (
+        <WaterDialog
+          date={day.date}
+          meta={day.meta}
+          water={day.summary.water}
+          nutrient={waterOf(day)}
+          onAdded={(written) => {
+            setDrinking(false);
+            showAdded(written);
+          }}
+          onRemoved={(written) => {
+            setDrinking(false);
+            const amount = amountOf(written.removed);
+            showWater(written, `Su silindi: ${amount}`, async (key) => {
+              for (const { id } of written.removed) showWater(await restoreWater(id, key), `Geri alındı: ${amount} su`);
+            });
+          }}
+          onTarget={(item) => {
+            setDrinking(false);
+            setTarget(item);
+          }}
+          onClose={() => setDrinking(false)}
+        />
+      )}
+      {target && day && (
+        <TargetDialog
+          item={target}
+          today={day.meta.today}
+          onSaved={(_current, text) => {
+            setTarget(undefined);
+            say({ text });
+            void reload();
+          }}
+          onClose={() => setTarget(undefined)}
+        />
+      )}
       {day ? (
-        <DayContent day={day} error={error} onRetry={reload} onAdd={() => setAdding(true)} onOpen={setEditing} />
+        <DayContent day={day} error={error} onRetry={reload} onAdd={() => setAdding(true)} onOpen={setEditing}>
+          {day.summary.water && (
+            <WaterCard
+              water={day.summary.water}
+              nutrient={waterOf(day)}
+              waiting={quick.waiting}
+              onAdd={(amount_ml) => quick.add({ amount_ml, drunk_at: timeFor(day.date, day.meta) })}
+              onOpen={() => setDrinking(true)}
+            />
+          )}
+        </DayContent>
       ) : error ? (
         <Failed title="Gün açılamadı" lead={wanted !== null && `Adresteki gün: ${wanted}. `} error={error} onRetry={reload}>
           {wanted !== null && (
@@ -110,9 +192,14 @@ function DayPage({ wanted }: { wanted: string | null }) {
   );
 }
 
-type DayContentProps = { day: Day; error: ApiError | undefined; onRetry: () => void; onAdd: () => void; onOpen: (entry: Entry) => void };
+const namesOf = ({ meta }: Day) => ({ today: meta.today, nutrients: meta.nutrients });
+/** Su satırı besin listesinden hiç çıkmaz; toplamını ve hedefini kart gösterir. */
+const waterOf = ({ summary }: Day) => summary.nutrients.find(isWater)!;
+const amountOf = (drinks: Pick<NewDrink, "amount_ml">[]) => drinks.map(({ amount_ml }) => formatAmount(amount_ml, "ml")).join(", ");
 
-function DayContent({ day, error, onRetry, onAdd, onOpen }: DayContentProps) {
+type DayContentProps = { /** Sahne kartının altındaki su kartı; kaydı olmayan günde de durur. */ children: ReactNode; day: Day; error: ApiError | undefined; onRetry: () => void; onAdd: () => void; onOpen: (entry: Entry) => void };
+
+function DayContent({ day, error, onRetry, onAdd, onOpen, children }: DayContentProps) {
   const { summary, entries, meta } = day;
   const lead = leadOf(summary.nutrients);
   return (
@@ -126,10 +213,14 @@ function DayContent({ day, error, onRetry, onAdd, onOpen }: DayContentProps) {
           </div>
         )}
         {summary.entry_count === 0 ? (
-          <EmptyScene onAdd={onAdd} />
+          <>
+            <EmptyScene onAdd={onAdd} drank={(summary.water?.drinks.length ?? 0) > 0} />
+            {children}
+          </>
         ) : (
           <>
             <Scene summary={summary} />
+            {children}
             <Nutrients summary={summary} />
             {lead && <EntryList entries={entries} summary={summary} lead={lead} onOpen={onOpen} />}
           </>

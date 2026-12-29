@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { type Rgba, resolve, themes } from "./colors.ts";
 
-// Üç durum rengi (eksik, tamam, aşıldı) renk körlüğünde de birbirinden ayrılır. Durum hiçbir yerde yalnızca
+// Üç durum rengi (eksik, tamam, aşıldı) ve su kartının bardağı renk körlüğünde de birbirinden ayrılır. Durum hiçbir yerde yalnızca
 // renkle söylenmez (işaret ve yazı hep yanında), bu yüzden sınır, işaretli kullanımın alt sınırıdır:
 // OKLab'ta 0,06 (yan yana duran iki rengin seçilebildiği alt sınır; renkler 0,075 payla seçildi). Benzetim Machado ve arkadaşları (2009),
 // tam şiddette; hesap doğrusal sRGB'de.
@@ -44,6 +44,8 @@ const SETS = [
   ["açık tema durum yazıları", light, ["low", "met", "over"]],
   ["koyu tema durum yazıları", dark, ["low", "met", "over"]],
   ["sahne kartı (gece)", light, ["night-low", "night-met", "night-over"]],
+  ["açık tema bardağı", light, ["glass", "water", "water-top"]],
+  ["koyu tema bardağı", dark, ["glass", "water", "water-top"]],
 ] as const;
 
 describe.each(SETS)("%s", (_name, theme, names) => {

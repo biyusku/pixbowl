@@ -3,6 +3,7 @@ import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { getSummary } from "../../src/server/services/summary.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
+import { withoutWater } from "../../src/server/services/water-nutrient.ts";
 import { THREE_ENTRIES } from "../services/helpers.ts";
 import { asClaude } from "./sample.ts";
 import { openSite, type Site } from "./site.ts";
@@ -49,7 +50,11 @@ test("kaydı olmayan gün bunu söyler, sıfır göstermez ve eklemeye götürü
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached" });
   expect(await page.locator("main header").innerText()).toContain("19 Aralık Cumartesi");
-  expect(await text()).not.toMatch(/\b0\b/);
+  // Su kartı ayrıdır: içilmemiş su bilinen bir sıfırdır, yenmemiş yemeğin sıfırı ise yazılmaz.
+  const shown = await text();
+  const none = /\b0\s+litre su/;
+  expect(shown).toMatch(none);
+  expect(shown.replace(none, "")).not.toMatch(/\b0\b/);
 });
 
 test("Claude'un yazdığı üç kayıt sayfa öne gelince görünür; sayılar özetle aynıdır", async () => {
@@ -65,7 +70,9 @@ test("Claude'un yazdığı üç kayıt sayfa öne gelince görünür; sayılar �
   expect(await nutrient("Sodyum").textContent()).toContain("2.460 mg");
 
   const format = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 10 });
-  for (const { name, unit, total } of (await getSummary(claude.me, { date: "2026-12-19" })).nutrients) {
+  // Suyun yeri kendi kartıdır.
+  expect(await nutrient("Su").count()).toBe(0);
+  for (const { name, unit, total } of withoutWater((await getSummary(claude.me, { date: "2026-12-19" })).nutrients)) {
     expect(await nutrient(name).textContent()).toContain(total === null ? "verisi yok" : `${format.format(total)} ${unit}`);
   }
 });
@@ -224,10 +231,11 @@ test("hedefi hiç olmayan kullanıcı toplamları görür, durum ve çubuk görm
   });
   await open("/?gun=2026-12-18");
   expect(await nutrient("Sodyum").textContent()).toContain("2.400 mg");
-  // Hedefin adı yalnızca onu hesaplamaya götüren satırda geçer.
+  // Hedefin adı yalnızca onu hesaplamaya götüren satırda ve su kartının "Hedef koy" düğmesinde geçer.
   const shown = await text();
   expect(shown.split("Hedeflerini hesapla")).toHaveLength(2);
-  expect(shown.replace("Hedeflerini hesapla", "")).not.toMatch(/eksik|tamam|aşıldı|hedef|sınır|%/i);
+  expect(shown.split("Hedef koy")).toHaveLength(2);
+  expect(shown.replace("Hedeflerini hesapla", "").replace("Hedef koy", "")).not.toMatch(/eksik|tamam|aşıldı|hedef|sınır|%/i);
   expect(await page.locator("main [data-bar], main [data-mark]").count()).toBe(0);
   // Kapalıyken de ne "Dikkat çekenler" ne "eksik besin yok" cümlesi vardır: hedef yoksa ikisi de bir şey söylemez.
   await page.getByRole("button", { name: "Daha az göster" }).click();

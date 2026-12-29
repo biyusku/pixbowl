@@ -17,6 +17,9 @@ export function parseAmount(text: string): number | undefined {
   return Number(value.replace(",", "."));
 }
 
+/** Küsuratı olmayan ölçü (ml): "1.250" burada iki türlü okunmaz, bin iki yüz ellidir. */
+export const parseWhole = (text: string) => parseAmount(AMBIGUOUS.test(text.trim()) ? text.replace(".", "") : text);
+
 /** Kutuya yazılacak sayı: ondalık virgüllü, basamak ayırıcısız; `parseAmount` aynı sayıyı geri okur. */
 export const amountText = (value: number | null | undefined) => (value == null ? "" : String(value).replace(".", ","));
 

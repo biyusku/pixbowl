@@ -92,6 +92,12 @@ export const formatNumber = (value: number) => numbers.format(value);
 export const formatAmount = (value: number, unit: string) => `${numbers.format(value)} ${unit}`;
 export const formatPercent = (value: number) => `%${numbers.format(value)}`;
 
+/**
+ * Mililitre litre olarak, en çok iki basamak küsuratla: 1250 → "1,25". Aşağı yuvarlanır ki 1.995 ml, "2 litre hedefin
+ * %99’u"nun üstünde "2 litre" diye yazmasın; içilmiş su da hiçbir zaman 0 yazmaz.
+ */
+export const formatLitres = (ml: number) => numbers.format(ml > 0 ? Math.max(1, Math.floor(ml / 10)) / 100 : 0);
+
 // Sayının okunuşundaki son sözcüğe göre iyelik eki: "bir"den "dokuz"a, "on"dan "doksan"a.
 const UNIT_ENDINGS = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
 const TEN_ENDINGS = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];

@@ -56,11 +56,11 @@ function targetSentence({ target, target_percent: percent, unit }: NutrientSumma
  * Kaydı olmayan gün: boş ekran bir davettir. Ne olduğunu söyler, sıfır göstermez, eklemeye götürür. Aynı sahne
  * kartında durur ve dolu günün kartından büyük değildir.
  */
-export function EmptyScene({ onAdd }: { onAdd: () => void }) {
+export function EmptyScene({ onAdd, drank }: { onAdd: () => void; /** Yalnızca su yazılmış: "kayıt yok" doğru olmaz. */ drank: boolean }) {
   return (
     <SceneFrame label="Günün özeti" image={scene}>
       <div className="mb-5">
-        <p className="type-display text-section">Bu günde kayıt yok.</p>
+        <p className="type-display text-section">{drank ? "Bu günde yemek kaydı yok." : "Bu günde kayıt yok."}</p>
         <p className="mt-2 max-w-[calc(70cqw-18px)] text-[15px] leading-snug">Yediğini eklediğinde kalori, makrolar ve eksik kalan besinler burada görünür.</p>
       </div>
       <Button onClick={onAdd}>İlk kaydı ekle</Button>

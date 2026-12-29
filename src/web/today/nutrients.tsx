@@ -1,3 +1,4 @@
+import { withoutWater } from "../../server/services/water-nutrient.ts";
 import type { NutrientSummary, Summary } from "../api.ts";
 import { attentionOf, isPartial, nothingText, percentOrZero, restText } from "../attention.ts";
 import { formatAmount, formatNumber, formatPercent } from "../format.ts";
@@ -10,8 +11,9 @@ import { Bar } from "../ui.tsx";
 /** Kapalı listede en çok bu kadar besin görünür; gerisi "Tüm besinler"in arkasındadır. */
 const SHOWN = 4;
 
-/** Günün besinleri. Kapalıyken dikkat isteyen en çok dört besin; makrolar sahne kartında olduğu için girmez. */
-export function Nutrients({ summary }: { summary: Summary }) {
+/** Günün besinleri. Kapalıyken dikkat isteyen en çok dört besin; makrolar sahne kartında, su kendi kartında olduğu için girmez. */
+export function Nutrients({ summary: whole }: { summary: Summary }) {
+  const summary = { ...whole, nutrients: withoutWater(whole.nutrients) };
   const macros = summary.nutrients.filter(({ group }) => group === "macro");
   const rest = summary.nutrients.filter(({ group }) => group !== "macro");
   const targeted = rest.filter(({ target }) => target);
