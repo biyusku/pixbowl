@@ -4,6 +4,7 @@ import {
   type CallToolResult,
   createMcpHandler,
   McpServer,
+  type McpServerFactory,
   originValidationResponse,
 } from "@modelcontextprotocol/server";
 import type { Auth } from "../auth/auth.ts";
@@ -14,6 +15,7 @@ import type { UserDb } from "../db/user.ts";
 import { createLimiter, LIMITS, waitMessage } from "../http/limits.ts";
 import { NUTRITION_SCOPES } from "../scopes.ts";
 import { consentState } from "../services/consents.ts";
+import { createListChanges } from "./list-changes.ts";
 import { registerTools } from "./tools.ts";
 
 /**
@@ -100,7 +102,7 @@ export function createMcpEndpoint(
   const limit = createLimiter(LIMITS.mcp);
   // `legacy` verilmedi: varsayılan değer 2025 protokolünü kullanan istemcileri de (yine oturumsuz)
   // kabul eder. Better Auth örneğindeki `legacy: "reject"` claude.ai'yi dışarıda bırakabilir.
-  const handler = createMcpHandler(async ({ authInfo }) => {
+  const buildServer: McpServerFactory = async ({ authInfo }) => {
     // Kullanıcı istekle birlikte gelir. Buraya kadar gelmemişse kod hatasıdır; başka bir kullanıcıya düşülmez.
     const userId = authInfo?.extra?.userId;
     if (typeof userId !== "string") throw new Error("MCP isteğinin kullanıcısı yok");
@@ -108,7 +110,8 @@ export function createMcpEndpoint(
     if ((await consentState({ db, userId })) !== "given") refuseTools(server, config.appUrl);
     await register(server, { db, userId });
     return server;
-  });
+  };
+  const handler = createMcpHandler(buildServer, { bus: createListChanges() });
 
   const protectedHandler = requireMcpAuth(
     auth,

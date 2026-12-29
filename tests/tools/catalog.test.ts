@@ -64,14 +64,38 @@ beforeAll(async () => {
 });
 const announcedOf = (name: string): Json => tools.get(name)?.inputSchema;
 
-/** Yayınlanmış araçlar. Sohbetler eski listeyi saklar: adı değişen ya da kalkan araç o sohbetlerde hata verir (kararlar.md). */
-const PUBLISHED = [
-  "get_meta", "log_entries", "update_entries", "delete_entry", "restore_entry", "list_entries", "get_summary", "get_targets", "set_targets",
-  "search_foods", "upsert_foods", "get_profile", "update_profile",
+/** Zorunlu alanların yolları, iç içe olanlar dahil. */
+const requiredIn = (schema: Json, path = ""): string[] => [
+  ...(schema.required ?? []).map((name: string) => path + name),
+  ...Object.entries<Json>(schema.properties ?? {}).flatMap(([name, field]) => requiredIn(field.items ?? {}, `${path}${name}[].`)),
 ];
 
-test("yayınlanmış hiçbir araç kalkmadı, adı değişmedi", () => {
-  expect(PUBLISHED.filter((name) => !tools.has(name))).toEqual([]);
+/**
+ * Yayınlanmış araçlar ve zorunlu alanları. İstemci eski listeyi saklayabilir: adı değişen, kalkan ya da yeni bir alanı
+ * zorunlu tutan araç orada hata verir (kararlar.md). Yeni araç yayınlanınca buraya eklenir, buradan bir şey silinmez;
+ * zorunlu alan yalnızca kalkabilir.
+ */
+const PUBLISHED: Record<string, string[]> = {
+  get_meta: [],
+  log_entries: ["client_request_id", "entries", "entries[].eaten_at", "entries[].meal", "entries[].source", "entries[].confidence"],
+  update_entries: ["client_request_id", "entries", "entries[].id"],
+  delete_entry: ["client_request_id", "id"],
+  restore_entry: ["client_request_id", "id"],
+  log_water: ["client_request_id", "drinks[].amount_ml"],
+  list_entries: [],
+  get_summary: [],
+  get_targets: [],
+  set_targets: ["client_request_id", "targets", "targets[].nutrient_key", "targets[].amount", "targets[].type", "targets[].valid_from"],
+  search_foods: [],
+  upsert_foods: ["client_request_id", "foods"],
+  get_profile: [],
+  update_profile: ["client_request_id"],
+};
+
+test("yayınlanmış hiçbir araç kalkmadı, adı değişmedi, yeni bir alanı zorunlu tutmuyor", () => {
+  expect(Object.keys(PUBLISHED).filter((name) => !tools.has(name))).toEqual([]);
+  const added = Object.entries(PUBLISHED).flatMap(([name, known]) => requiredIn(announcedOf(name)).filter((path) => !known.includes(path)).map((path) => `${name}: ${path}`));
+  expect(added).toEqual([]);
 });
 
 test("tools/list bütün araçları verir, kapsamına uygun işaretlerle", () => {
