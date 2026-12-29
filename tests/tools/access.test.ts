@@ -45,6 +45,8 @@ test("araçların her yazması geçmişte claude olarak görünür", async () =>
       "entry update",
       "entry delete",
       "entry restore",
+      "water create",
+      "water delete",
       "target create",
       "profile update",
     ]),

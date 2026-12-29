@@ -23,6 +23,7 @@ import { registerTools } from "./tools.ts";
 export const INSTRUCTIONS = `Kullanıcının kişisel beslenme günlüğü: yenenleri kaydeder, günlük hedeflerle karşılaştırır. Toplam, oran ve öneri hesabını sunucu yapar.
 
 - Yemek kaydı: search_foods, bulunursa food_id ile, bulunmazsa serbest kayıtla log_entries.
+- İçme suyu yemek kaydı değildir, log_water ile yazılır.
 - Tarih, gün sınırı ve birimler: get_meta. Durum soruları: get_summary. Tek tek kayıtlar: list_entries.
 - Bilinmeyen besin yazılmaz. Olmadığı bilinen değer ise 0 yazılır. Yanıtlarda null ve no_data "bilinmiyor" demektir.`;
 

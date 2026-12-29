@@ -8,6 +8,7 @@ Bu dosyayı `tests/tools/catalog.test.ts` üretir, elle düzenlenmez. Metinler k
 Kullanıcının kişisel beslenme günlüğü: yenenleri kaydeder, günlük hedeflerle karşılaştırır. Toplam, oran ve öneri hesabını sunucu yapar.
 
 - Yemek kaydı: search_foods, bulunursa food_id ile, bulunmazsa serbest kayıtla log_entries.
+- İçme suyu yemek kaydı değildir, log_water ile yazılır.
 - Tarih, gün sınırı ve birimler: get_meta. Durum soruları: get_summary. Tek tek kayıtlar: list_entries.
 - Bilinmeyen besin yazılmaz. Olmadığı bilinen değer ise 0 yazılır. Yanıtlarda null ve no_data "bilinmiyor" demektir.
 
@@ -77,7 +78,7 @@ Yanıtta incomplete_nutrients, kayıtların birinde bilinmediği için bilinmiyo
 
 **Kayıt ekle** · yazar, yalnızca ekler
 
-Yenen ve içilenleri kaydeder. Tek çağrıda 1-100 kayıt; biri geçersizse hiçbiri yazılmaz. Önce search_foods ile kütüphaneye bakılır. Her kayıt iki biçimden biridir:
+Yenen ve içilenleri kaydeder; içme suyu log_water'a yazılır. Tek çağrıda 1-100 kayıt; biri geçersizse hiçbiri yazılmaz. Önce search_foods ile kütüphaneye bakılır. Her kayıt iki biçimden biridir:
 - Kütüphaneden: food_id ve grams ya da portions ("iki paket" için portions 2). Adı ve besinleri sunucu yazar.
 - Serbest: name ve nutrients. Buradaki nutrients kaydın TOPLAMIDIR, 100 gramın değeri değildir: 100 gramı 200 kcal olan yiyecekten 150 g yendiyse energy 300 yazılır.
 
@@ -178,6 +179,25 @@ next_offset null değilse devamı vardır, offset olarak verilir.
 | `offset` | tam sayı |  |  |
 | `include_nutrients` | true / false |  | Makrolar yerine bütün besinler |
 
+## log_water
+
+**Su ekle ya da sil** · yazar, var olanı değiştirebilir
+
+İçilen suyu ekler (drinks), yanlış ekleneni siler (remove); biri geçersizse hiçbiri yazılmaz. Düzeltmek için aynı çağrıda yanlışı silinip doğrusu eklenir.
+
+İçme suyu ve maden suyu buraya yazılır, log_entries'e değil. Çay, kahve, ayran ve öteki içecekler buraya yazılmaz, onların yeri log_entries'tir. Miktar söylenmediyse bardak 250, küçük şişe 500 ml sayılır ve bu kullanıcıya söylenir.
+
+Yanıt: etkilenen her günün toplamı, hedef varsa hedefi ve kalanı (aşıldıysa eksi), o günün su kayıtları. total_ml null ise o gün su yazılmamıştır.
+
+| Alan | Tip | Zorunlu | Açıklama |
+|---|---|---|---|
+| `client_request_id` | metin | evet | Benzersiz kimlik (UUID). Her yazmada yenisi, yeniden denenirken aynısı |
+| `drinks` | liste |  | Eklenecek su |
+| `drinks[].amount_ml` | tam sayı | evet | ml |
+| `drinks[].drunk_at` | zaman ya da gün |  | İçildiği zaman, log_entries'teki eaten_at gibi. Verilmezse şimdi |
+| `drinks[].day` | gün |  | log_entries'teki gibi |
+| `remove` | liste |  | Silinecek su kayıtlarının kimlikleri |
+
 ## get_summary
 
 **Gün, hafta ya da ay özeti** · yalnızca okur
@@ -187,6 +207,7 @@ Bir günün, haftanın (pazartesiden pazara) ya da takvim ayının besin toplaml
 - daily_average kayıtlı günlerin (logged_days) ortalamasıdır, takvim gününün değil; haftada ve ayda yazılır.
 - entries_with_data entry_count'tan küçükse toplam eksiktir: gerçek toplam daha yüksek, gerçek kalan daha az olabilir.
 - no_data: verisi hiçbir kayıtta olmayan besinler. Bilinmiyor demektir, sıfır değil.
+- water'ın toplamı log_water kayıtlarındandır, hiç eksik olmaz; ortalaması su yazılan günlerindir. drinks o günün su kayıtlarıdır, haftada ve ayda yazılmaz.
 - target günlük hedeftir (type'ın anlamı set_targets'ta), yoksa hedef konmamıştır. target_percent ve status günlük ortalamaya göredir; met: hedef tuttu (around için %90–110); low: min ya da around hedefin yarısının altında; over: max sınırı ya da around hedefin %110 üstü aşıldı; neutral: hiçbiri.
 - remaining: hedef eksi total, hedef aşıldıysa eksi; yalnızca günde yazılır.
 - Hedefler target_date gününden okunur; target.valid_from yazılıysa hedef dönem içinde o gün değişmiştir.

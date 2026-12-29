@@ -8,6 +8,7 @@ import { searchFoodsInput } from "../../src/server/services/foods.ts";
 import { updateProfileInput } from "../../src/server/services/profile.ts";
 import { getSummaryInput } from "../../src/server/services/summary.ts";
 import { getTargetsInput, setTargetsInput } from "../../src/server/services/targets.ts";
+import { logWaterInput } from "../../src/server/services/water.ts";
 import { EXAMPLES, READ_TOOLS, WRITE_TOOLS } from "./examples.ts";
 import { newId, startTools } from "./helpers.ts";
 
@@ -20,6 +21,7 @@ const SERVICES: Record<string, { schema?: z.ZodObject; extra?: string[] }> = {
   update_entries: { schema: updateEntriesInput },
   delete_entry: { schema: entryIdInput },
   restore_entry: { schema: entryIdInput },
+  log_water: { schema: logWaterInput },
   list_entries: { schema: listEntriesInput, extra: ["include_nutrients"] },
   get_summary: { schema: getSummaryInput },
   get_targets: { schema: getTargetsInput },
@@ -62,9 +64,19 @@ beforeAll(async () => {
 });
 const announcedOf = (name: string): Json => tools.get(name)?.inputSchema;
 
-test("tools/list birinci sürümün 13 aracını verir, kapsamına uygun işaretlerle", () => {
+/** Yayınlanmış araçlar. Sohbetler eski listeyi saklar: adı değişen ya da kalkan araç o sohbetlerde hata verir (kararlar.md). */
+const PUBLISHED = [
+  "get_meta", "log_entries", "update_entries", "delete_entry", "restore_entry", "list_entries", "get_summary", "get_targets", "set_targets",
+  "search_foods", "upsert_foods", "get_profile", "update_profile",
+];
+
+test("yayınlanmış hiçbir araç kalkmadı, adı değişmedi", () => {
+  expect(PUBLISHED.filter((name) => !tools.has(name))).toEqual([]);
+});
+
+test("tools/list bütün araçları verir, kapsamına uygun işaretlerle", () => {
   expect([...tools.keys()].sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort());
-  const destructive = ["delete_entry", "set_targets", "update_entries", "update_profile", "upsert_foods"];
+  const destructive = ["delete_entry", "log_water", "set_targets", "update_entries", "update_profile", "upsert_foods"];
   for (const [name, { annotations, title, description }] of tools) {
     expect([title, description]).toEqual([expect.any(String), expect.any(String)]);
     expect(annotations).toEqual(

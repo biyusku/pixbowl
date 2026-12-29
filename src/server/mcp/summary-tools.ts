@@ -7,6 +7,8 @@ import type { NutrientSummary } from "../services/totals.ts";
 import { nutrientLine, toNutrientLine } from "./shape.ts";
 import { STATUS_MEANING } from "../services/status.ts";
 import { addTool } from "./tool.ts";
+import { isWater } from "../services/water-nutrient.ts";
+import { drinkLines, drinkWriter } from "./water-tools.ts";
 
 const summaryLine = nutrientLine.extend({
   daily_average: z.number().nullable().optional(),
@@ -37,6 +39,7 @@ export function registerSummaryTools(server: McpServer, user: UserDb) {
 - daily_average kayıtlı günlerin (logged_days) ortalamasıdır, takvim gününün değil; haftada ve ayda yazılır.
 - entries_with_data entry_count'tan küçükse toplam eksiktir: gerçek toplam daha yüksek, gerçek kalan daha az olabilir.
 - no_data: verisi hiçbir kayıtta olmayan besinler. Bilinmiyor demektir, sıfır değil.
+- water'ın toplamı log_water kayıtlarındandır, hiç eksik olmaz; ortalaması su yazılan günlerindir. drinks o günün su kayıtlarıdır, haftada ve ayda yazılmaz.
 - target günlük hedeftir (type'ın anlamı set_targets'ta), yoksa hedef konmamıştır. target_percent ve status günlük ortalamaya göredir; ${STATUS_MEANING}.
 - remaining: hedef eksi total, hedef aşıldıysa eksi; yalnızca günde yazılır.
 - Hedefler target_date gününden okunur; target.valid_from yazılıysa hedef dönem içinde o gün değişmiştir.
@@ -52,15 +55,18 @@ export function registerSummaryTools(server: McpServer, user: UserDb) {
       low_confidence_energy: z.object({ amount: z.number().nullable(), percent: z.number().nullable() }),
       nutrients: z.array(summaryLine),
       no_data: z.array(z.string()),
+      drinks: drinkLines.drinks.optional(),
+      omitted_drinks: drinkLines.omitted_drinks,
     }),
     run: async (input) => {
       // Öğün toplamları sitenin öğün başlıkları içindir; Claude öğünü list_entries'ten görür.
-      const { nutrients, meals: _meals, water: _water, ...summary } = await getSummary(user, input);
+      const { nutrients, meals: _meals, water, ...summary } = await getSummary(user, input);
       const known = nutrients.filter((nutrient) => nutrient.total !== null);
       return {
         ...summary,
         nutrients: known.map((nutrient) => toSummaryLine(nutrient, summary)),
         no_data: nutrients.filter((nutrient) => nutrient.total === null).map(({ key }) => key),
+        ...(water && water.drinks.length > 0 && nutrients.some(isWater) && (await drinkWriter(user))(water.drinks)),
       };
     },
   });

@@ -8,6 +8,7 @@ import { expect, test } from "vitest";
 import { SEED_NUTRIENTS } from "../../src/server/db/seed.ts";
 import { createEntries, deleteEntry } from "../../src/server/services/entries.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
+import { logWater } from "../../src/server/services/water.ts";
 import { withoutWater } from "../../src/server/services/water-nutrient.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS, THREE_ENTRIES } from "../services/helpers.ts";
 import { newId, startTools } from "./helpers.ts";
@@ -57,6 +58,7 @@ async function typicalSizes() {
   await saveFood(me, manual, PUMPKIN_SEEDS);
   await saveFood(me, manual, { ...PUMPKIN_SEEDS, name: "Ekmek", edible_ratio: null });
   await createEntries(me, manual, { entries: [...THREE_ENTRIES, freeEntry({ eaten_at: "2026-12-18" })] });
+  await logWater(me, manual, { drinks: Array.from({ length: 5 }, () => ({ amount_ml: 250 })) });
   const size = (name: string, args?: object) => sizeOf(client, name, args);
   const energy = { nutrient_key: "energy", amount: 2200, type: "min", valid_from: "2026-12-19" };
   return {
@@ -68,6 +70,7 @@ async function typicalSizes() {
     delete_entry: ["", await size("delete_entry", { ...newId(), id: 5 })],
     restore_entry: ["", await size("restore_entry", { ...newId(), id: 5 })],
     list_entries: ["bugün, 6 kayıt", await size("list_entries", { date_from: "2026-12-19", date_to: "2026-12-19" })],
+    log_water: ["bir bardak, 6 kayıtlı gün", await size("log_water", { ...newId(), drinks: [{ amount_ml: 250 }] })],
     get_summary: ["bugün", await size("get_summary")],
     get_targets: ["", await size("get_targets")],
     set_targets: ["bir hedef", await size("set_targets", { ...newId(), targets: [energy] })],
@@ -94,6 +97,12 @@ async function worstSizes() {
   });
   const spread = Array.from({ length: 100 }, (_, index) => hugeEntry({ name: longName(index), eaten_at: `${day(index)}T13:30:00+03:00` }));
   const changes = Array.from({ length: 5 }, (_, index) => hugeTargets(100 + index)).flat().slice(0, 100);
+  const drinkDays = Array.from({ length: 40 }, (_, index) => index);
+  await me.db.$client.query(
+    `insert into water (user_id, day, drunk_at, amount_ml, created_by)
+     select $1, date '2025-07-28' + d, '2025-07-28T10:00:00+03:00', 5000, 'claude' from generate_series(0, 39) d, generate_series(1, 60) order by d`,
+    [me.userId],
+  );
   const body = { birth_year: 1996, sex: "female", height_cm: 165.55, weight_kg: 60.55, activity_level: "very_active", goal: "maintain" };
   return {
     get_meta: ["", await size("get_meta")],
@@ -119,6 +128,10 @@ async function worstSizes() {
       "200'lük sayfa, uzun notlar, bütün besinler",
       await size("list_entries", { limit: 200, include_nutrients: true, include_deleted: true }),
     ],
+    log_water: [
+      "20 ekleme ve 20 silme 40 ayrı günde, günler dolu, hepsi uyarılı",
+      await size("log_water", { ...newId(), drinks: drinkDays.slice(20).map((index) => ({ amount_ml: 5000, day: day(index - 400) })), remove: drinkDays.slice(0, 20).map((index) => index * 60 + 1) }),
+    ],
     get_summary: ["ay, her hedef değişmiş", await size("get_summary", { period: "month" })],
     get_targets: ["24 hedef", await size("get_targets")],
     set_targets: ["100 hedef", await size("set_targets", { ...newId(), targets: changes })],
@@ -142,6 +155,8 @@ test("hiçbir yanıt 100.000 karakteri geçmez; boy tablosu docs/yanit-boyu.md i
     expect(typical[name][1], name).toBeLessThan(6000);
   }
   expect(error).toBeLessThan(LIMIT);
+  // Her sohbette yüklenir.
+  expect(list).toBeLessThan(43_000);
 
   // Yüzlüğe yuvarlanır ki birkaç harflik değişiklik tabloyu bozmasın.
   const rounded = (size: number) => (Math.ceil(size / 100) * 100).toLocaleString("tr-TR");

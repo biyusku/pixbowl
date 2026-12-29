@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { createEntries, listEntries } from "../../src/server/services/entries.ts";
 import { ME } from "../database.ts";
 import { startApp } from "../helpers.ts";
-import { addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, OWNED, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
+import { addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_DRINKS, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, OWNED, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
 import { freeEntry } from "../services/helpers.ts";
 import { EXAMPLES, WRITE_TOOLS } from "./examples.ts";
 import { connect } from "./helpers.ts";
@@ -59,10 +59,11 @@ test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır v
     JSON.parse(JSON.stringify(args, (name, value: unknown) => (name !== key ? value : Array.isArray(value) ? [id, ...value.slice(1)] : id))) as object;
   const tried = new Set<string>();
   for (const [name, args] of EXAMPLES) {
-    for (const key of ["id", "food_id", "from_entries"]) {
+    for (const key of ["id", "food_id", "from_entries", "remove"]) {
       if (!JSON.stringify(args).includes(`"${key}":`)) continue;
       tried.add(`${name} ${key}`);
-      for (const id of (name === "upsert_foods" && key === "id") || key === "food_id" ? NEIGHBOR_FOODS : NEIGHBOR_ENTRIES) {
+      const theirs = key === "remove" ? NEIGHBOR_DRINKS : (name === "upsert_foods" && key === "id") || key === "food_id" ? NEIGHBOR_FOODS : NEIGHBOR_ENTRIES;
+      for (const id of theirs) {
         const seen = await request(name, replaceId(args, key, id));
         const unknown = await request(name, replaceId(args, key, MISSING));
         expect(seen.isError, name).toBe(true);
@@ -70,7 +71,7 @@ test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır v
       }
     }
   }
-  expect(tried).toEqual(new Set(["upsert_foods id", "upsert_foods from_entries", "log_entries food_id", "update_entries id", "delete_entry id", "restore_entry id"]));
+  expect(tried).toEqual(new Set(["upsert_foods id", "upsert_foods from_entries", "log_entries food_id", "update_entries id", "delete_entry id", "restore_entry id", "log_water remove"]));
   expect([await rowsOf(me), await rowsOf(neighbor)]).toEqual(before);
 });
 

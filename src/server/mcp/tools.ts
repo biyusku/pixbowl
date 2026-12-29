@@ -9,6 +9,7 @@ import { registerProfileTools } from "./profile-tools.ts";
 import { registerSummaryTools } from "./summary-tools.ts";
 import { registerTargetTools } from "./target-tools.ts";
 import { addTool } from "./tool.ts";
+import { registerWaterTools } from "./water-tools.ts";
 
 export async function registerTools(server: McpServer, user: UserDb) {
   addTool(server, "get_meta", {
@@ -38,6 +39,7 @@ export async function registerTools(server: McpServer, user: UserDb) {
   });
   registerFoodTools(server, user);
   await registerEntryTools(server, user);
+  registerWaterTools(server, user);
   registerSummaryTools(server, user);
   registerTargetTools(server, user);
   registerProfileTools(server, user);

@@ -39,7 +39,7 @@ export async function registerEntryTools(server: McpServer, user: UserDb) {
     scope: "nutrition:write",
     destructive: false,
     title: "Kayıt ekle",
-    description: `Yenen ve içilenleri kaydeder. Tek çağrıda 1-100 kayıt; biri geçersizse hiçbiri yazılmaz. Önce search_foods ile kütüphaneye bakılır. Her kayıt iki biçimden biridir:
+    description: `Yenen ve içilenleri kaydeder; içme suyu log_water'a yazılır. Tek çağrıda 1-100 kayıt; biri geçersizse hiçbiri yazılmaz. Önce search_foods ile kütüphaneye bakılır. Her kayıt iki biçimden biridir:
 - Kütüphaneden: food_id ve grams ya da portions ("iki paket" için portions 2). Adı ve besinleri sunucu yazar.
 - Serbest: name ve nutrients. Buradaki nutrients kaydın TOPLAMIDIR, 100 gramın değeri değildir: 100 gramı 200 kcal olan yiyecekten 150 g yendiyse energy 300 yazılır.
 

@@ -69,6 +69,18 @@ export const EXAMPLES: [tool: string, args: object][] = [
       offset: 0,
     },
   ],
+  [
+    "log_water",
+    {
+      drinks: [
+        { amount_ml: 250, drunk_at: "2026-12-19T13:30:00+03:00", day: "2026-12-19" },
+        { amount_ml: 500, drunk_at: "2026-12-18" },
+        { amount_ml: 330 },
+      ],
+    },
+  ],
+  ["log_water", { drinks: [{ amount_ml: 200 }], remove: [1] }],
+  ["get_summary", {}],
   ["get_summary", { period: "week", date: "2026-12-19", nutrient_keys: ["energy", "protein"] }],
   ["get_targets", { date: "2026-12-19" }],
   [
@@ -101,6 +113,7 @@ export const WRITE_TOOLS = [
   "update_entries",
   "delete_entry",
   "restore_entry",
+  "log_water",
   "set_targets",
   "upsert_foods",
   "update_profile",
