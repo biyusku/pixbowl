@@ -3,6 +3,7 @@ import { searchFoods } from "../../src/server/services/foods.ts";
 import { PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { newId, startTools } from "./helpers.ts";
 import { saveFood } from "../foods.ts";
+import { withoutWater } from "../../src/server/services/water-nutrient.ts";
 
 const manual = { actor: "manual" as const };
 const names = ({ data }: { data: any }) => data.foods.map((food: any) => food.name);
@@ -171,7 +172,7 @@ test("paketli ürün, tablet ve öğün: yanıt kısadır, porsiyonun makroları
 test("sığmayan ayrıntı atılır, kimliği söylenir; satırlar tamdır", async () => {
   const { call } = await startTools();
   const name = '"'.repeat(200);
-  const nutrients = Object.fromEntries((await call("get_meta")).data.nutrients.map(({ key }: any) => [key, 88888.88]));
+  const nutrients = Object.fromEntries(withoutWater((await call("get_meta")).data.nutrients as { key: string }[]).map(({ key }) => [key, 88888.88]));
   const foods = Array.from({ length: 50 }, () => ({ name, brand: name, source: "label", default_portion_g: 999.99, nutrients_per_100g: nutrients }));
   const { data } = await call("upsert_foods", { ...newId(), foods });
   expect(data.foods.map(({ id }: any) => id)).toEqual(Array.from({ length: 50 }, (_, index) => index + 1));

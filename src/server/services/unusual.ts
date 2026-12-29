@@ -3,6 +3,7 @@ import { positionPrefix, type Warning } from "./errors.ts";
 import { listNutrients, type Nutrient } from "./nutrients.ts";
 import { roundAmount } from "./round.ts";
 import { readTargets, type TargetsOn } from "./targets.ts";
+import { withoutWater } from "./water-nutrient.ts";
 
 /**
  * Tek kayıtta ya da 100 gramda günlük hedefin bu kadar katı olağan dışıdır. mg yerine mcg sanılmış bir
@@ -21,7 +22,7 @@ const MAX_KCAL_PER_G = 9;
 export type Measures = { nutrients: Nutrient[]; targetsOn: TargetsOn };
 
 export const readMeasures = async (user: UserTx): Promise<Measures> => ({
-  nutrients: await listNutrients(user.tx),
+  nutrients: withoutWater(await listNutrients(user.tx)),
   targetsOn: await readTargets(user),
 });
 

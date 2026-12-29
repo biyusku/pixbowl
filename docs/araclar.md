@@ -82,7 +82,7 @@ Yenen ve içilenleri kaydeder. Tek çağrıda 1-100 kayıt; biri geçersizse hi�
 - Serbest: name ve nutrients. Buradaki nutrients kaydın TOPLAMIDIR, 100 gramın değeri değildir: 100 gramı 200 kcal olan yiyecekten 150 g yendiyse energy 300 yazılır.
 
 Bilinmeyen besin hiç yazılmaz. 0 "bu yiyecekte yok" demektir, "bilmiyorum" yerine yazılmaz. Olmadığı bilinen değer ise 0 yazılır: sade kahvede protein ve yağ, mineral tabletinde kalori ve makrolar. Yazılmazsa günün toplamı "eksik veri" görünür.
-Besinler ve birimleri: energy kcal, protein g, carbs g, fat g, fiber g, vitamin_c mg, vitamin_a mcg RAE, vitamin_d mcg, vitamin_e mg, vitamin_b12 mcg, folate mcg, calcium mg, iron mg, magnesium mg, zinc mg, potassium mg, sodium mg, omega3_epa_dha mg, choline mg, vitamin_b6 mg, water ml, caffeine mg, added_sugar g, saturated_fat g.
+Besinler ve birimleri: energy kcal, protein g, carbs g, fat g, fiber g, vitamin_c mg, vitamin_a mcg RAE, vitamin_d mcg, vitamin_e mg, vitamin_b12 mcg, folate mcg, calcium mg, iron mg, magnesium mg, zinc mg, potassium mg, sodium mg, omega3_epa_dha mg, choline mg, vitamin_b6 mg, caffeine mg, added_sugar g, saturated_fat g.
 
 Yanıt: etkilenen günlerin kısa özeti (en çok son üç gün), makrolar ve aşılan üst sınırlar; kalan besinler get_summary'dedir. total null ise o besinin verisi hiçbir kayıtta yoktur. remaining hedef eksi total'dir, hedef aşıldıysa eksi. entries_with_data entry_count'tan küçükse toplam eksiktir, gerçek kalan daha azdır. target yoksa hedef konmamıştır.
 save_to_library: son 30 günün en az 3 ayrı gününde (days) yenmiş, kütüphanede olmayan serbest kayıtlar. Sormadan upsert_foods from_entries ile eklenir, kullanıcıya tek cümleyle söylenir.

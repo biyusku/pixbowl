@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { UserDb } from "../../src/server/db/user.ts";
-import { createEntries } from "../../src/server/services/entries.ts";
+import { createEntries, listEntries, updateEntries, updateEntry } from "../../src/server/services/entries.ts";
 import { exportData } from "../../src/server/services/export.ts";
 import { getHistory, listChanges } from "../../src/server/services/history.ts";
 import { getSeries } from "../../src/server/services/series.ts";
 import { getSummary } from "../../src/server/services/summary.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
+import { upsertFoods } from "../../src/server/services/food-writes.ts";
+import { searchFoods } from "../../src/server/services/foods.ts";
 import { deleteWater, logWater, restoreWater } from "../../src/server/services/water.ts";
 import { addUser, contentsOf, openTestDatabase, openTestUser } from "../database.ts";
 import { addNeighbor, NEIGHBOR_DRINKS } from "../neighbor.ts";
-import { errorOf, freeEntry, problemsOf } from "./helpers.ts";
+import { entriesById, errorOf, foodsById, freeEntry, libraryEntry, problemsOf } from "./helpers.ts";
 
 // 19 Aralık 2026 Cumartesi, 20:30 (İstanbul).
 const NOW = new Date("2026-12-19T17:30:00Z");
@@ -257,4 +259,64 @@ test("indirilen dosyada silinmiş su da vardır, kayıttaki eski su değeri de d
   expect(data.entries[0].nutrients.water).toBe(900);
   expect(data.units.amount_ml).toBe("ml");
   expect(data.notes.join(" ")).toContain("water: içilen su");
+});
+
+describe("kayıtlarda ve yiyeceklerde su", () => {
+  const FOOD = { name: "Karpuz", source: "label" as const, default_portion_g: 200, nutrients_per_100g: { energy: 30, sodium: 2 } };
+  const addFood = async () => (await upsertFoods(me, claude, { foods: [FOOD] })).foods[0]!;
+  /** 6b'de yazılmış, 100 gramında su değeri olan yiyecek. */
+  async function foodWithOldWater() {
+    const { id } = await addFood();
+    await me.db.$client.query("insert into food_nutrients values ($1, 'water', 91)", [id]);
+    return id;
+  }
+
+  test("su değeri hiçbir yoldan yazılmaz; hata log_water'ı söyler, geçerli besinler arasında su yoktur", async () => {
+    await eat(TODAY, 100);
+    const { id } = await addFood();
+    const before = await contentsOf(me.db);
+    const nutrients = { energy: 100, water: 200 };
+    const said = async (run: () => unknown) => (await problemsOf(run)).map(({ message }) => message);
+    const refused = (field: string, received: number | null = 200) => [`1. kayıt: ${field}.water verilmemeli: içilen su log_water ile kaydedilir, gelen: ${received}`];
+    expect(await said(() => createEntries(me, claude, { entries: [freeEntry({ nutrients })] }))).toEqual(refused("nutrients"));
+    expect(await said(() => updateEntries(me, claude, { entries: [{ id: 1, nutrients }] }))).toEqual(refused("nutrients"));
+    expect(await said(() => updateEntries(me, claude, { entries: [{ id: 1, nutrients: { water: null } }] }))).toEqual(refused("nutrients", null));
+    expect(await said(() => upsertFoods(me, claude, { foods: [{ ...FOOD, name: "Öteki", nutrients_per_100g: nutrients }] }))).toEqual(refused("nutrients_per_100g"));
+    expect(await said(() => upsertFoods(me, claude, { foods: [{ id, nutrients_per_portion: nutrients }] }))).toEqual(refused("nutrients_per_portion"));
+    const [unknown] = await problemsOf(() => createEntries(me, claude, { entries: [freeEntry({ nutrients: { su: 1 } })] }));
+    expect(unknown?.expected).toMatch(/geçerli anahtarlar: energy/);
+    expect(unknown?.expected).not.toContain("water");
+    expect(await contentsOf(me.db)).toEqual(before);
+  });
+
+  test("eski değer düzeltmede satırda aynen kalır; listede, düzeltmenin yanıtında ve geçmişte görünmez", async () => {
+    const food_id = await foodWithOldWater();
+    const [entry] = (await createEntries(me, claude, { entries: [libraryEntry({ food_id, grams: 100 })] })).entries;
+    await me.db.$client.query("insert into entry_nutrients values ($1, 'water', 91)", [entry!.id]);
+    const { entry: edited } = await updateEntry(me, manual, { id: entry!.id, grams: 200, nutrients: { sodium: 7 } });
+    expect([edited.nutrients, edited.precise_nutrients]).toEqual([{ energy: 60, sodium: 7 }, { energy: 60, sodium: 7 }]);
+    expect((await listEntries(me)).entries[0]?.nutrients).toEqual({ energy: 60, sodium: 7 });
+    expect((await entriesById(me, [entry!.id]))[0]?.nutrients).toEqual({ energy: 60, sodium: 7, water: 91 });
+    const [update] = (await getHistory(me, {}, NOW)).changes;
+    expect(update?.changed.map(({ field }) => field)).toEqual(["grams", "nutrients.energy", "nutrients.sodium"]);
+  });
+
+  test("yiyecekteki eski değer durur ama aramada görünmez ve yeni kayda geçmez", async () => {
+    const id = await foodWithOldWater();
+    await upsertFoods(me, claude, { foods: [{ id, nutrients_per_100g: { sodium: 3 } }] });
+    expect((await foodsById(me, [id]))[0]?.nutrients_per_100g).toEqual({ energy: 30, sodium: 3, water: 91 });
+    expect((await searchFoods(me)).foods[0]?.nutrients_per_100g).toEqual({ energy: 30, sodium: 3 });
+    const { entries } = await createEntries(me, claude, { entries: [libraryEntry({ food_id: id, grams: 100 })] });
+    expect((await entriesById(me, [entries[0]!.id]))[0]?.nutrients).toEqual({ energy: 30, sodium: 3 });
+    const { changes } = await getHistory(me, {}, NOW);
+    expect(JSON.stringify(changes)).not.toContain("nutrients.water");
+  });
+
+  test("kayıttan yapılan yiyeceğe eski su değeri taşınmaz ve bilinmeyen diye anılmaz", async () => {
+    await eatWithOldWater(TODAY, 300);
+    await eat(TODAY, 50);
+    const { foods } = await upsertFoods(me, claude, { foods: [{ name: "Öğün", from_entries: [1, 2], default_portion_g: 100 }] });
+    expect(foods[0]?.nutrients_per_100g).toEqual({ energy: 150 });
+    expect(foods[0]).not.toHaveProperty("incomplete_nutrients");
+  });
 });

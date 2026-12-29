@@ -9,7 +9,7 @@ import { collectFailures, notFound, positionPrefix, type Problem, problem, Servi
 import { type Food, readFoods } from "./foods.ts";
 import { isoDate, MAX_AMOUNT, notBefore, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject } from "./input.ts";
 import { knownValues, nutrientValues, scaledValueProblems, unknownKeyProblems } from "./nutrient-values.ts";
-import { byKey, type KeyChecker, listNutrients, nutrientKeyChecker } from "./nutrients.ts";
+import { byKey, type KeyChecker, listNutrients, writtenKeyChecker } from "./nutrients.ts";
 import { type LibrarySuggestion, suggestForLibrary } from "./library-suggestions.ts";
 import { overwriteRows } from "./overwrite.ts";
 import { dayProblems, dayWarnings, hasTime, inTimeOrder, moment, placeInTime, type Placement, type SentTime, type TimeField } from "./placement.ts";
@@ -18,6 +18,7 @@ import { nutrientRounder, preciseRounder, roundAmount } from "./round.ts";
 import { matchesWords, normalizeText } from "./text.ts";
 import { getSummary, type Summary } from "./summary.ts";
 import { type Measures, readMeasures, unusualAmounts } from "./unusual.ts";
+import { isWater, valuesWithoutWater } from "./water-nutrient.ts";
 import { type WriteContext, write } from "./write.ts";
 
 export type Entry = Omit<typeof entries.$inferSelect, "user_id"> & { nutrients: Record<string, number> };
@@ -159,12 +160,15 @@ async function writeNutrients(user: UserTx, byEntry: Map<number, [key: string, a
   if (rows.length > 0) await user.tx.insert(entryNutrients).values(rows);
 }
 
-/** Dışarı verilen hali. */
-export async function entryRounder(user: UserTx) {
+/**
+ * Dışarı verilen hali. Su ayrılmadan önce yazılmış su değeri kaydın besini sayılmaz ve verilmez; yalnızca indirilen dosya,
+ * saklanan her şeyi içerdiği için onu da ister (`all`).
+ */
+export async function entryRounder(user: UserTx, { all = false } = {}) {
   const tracked = await listNutrients(user.tx);
   const [shown, precise] = [nutrientRounder(tracked), preciseRounder(tracked)];
   const rounded = (values: Entry["nutrients"], round: typeof shown) =>
-    Object.fromEntries(Object.entries(values).map(([key, amount]) => [key, round(key, amount)]));
+    Object.fromEntries(Object.entries(all ? values : valuesWithoutWater(values)).map(([key, amount]) => [key, round(key, amount)]));
   return (entry: Entry): ShownEntry => ({
     ...entry,
     grams: entry.grams && roundAmount(entry.grams),
@@ -204,7 +208,7 @@ function measureFood(food: Food, grams: number, basis: Basis): Measured {
     grams_basis: basis,
     edible_grams,
     edible_ratio: food.edible_ratio,
-    nutrients: Object.entries(food.nutrients_per_100g).map(([key, per100g]) => [key, (per100g * edible_grams) / 100]),
+    nutrients: Object.entries(valuesWithoutWater(food.nutrients_per_100g)).map(([key, per100g]) => [key, (per100g * edible_grams) / 100]),
   };
 }
 
@@ -261,7 +265,7 @@ export async function createEntries(
     await requireRoom(user, "entries", list.length);
     const settings = await getProfile(user);
     const today = dayOf(now, settings);
-    const checkKey = await nutrientKeyChecker(user.tx);
+    const checkKey = await writtenKeyChecker(user.tx);
     const library = new Map(
       (await readFoods(user, [...new Set(list.flatMap((entry) => entry.food_id ?? []))])).map((food) => [food.id, food]),
     );
@@ -349,7 +353,8 @@ type EditRules = {
 
 /**
  * Yalnızca verilen alanlar değişir. Kütüphane kaydında gram ya da tartım biçimi değişince besinler,
- * yiyeceğin şimdiki değerlerinden değil kaydın kendi kopyasından, yenen gramın oranıyla hesaplanır.
+ * yiyeceğin şimdiki değerlerinden değil kaydın kendi kopyasından, yenen gramın oranıyla hesaplanır. Eski su değeri olduğu
+ * gibi kalır: gösterilmeyen bir değerin değişmesi Geçmiş'e düşerdi.
  */
 function editEntry(before: Entry, edit: Edit, { settings, today, checkKey, position, food }: EditRules): { after: Entry; problems: Problem[] } {
   const { id: _id, eaten_at, day, grams, portions, grams_basis, nutrients = {}, ...fields } = edit;
@@ -384,7 +389,7 @@ function editEntry(before: Entry, edit: Edit, { settings, today, checkKey, posit
     Object.assign(after, { grams: measured, grams_basis: basis, edible_grams });
     if (fromLibrary && before.edible_grams !== null) {
       const scale = edible_grams / before.edible_grams;
-      after.nutrients = Object.fromEntries(Object.entries(before.nutrients).map(([key, amount]) => [key, amount * scale]));
+      after.nutrients = Object.fromEntries(Object.entries(before.nutrients).map(([key, amount]) => [key, isWater({ key }) ? amount : amount * scale]));
       problems.push(...scaledValueProblems(Object.entries(after.nutrients), { position, grams: measured, portions }));
     }
   }
@@ -415,7 +420,7 @@ function applyEdits(user: UserDb, context: WriteContext, input: unknown, edits: 
     const found = new Map((await readEntries(user, [...new Set(edits.map(({ id }) => id))])).map((entry) => [entry.id, entry]));
     const settings = await getProfile(user);
     const today = dayOf(now, settings);
-    const checkKey = await nutrientKeyChecker(user.tx);
+    const checkKey = await writtenKeyChecker(user.tx);
     // Porsiyon yiyeceğin bugünkü porsiyonudur; besinler yine kaydın kendi kopyasından ölçeklenir.
     const portioned = edits.flatMap(({ id, portions }) => (portions === undefined ? [] : (found.get(id)?.food_id ?? [])));
     const library = new Map((await readFoods(user, [...new Set(portioned)])).map((food) => [food.id, food]));

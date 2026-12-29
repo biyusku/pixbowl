@@ -80,9 +80,9 @@ describe("kayıtlar", () => {
   });
 
   test("bilinmeyen değer null'dır, sıfır değil; sıfır da sıfır kalır", async () => {
-    await addFree({ nutrients: { energy: 180, water: 0, iron: 2 } });
-    await updateEntry(me, claude, { id: 1, nutrients: { iron: null, water: null, sodium: 0 } });
-    expect(await changed()).toEqual({ "nutrients.iron": [2, null], "nutrients.water": [0, null], "nutrients.sodium": [null, 0] });
+    await addFree({ nutrients: { energy: 180, caffeine: 0, iron: 2 } });
+    await updateEntry(me, claude, { id: 1, nutrients: { iron: null, caffeine: null, sodium: 0 } });
+    expect(await changed()).toEqual({ "nutrients.iron": [2, null], "nutrients.caffeine": [0, null], "nutrients.sodium": [null, 0] });
   });
 
   test("kabuğuyla tartım: yenen gram yalnızca orada görünür", async () => {

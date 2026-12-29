@@ -359,7 +359,7 @@ describe("uyarılar", () => {
           "protein 16800 g (1000 gramdan ağır), magnesium 308000 mg (günlük hedef 400 mg)",
       },
     ]);
-    expect(await log({ nutrients: { magnesium: 4000, sodium: 23000, protein: 1000, water: 1500 } })).toEqual([]);
+    expect(await log({ nutrients: { magnesium: 4000, sodium: 23000, protein: 1000 } })).toEqual([]);
     expect(await log({ nutrients: { magnesium: 4001 } })).toMatchObject([{ received: { magnesium: 4001 } }]);
   });
 

@@ -1,10 +1,11 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { getSummary } from "../../src/server/services/summary.ts";
+import { withoutWater } from "../../src/server/services/water-nutrient.ts";
 import { decodePng } from "./png.ts";
 import { asClaude } from "./sample.ts";
 import { openSite, type Site } from "./site.ts";
-import { clear, eat, goals } from "./week-sample.ts";
+import { clear, drink, eat, goals } from "./week-sample.ts";
 
 // Hafta sayfasının ısı haritası, açılan satırları ve kart altı notları (docs/parca-4c.md, "Hafta sayfası").
 
@@ -39,7 +40,8 @@ async function mixedWeek() {
     ["energy", 2000, "around", "2026-12-01"], ["protein", 100, "min", "2026-12-01"], ["fat", 80, "around", "2026-12-01"],
     ["sodium", 2000, "max", "2026-12-01"], ["vitamin_c", 90, "min", "2026-12-01"], ["vitamin_e", 15, "min", "2026-12-01"], ["calcium", 1000, "min", "2026-12-01"]);
   await eat(claude, "2026-12-14", { energy: 2000, protein: 110, fat: 80, sodium: 1500, vitamin_c: 90, vitamin_e: 4, calcium: 410 });
-  await eat(claude, "2026-12-15", { energy: 2100, protein: 100, fat: 120, sodium: 3000, vitamin_c: 100, calcium: 550, water: 1640 });
+  await eat(claude, "2026-12-15", { energy: 2100, protein: 100, fat: 120, sodium: 3000, vitamin_c: 100, calcium: 550 });
+  await drink(claude, "2026-12-15", 1000, 640);
   await eat(claude, "2026-12-17", { energy: 1500, protein: 90, fat: 60, sodium: 1900, vitamin_c: 95, calcium: 180 });
   await eat(claude, "2026-12-18", { energy: 1900, protein: 105, fat: 100, sodium: 2500, vitamin_c: 90, vitamin_e: 9, calcium: 360 });
   await eat(claude, TODAY, { energy: 1600, protein: 95, fat: 95, sodium: 2600, vitamin_c: 92 });
@@ -166,7 +168,7 @@ test("açılmış listenin sonunda hedefi olmayanlar günlük ortalamalarıyla, 
   await openAll();
   const section = page.getByRole("region", { name: "Hedefi olmayanlar" });
   const items = await section.getByRole("listitem").allTextContents();
-  expect(items.map(sorted)).toContain("Suen az 328 ml");
+  expect(items.map(sorted)).toContain("Su1.640 ml");
   expect(items.map(sorted)).toContain("Doymuş yağverisi yok");
   expect(await section.locator("[data-cell], [data-mark], button").count()).toBe(0);
   const untargeted = (await getSummary(claude.me, { period: "week", date: TODAY }, NOW)).nutrients.filter(({ target }) => !target);
@@ -305,7 +307,8 @@ test("360 px'te 24 besin, yedi gün ve ortalama sığar; dört haneli yüzde ve 
   await page.setViewportSize({ width: 360, height: 780 });
   const all = (await getSummary(claude.me, { date: TODAY }, NOW)).nutrients;
   await goals(claude, ...all.map(({ key }) => [key, 1, "max", "2026-12-01"] as [string, number, "max", string]));
-  await eat(claude, "2026-12-18", Object.fromEntries(all.map(({ key }) => [key, 12345])));
+  await eat(claude, "2026-12-18", Object.fromEntries(withoutWater(all).map(({ key }) => [key, 12345])));
+  await drink(claude, "2026-12-18", 5000, 5000, 2345);
   await openAll();
   expect(await names()).toHaveLength(24);
   expect(await page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")).toBe(true);

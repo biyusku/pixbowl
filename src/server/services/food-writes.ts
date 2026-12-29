@@ -9,11 +9,12 @@ import { collectFailures, notFound, positionPrefix, problem, ServiceError, type 
 import { type Food, readFoods } from "./foods.ts";
 import { MAX_AMOUNT, notEmpty, oneOf, parseInput, positiveNumber, requiredText, rowId, strictObject } from "./input.ts";
 import { knownValues, type NutrientValues, nutrientValues, unknownKeyProblems } from "./nutrient-values.ts";
-import { type KeyChecker, listNutrients, nutrientKeyChecker } from "./nutrients.ts";
+import { type KeyChecker, listNutrients, writtenKeyChecker } from "./nutrients.ts";
 import { overwriteRows } from "./overwrite.ts";
 import { getProfile } from "./profile.ts";
 import { normalizeText } from "./text.ts";
 import { type Measures, readMeasures, unusualAmounts } from "./unusual.ts";
+import { withoutWater } from "./water-nutrient.ts";
 import { type WriteContext, write } from "./write.ts";
 
 const ratio = "0'dan büyük, en fazla 1 olan sayı olmalı";
@@ -113,7 +114,7 @@ function planGiven(item: FoodInput, rules: Rules): Planned {
  * Yenmiş bir ya da birkaç kayıttan yiyecek; toplamları `portions` porsiyondur. 100 gramın değeri kayıtların kendi
  * gramından bulunur: "2 paket" kaydına tek paketin gramı verilince değerler katlanmaz. Gram bilinmiyorsa verilen porsiyona
  * güvenilir; o yanlış olsa da bir porsiyonun besinleri doğru çıkar. Bir besin kayıtların birinde bile bilinmiyorsa
- * bilinmiyor kalır: eksik toplam tam gibi yazılmaz.
+ * bilinmiyor kalır: eksik toplam tam gibi yazılmaz. Kayıtlardaki eski su değeri taşınmaz.
  */
 function planFromEntries(item: FoodInput, ids: number[], { position, entries, keys }: Rules): Planned {
   const reject = (field: string, received: unknown, expected: string) => problem({ position, field, received, expected });
@@ -248,8 +249,8 @@ function saveFoods(user: UserDb, context: WriteContext, operation: string, input
     const found = new Map((await readFoods(user, [...new Set(items.flatMap(({ id }) => id ?? []))])).map((food) => [food.id, food]));
     const sources = await readEntries(user, [...new Set(items.flatMap(({ from_entries }) => from_entries ?? []))]);
     const entries = new Map(sources.map((entry) => [entry.id, entry]));
-    const keys = (await listNutrients(user.tx)).map(({ key }) => key);
-    const checkKey = await nutrientKeyChecker(user.tx);
+    const keys = withoutWater(await listNutrients(user.tx)).map(({ key }) => key);
+    const checkKey = await writtenKeyChecker(user.tx);
 
     const seen = new Set<number>();
     const planned = collectFailures(items, (item, index) => {

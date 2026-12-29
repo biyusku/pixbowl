@@ -7,6 +7,7 @@ import { pageLimit, pageOffset, parseInput, strictObject } from "./input.ts";
 import { byKey } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
 import { matchesWords, normalizeText } from "./text.ts";
+import { valuesWithoutWater } from "./water-nutrient.ts";
 
 export type Food = Omit<typeof foods.$inferSelect, "user_id"> & { nutrients_per_100g: Record<string, number> };
 
@@ -100,6 +101,8 @@ export async function searchFoods(
       return exact || score(b.id) - score(a.id) || a.name.localeCompare(b.name, "tr") || a.id - b.id;
     });
     const page = matches.slice(offset, offset + limit).map(({ id }) => id);
-    return { foods: await readFoods(user, page), total: matches.length };
+    const found = await readFoods(user, page);
+    // Su ayrılmadan önce yazılmış su değeri yiyeceğin besini sayılmaz.
+    return { foods: found.map((food) => ({ ...food, nutrients_per_100g: valuesWithoutWater(food.nutrients_per_100g) })), total: matches.length };
   });
 }

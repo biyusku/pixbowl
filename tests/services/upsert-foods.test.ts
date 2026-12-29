@@ -170,7 +170,7 @@ describe("kayıttan yiyecek", () => {
   test("rastgele değerlerle: yiyecek, kaynağı olan kayıtların gösterilen ve kesin toplamını verir", async () => {
     let seed = 20261226;
     const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-    const KEYS = ["energy", "protein", "fat", "sodium", "vitamin_b12", "vitamin_d", "iron", "water"];
+    const KEYS = ["energy", "protein", "fat", "sodium", "vitamin_b12", "vitamin_d", "iron"];
     for (let round = 0; round < 25; round++) {
       const eaten_at = `2026-11-${String(round + 1).padStart(2, "0")}`;
       const count = 1 + Math.floor(random() * 4);

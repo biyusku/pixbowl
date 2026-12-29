@@ -47,6 +47,7 @@ const CASES: [string, () => unknown][] = [
   ["sayı olmayan besin", add(freeEntry({ nutrients: { protein: "çok" } }))],
   ["çok büyük besin", add(freeEntry({ nutrients: { iron: 2_000_000 } }))],
   ["bilinmeyen besin", add(freeEntry({ nutrients: { unobtainium: 1 } }))],
+  ["eski sayfadan gelen su", add(freeEntry({ nutrients: { energy: 1, water: 200 } }))],
   ["boş gram", add(libraryEntry({ grams: "" }))],
   ["gram yazılmamış", add(libraryEntry({ grams: undefined }))],
   ["porsiyon yazılmamış", add(libraryEntry({ grams: undefined, portions: undefined }))],

@@ -4,6 +4,7 @@ import { Field } from "../form.tsx";
 import { ChevronDownIcon } from "../icons.tsx";
 import { cardClass } from "../ui.tsx";
 import { GROUPS, leadOf } from "../labels.ts";
+import { withoutWater } from "../../server/services/water-nutrient.ts";
 
 type Props = {
   nutrients: Nutrient[];
@@ -13,10 +14,11 @@ type Props = {
   errorAt: (field: string) => string | undefined;
 };
 
-export const nutrientFields = (nutrients: Nutrient[]) => nutrients.map(({ key }) => `nutrients.${key}`);
+export const nutrientFields = (nutrients: Nutrient[]) => withoutWater(nutrients).map(({ key }) => `nutrients.${key}`);
 
-/** Serbest kaydın değerleri: kalori ve makrolar açık, ötekiler istenince açılır. */
-export function NutrientFields({ nutrients, values, onChange, errorAt }: Props) {
+/** Serbest kaydın değerleri: kalori ve makrolar açık, ötekiler istenince açılır. Suyun kutusu yoktur, kendi kartından eklenir. */
+export function NutrientFields({ nutrients: all, values, onChange, errorAt }: Props) {
+  const nutrients = withoutWater(all);
   const lead = leadOf(nutrients);
   const isOpen = ({ group }: Nutrient) => group === lead?.group;
   const rest = nutrients.filter((nutrient) => !isOpen(nutrient));

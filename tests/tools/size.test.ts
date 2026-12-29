@@ -8,6 +8,7 @@ import { expect, test } from "vitest";
 import { SEED_NUTRIENTS } from "../../src/server/db/seed.ts";
 import { createEntries, deleteEntry } from "../../src/server/services/entries.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
+import { withoutWater } from "../../src/server/services/water-nutrient.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS, THREE_ENTRIES } from "../services/helpers.ts";
 import { newId, startTools } from "./helpers.ts";
 import { saveFood } from "../foods.ts";
@@ -26,7 +27,7 @@ const day = (index: number) => new Date(Date.UTC(2026, 8, 1 + index)).toISOStrin
 /** Tırnak, metin kopyasında üç karakterle kaçışlandığı için en pahalı harftir. */
 const quotes = (length: number) => '"'.repeat(length);
 const KEYS = SEED_NUTRIENTS.map(({ key }) => key);
-const allNutrients = (amount: number) => Object.fromEntries(KEYS.map((key) => [key, amount]));
+const allNutrients = (amount: number) => Object.fromEntries(withoutWater(SEED_NUTRIENTS).map(({ key }) => [key, amount]));
 
 /** Bütün alanları dolu ve sonuna kadar uzun kayıt. */
 const hugeEntry = (over: object = {}) =>

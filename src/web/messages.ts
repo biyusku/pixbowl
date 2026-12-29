@@ -70,8 +70,9 @@ const RULES: [RegExp, (match: RegExpMatchArray, problem: Problem) => string][] =
   [/^silinmemiş bir kayıt olmalı/, () => "Bu kayıt silinmiş; düzeltmek için önce geri getir."],
   [/^silinmiş bir kayıt olmalı$/, () => "Bu kayıt zaten yerinde; geri getirilecek bir şey yok."],
   [/^daha önce başka bir içerikle kullanıldı/, () => "Bu gönderim başka bir içerikle karıştı; yeniden gönder."],
-  [/^için yer kalmadı: hesap başına en çok (\d+) (kayıt|yiyecek)/, ([, max, what]) =>
+  [/^için yer kalmadı: hesap başına en çok (\d+) (kayıt|yiyecek|su kaydı)/, ([, max, what]) =>
     `Hesabında yer kalmadı: en çok ${numbers.format(Number(max))} ${what} tutulabilir.`],
+  [/^verilmemeli: içilen su/, () => "Su artık ayrı tutuluyor; sayfayı yenile."],
   [/^bilinmeyen besin/, () => "Bu besin tanınmıyor; sayfayı yenile."],
 ];
 

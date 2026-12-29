@@ -7,7 +7,7 @@ const WATER = "water";
 export const isWater = ({ key }: { key: string }) => key === WATER;
 
 /** Kayda ve yiyeceğe yazılabilen, onların değeri olarak gösterilen besinler. */
-export const withoutWater = <T extends { key: string }>(nutrients: T[]): T[] => nutrients.filter((nutrient) => !isWater(nutrient));
+export const withoutWater = <T extends { key: string }>(nutrients: readonly T[]): T[] => nutrients.filter((nutrient) => !isWater(nutrient));
 
 /** Su ayrılmadan önce yazılmış değer satırda durur ama kaydın besini olarak gösterilmez ve yeni kayda taşınmaz. */
 export function valuesWithoutWater<Value>(values: Record<string, Value>): Record<string, Value> {

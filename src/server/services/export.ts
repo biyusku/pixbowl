@@ -100,7 +100,7 @@ export async function exportData(user: UserData, { now = new Date(), stop }: Exp
     await file.list("foods", foodBatches);
 
     const diary = await user.tx.select({ id: entries.id }).from(entries).where(mine(entries, user)).orderBy(asc(entries.day), asc(entries.id));
-    const round = await entryRounder(user);
+    const round = await entryRounder(user, { all: true });
     const entryBatches = inBatches(diary, async (ids) =>
       (await readEntries(user, ids)).map(round).map(({ precise_nutrients, ...entry }) => ({ ...entry, nutrients: withUnknown(precise_nutrients) })),
     );

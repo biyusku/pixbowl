@@ -13,6 +13,7 @@ import {
   updateEntriesInput,
 } from "../services/entries.ts";
 import { listNutrients } from "../services/nutrients.ts";
+import { withoutWater } from "../services/water-nutrient.ts";
 import {
   editResult,
   entryFields,
@@ -32,7 +33,7 @@ import {
 import { addTool } from "./tool.ts";
 
 export async function registerEntryTools(server: McpServer, user: UserDb) {
-  const units = (await listNutrients(user.db)).map(({ key, unit }) => `${key} ${unit}`);
+  const units = withoutWater(await listNutrients(user.db)).map(({ key, unit }) => `${key} ${unit}`);
 
   addTool(server, "log_entries", {
     scope: "nutrition:write",

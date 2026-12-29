@@ -32,7 +32,7 @@ export async function addSampleDay(claude: Claude, day: string) {
     nutrients: { energy: 620, protein: 13.5, fat: 26, carbs: 82, fiber: 3, sodium: 1450 },
   });
   await add({ eaten_at: `${day}T16:00:00+03:00`, meal: "snack", food_id: seeds?.id, grams: 80, grams_basis: "with_shell", source: "weighed", confidence: "high" });
-  await add({ eaten_at: `${day}T16:20:00+03:00`, meal: "snack", name: "Filtre kahve, 2 fincan", nutrients: { energy: 4, protein: 0.6, fat: 0, carbs: 0, fiber: 0, caffeine: 190, water: 480 } });
+  await add({ eaten_at: `${day}T16:20:00+03:00`, meal: "snack", name: "Filtre kahve, 2 fincan", nutrients: { energy: 4, protein: 0.6, fat: 0, carbs: 0, fiber: 0, caffeine: 190 } });
   await add({
     eaten_at: `${day}T19:30:00+03:00`, meal: "dinner", name: "Izgara somon ve salata", source: "photo_estimate", confidence: "low",
     nutrients: { energy: 480, protein: 38, fat: 31, carbs: 8, fiber: 3.5, omega3_epa_dha: 1900, vitamin_d: 13.4, vitamin_b12: 4.8, potassium: 900 },
