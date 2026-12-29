@@ -10,10 +10,11 @@ import { oauthClient, oauthConsent } from "../src/server/db/auth-schema.ts";
 import { connections } from "../src/server/db/nutrition-schema.ts";
 import { updateProfile } from "../src/server/services/profile.ts";
 import { setTargets } from "../src/server/services/targets.ts";
+import { logWater } from "../src/server/services/water.ts";
 import { addSampleHistory, clearHistory } from "../tests/browser/history-sample.ts";
 import { asClaude } from "../tests/browser/sample.ts";
 import { DENIZ, enter, openSite } from "../tests/browser/site.ts";
-import { eat, goals } from "../tests/browser/week-sample.ts";
+import { drink, eat, goals } from "../tests/browser/week-sample.ts";
 import { addSampleDay } from "./sample-data.ts";
 
 const FOLDER = fileURLToPath(new URL("../docs/ekran", import.meta.url));
@@ -75,9 +76,17 @@ try {
       { nutrient_key: "protein", amount: 120, type: "min", valid_from: "2026-12-10" },
       { nutrient_key: "carbs", amount: 290, type: "around", valid_from: "2026-12-10" },
       { nutrient_key: "fat", amount: 80, type: "around", valid_from: "2026-12-10" },
+      { nutrient_key: "water", amount: 2000, type: "min", valid_from: "2026-12-10" },
     ],
   });
   await addSampleDay(claude, "2026-12-19");
+  // Su: bugün %63, 16'sında tamam, 17'sinde hedefin çok üstü. Hedefin henüz konmadığı 5 Aralık'ta bardak yarımdır.
+  await logWater(claude.me, { actor: "manual", now: new Date("2026-12-19T17:30:00Z") }, {
+    drinks: [["08:10", 500], ["12:40", 250], ["16:20", 500]].map(([time, amount_ml]) => ({ amount_ml: amount_ml as number, drunk_at: `2026-12-19T${time}:00+03:00` })),
+  });
+  await drink(claude, "2026-12-16", 1000, 1250);
+  await drink(claude, "2026-12-17", 5000, 5000, 2250);
+  await drink(claude, "2026-12-05", 500);
 
   const add = (entry: object) =>
     claude.addEntries({ source: "database", confidence: "medium", ...entry } as Parameters<typeof claude.addEntries>[0]);
@@ -196,6 +205,25 @@ try {
   await inDialog("Kaydı sil").click();
   await page.getByText("Silindi: Kabak çekirdeği").waitFor();
   await shot("28-silindi-geri-al");
+
+  // Su: penceresi, tamamlanan ve taşan kart, tek dokunuşla ekleme.
+  const openWater = () => page.getByRole("button", { name: /litre su/ }).click();
+  await open("/");
+  await openWater();
+  await dialog().waitFor();
+  await shot("su-01-pencere", { whole: true });
+  await shot("su-02-pencere-koyu", { whole: true, dark: true });
+  await shot("su-03-pencere-360", { whole: true, narrow: true });
+  await inDialog("Kapat").click();
+  await page.getByRole("button", { name: /su ekle$/ }).click();
+  await page.getByText(/^Su eklendi/).waitFor();
+  await shot("su-04-eklendi");
+  await open("/?gun=2026-12-16");
+  await shot("su-05-tamam-360-koyu", { narrow: true, dark: true });
+  await open("/?gun=2026-12-17");
+  await shot("su-06-hedefin-cok-ustunde-360", { narrow: true });
+  await open("/?gun=2026-12-20");
+  await shot("su-07-bos-gun-360-koyu", { narrow: true, dark: true });
 
   // Hafta. Günler toptan yazılır: her besinin değeri kaloriyle orantılıdır, `extra` ondan ayrılanları söyler.
   await claude.me.db.$client.query("delete from entry_nutrients; delete from entries; delete from targets where valid_from = '2026-12-10'");
@@ -330,6 +358,11 @@ try {
   await details(/^Ev yapımı/, "70-gecmis-ayrinti-ekleme");
   await inDialog("Kapat").click();
   await details(/^Sodyum/, "71-gecmis-ayrinti-hedef");
+  await inDialog("Kapat").click();
+
+  await logWater(claude.me, { actor: "manual", now: new Date("2026-12-19T17:00:00Z") }, { drinks: [{ amount_ml: 250 }] });
+  await open("/gecmis");
+  await details(/^Su, 250 ml/, "su-08-gecmis-ayrinti");
   await inDialog("Kapat").click();
 
   // Yiyeceği kütüphaneden çıkarma; pencere kapanınca bildirimden geri alınır.
