@@ -15,7 +15,7 @@ export const senAt = at("manual");
 /** Kaydı, yiyeceği, hedefi ve geçmişi olmayan veritabanı; numaralar baştan başlar. */
 export const clearHistory = ({ me }: Claude) =>
   me.db.$client.query(`
-    truncate entries, entry_nutrients, foods, food_nutrients, targets, audit_log restart identity;
+    truncate entries, entry_nutrients, foods, food_nutrients, targets, water, audit_log restart identity;
     update profile set birth_year = null, sex = null, height_cm = null, weight_kg = null, activity_level = null, goal = null,
       time_zone = 'Europe/Istanbul', day_start = '04:00';
   `);

@@ -7,6 +7,7 @@ import { getHistory } from "../../src/server/services/history.ts";
 import { listNutrients } from "../../src/server/services/nutrients.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
+import { deleteWater, logWater, restoreWater } from "../../src/server/services/water.ts";
 import { fieldName, iconOf, sentenceOf, titleOf, valueText, whoAndWhen } from "../../src/web/history/texts.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { saveFood } from "../foods.ts";
@@ -44,6 +45,17 @@ test("kayıt: ekleme, düzeltme, silme, geri getirme", async () => {
   expect(whoAndWhen(await latest(), TODAY)).toBe("Claude geri getirdi, bugün 20:30");
   expect(whoAndWhen(await latest(), "2026-12-20")).toBe("Claude geri getirdi, dün 20:30");
   expect(whoAndWhen(await latest(), "2026-12-25")).toBe("Claude geri getirdi, 19 Aralık 20:30");
+});
+
+test("su: miktarı başlıktadır; ekleyen, silen ve geri getiren yazar", async () => {
+  await logWater(me, sen, { drinks: [{ amount_ml: 250 }] });
+  expect(await line()).toEqual(["add", "Su, 250 ml", "Sen ekledin"]);
+  await deleteWater(me, sen, { id: 1 });
+  expect(await line()).toEqual(["remove", "Su, 250 ml", "Sen sildin"]);
+  await restoreWater(me, claude, { id: 1 });
+  expect(await line()).toEqual(["back", "Su, 250 ml", "Claude geri getirdi"]);
+  await logWater(me, claude, { drinks: [{ amount_ml: 1500 }] });
+  expect(await line()).toEqual(["add", "Su, 1.500 ml", "Claude ekledi"]);
 });
 
 test("yiyecek: ekleme ve düzeltme; bilinmeyen değer 0 değil bilinmiyor", async () => {

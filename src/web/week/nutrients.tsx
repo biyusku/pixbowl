@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { isWater } from "../../server/services/water-nutrient.ts";
 import type { NutrientSummary, Summary } from "../api.ts";
 import { attentionOf, isPartial, nothingText, restText } from "../attention.ts";
 import { Cell, CellLegend, cellName, cellState } from "../cell.tsx";
@@ -9,7 +10,7 @@ import { AtLeastNote, NutrientList } from "../nutrient-list.tsx";
 import { fit } from "../scene.tsx";
 import { AtLeast, Mark, STATUS_TEXT } from "../status.tsx";
 import { noteClass } from "../ui.tsx";
-import { changedText, daysOf, targetChanged, type Week, type WeekDay } from "./use-week.ts";
+import { changedText, daysOf, targetChanged, waterDays, type Week, type WeekDay } from "./use-week.ts";
 
 const GRID = "grid grid-cols-[minmax(0,1fr)_repeat(7,24px)_60px] items-center max-[375px]:grid-cols-[minmax(0,1fr)_repeat(7,22px)_57px]";
 
@@ -34,7 +35,7 @@ export function WeekNutrients({ week }: { week: Week }) {
       below={(open) => (
         <div className="mt-2.5 flex flex-col gap-2">
           {targeted.length > 0 && (open || attention.length > 0) && <CellLegend />}
-          <AverageNote week={week} />
+          <AverageNote week={week} withWater={(open ? summary.nutrients : attention).some(isWater)} />
           {partialIn(open ? summary.nutrients : [summary.nutrients[0]!, ...attention], targeted.length > 0) && <AtLeastNote />}
         </div>
       )}
@@ -80,7 +81,7 @@ type HeatRowProps = { nutrient: NutrientSummary; days: WeekDay[]; summary: Summa
 function HeatRow({ nutrient, days, summary }: HeatRowProps) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const states = days.map(({ entry_count, value }) => cellState(entry_count, value));
+  const states = days.map(({ logged, value }) => cellState(logged, value));
   const spokenDays = states.flatMap((state, index) => (state === "none" ? [] : [`${WEEK_DAYS[index]!.name} ${cellName(state)}`]));
   return (
     <li>
@@ -136,7 +137,7 @@ function Average({ nutrient: { target_percent: percent, status }, partial }: { n
 
 type DetailsProps = { id: string; nutrient: NutrientSummary; days: WeekDay[]; partial: boolean };
 
-/** Açılan satır: günlük ortalama ve hedef, altında kaydı olan her günün değeri. Hedef değiştiyse günün kendi hedefi de yazar. */
+/** Açılan satır: günlük ortalama ve hedef, altında bir şey yazılmış her günün değeri. Hedef değiştiyse günün kendi hedefi de yazar. */
 function Details({ id, nutrient, days, partial }: DetailsProps) {
   const { unit, target, daily_average: average } = nutrient;
   const changed = targetChanged(nutrient, days);
@@ -144,8 +145,8 @@ function Details({ id, nutrient, days, partial }: DetailsProps) {
     <div id={id} className="pt-0.5 pb-3.5 text-[14.5px]">
       <dl className="grid gap-[7px]">
         <Line name="Günlük ortalama" value={average} unit={unit} target={target} partial={partial} />
-        {days.map(({ date, entry_count, value }, index) =>
-          entry_count === 0 ? null : (
+        {days.map(({ date, entry_count, logged, value }, index) =>
+          !logged ? null : (
             <Line
               key={date}
               name={WEEK_DAYS[index]!.name}
@@ -223,15 +224,24 @@ function Untargeted({ nutrients, week: { summary, series } }: { nutrients: Nutri
   );
 }
 
-/** "Bugün dahil 5 günün ortalaması; kalorinin %31’i tahmin." Ortalama kayıtlı gün sayısına bölünür; bugün bitmemiştir. */
-function AverageNote({ week: { meta, summary, series } }: { week: Week }) {
+/**
+ * "Bugün dahil 5 günün ortalaması; kalorinin %31’i tahmin." Ortalama kayıtlı gün sayısına bölünür; bugün bitmemiştir.
+ * Su kendi günlerine bölünür: günleri yemeğinkilerden farklıysa ve satırı görünüyorsa bu da yazar.
+ */
+function AverageNote({ week, withWater }: { week: Week; withWater: boolean }) {
+  const { meta, summary, series } = week;
   const estimated = summary.low_confidence_energy.percent;
-  const withToday = series.days.some(({ date, entry_count }) => date === meta.today && entry_count > 0);
+  const water = waterDays(week).map(({ date }) => date);
+  const food = series.days.filter(({ entry_count }) => entry_count > 0).map(({ date }) => date);
+  // Yalnızca su yazılmış haftada ortalaması olan tek besin odur.
+  const days = food.length > 0 ? food : water;
+  const differs = days !== water && water.length > 0 && water.join() !== food.join();
   return (
     <p className={noteClass}>
-      {withToday && "Bugün dahil "}
-      {summary.logged_days} günün ortalaması
+      {days.includes(meta.today) && "Bugün dahil "}
+      {days.length} günün ortalaması
       {estimated !== null && estimated > 0 && `; kalorinin ${percentOf(estimated)} tahmin`}.
+      {withWater && differs && ` Su, yazıldığı ${water.length} günün ortalaması.`}
     </p>
   );
 }

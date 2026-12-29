@@ -31,6 +31,7 @@ const FIELDS: Record<string, string> = {
   verified: "Doğrulandı",
   target: "Hedef",
   valid_from: "Başlangıç",
+  amount_ml: "Miktar",
   ...PROFILE_FIELDS,
 };
 
@@ -53,7 +54,7 @@ const OPTIONS: Record<string, Record<string, string>> = {
   goal: named(GOAL),
 };
 
-const UNITS: Record<string, string> = { grams: "g", edible_grams: "g", default_portion_g: "g", weight_kg: "kg", height_cm: "cm" };
+const UNITS: Record<string, string> = { grams: "g", edible_grams: "g", default_portion_g: "g", weight_kg: "kg", height_cm: "cm", amount_ml: "ml" };
 /** Uzun olabilen metinler: dar sütuna sığmaz, pencerede kendi satırlarında yazılır; satırda metnin kendisi yazmaz. */
 const LONG_TEXTS = new Set(["name", "note", "quantity_text", "aliases", "brand"]);
 export const isLongText = (field: string) => LONG_TEXTS.has(field);
@@ -89,10 +90,12 @@ const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase("tr") + te
 /** Cümle içinde: "kalori", "omega-3 (EPA+DHA)"; "C vitamini" ve "B12" olduğu gibi kalır. */
 const lowerFirst = (text: string) => (/^\p{Lu}[\p{Ll}]/u.test(text) ? text.charAt(0).toLocaleLowerCase("tr") + text.slice(1) : text);
 
-/** Neyin değiştiği: kaydın ya da yiyeceğin adı, "Sodyum hedefi", "Profil". */
-export function titleOf({ entity, subject: { name } }: Change): string {
+/** Neyin değiştiği: kaydın ya da yiyeceğin adı, "Su, 250 ml", "Sodyum hedefi", "Profil". */
+export function titleOf({ entity, subject: { name }, values }: Change): string {
   if (entity === "profile") return "Profil";
-  return entity === "target" ? `${name} hedefi` : (name ?? "Adsız");
+  if (entity === "target") return `${name} hedefi`;
+  const amount = values.find(({ field }) => field === "amount_ml")?.value;
+  return typeof amount === "number" ? `${name}, ${formatAmount(amount, UNITS.amount_ml!)}` : (name ?? "Adsız");
 }
 
 export type ActionIcon = "add" | "edit" | "remove" | "back";

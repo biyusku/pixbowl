@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { createEntries, deleteEntry, restoreEntry, updateEntry } from "../../src/server/services/entries.ts";
 import { getHistory } from "../../src/server/services/history.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
+import { logWater } from "../../src/server/services/water.ts";
 import { freeEntry } from "../services/helpers.ts";
 import { addSampleHistory, claudeAt, clearHistory, senAt } from "./history-sample.ts";
 import { asClaude } from "./sample.ts";
@@ -151,6 +152,23 @@ test("Kaydın gününü aç, kaydın bugünkü gününü açar", async () => {
   await dialog().getByRole("link", { name: "Kaydın gününü aç" }).click();
   await page.getByRole("heading", { level: 1, name: "Bugün" }).waitFor();
   await page.goto(`${site.appUrl}/gecmis`);
+});
+
+test("suyun satırı miktarını söyler; ayrıntısı günü ve saatidir, oradan o güne gidilir", async () => {
+  await logWater(claude.me, senAt("2026-12-19T09:30"), { drinks: [{ amount_ml: 250, drunk_at: "2026-12-18T21:15:00+03:00" }] });
+  await logWater(claude.me, claudeAt("2026-12-19T10:00"), { drinks: [{ amount_ml: 330, day: "2026-12-16" }] });
+  await open();
+  await row(/^Su, 250 ml Sen ekledin/).click();
+  expect(await dialog().getByRole("heading").first().innerText()).toBe("Su, 250 ml");
+  expect(await dialog().innerText()).toContain("Sen ekledin, bugün 09:30");
+  expect(await table()).toEqual([["Gün", "18 Aralık"], ["Saat", "21:15"]]);
+  await page.keyboard.press("Escape");
+  // Saati söylenmemiş suyun saati uydurulmaz.
+  await row(/^Su, 330 ml Claude ekledi/).click();
+  expect(await table()).toEqual([["Gün", "16 Aralık"]]);
+  await dialog().getByRole("link", { name: "Kaydın gününü aç" }).click();
+  await page.getByRole("heading", { level: 1, name: "Çarşamba" }).waitFor();
+  expect(new URL(page.url()).search).toBe("?gun=2026-12-16");
 });
 
 test("yüzden çok değişiklik sayfa sayfa açılır: sıra bozulmaz, yineleme ve boşluk yoktur, sonunda düğme kaybolur", async () => {

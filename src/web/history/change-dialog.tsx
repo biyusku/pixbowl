@@ -14,8 +14,8 @@ type Props = { change: Change; nutrients: Nutrient[]; today: string; onClose: ()
 export function ChangeDialog({ change, nutrients, today, onClose }: Props) {
   const { entity, action, subject, changed, values } = change;
   const text = (field: string, value: Change["values"][number]["value"]) => valueText(field, value, { nutrients, today, unit: subject.unit });
-  // Adı pencerenin başlığıdır.
-  const known = values.filter(({ field }) => field !== "name");
+  // Ad ve suyun miktarı pencerenin başlığındadır.
+  const known = values.filter(({ field }) => field !== "name" && field !== "amount_ml");
   const hasNutrients = [...changed, ...values].some(({ field }) => field.startsWith("nutrients."));
   return (
     <Dialog title={titleOf(change)} onClose={onClose}>
@@ -69,7 +69,7 @@ export function ChangeDialog({ change, nutrients, today, onClose }: Props) {
         </div>
       )}
       {entity === "food" && hasNutrients && <p className={noteClass}>Besin değerleri 100 gram içindir.</p>}
-      {entity === "entry" && subject.day !== null && (
+      {(entity === "entry" || entity === "water") && subject.day !== null && (
         <Link
           href={subject.day === today ? "/" : `/?gun=${subject.day}`}
           className="mx-auto inline-flex min-h-12 items-center rounded-control px-4 font-bold text-ember-text"

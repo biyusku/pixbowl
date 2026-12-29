@@ -4,7 +4,7 @@ import { getSummary } from "../../src/server/services/summary.ts";
 import { inkOf } from "./ink.ts";
 import { asClaude } from "./sample.ts";
 import { openSite, type Site } from "./site.ts";
-import { clear, eat, goals } from "./week-sample.ts";
+import { clear, drink, eat, goals } from "./week-sample.ts";
 
 // Hafta sayfasının başlığı, adresi ve sahne kartı (docs/parca-4c.md, "Hafta sayfası").
 
@@ -246,6 +246,8 @@ for (const width of [390, 360]) {
     await check("beş haneli, aşılmış, hedefi değişmiş, eksik verili", 12);
     await clear(claude);
     await check("boş", 9);
+    await drink(claude, "2026-12-15", 250);
+    await check("yalnızca su", 9);
     await page.setViewportSize({ width: 390, height: 844 });
   });
 }

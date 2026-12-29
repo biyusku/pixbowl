@@ -8,7 +8,7 @@ import { Shell } from "../shell.tsx";
 import { headerClass, iconButtonClass, linkClass, titleClass, underlinedClass } from "../ui.tsx";
 import { WeekNutrients } from "./nutrients.tsx";
 import { WeekScene } from "./scene.tsx";
-import { useWeek } from "./use-week.ts";
+import { useWeek, waterDays } from "./use-week.ts";
 
 const mondayOf = (day: string) => periodRange("week", day).date_from;
 
@@ -43,7 +43,7 @@ export function WeekPage() {
         <div className="mt-2.5 flex flex-col gap-7">
           {error && <StaleNotice error={error} nutrients={week.meta.nutrients} onRetry={reload} />}
           <WeekScene week={week} />
-          {week.summary.entry_count > 0 && <WeekNutrients week={week} />}
+          {(week.summary.entry_count > 0 || waterDays(week).length > 0) && <WeekNutrients week={week} />}
         </div>
       ) : (
         <Loading header={!(today && monday)} />

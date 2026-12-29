@@ -8,13 +8,14 @@ import { MainNumber, reachesSun, SceneFrame } from "../scene.tsx";
 import { StatusText } from "../status.tsx";
 import { FILLS, POINTED_TOP } from "../ui.tsx";
 import { columnsOf } from "./columns.ts";
-import { changedText, daysOf, targetChanged, type Week, type WeekDay } from "./use-week.ts";
+import { changedText, daysOf, targetChanged, waterDays, type Week, type WeekDay } from "./use-week.ts";
 
 /**
  * Sahne kartı: günlük ortalama kalori, hedefin yüzdesi ve yedi gün. Kaydı olmayan haftada ortalama yoktur, sıfır da
  * yazılmaz; günler yine durur ki oradan bir güne gidilebilsin.
  */
-export function WeekScene({ week: { meta, summary, series } }: { week: Week }) {
+export function WeekScene({ week }: { week: Week }) {
+  const { meta, summary, series } = week;
   const lead = leadOf(summary.nutrients);
   if (!lead) return null;
   const days = daysOf(lead, series);
@@ -24,7 +25,7 @@ export function WeekScene({ week: { meta, summary, series } }: { week: Week }) {
     <SceneFrame label="Haftanın özeti" image={image} shrinks dim={average !== null && reachesSun(average, partial)}>
       {summary.entry_count === 0 ? (
         <>
-          <p className="type-display text-section">{summary.date_from > meta.today ? "Bu hafta henüz gelmedi." : "Bu haftada kayıt yok."}</p>
+          <p className="type-display text-section">{emptyText(week)}</p>
           <p className="mt-2 max-w-[calc(70cqw-18px)] text-[15px] leading-snug">Kayıt eklendikçe günlük ortalama ve aksayan besinler burada görünür.</p>
         </>
       ) : average === null ? (
@@ -42,6 +43,12 @@ export function WeekScene({ week: { meta, summary, series } }: { week: Week }) {
       <DayColumns days={days} lead={lead} today={meta.today} summary={summary} />
     </SceneFrame>
   );
+}
+
+/** Yalnızca su yazılmış haftaya "kayıt yok" denmez. */
+function emptyText(week: Week): string {
+  if (waterDays(week).length > 0) return "Bu haftada yemek kaydı yok.";
+  return week.summary.date_from > week.meta.today ? "Bu hafta henüz gelmedi." : "Bu haftada kayıt yok.";
 }
 
 /** "günlük ortalama, hedefin %92’si". */

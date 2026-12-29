@@ -303,6 +303,45 @@ test("hedefi hiç olmayan hafta ortalamaları gösterir, hücre ve lejant göste
   expect(await card().count()).toBe(0);
 });
 
+test("suyun hücresi ve ortalaması su yazılan günlerindir, yemek yazılanların değil", async () => {
+  await goals(claude, ["water", 2000, "min", "2026-12-01"]);
+  await drink(claude, "2026-12-16", 2100);
+  const notes = () => below().locator("p").allInnerTexts();
+  // Satırı kapalı listede yokken suyun notu da yoktur.
+  await open();
+  expect(sorted((await notes())[0]!)).toBe("Bugün dahil 5 günün ortalaması; kalorinin %3’ü tahmin.");
+  await openAll();
+  // 15'inde yemek de su da var, 16'sında yalnızca su; öteki günlerde su yazılmamış, "verisi yok" değil "kayıt yok".
+  expect(await cellsOf("Su")).toEqual(["none", "neutral", "met", "none", "none", "none", "none"]);
+  expect(await cellsOf("Kalori")).toEqual(["met", "met", "none", "neutral", "met", "met", "none"]);
+  expect(sorted(await row("Su").getAttribute("aria-label"))).toBe("Su, haftalık ortalama hedefin %94’ü");
+  expect(sorted((await notes())[0]!)).toBe("Bugün dahil 5 günün ortalaması; kalorinin %3’ü tahmin. Su, yazıldığı 2 günün ortalaması.");
+  await row("Su").click();
+  const lines = await card().locator("[id$=-gunler] > dl > div").allInnerTexts();
+  expect(lines.map(sorted)).toEqual(["Günlük ortalama 1.870 /, hedef 2.000 ml", "Salı 1.640 ml", "Çarşamba 2.100 ml, tamam"]);
+
+  // Su yemekle aynı günlerde yazıldıysa ayrıca söylenecek bir şey yoktur.
+  await clear(claude);
+  await goals(claude, ["water", 2000, "min", "2026-12-01"]);
+  await eat(claude, "2026-12-15", { energy: 900 });
+  await drink(claude, "2026-12-15", 500);
+  await openAll();
+  expect(sorted((await notes())[0]!)).toBe("1 günün ortalaması.");
+});
+
+test("yalnızca su yazılmış haftada suyun satırı görünür; hiçbir yerde 0 gün ya da 0 kalori yazmaz", async () => {
+  await clear(claude);
+  await goals(claude, ["energy", 2000, "around", "2026-12-01"], ["water", 2000, "min", "2026-12-01"]);
+  await drink(claude, "2026-12-18", 500);
+  await drink(claude, TODAY, 750);
+  await open();
+  await page.getByText("Bu haftada yemek kaydı yok.").waitFor();
+  expect(await names()).toEqual(["Su"]);
+  expect(await cellsOf("Su")).toEqual(["none", "none", "none", "none", "low", "low", "none"]);
+  expect((await below().locator("p").allInnerTexts()).map(sorted)).toEqual(["Bugün dahil 2 günün ortalaması."]);
+  expect(await page.locator("main").innerText()).not.toMatch(/\b0\b/);
+});
+
 test("360 px'te 24 besin, yedi gün ve ortalama sığar; dört haneli yüzde ve en uzun ad taşmaz", async () => {
   await page.setViewportSize({ width: 360, height: 780 });
   const all = (await getSummary(claude.me, { date: TODAY }, NOW)).nutrients;

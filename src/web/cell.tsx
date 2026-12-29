@@ -5,8 +5,8 @@ const CELLS = { met: "tamam", neutral: "arada", low: "eksik", over: "aşıldı",
 export type CellState = keyof typeof CELLS;
 
 /** Günün hali: kayıt yoksa ve besinin verisi yoksa durum yoktur, ikisi de "eksik" değildir. */
-export function cellState(entry_count: number, { total, status }: { total: number | null; status: Status | null }): CellState {
-  if (entry_count === 0) return "none";
+export function cellState(logged: boolean, { total, status }: { total: number | null; status: Status | null }): CellState {
+  if (!logged) return "none";
   if (total === null) return "nodata";
   // Hedefi olmayan günün değeri vardır ama durumu yoktur.
   return status ?? "neutral";
