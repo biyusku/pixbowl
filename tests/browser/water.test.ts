@@ -117,6 +117,8 @@ test("gönderilemeyen sudan vazgeçilince sayfa sunucudakini gösterir, sonraki 
   await page.unrouteAll();
   await ui.quick().click();
   await ui.notice().getByText("Su eklendi: 250 ml", { exact: true }).waitFor();
+  // Bırakılmış istek ardından gidecek olsaydı şimdi giderdi.
+  await page.waitForLoadState("networkidle");
   expect(await ui.drinks()).toHaveLength(1);
 });
 
@@ -131,6 +133,8 @@ test("sunucunun reddettiği su yeniden denenmez, nedeni yazar", async () => {
   await page.unrouteAll();
   await ui.quick().click();
   await ui.notice().getByText("Su eklendi: 250 ml", { exact: true }).waitFor();
+  // Bırakılmış istek ardından gidecek olsaydı şimdi giderdi.
+  await page.waitForLoadState("networkidle");
   expect(await ui.drinks()).toHaveLength(1);
 });
 

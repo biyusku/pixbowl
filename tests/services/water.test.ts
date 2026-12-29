@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { UserDb } from "../../src/server/db/user.ts";
-import { createEntries, listEntries, updateEntries, updateEntry } from "../../src/server/services/entries.ts";
+import { createEntries, deleteEntry, listEntries, updateEntries, updateEntry } from "../../src/server/services/entries.ts";
 import { exportData } from "../../src/server/services/export.ts";
 import { getHistory, listChanges } from "../../src/server/services/history.ts";
 import { getSeries } from "../../src/server/services/series.ts";
@@ -217,6 +217,14 @@ describe("toplam", () => {
     ]);
   });
 
+  test("silinen su haftanın toplamından ve günlerinden de düşer", async () => {
+    await drink([{ amount_ml: 1000, day: "2026-12-16" }, { amount_ml: 500, day: "2026-12-17" }]);
+    await deleteWater(me, manual, { id: 1 });
+    expect(await waterOf(TODAY, "week")).toMatchObject({ total: 500, daily_average: 500 });
+    const { days } = await getSeries(me, { date_from: "2026-12-16", date_to: "2026-12-17", nutrient_keys: ["water"] });
+    expect(days.map(({ values }) => values[0]?.total)).toEqual([null, 500]);
+  });
+
   test("kayıtlarda kalmış eski su değeri toplanmaz", async () => {
     await eatWithOldWater(TODAY, 900);
     expect(await waterOf()).toMatchObject({ total: null, entries_with_data: 1 });
@@ -239,6 +247,20 @@ test("geçmiş suyu adı, miktarı, günü ve saatiyle söyler", async () => {
     expect(change.values).toEqual([{ field: "amount_ml", value: 250 }, { field: "day", value: "2026-12-18" }, { field: "time", value: "03:10" }]);
   }
   expect((await listChanges(me, { entity: "water", entity_id: "1" })).changes).toHaveLength(3);
+});
+
+test("yanlışın düzeltilmesi geçmişe iki satır yazar: eklenen ve silinen", async () => {
+  await drink([{ amount_ml: 500 }]);
+  await logWater(me, claude, { remove: [1], drinks: [{ amount_ml: 250 }] });
+  const { changes } = await getHistory(me, {}, NOW);
+  expect(changes.map(({ actor, action, values }) => [actor, action, values[0]?.value])).toEqual([["claude", "delete", 500], ["claude", "create", 250], ["manual", "create", 500]]);
+});
+
+test("eski su değeri taşıyan kayıt silinince geçmiş onu kaydın besini diye göstermez", async () => {
+  await eatWithOldWater(TODAY, 900);
+  await deleteEntry(me, manual, { id: 1 });
+  const [deleted] = (await getHistory(me, {}, NOW)).changes;
+  expect(deleted!.values.map(({ field }) => field).filter((field) => field.startsWith("nutrients."))).toEqual(["nutrients.energy"]);
 });
 
 test("aynı numaralı kaydın günü suyunkine, suyunki kaydınkine karışmaz", async () => {
