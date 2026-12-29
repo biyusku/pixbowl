@@ -11,7 +11,7 @@ const lineOf = (data: any, key: string) => data.nutrients.find((item: any) => it
 /** Araç yanıtı servisin sonucundan yalnızca boş ve tekrarlanan alanlar atılarak elde edilir. */
 function expectSameAs(data: any, summary: Summary) {
   // Öğün toplamları yalnızca sitenindir, araç yanıtında yoktur.
-  const { nutrients, meals: _meals, ...rest } = summary;
+  const { nutrients, meals: _meals, water: _water, ...rest } = summary;
   expect(data).toMatchObject(rest);
   expect(data).not.toHaveProperty("meals");
   expect([...data.nutrients.map((item: any) => item.key), ...data.no_data].sort()).toEqual(

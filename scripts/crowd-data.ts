@@ -44,6 +44,8 @@ const stepsFor = ({ people, entries, fullEntries }: Crowd) => [
             'grams_basis', e.grams_basis, 'edible_grams', e.edible_grams, 'edible_ratio', null, 'quantity_text', null, 'source', e.source,
             'confidence', e.confidence, 'note', null, 'created_by', e.created_by, 'deleted_at', null, 'nutrients', k.amounts)
    from entries e, (select json_object_agg(key, 12.345) as amounts from ${known}) k order by e.id`,
+  `insert into water (user_id, day, drunk_at, amount_ml, created_by)
+   select e.user_id, e.day, e.eaten_at, 250, case when e.id % 3 = 0 then 'claude' else 'manual' end from entries e order by e.id`,
   // Yanıtlar otuz gün saklanır; her biri günün özetini taşır.
   `insert into client_requests
    select e.user_id, 'istek-' || e.id, 'create_entries', md5(e.id::text), k.summary, now() - (current_date - e.day) * interval '1 day'
@@ -76,6 +78,8 @@ const toCapacity = ({ entries }: Crowd) => [
    select u.id, current_date - n / 20, 'lunch', 'Yemek ' || n, f.ids[1 + n % ${CAPACITY.foods}], 150, 'eaten', 150, 'label', 'high', 'claude'
    from ${BIGGEST}, (select array_agg(id) as ids from foods where user_id = ${personId("2")}) f, generate_series(1, ${CAPACITY.entries - entries}) n`,
   `insert into entry_nutrients select e.id, k.key, 1 from entries e join ${BIGGEST} on e.user_id = u.id, ${known} on conflict do nothing`,
+  `insert into water (user_id, day, amount_ml, created_by)
+   select u.id, current_date - n / 20, 250, 'manual' from ${BIGGEST}, generate_series(1, ${CAPACITY.water - entries}) n`,
 ];
 
 /** Satırlar birbirine uygun üretilir; her biri için yabancı anahtara bakmak süreyi katlardı. Yalnızca bu bağlantıda kapanır. */

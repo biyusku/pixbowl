@@ -9,13 +9,17 @@ import type { Nutrient } from "./nutrients.ts";
 import type { nutrientRounder } from "./round.ts";
 import { compareToTarget, metRangeOf, type Status } from "./status.ts";
 import type { Target } from "./targets.ts";
+import { isWater } from "./water-nutrient.ts";
 
 export type NutrientSummary = Nutrient & {
   /** Dönemin toplamı. Hiçbir kayıtta verisi yoksa null: bilinmiyor, sıfır değil. */
   total: number | null;
-  /** Toplam, dönemdeki gün sayısına değil kayıtlı gün sayısına bölünür. */
+  /** Toplam, dönemdeki gün sayısına değil kayıtlı gün sayısına bölünür; suda su yazılmış gün sayısına. */
   daily_average: number | null;
-  /** Bu besinin değeri bilinen kayıt sayısı; `entry_count` ile karşılaştırılır. */
+  /**
+   * Bu besinin değeri bilinen kayıt sayısı; `entry_count` ile karşılaştırılır. Suyun miktarı kayıtlardan gelmez, bilinmeyeni
+   * yoktur: toplamı hiçbir yerde eksik görünmesin diye hep `entry_count`'a eşittir.
+   */
   entries_with_data: number;
   /** Günlük hedef: dönemde `target_date`, seride o gün geçerli olan. Hedefsiz besinde null. */
   target: Target | null;
@@ -35,6 +39,9 @@ export function remainingOf({ total, target }: Pick<NutrientSummary, "total" | "
 
 /** Yuvarlanmamış toplamlar. `known`, besinin değeri bilinen kayıt sayısıdır. */
 export type Totals = { entry_count: number; nutrients: Map<string, { total: number; known: number }> };
+
+/** İçilen suyun toplamı (ml) ve su yazılmış gün sayısı. */
+export type Drunk = { total: number; days: number };
 
 /** Kullanıcının aralıktaki, silinmemiş kayıtları. İki uç da dahildir. */
 export const loggedBetween = (user: UserTx, date_from: string, date_to: string) =>
@@ -81,22 +88,26 @@ export function addUp(days: Iterable<Totals>): Totals {
 /** Bir besinin toplamı ve günlük ortalaması, hedefle karşılaştırılmış. */
 export function summarizeNutrient(
   nutrient: Nutrient,
-  { totals, logged_days, target, round }: {
-    totals: Totals["nutrients"];
+  { totals, logged_days, drunk, target, round }: {
+    totals: Totals;
     logged_days: number;
+    drunk: Drunk;
     target: Target | null;
     round: ReturnType<typeof nutrientRounder>;
   },
 ): NutrientSummary {
-  const data = totals.get(nutrient.key);
+  // Suyun kayıtlardaki eski değerleri toplanmaz, su tablosuyla iki kez sayılırdı.
+  const own = isWater(nutrient);
+  const food = own ? undefined : totals.nutrients.get(nutrient.key);
+  const data = own && drunk.days > 0 ? drunk : food;
   // Tek günde ortalama toplamın kendisidir; ikinci bir yuvarlama farkı doğurmasın.
-  const daily_average = data ? round(nutrient.key, data.total / logged_days) : null;
+  const daily_average = data ? round(nutrient.key, data.total / (own ? drunk.days : logged_days)) : null;
   const comparison = daily_average !== null && target !== null ? compareToTarget(daily_average, target) : null;
   return {
     ...nutrient,
     total: data ? round(nutrient.key, data.total) : null,
     daily_average,
-    entries_with_data: data?.known ?? 0,
+    entries_with_data: own ? totals.entry_count : (food?.known ?? 0),
     target,
     target_percent: comparison?.percent ?? null,
     status: comparison?.status ?? null,

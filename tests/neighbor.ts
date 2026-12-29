@@ -9,6 +9,7 @@ import type { UserDb } from "../src/server/db/user.ts";
 import { createEntries, deleteEntry } from "../src/server/services/entries.ts";
 import { updateProfile } from "../src/server/services/profile.ts";
 import { setTargets } from "../src/server/services/targets.ts";
+import { logWater } from "../src/server/services/water.ts";
 import { addUser, TABLES } from "./database.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "./services/helpers.ts";
 import { saveFood } from "./foods.ts";
@@ -21,6 +22,9 @@ const FIRST_ID = 1000;
 export const NEIGHBOR_FOODS = [FIRST_ID + 1, FIRST_ID + 2];
 /** Üçü duran kayıt, sonuncusu silinmiş. */
 export const NEIGHBOR_ENTRIES = [FIRST_ID + 1, FIRST_ID + 2, FIRST_ID + 3, FIRST_ID + 4];
+
+/** İkisi duran su kaydı, sonuncusu silinmiş. */
+export const NEIGHBOR_DRINKS = [FIRST_ID + 1, FIRST_ID + 2, FIRST_ID + 3];
 
 export const NEIGHBOR_CONNECTION = FIRST_ID + 1;
 
@@ -49,7 +53,7 @@ export async function addNeighbor(db: Db): Promise<UserDb> {
   await saveFood(neighbor, context(), { ...PUMPKIN_SEEDS, aliases: [MARK], nutrients_per_100g: { energy: 111 } });
   await saveFood(neighbor, context(), { ...PUMPKIN_SEEDS, name: `${MARK} çekirdek`, brand: MARK });
   await setTargets(neighbor, context(), {
-    targets: ["energy", "protein", "iron", "sodium", "caffeine"].flatMap((nutrient_key) =>
+    targets: ["energy", "protein", "iron", "sodium", "water"].flatMap((nutrient_key) =>
       ["2026-12-01", "2026-12-19"].map((valid_from) => ({ nutrient_key, amount: 7, type: "max" as const, valid_from })),
     ),
   });
@@ -57,11 +61,16 @@ export async function addNeighbor(db: Db): Promise<UserDb> {
     entries: [
       libraryEntry({ food_id: NEIGHBOR_FOODS[0], note: MARK }),
       libraryEntry({ food_id: NEIGHBOR_FOODS[1], eaten_at: "2026-12-18", grams: 900 }),
-      freeEntry({ name: `${MARK} çorbası`, eaten_at: "2026-12-19T14:00:00+03:00", nutrients: { energy: 5555, protein: 555, iron: 55, water: 5 } }),
+      freeEntry({ name: `${MARK} çorbası`, eaten_at: "2026-12-19T14:00:00+03:00", nutrients: { energy: 5555, protein: 555, iron: 55 } }),
       freeEntry({ name: `${MARK} silinmiş`, meal: "snack" }),
     ],
   });
   await deleteEntry(neighbor, context(), { id: NEIGHBOR_ENTRIES[3] as number });
+  // Siteden eklenmiş gibi: düğmenin miktarı ve günün toplamı öteki kullanıcıya sızarsa görülsün.
+  await logWater(neighbor, { ...context(), actor: "manual" }, {
+    drinks: [{ amount_ml: 777, drunk_at: "2026-12-19T14:00:00+03:00" }, { amount_ml: 888, drunk_at: "2026-12-18" }, { amount_ml: 999, day: "2026-12-19" }],
+  });
+  await logWater(neighbor, context(), { remove: NEIGHBOR_DRINKS.slice(2) });
   // Öteki kullanıcının atacağı sonraki istekler de komşunun kullanılmış bir kimliğine denk gelsin.
   while (writes < 30) await updateProfile(neighbor, context(), { weight_kg: 47 + writes });
   await addConnection(neighbor, String(NEIGHBOR_CONNECTION));

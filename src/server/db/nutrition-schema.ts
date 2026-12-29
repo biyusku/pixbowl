@@ -116,7 +116,7 @@ export const connections = pgTable(
 );
 
 export const ACTORS = ["claude", "manual"] as const;
-export const AUDITED_ENTITIES = ["entry", "food", "target", "profile"] as const;
+export const AUDITED_ENTITIES = ["entry", "food", "target", "profile", "water"] as const;
 export const AUDIT_ACTIONS = ["create", "update", "delete", "restore"] as const;
 
 /**
@@ -290,5 +290,33 @@ export const entryNutrients = pgTable(
   (table) => [
     primaryKey({ columns: [table.entry_id, table.nutrient_key] }),
     check("entry_nutrients_not_negative", sql`${table.amount} >= 0`),
+  ],
+);
+
+/** Bir seferde içilen suyun sınırı: fazlası yazım yanlışıdır. */
+export const MAX_DRINK_ML = 5_000;
+
+/**
+ * İçilen su. Yemek kaydı değildir: serbest kayıt olsaydı günde sekiz satır listeyi doldurur, öteki besinleri eksik gösterir ve
+ * yalnızca su içilen günü kayıtlı gün sayıp haftanın ortalamasını düşürürdü. Düzeltmesi yoktur, silinip doğrusu eklenir.
+ */
+export const water = pgTable(
+  "water",
+  {
+    id: rowNumber().primaryKey().generatedAlwaysAsIdentity(),
+    user_id: owner(),
+    /** `entries.day` gibi: yazılırken belirlenir. */
+    day: day().notNull(),
+    /** `entries.eaten_at` gibi: yalnızca gün biliniyorsa boş. */
+    drunk_at: text(),
+    amount_ml: integer().notNull(),
+    created_by: text({ enum: ACTORS }).notNull(),
+    deleted_at: instant(),
+  },
+  (table) => [
+    index("water_user_day_idx").on(table.user_id, table.day),
+    // Karttaki düğmenin miktarı: siteden en son eklenen. Her Bugün açılışında aranır.
+    index("water_user_last_idx").on(table.user_id, table.id).where(sql`${table.created_by} = 'manual' and ${table.deleted_at} is null`),
+    check("water_amount_range", sql`${table.amount_ml} between 1 and ${sql.raw(String(MAX_DRINK_ML))}`),
   ],
 );

@@ -55,7 +55,7 @@ export function registerSummaryTools(server: McpServer, user: UserDb) {
     }),
     run: async (input) => {
       // Öğün toplamları sitenin öğün başlıkları içindir; Claude öğünü list_entries'ten görür.
-      const { nutrients, meals: _meals, ...summary } = await getSummary(user, input);
+      const { nutrients, meals: _meals, water: _water, ...summary } = await getSummary(user, input);
       const known = nutrients.filter((nutrient) => nutrient.total !== null);
       return {
         ...summary,

@@ -11,6 +11,8 @@ import { listNutrients } from "./nutrients.ts";
 import { getProfile, type Profile } from "./profile.ts";
 import { nutrientRounder, roundAmount } from "./round.ts";
 import type { Target } from "./targets.ts";
+import type { Drink } from "./water.ts";
+import { isWater } from "./water-nutrient.ts";
 
 export const listChangesInput = strictObject({
   entity: oneOf(AUDITED_ENTITIES).optional(),
@@ -60,11 +62,11 @@ export type HistoryChange = Pick<Change, "id" | "at" | "actor" | "entity" | "act
   day: string;
   time: string;
   subject: {
-    /** Kaydın ya da yiyeceğin (değişiklikten sonraki) adı, hedefte besinin adı. Profilin adı yoktur. */
+    /** Kaydın ya da yiyeceğin (değişiklikten sonraki) adı, hedefte ve suda besinin adı. Profilin adı yoktur. */
     name: string | null;
-    /** Hedefte besinin birimi. */
+    /** Hedefte ve suda besinin birimi. */
     unit: string | null;
-    /** Kaydın bugünkü günü ya da hedefin başladığı gün. */
+    /** Kaydın bugünkü günü, suyun günü ya da hedefin başladığı gün. */
     day: string | null;
   };
   /** Düzeltmede (`update`) değişen alanlar, en anlamlısı başta. Yuvarlanınca aynı çıkan alan yoktur. */
@@ -141,6 +143,10 @@ async function fieldReader(user: UserTx, time_zone: string) {
         day_start: profile.day_start,
       };
     },
+    water(row) {
+      const { amount_ml, day, drunk_at } = row as Drink;
+      return { amount_ml, day, time: drunk_at ? clockTime(new Date(drunk_at), time_zone) : null };
+    },
   };
   return ({ entity }: Change, row: Snapshot) => readers[entity](row);
 }
@@ -162,19 +168,27 @@ export async function getHistory(user: UserData, input: z.input<typeof getHistor
     // Artık izlenmeyen besinin hedefi de adıyla görünür.
     const names = await user.tx.select({ key: nutrients.key, name: nutrients.name, unit: nutrients.unit }).from(nutrients);
     const nutrientOf = new Map(names.map((row) => [row.key, row]));
+    const waterNutrient = names.find(isWater);
     const entryIds = rows.filter(({ entity }) => entity === "entry").map(({ entity_id }) => Number(entity_id));
     const ownEntries = mine(entries, user, inArray(entries.id, entryIds));
     const days = await user.tx.select({ id: entries.id, day: entries.day }).from(entries).where(ownEntries);
     const entryDays = new Map(days.map(({ id, day }) => [id, day]));
+    // Kayda su ayrılmadan önce yazılmış su değeri, kaydın besinleri arasında artık gösterilmez.
+    const oldWater = `nutrients.${waterNutrient?.key}`;
+
+    const subjectDay = ({ entity, entity_id }: Change, latest: Snapshot): string | null => {
+      if (entity === "entry") return entryDays.get(Number(entity_id)) ?? null;
+      return ((entity === "target" ? latest.valid_from : entity === "water" ? latest.day : null) ?? null) as string | null;
+    };
 
     const changes = rows.map((row): HistoryChange => {
       const { id, at, actor, entity, entity_id, action, before, after } = row;
       const latest = after ?? before ?? {};
-      const nutrient = entity === "target" ? nutrientOf.get(entity_id) : undefined;
+      const nutrient = entity === "target" ? nutrientOf.get(entity_id) : entity === "water" ? waterNutrient : undefined;
       const subject = {
-        name: entity === "target" ? (nutrient?.name ?? entity_id) : ((latest.name as string | undefined) ?? null),
+        name: entity === "target" ? (nutrient?.name ?? entity_id) : (nutrient?.name ?? (latest.name as string | undefined) ?? null),
         unit: nutrient?.unit ?? null,
-        day: entity === "target" ? (latest.valid_from as string) : entity === "entry" ? (entryDays.get(Number(entity_id)) ?? null) : null,
+        day: subjectDay(row, latest),
       };
 
       const shown = Object.entries(fieldsOf(row, latest))
@@ -195,7 +209,7 @@ export async function getHistory(user: UserData, input: z.input<typeof getHistor
               .map(({ field, value }) => ({ field, before: previous[field] ?? null, after: value }))
               .filter((change) => !isDeepStrictEqual(change.before, change.after))
           : [],
-        values: previous ? [] : shown.filter(({ field, value }) => value !== null || field === "target"),
+        values: previous ? [] : shown.filter(({ field, value }) => field !== oldWater && (value !== null || field === "target")),
       };
     });
     return { today: dayOf(now, profile), changes, next_before_id };

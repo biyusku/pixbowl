@@ -7,11 +7,12 @@ import { requireRoom } from "./capacity.ts";
 import { calendarDay, type DaySettings, dayOf } from "./day.ts";
 import { collectFailures, notFound, positionPrefix, type Problem, problem, ServiceError, type Warning } from "./errors.ts";
 import { type Food, readFoods } from "./foods.ts";
-import { FIRST_DAY, isoDate, MAX_AMOUNT, notBefore, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject, zonedTime } from "./input.ts";
+import { isoDate, MAX_AMOUNT, notBefore, notEmpty, oneOf, pageLimit, pageOffset, parseInput, positiveNumber, requiredText, rowId, sourceMeaning, strictObject } from "./input.ts";
 import { knownValues, nutrientValues, scaledValueProblems, unknownKeyProblems } from "./nutrient-values.ts";
 import { byKey, type KeyChecker, listNutrients, nutrientKeyChecker } from "./nutrients.ts";
 import { type LibrarySuggestion, suggestForLibrary } from "./library-suggestions.ts";
 import { overwriteRows } from "./overwrite.ts";
+import { dayProblems, dayWarnings, hasTime, inTimeOrder, moment, placeInTime, type Placement, type SentTime, type TimeField } from "./placement.ts";
 import { getProfile } from "./profile.ts";
 import { nutrientRounder, preciseRounder, roundAmount } from "./round.ts";
 import { matchesWords, normalizeText } from "./text.ts";
@@ -23,18 +24,13 @@ export type Entry = Omit<typeof entries.$inferSelect, "user_id"> & { nutrients: 
 /** Dışarı verilen kayıt: `nutrients` gösterim, `precise_nutrients` kaydın kendi hassasiyetiyle. */
 export type ShownEntry = Entry & { precise_nutrients: Record<string, number> };
 
-const eatenAt =
-  "saat dilimli ISO 8601 zamanı (2026-12-19T13:30:00+03:00) ya da yalnızca gün (2026-12-19) olmalı";
 const gramsMeaning = "Yenen gram; with_shell ise tartılan gram";
 const portionsMeaning = "grams yerine: kaç porsiyon (default_portion_g) yendiği; 0.5 olabilir";
 /** Porsiyon yenen gramdır: ikisi aynı miktarı söyler, kabuklu ağırlık ise başka bir şeydir. */
 const onlyOneAmount = "grams ile birlikte verilmemeli, ikisinden biri yeter";
 const portionIsEaten = "portions ile birlikte eaten olmalı: porsiyon yenen gramdır";
 const entryFields = {
-  eaten_at: z.union(
-    [...zonedTime, z.iso.date()],
-    eatenAt,
-  ).describe(
+  eaten_at: moment.describe(
     "Yenme zamanı, saat dilimiyle: 2026-12-19T13:30:00+03:00. Saat bilinmiyorsa yalnızca gün: 2026-12-19. " +
       "Günü sunucu bulur; gün başlangıcından (day_start) önce yenen önceki güne yazılır",
   ),
@@ -123,56 +119,22 @@ export const updateEntriesInput = strictObject({
   entries: z.array(updateEntryInput, editCount).min(1, editCount).max(100, editCount),
 });
 
-type Placement = { day: string; eaten_at: string | null };
-type SentTime = { eaten_at?: string; day?: string };
-const hasTime = (eaten_at: string) => eaten_at.includes("T");
-
-/** Saat verilmediyse kayıt doğrudan o güne aittir; gün sınırı yalnızca saati bilinen kayda uygulanır. Elle seçilen gün geçer. */
-function placeInTime(eaten_at: string, settings: DaySettings, chosen?: string): Placement {
-  if (!hasTime(eaten_at)) return { day: chosen ?? eaten_at, eaten_at: null };
-  return { day: chosen ?? dayOf(new Date(eaten_at), settings), eaten_at };
-}
+const EATEN: TimeField = { field: "eaten_at", done: "yendiği" };
+type EntryTime = Pick<Entry, "day" | "eaten_at">;
 
 /**
  * Düzeltmenin zamanı. Saat değişince gün yeniden bulunur; yalnızca kuralın verdiğinden başka bir güne yazılmış kayıt,
  * saati aynı takvim gününde düzelince yerinde kalır. Yoksa 03:30'u 03:40 yapmak elle seçilmiş günü geri alırdı.
  */
-function moveInTime(before: Placement, { eaten_at, day }: SentTime, settings: DaySettings): Placement {
+function moveInTime(before: EntryTime, { at: eaten_at, day }: SentTime, settings: DaySettings): Placement {
   const calendar = (at: string) => calendarDay(new Date(at), settings.time_zone);
   // Aynı an başka yazılışla (Z, +03:00) gelirse zaman değişmiş sayılmaz; yoksa Geçmiş'e boş bir düzeltme düşerdi.
   const isSame = before.eaten_at !== null && eaten_at !== undefined && hasTime(eaten_at) && Date.parse(eaten_at) === Date.parse(before.eaten_at);
-  if (eaten_at === undefined || isSame) return { day: day ?? before.day, eaten_at: before.eaten_at };
+  if (eaten_at === undefined || isSame) return { day: day ?? before.day, at: before.eaten_at };
   const moved = placeInTime(eaten_at, settings, day);
-  if (day !== undefined || moved.eaten_at === null || before.eaten_at === null) return moved;
+  if (day !== undefined || moved.at === null || before.eaten_at === null) return moved;
   const isChosen = before.day !== dayOf(new Date(before.eaten_at), settings);
-  return isChosen && calendar(before.eaten_at) === calendar(moved.eaten_at) ? { ...moved, day: before.day } : moved;
-}
-
-const DAY_MS = 86_400_000;
-const addMonths = (day: string, months: number) => {
-  const [year = 0, month = 0, date = 0] = day.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1 + months, date)).toISOString().slice(0, 10);
-};
-
-/**
- * Yılı yanlış yazılmış kayıt ("2206") bir daha hiçbir özette görünmez, o yüzden reddedilir. Bir yıla kadar
- * ilerisi ve altı aydan eskisi mümkündür ama olağan değildir; onlar `entryWarnings` ile uyarı döndürür.
- * Elle seçilen gün ayrıca yemeğin yendiği güne bakar: iki gün ötesi yazım yanlışıdır.
- */
-function dayProblems(placed: Placement, sent: SentTime, settings: DaySettings, today: string, position: number | null): Problem[] {
-  const problems: Problem[] = [];
-  const [field, received] = sent.day === undefined ? (["eaten_at", sent.eaten_at] as const) : (["day", sent.day] as const);
-  const reject = (expected: string) => problems.push(problem({ position, field, received, expected }));
-  const last = addMonths(today, 12);
-  if (placed.day < FIRST_DAY || placed.day > last) reject(`${FIRST_DAY} ile ${last} arasında bir gün olmalı`);
-  if (sent.day === undefined) return problems;
-  if (placed.eaten_at !== null) {
-    const eaten = calendarDay(new Date(placed.eaten_at), settings.time_zone);
-    if (Math.abs(Date.parse(sent.day) - Date.parse(eaten)) > DAY_MS) reject(`yendiği takvim gününden (${eaten}) en çok bir gün uzak olmalı`);
-  } else if (sent.eaten_at !== undefined && sent.eaten_at !== sent.day) {
-    reject(`eaten_at ile aynı gün olmalı (${sent.eaten_at}): saatsiz kayıtta tek gün vardır`);
-  }
-  return problems;
+  return isChosen && calendar(before.eaten_at) === calendar(moved.at) ? { ...moved, day: before.day } : moved;
 }
 
 /** Kayıtları besinleriyle, yuvarlanmadan okur. Sıra, verilen kimliklerin sırasıdır; olmayan ve başkasının olan atlanır. */
@@ -269,14 +231,7 @@ function entryWarnings(measures: Measures, entry: Entry, today: string, position
   }
   const { day, edible_grams: grams } = entry;
   warnings.push(...unusualAmounts(measures, entry.nutrients, { day, grams, position, field: "nutrients" }));
-  if (entry.day > today) {
-    const message = `${prefix}kayıt ileri bir güne yazıldı: ${entry.day}, bugün: ${today}`;
-    warnings.push({ code: "future_day", position, field: "eaten_at", received: entry.eaten_at ?? entry.day, message });
-  }
-  if (entry.day < addMonths(today, -6)) {
-    const message = `${prefix}kayıt altı aydan eski bir güne yazıldı: ${entry.day}, bugün: ${today}`;
-    warnings.push({ code: "old_day", position, field: "eaten_at", received: entry.eaten_at ?? entry.day, message });
-  }
+  warnings.push(...dayWarnings({ day, at: entry.eaten_at }, { ...EATEN, today, position }));
   return warnings;
 }
 
@@ -313,8 +268,9 @@ export async function createEntries(
     const problems: Problem[] = [];
     const prepared = list.map((entry, index) => {
       const position = index + 1;
-      const time = placeInTime(entry.eaten_at, settings, entry.day);
-      problems.push(...dayProblems(time, entry, settings, today, position));
+      const placed = placeInTime(entry.eaten_at, settings, entry.day);
+      problems.push(...dayProblems(placed, { at: entry.eaten_at, day: entry.day }, { ...EATEN, settings, today, position }));
+      const time: EntryTime = { day: placed.day, eaten_at: placed.at };
       problems.push(...unknownKeyProblems(checkKey, entry.nutrients ?? {}, { position, field: "nutrients" }));
       if (entry.food_id == null) return { entry, time, measured: measureFree(entry) };
       const food = library.get(entry.food_id);
@@ -407,9 +363,9 @@ function editEntry(before: Entry, edit: Edit, { settings, today, checkKey, posit
     problems.push(problem({ position, field: "grams_basis", received: grams_basis, expected }));
   }
   if (eaten_at !== undefined || day !== undefined) {
-    const time = moveInTime(before, { eaten_at, day }, settings);
-    problems.push(...dayProblems(time, { eaten_at, day }, settings, today, position));
-    Object.assign(after, time);
+    const placed = moveInTime(before, { at: eaten_at, day }, settings);
+    problems.push(...dayProblems(placed, { at: eaten_at, day }, { ...EATEN, settings, today, position }));
+    Object.assign(after, { day: placed.day, eaten_at: placed.at });
   }
   let measured = grams ?? before.grams;
   if (portions !== undefined) {
@@ -555,17 +511,10 @@ export const listEntriesInput = strictObject({
   offset: pageOffset,
 }).refine(({ date_from, date_to }) => !date_from || !date_to || date_from <= date_to, notBefore);
 
-type Placed = Pick<Entry, "id" | "day" | "eaten_at">;
-const instantOf = ({ eaten_at }: Placed) => (eaten_at === null ? Number.POSITIVE_INFINITY : Date.parse(eaten_at));
-
-/**
- * Zamanlar metin olarak değil an olarak karşılaştırılır, saat dilimi farkları değişebilir. Sıralama burada yapılır:
- * Postgres 16 saatten büyük bir farkı ("+18:00") çevirirken hata verir ve bütün liste düşerdi.
- */
-const newestDayFirst = (a: Placed, b: Placed) => {
+type Listed = Pick<Entry, "id" | "day" | "eaten_at">;
+const newestDayFirst = (a: Listed, b: Listed) => {
   if (a.day !== b.day) return a.day < b.day ? 1 : -1;
-  const [first, second] = [instantOf(a), instantOf(b)];
-  return first === second ? a.id - b.id : first - second;
+  return inTimeOrder({ id: a.id, at: a.eaten_at }, { id: b.id, at: b.eaten_at });
 };
 
 /** Kayıtlar, en yeni gün başta; gün içinde yenme sırasıyla, saati bilinmeyenler sonda. */

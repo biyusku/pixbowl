@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { CAPACITY } from "../../src/server/services/capacity.ts";
 import { createEntries, listEntries } from "../../src/server/services/entries.ts";
 import { searchFoods } from "../../src/server/services/foods.ts";
+import { deleteWater, logWater } from "../../src/server/services/water.ts";
 import { addUser, openTestUser } from "../database.ts";
 import { errorOf, freeEntry, PUMPKIN_SEEDS } from "./helpers.ts";
 import { saveFood } from "../foods.ts";
@@ -39,4 +40,17 @@ test("yiyecek tavanı: kütüphaneden çıkarılan da sayılır", async () => {
   const { problems } = await errorOf(() => saveFood(me, claude, PUMPKIN_SEEDS));
   expect(problems[0]?.message).toBe("foods için yer kalmadı: hesap başına en çok 5000 yiyecek tutulabilir, gelen: 1");
   expect((await searchFoods(me)).total).toBe(CAPACITY.foods - 100);
+});
+
+test("su tavanı: silinen de sayılır, dolu hesap suyunu silebilir", async () => {
+  const me = await openTestUser();
+  await me.db.$client.query(
+    "insert into water (user_id, day, amount_ml, created_by, deleted_at) select $1, '2020-01-01', 250, 'manual', now() from generate_series(1, $2::int)",
+    [me.userId, CAPACITY.water - 1],
+  );
+  const { problems } = await errorOf(() => logWater(me, claude, { drinks: [{ amount_ml: 200 }, { amount_ml: 200 }] }));
+  expect(problems[0]?.message).toBe("water için yer kalmadı: hesap başına en çok 50000 su kaydı tutulabilir, gelen: 2");
+  const { added } = await logWater(me, claude, { drinks: [{ amount_ml: 200 }] });
+  await deleteWater(me, claude, { id: added[0]!.id });
+  await expect(logWater(me, claude, { drinks: [{ amount_ml: 200 }] })).rejects.toThrow(/yer kalmadı/);
 });

@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { createEntries, deleteEntry, updateEntry } from "../../src/server/services/entries.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
+import { logWater } from "../../src/server/services/water.ts";
 import { ME } from "../database.ts";
 import { addNeighbor, expectNoTrace } from "../neighbor.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
@@ -40,6 +41,7 @@ test("indirilen dosyadaki her sayı sitenin aldığıyla aynıdır; silinen kay�
       { nutrient_key: "protein", amount: 112.5, type: "min", valid_from: "2027-01-01" },
     ],
   });
+  await logWater(me, claude(), { drinks: [{ amount_ml: 250 }, { amount_ml: 330, day: "2026-12-19" }] });
   await updateProfile(me, claude(), { weight_kg: 76.4 });
 
   const { status, headers, data } = await call("GET", "/api/export");
@@ -48,7 +50,7 @@ test("indirilen dosyadaki her sayı sitenin aldığıyla aynıdır; silinen kay�
   expect(headers.get("content-disposition")).toBe('attachment; filename="beslenme-2026-12-19.json"');
   expect(headers.get("cache-control")).toBe("no-store");
   expect(Object.keys(data)).toEqual([
-    "format_version", "exported_at", "day", "notes", "units", "nutrients", "profile", "consents", "connections", "targets", "foods", "entries", "history",
+    "format_version", "exported_at", "day", "notes", "units", "nutrients", "profile", "consents", "connections", "targets", "foods", "entries", "water", "history",
   ]);
   expect(data).toMatchObject({ format_version: 1, exported_at: "2026-12-19T12:00:00.000Z", units: { grams: "g", weight_kg: "kg" } });
 
@@ -61,6 +63,8 @@ test("indirilen dosyadaki her sayı sitenin aldığıyla aynıdır; silinen kay�
     byId((await read("/api/entries?include_deleted=true")).entries.map(({ precise_nutrients, ...entry }: any) => ({ ...entry, nutrients: precise_nutrients }))),
   );
   expect(data.foods.map((food: any) => ({ ...food, nutrients_per_100g: known(food.nutrients_per_100g) }))).toEqual((await read("/api/foods")).foods);
+  expect(data.water).toEqual((await read("/api/summary")).water.drinks);
+  expect(data.water.map(({ amount_ml }: any) => amount_ml)).toEqual([250, 330]);
   expect(data.history).toEqual((await read("/api/changes?limit=200")).changes.map(({ id: _id, ...change }: any) => change));
   for (const { key } of data.nutrients) {
     const rows = data.targets.filter((row: any) => row.nutrient_key === key).map(({ nutrient_key: _key, ...row }: any) => row);

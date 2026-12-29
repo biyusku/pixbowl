@@ -151,8 +151,8 @@ describe("hedefle karşılaştırma", () => {
   });
 
   test("hedefsiz ya da verisiz besinin yüzdesi ve durumu yoktur", async () => {
-    const summary = await day({ water: 1500 });
-    expect(of(summary, "water")).toMatchObject({ total: 1500, target: null, target_percent: null, status: null });
+    const summary = await day({ added_sugar: 50 });
+    expect(of(summary, "added_sugar")).toMatchObject({ total: 50, target: null, target_percent: null, status: null });
     expect(of(summary, "iron")).toMatchObject({ total: null, target: { amount: 8 }, target_percent: null, status: null });
   });
 

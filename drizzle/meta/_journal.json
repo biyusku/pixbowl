@@ -50,6 +50,13 @@
       "when": 1798284331725,
       "tag": "0006_cikarilan_yiyecek",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798566110430,
+      "tag": "0007_su",
+      "breakpoints": true
     }
   ]
 }

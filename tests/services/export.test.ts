@@ -66,6 +66,14 @@ const IN_FILE: Record<string, Record<string, string>> = {
     deleted_at: "entries[].deleted_at",
   },
   entry_nutrients: { nutrient_key: "entries[].nutrients.energy", amount: "entries[].nutrients.energy" },
+  water: {
+    id: "water[].id",
+    day: "water[].day",
+    drunk_at: "water[].drunk_at",
+    amount_ml: "water[].amount_ml",
+    created_by: "water[].created_by",
+    deleted_at: "water[].deleted_at",
+  },
   audit_log: {
     at: "history[].at",
     actor: "history[].actor",

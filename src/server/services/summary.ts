@@ -10,6 +10,7 @@ import { getProfile } from "./profile.ts";
 import { nutrientRounder, roundPercent } from "./round.ts";
 import { readTargets } from "./targets.ts";
 import { addUp, loggedBetween, type NutrientSummary, summarizeNutrient, totalsByDay } from "./totals.ts";
+import { addUpWater, type DayWater, drunkByDay, readDayWater, totalOf } from "./water.ts";
 
 export const getSummaryInput = strictObject({
   period: oneOf(PERIODS).default("day").describe("day: gün, week: pazartesi başlayan hafta, month: takvim ayı"),
@@ -21,7 +22,7 @@ export type Summary = {
   period: Period;
   date_from: string;
   date_to: string;
-  /** Silinmemiş en az bir kaydı olan gün sayısı. */
+  /** Silinmemiş en az bir kaydı olan gün sayısı. Yalnızca su yazılmış gün sayılmaz. */
   logged_days: number;
   entry_count: number;
   /**
@@ -41,6 +42,8 @@ export type Summary = {
    * `entry_count`'tan küçükse toplam eksiktir.
    */
   meals: MealSummary[];
+  /** Günün su kayıtları; haftada ve ayda null. */
+  water: DayWater | null;
 };
 
 export type MealSummary = {
@@ -59,9 +62,12 @@ export async function getSummary(user: UserData, input: z.input<typeof getSummar
 
     const days = await totalsByDay(user, date_from, date_to);
     const logged_days = days.size;
-    const { entry_count, nutrients: totals } = addUp(days.values());
+    const totals = addUp(days.values());
+    const { entry_count } = totals;
+    const water = period === "day" ? await readDayWater(user, date) : null;
+    const drunk = water ? totalOf(water.drinks) : addUpWater((await drunkByDay(user, date_from, date_to)).values());
 
-    const energy = totals.get("energy")?.total ?? null;
+    const energy = totals.nutrients.get("energy")?.total ?? null;
     const [low] = await user.tx
       .select({ energy: sum(entryNutrients.amount).mapWith(Number) })
       .from(entryNutrients)
@@ -95,7 +101,7 @@ export async function getSummary(user: UserData, input: z.input<typeof getSummar
         percent: energy ? roundPercent((uncertain / energy) * 100) : null,
       },
       nutrients: nutrients.map((nutrient) =>
-        summarizeNutrient(nutrient, { totals, logged_days, target: targets.get(nutrient.key) ?? null, round }),
+        summarizeNutrient(nutrient, { totals, logged_days, drunk, target: targets.get(nutrient.key) ?? null, round }),
       ),
       meals: MEALS.flatMap((meal) => {
         const entry_count = mealCounts.get(meal);
@@ -103,6 +109,7 @@ export async function getSummary(user: UserData, input: z.input<typeof getSummar
         const energy = mealEnergy.get(meal);
         return [{ meal, entry_count, energy: energy ? round("energy", energy.total) : null, energy_entries_with_data: energy?.known ?? 0 }];
       }),
+      water,
     };
   });
 }

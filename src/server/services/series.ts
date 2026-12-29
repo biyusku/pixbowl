@@ -6,7 +6,8 @@ import { listNutrients, type Nutrient, nutrientKeys, pickNutrients } from "./nut
 import { daysInRange } from "./period.ts";
 import { nutrientRounder } from "./round.ts";
 import { readTargets } from "./targets.ts";
-import { type NutrientSummary, summarizeNutrient, totalsByDay } from "./totals.ts";
+import { type NutrientSummary, summarizeNutrient, type Totals, totalsByDay } from "./totals.ts";
+import { addUpWater, drunkByDay } from "./water.ts";
 
 /** Art arda gelen üç ay en çok 92 gündür; Ay sayfası da 90 günlük eğilim de sığar. */
 export const MAX_SERIES_DAYS = 92;
@@ -27,7 +28,7 @@ export type Series = {
   /**
    * Aralıktaki her gün, kaydı olmayanlar da. Üç hal ayrıdır: `entry_count` 0 ise günün kaydı yoktur;
    * `total` null ise kaydı vardır ama besinin verisi yoktur; `entries_with_data` `entry_count`'tan
-   * küçükse toplam eksiktir. `values`, `nutrients` ile aynı sıradadır.
+   * küçükse toplam eksiktir. Su kayıtlardan bağımsızdır: `entry_count` 0 iken de toplamı olabilir. `values`, `nutrients` ile aynı sıradadır.
    */
   days: { date: string; entry_count: number; values: DayValue[] }[];
 };
@@ -47,6 +48,7 @@ export async function getSeries(user: UserData, input: z.input<typeof getSeriesI
     const nutrients = await pickNutrients(user.tx, nutrient_keys);
     const round = nutrientRounder(await listNutrients(user.tx));
     const logged = await totalsByDay(user, date_from, date_to);
+    const drunk = await drunkByDay(user, date_from, date_to);
     const targetsOn = await readTargets(user);
 
     return {
@@ -54,19 +56,21 @@ export async function getSeries(user: UserData, input: z.input<typeof getSeriesI
       date_to,
       nutrients,
       days: dates.map((date) => {
-        const { entry_count, nutrients: totals } = logged.get(date) ?? { entry_count: 0, nutrients: new Map() };
+        const totals: Totals = logged.get(date) ?? { entry_count: 0, nutrients: new Map() };
+        const ml = drunk.get(date);
         const targets = targetsOn(date);
         const values = nutrients.map((nutrient) => {
           const target = targets.get(nutrient.key) ?? null;
           const { name: _n, unit: _u, group: _g, decimals: _d, daily_average: _a, ...value } = summarizeNutrient(nutrient, {
             totals,
             logged_days: 1,
+            drunk: addUpWater(ml === undefined ? [] : [ml]),
             target,
             round,
           });
           return value;
         });
-        return { date, entry_count, values };
+        return { date, entry_count: totals.entry_count, values };
       }),
     };
   });

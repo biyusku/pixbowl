@@ -70,7 +70,7 @@ test("client_request_id her yazma aracında zorunludur; yinelenen çağrı yazma
 
 /** İzin ekranının saydığı veri türleri ve tuttukları tablolar. */
 const DATA = {
-  "Günlüğünü": ["entries", "entry_nutrients", "foods", "food_nutrients"],
+  "Günlüğünü": ["entries", "entry_nutrients", "foods", "food_nutrients", "water"],
   hedeflerini: ["targets"],
   "beden bilgilerini": ["profile"],
 };

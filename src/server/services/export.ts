@@ -1,5 +1,5 @@
 import { asc } from "drizzle-orm";
-import { nutrients as nutrientTable, entries, foods, targets } from "../db/nutrition-schema.ts";
+import { nutrients as nutrientTable, entries, foods, targets, water } from "../db/nutrition-schema.ts";
 import { mine, read, type UserData } from "../db/user.ts";
 import { readConnections } from "../auth/connections.ts";
 import { readConsents } from "./consents.ts";
@@ -9,6 +9,7 @@ import { readFoods } from "./foods.ts";
 import { getHistory } from "./history.ts";
 import { byKey } from "./nutrients.ts";
 import { getProfile } from "./profile.ts";
+import { readDrinks } from "./water.ts";
 
 /** İndirilen dosyanın biçimi. Bir alanın adı ya da anlamı değişirse artırılır. */
 export const EXPORT_VERSION = 1;
@@ -22,9 +23,10 @@ const NOTES = [
   "targets: hedef valid_from gününden, aynı besinin sonraki satırına kadar geçerlidir. amount null ise hedef o gün kaldırılmıştır. type: min en az, max en çok, around yaklaşık.",
   "foods: nutrients_per_100g, 100 gram yenebilir kısım başınadır. deleted_at doluysa yiyecek o an kütüphaneden çıkarılmıştır; ondan yapılmış kayıtlar durur.",
   "entries: nutrients, kaydın tamamınındır ve sitedeki listelerden iki ondalık hane ince yazılır. grams tartılan gramdır, grams_basis with_shell ise kabuğuyla tartılmıştır; edible_grams yenen kısımdır. deleted_at doluysa kayıt o an silinmiştir ve toplamlara girmez.",
+  "water: içilen su. drunk_at yoksa saati bilinmiyordur. deleted_at doluysa kayıt o an silinmiştir ve toplamlara girmez. foods ve entries içindeki water değerleri su ayrı tutulmadan öncedendir, günün su toplamına girmez.",
   "history: yapılan değişiklikler, en yenisi başta. actor: claude ya da manual (siteden). day ve time, profildeki saat dilimiyledir; at UTC'dir.",
 ];
-const UNITS = { grams: "g", edible_grams: "g", default_portion_g: "g", height_cm: "cm", weight_kg: "kg" };
+const UNITS = { grams: "g", edible_grams: "g", default_portion_g: "g", height_cm: "cm", weight_kg: "kg", amount_ml: "ml" };
 
 /** Bir kerede okunan ve yazılan satır sayısı: dolu bir hesabın bütün satırları aynı anda bellekte durmaz. */
 const BATCH = 500;
@@ -103,6 +105,9 @@ export async function exportData(user: UserData, { now = new Date(), stop }: Exp
       (await readEntries(user, ids)).map(round).map(({ precise_nutrients, ...entry }) => ({ ...entry, nutrients: withUnknown(precise_nutrients) })),
     );
     await file.list("entries", entryBatches);
+
+    const drinks = await user.tx.select({ id: water.id }).from(water).where(mine(water, user)).orderBy(asc(water.day), asc(water.id));
+    await file.list("water", inBatches(drinks, (ids) => readDrinks(user, ids)));
 
     async function* historyPages() {
       for (let before_id: number | null | undefined; before_id !== null; ) {

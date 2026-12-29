@@ -8,6 +8,7 @@ import { createEntries, listEntries } from "../src/server/services/entries.ts";
 import { listChanges } from "../src/server/services/history.ts";
 import { getProfile, updateProfile } from "../src/server/services/profile.ts";
 import { getSummary } from "../src/server/services/summary.ts";
+import { logWater } from "../src/server/services/water.ts";
 import { addUser, contentsOf, givePassword, openTestUser, PASSWORD } from "./database.ts";
 import { APP_URL, approve, authorizeUrl, callMcp, callTool, CLAUDE_CLIENT, MCP_URL, obtainTokens, pkce, requestToken, startApp, type TestApp } from "./helpers.ts";
 import { startSite } from "./http/helpers.ts";
@@ -157,11 +158,13 @@ test("hesap silinince o kullanıcının hiçbir satırı kalmaz; ötekinin veris
     const food_id = (await site.call("GET", "/api/foods")).data.foods[0].id as number;
     await createEntries(site.me, claude("2"), { entries: [libraryEntry({ food_id }), freeEntry()] });
     await updateProfile(site.me, claude("3"), { weight_kg: 70 });
+    await logWater(site.me, claude("4"), { drinks: [{ amount_ml: 300 }] });
     accounts.push({ tokens, site });
   }
   const [ayla, bora] = accounts as [(typeof accounts)[number], (typeof accounts)[number]];
   expect((await tracesOf(app, ayla.site.me.userId)).length).toBeGreaterThan(8);
   const kept = await rowsOf(bora.site.me);
+  expect(kept.water).toHaveLength(1);
 
   /** Claude'a verilmiş ama henüz belirtece çevrilmemiş yetki kodu. Dönen fonksiyon onu çevirir, durumu verir. */
   const startConnecting = async (cookie: string) => {
