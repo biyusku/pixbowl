@@ -6,6 +6,7 @@ import type { Problem, Warning } from "../../src/server/services/errors.ts";
 import { listNutrients } from "../../src/server/services/nutrients.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
+import { deleteWater, logWater, restoreWater } from "../../src/server/services/water.ts";
 import { generalProblemText, problemText, warningText } from "../../src/web/messages.ts";
 import { errorOf, freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { saveFood } from "../foods.ts";
@@ -25,6 +26,9 @@ const [free, fromLibrary, removed] = (await createEntries(me, claude, {
 await deleteEntry(me, claude, { id: removed! });
 await createEntries(me, { ...manual, client_request_id: "aynı-kimlik" }, { entries: [freeEntry()] });
 
+const [glass, spilled] = (await logWater(me, claude, { drinks: [{ amount_ml: 250 }, { amount_ml: 200 }] })).added.map(({ id }) => id);
+await deleteWater(me, claude, { id: spilled! });
+
 const full = await addUser(me.db, "dolu");
 await me.db.$client.query(
   "insert into foods (user_id, name, aliases, source, verified) select $1, 'Dolgu', '[]', 'label', false from generate_series(1, $2::int)",
@@ -38,6 +42,8 @@ const change = (patch: object) => () => updateEntry(me, manual, { id: free!, ...
 const target = (values: object) => () =>
   setTargets(me, manual, { targets: [{ nutrient_key: "iron", amount: 10, type: "min", valid_from: "2026-12-19", ...values } as never] });
 const profile = (patch: object) => () => updateProfile(me, manual, patch as never);
+
+const water = (drink: object) => () => logWater(me, manual, { drinks: [{ amount_ml: 250, ...drink } as never] });
 
 const CASES: [string, () => unknown][] = [
   ["boş ad", add(freeEntry({ name: "  " }))],
@@ -81,6 +87,17 @@ const CASES: [string, () => unknown][] = [
   ["silinmiş kaydı yeniden silmek", () => deleteEntry(me, manual, { id: removed! })],
   ["istek kimliği başka içerikle", () =>
     createEntries(me, { ...manual, client_request_id: "aynı-kimlik" }, { entries: [freeEntry({ name: "Başka" })] })],
+  ["miktarı boş su", water({ amount_ml: "" })],
+  ["miktarı yazılmamış su", water({ amount_ml: undefined })],
+  ["küsuratlı su", water({ amount_ml: 0.25 })],
+  ["çok büyük su", water({ amount_ml: 5001 })],
+  ["miktarı belirsiz su", water({ amount_ml: "1.250" })],
+  ["yılı yanlış yazılmış su", water({ drunk_at: "2206-01-01" })],
+  ["içildiği günden uzak su", water({ drunk_at: "2026-12-19T03:30:00+03:00", day: "2026-12-21" })],
+  ["saatsiz suya ikinci bir gün", water({ drunk_at: "2026-12-19", day: "2026-12-18" })],
+  ["olmayan su", () => deleteWater(me, manual, { id: 999 })],
+  ["silinmiş suyu yeniden silmek", () => deleteWater(me, manual, { id: spilled! })],
+  ["silinmemiş suyu geri getirmek", () => restoreWater(me, manual, { id: glass! })],
   ["boş hedef miktarı", target({ amount: "" })],
   ["sıfır hedef", target({ amount: 0 })],
   ["olmayacak kadar büyük hedef", target({ amount: 2_000_000 })],
@@ -97,7 +114,7 @@ const CASES: [string, () => unknown][] = [
 
 /** Kullanıcıya görünmemesi gerekenler: kayıt sırası, gelen değer, null ve koddaki alan adları. */
 const CODE_WORDS = [
-  "name", "grams", "portions", "grams_basis", "default_portion_g", "meal", "eaten_at", "day", "quantity_text", "food_id", "nutrients", "note",
+  "name", "grams", "portions", "grams_basis", "default_portion_g", "meal", "eaten_at", "drunk_at", "amount_ml", "drinks", "remove", "day", "quantity_text", "food_id", "nutrients", "note",
   "confidence", "source", "client_request_id", "edible_ratio", "eaten", "with_shell", "id", "true", "false",
   "amount", "type", "valid_from", "birth_year", "height_cm", "weight_kg", "time_zone", "day_start", "iana", "min", "max", "around",
   "breakfast", "lunch", "dinner", "snack", "supplement",

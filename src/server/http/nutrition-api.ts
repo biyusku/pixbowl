@@ -24,6 +24,7 @@ import { getSeries, getSeriesInput } from "../services/series.ts";
 import { withSuggestion } from "../services/suggestion.ts";
 import { getSummary, getSummaryInput } from "../services/summary.ts";
 import { getTargetHistory, getTargets, getTargetsInput, setTargets } from "../services/targets.ts";
+import { deleteWater, logWater, restoreWater } from "../services/water.ts";
 import { clientRequestId, type WriteContext } from "../services/write.ts";
 import { unexpectedError } from "../unexpected-error.ts";
 import { createDownloads } from "./downloads.ts";
@@ -179,6 +180,10 @@ export function createNutritionApi({ auth, config, db, attempts, siteVersion }: 
   api.post("/entries/:id/restore", (c) =>
     send(c, restoreEntry(c.var.user, writeContext(c), { id: rowId(c) })),
   );
+
+  api.post("/water", async (c) => send(c, logWater(c.var.user, writeContext(c), await readBody(c))));
+  api.delete("/water/:id", (c) => send(c, deleteWater(c.var.user, writeContext(c), { id: rowId(c) })));
+  api.post("/water/:id/restore", (c) => send(c, restoreWater(c.var.user, writeContext(c), { id: rowId(c) })));
 
   const foodsQuery = queryReader(searchFoodsInput);
   api.get("/foods", (c) => send(c, searchFoods(c.var.user, foodsQuery(c))));

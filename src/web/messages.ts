@@ -23,6 +23,8 @@ const FIELDS: Record<string, string> = {
   grams_basis: "Kabuğuyla tartım",
   meal: "Öğün",
   eaten_at: "Gün",
+  drunk_at: "Gün",
+  amount_ml: "Miktar",
   day: "Kaydın günü",
   quantity_text: "Miktar",
   food_id: "Yiyecek",
@@ -54,21 +56,24 @@ const RULES: [RegExp, (match: RegExpMatchArray, problem: Problem) => string][] =
   [/^saat dilimli ISO 8601/, () => "Geçerli bir gün ve saat seç."],
   [/^(\d{4}-\d{2}-\d{2}) ile (\d{4}-\d{2}-\d{2}) arasında bir (gün|tarih) olmalı$/, ([, from = "", to = ""]) =>
     `${dateText(from)} ile ${dateText(to)} arasında bir gün seç.`],
-  [/^yendiği takvim gününden/, () => "Kayıt, yendiği günden en çok bir gün önceye ya da sonraya yazılabilir."],
-  [/^eaten_at ile aynı gün olmalı/, () => "Saat boşken kayıt seçtiğin güne yazılır; başka gün için günü değiştir."],
+  [/^(yendiği|içildiği) takvim gününden/, ([, done]) => `Kayıt, ${done} günden en çok bir gün önceye ya da sonraya yazılabilir.`],
+  [/^(eaten|drunk)_at ile aynı gün olmalı/, () => "Saat boşken kayıt seçtiğin güne yazılır; başka gün için günü değiştir."],
   [/^(\d+) ile (\d+) arasında sayı olmalı$/, ([, min, max]) => `${numbers.format(Number(min))} ile ${numbers.format(Number(max))} arasında bir sayı yaz.`],
   // Yıl basamaklara ayrılmaz: "1.900" değil "1900".
   [/^(\d{4}) ile (\d{4}) arasında tam sayı olmalı/, ([, min, max], { received }) =>
     `${min} ile ${max} arasında bir yıl yaz${Number(received) > Number(max) ? "; burası 18 yaşından büyükler içindir" : ""}.`],
+  [/^1 ile (\d+) arasında tam sayı olmalı/, ([, max], { received }) =>
+    isBlank(received) ? "Boş bırakılamaz." : `1 ile ${numbers.format(Number(max))} arasında bir tam sayı yaz.`],
   [/^IANA saat dilimi olmalı/, () => "Listeden bir saat dilimi seç."],
   [/biçiminde saat olmalı/, () => "Geçerli bir saat seç."],
   [/^kütüphanede var olan bir yiyecek olmalı$/, () => "Bu yiyecek artık kütüphanede yok; başka bir yiyecek seç."],
   [/^kütüphanede duran bir yiyecek olmalı/, () => "Bu yiyecek kütüphaneden çıkarılmış; başka bir yiyecek seç."],
   [/^kütüphaneden çıkarılmış bir yiyecek olmalı$/, () => "Bu yiyecek zaten kütüphanede; geri getirilecek bir şey yok."],
   [/^var olan bir yiyecek olmalı$/, () => "Bu yiyecek artık kütüphanede yok; başka bir yiyecek seç."],
-  [/^var olan bir kayıt olmalı$/, () => "Bu kayıt artık yok; sayfayı yenile."],
+  [/^var olan bir (su kaydı|kayıt) olmalı$/, () => "Bu kayıt artık yok; sayfayı yenile."],
   [/^silinmemiş bir kayıt olmalı/, () => "Bu kayıt silinmiş; düzeltmek için önce geri getir."],
-  [/^silinmiş bir kayıt olmalı$/, () => "Bu kayıt zaten yerinde; geri getirilecek bir şey yok."],
+  [/^silinmemiş bir su kaydı olmalı/, () => "Bu su zaten silinmiş; sayfayı yenile."],
+  [/^silinmiş bir (su kaydı|kayıt) olmalı$/, () => "Bu kayıt zaten yerinde; geri getirilecek bir şey yok."],
   [/^daha önce başka bir içerikle kullanıldı/, () => "Bu gönderim başka bir içerikle karıştı; yeniden gönder."],
   [/^için yer kalmadı: hesap başına en çok (\d+) (kayıt|yiyecek|su kaydı)/, ([, max, what]) =>
     `Hesabında yer kalmadı: en çok ${numbers.format(Number(max))} ${what} tutulabilir.`],

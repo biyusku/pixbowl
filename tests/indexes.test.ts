@@ -68,6 +68,8 @@ test("sitenin ve araçların hiçbir sorgusu herkesin satırlarını okumaz", as
       client_request_id: "kayıt",
       entries: [{ eaten_at: "2026-12-19", meal: "lunch", food_id: 1, grams: 100, source: "label", confidence: "high" }],
     });
+    await tool(token, "log_water", { client_request_id: "su", drinks: [{ amount_ml: 250 }, { amount_ml: 200 }] });
+    await tool(token, "log_water", { client_request_id: "su-sil", remove: [2] });
     for (const name of ["get_meta", "get_summary", "search_foods", "list_entries", "get_targets", "get_profile"]) await tool(token, name);
     for (const path of ["/start", "/meta", "/summary", "/series?date_from=2026-12-14&date_to=2026-12-20", "/entries", "/foods", "/targets", "/targets/protein/history", "/profile", "/changes", "/export"]) await site(path);
     const { connections } = (await site("/connections")) as { connections: { id: string }[] };

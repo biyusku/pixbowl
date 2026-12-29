@@ -4,7 +4,7 @@ import { shownAccount } from "../../src/server/auth/shown-account.ts";
 import { givePassword, ME, PASSWORD } from "../database.ts";
 import { CONSENT } from "../settled.ts";
 import { startApp, type TestApp } from "../helpers.ts";
-import { addConnection, addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_CONNECTION, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, OWNED, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
+import { addConnection, addNeighbor, expectNoTrace, expectOwned, NEIGHBOR_CONNECTION, NEIGHBOR_DRINKS, NEIGHBOR_ENTRIES, NEIGHBOR_FOODS, OWNED, queriesDuring, rowsOf, sharedKey } from "../neighbor.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { startSite } from "./helpers.ts";
 import { saveFood } from "../foods.ts";
@@ -20,6 +20,9 @@ const STEPS: Step[] = [
   ["PATCH /api/entries/:id", "/api/entries/1", { grams: 90, note: "evde" }],
   ["DELETE /api/entries/:id", "/api/entries/2"],
   ["POST /api/entries/:id/restore", "/api/entries/2/restore"],
+  ["POST /api/water", "/api/water", { drinks: [{ amount_ml: 250 }, { amount_ml: 5000, drunk_at: "2026-12-18" }] }],
+  ["DELETE /api/water/:id", "/api/water/1"],
+  ["POST /api/water/:id/restore", "/api/water/1/restore"],
   ["PUT /api/targets", "/api/targets", { targets: [{ nutrient_key: "iron", amount: 18, type: "min", valid_from: "2026-12-19" }] }],
   ["PATCH /api/profile", "/api/profile", { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "maintain" }],
   ["GET /api/meta", "/api/meta"],
@@ -117,6 +120,8 @@ test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır v
     ["PATCH /api/entries/:id", `/api/entries/${id}`, { grams: 10 }],
     ["DELETE /api/entries/:id", `/api/entries/${id}`],
     ["POST /api/entries/:id/restore", `/api/entries/${id}/restore`],
+    ["DELETE /api/water/:id", `/api/water/${id}`],
+    ["POST /api/water/:id/restore", `/api/water/${id}/restore`],
     ["DELETE /api/foods/:id", `/api/foods/${id}`],
     ["POST /api/foods/:id/restore", `/api/foods/${id}/restore`],
     ["DELETE /api/connections/:id", `/api/connections/${id}`],
@@ -139,8 +144,8 @@ test("komşunun numarası, hiç olmayan numarayla birebir aynı yanıtı alır v
   for (const id of NEIGHBOR_ENTRIES) {
     for (const [index, foreign] of attempts(id).entries()) await compare(foreign, attempts(MISSING)[index] as Step, id, 404);
   }
-  // Komşunun yiyecek numaraları kayıtlarınınkiyle aynıdır, yiyecek uçları da yukarıda denendi.
-  expect(NEIGHBOR_ENTRIES).toEqual(expect.arrayContaining(NEIGHBOR_FOODS));
+  // Komşunun yiyecek ve su numaraları kayıtlarınınkiyle aynıdır, onların uçları da yukarıda denendi.
+  expect(NEIGHBOR_ENTRIES).toEqual(expect.arrayContaining([...NEIGHBOR_FOODS, ...NEIGHBOR_DRINKS]));
   for (const id of NEIGHBOR_FOODS) await compare(withFood(id), withFood(MISSING), id, 400);
   expect([await rowsOf(me), await rowsOf(neighbor)]).toEqual(before);
 });
