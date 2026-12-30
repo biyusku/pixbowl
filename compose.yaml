@@ -1,9 +1,9 @@
-# Yerel geliştirmenin ve testlerin veritabanı: docker compose up -d --wait
-# Parola yalnızca bu bilgisayar içindir; port dışarıya açılmaz.
+# Database for local development and tests: docker compose up -d --wait
+# The password is only for your computer; the port is not open to the outside.
 name: follow
 services:
   postgres:
-    # Railway'in verdiği sürüm.
+    # The version Railway provides.
     image: postgres:18
     environment:
       POSTGRES_USER: follow

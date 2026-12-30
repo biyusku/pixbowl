@@ -1,0 +1,101 @@
+# Kendi sunucuna kurma
+
+[English](deployment.md)
+
+Railway üzerinden anlatılır. Docker imajı ve PostgreSQL 18 çalıştırabilen her yerde aynı değişkenlerle çalışır.
+
+**Başkasına açmadan önce [src/server/legal](../src/server/legal) içindeki şablon metinlerin yerine kendi aydınlatma metnini ve rıza cümlelerini yaz.**
+
+## Railway'e yayın
+
+Yapı tanımı kökteki `Dockerfile`'dır, Railway onu kendisi bulur. Geri kalanlar panelden bir kez ayarlanır.
+
+1. **Servis:** Proje oluştur ve bu deponun kendi hesabındaki kopyasını (fork) bağla. Eksik değişken yüzünden ilk yayının hata vermesi normal.
+2. **Veritabanı:** Projeye PostgreSQL 18 ekle. Sunucu tabloları açılışta kendisi kurar.
+3. **Alan adı:** Settings > Networking altından alan adını belirle. Claude bağlantısı bu adrese bağlıdır; sonradan değişirse herkes Claude'u yeniden bağlar ve yeniden girer.
+4. **Değişkenler:**
+
+   | Ad | Değer |
+   |---|---|
+   | `APP_URL` | `https://` ile başlayan site adresi, sonunda `/` yok |
+   | `DATABASE_URL` | Postgres servisinin aynı adlı değişkenine başvuru: `${{Postgres.DATABASE_URL}}`. Railway'in şifreli iç ağından geçer; dışarıya açık `DATABASE_PUBLIC_URL`'i yazma |
+   | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` çıktısı |
+   | `CONTROLLER_NAME`, `CONTACT_EMAIL` | Veriyi işleyen kişinin ya da şirketin adı ve iletişim adresi. `/privacy` sayfasında herkese görünür, parolasını unutan kişi de bu adrese yazar; eksikse sunucu açılmaz |
+   | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | `15`. Yayın sırasında süren isteklerin bitmesine izin verir |
+
+5. **Ayarlar:** Healthcheck Path `/health`; veritabanına ulaşılamıyorsa hata verir. Serverless kapalı kalsın: uyuyan servis Claude'un 10 saniyelik süre sınırını aşabilir.
+6. **Yayınla.**
+7. **Yedek (isteğe bağlı):** Railway'de Pro plan ister. Açmadan önce `/privacy` metnine yaz. Sonra Postgres servisinde Backups bölümünü aç, **Enable PITR** düğmesine bas; veritabanı bir kez yeniden başlar. Ayrıntısı [aşağıda](#yedek-ve-geri-yükleme).
+
+## Yedek ve geri yükleme
+
+**Kendiliğinden açık değildir,** Railway'de Pro plan ister. Açılmazsa, veritabanı bozulursa ya da silinirse kayıtlar geri gelmez; aşağıdaki yönerge yedek açılırsa geçerlidir.
+
+**Açılırsa önce metin değişir:** `/privacy` ([notice.ts](../src/server/legal/notice.ts)) ve hesap silme penceresi yedeği, kimin tuttuğunu ve silinen verinin ondan ne zaman gittiğini söylemeli. Sürümü değiştiği için herkesten rıza yeniden istenir. Yedek ancak yeni metin yayına çıkınca açılır.
+
+Yedeği Railway alır, sitenin kendi yedek kodu yoktur. [Ana geri dönme](https://docs.railway.com/volumes/point-in-time-recovery) (PITR) açıkken değişiklikler sürekli arşivlenir, haftada bir tam yedek alınır ve son dört tam yedek durur: yaklaşık son dört haftanın herhangi bir anına dönülebilir. En eski tam yedek 28 günlük olur; metne payıyla 35 gün yazılabilir. Saklama süresi metindekini aşmamalı, elle alınmış kopya da bundan uzun durmamalı.
+
+**Ne zaman yapılır:** Yalnızca veritabanı bozulduğunda ya da veri topluca silindiğinde. Seçilen andan sonra yazılan her şey kaybolur. Site hatalı bir yayın yüzünden çalışmıyorsa yedeğe dönme, önceki yayına dön. Tek kişinin sildiği kayıt için de yapılmaz, o kaydı Claude'dan geri getirir.
+
+1. **Yazmayı durdur:** Site servisinin çalışan yayınını kaldır (Deployments, yayının menüsü, **Remove**). Geri yükleme sürerken yazılanlar kaybolmasın, hesabını silen de olmasın. Postgres'i kapatma.
+2. **Geri yükle:** Postgres servisinde Backups bölümünde bozulmadan hemen önceki anı seç, **Restore to this moment** düğmesine bas. O anı saat dilimiyle not et. Railway `Postgres-restored-…` adlı **yeni** bir servis açar; eskisine dokunmaz.
+3. **Silinmiş hesapları yeniden sil:** Yedek, o andan sonra hesabını silmiş kişileri de geri getirir. Siteyi açmadan önce bu bilgisayarda çalıştır:
+
+   - İki Postgres servisinde de Settings > Networking altından **Public Access**'i aç; `DATABASE_PUBLIC_URL` değişkeni o zaman oluşur. İş bitince kapat.
+   - Bağlantı internetten geçer, şifreli olmalı. Railway'in Postgres'i sertifikasını kendi imzalar; bu bilgisayar onu ancak kökünü tanırsa kabul eder. İki serviste de `/var/lib/postgresql/data/certs/root.crt` dosyasının içeriğini (gizli değildir) `eski.crt` ve `yeni.crt` diye kaydet, adreslerin sonuna `?uselibpqcompat=true&sslmode=verify-ca&sslrootcert=/tam/yol/eski.crt` ekle. Sertifika denetimini kapatan `sslmode=no-verify` kullanma.
+   - Adresler parola taşır: aşağıdaki gibi sorulunca yapıştır, komutun içine yazma.
+
+   ```bash
+   read -rsp "Eski adres: " ESKI_DATABASE_URL; export ESKI_DATABASE_URL
+   ```
+
+   ```bash
+   read -rsp "Yeni adres: " YENI_DATABASE_URL; export YENI_DATABASE_URL
+   ```
+
+   ```bash
+   pnpm silinenler --an 2026-12-24T10:00:00Z
+   ```
+
+   `--an` geri yüklediğin andır. Komut yalnızca listeler. Sayı beklediğin gibiyse aynı komutu sonuna `--sil <sayı>` ekleyerek çalıştır; yalnızca listelenen hesapları, yalnızca yeni veritabanından siler. Eski veritabanı artık açılmıyorsa kimin hesabını sildiği bilinemez: hesabı geri gelen kişi onu Hesap'tan yeniden siler.
+4. **Siteyi yeni veritabanına çevir:** Site servisinin `DATABASE_URL` değişkeninde servis adını değiştir: `${{Postgres.DATABASE_URL}}` yerine `${{Postgres-restored-….DATABASE_URL}}`. Öteki değişkenler aynı kalır; `BETTER_AUTH_SECRET` değişirse herkesin oturumu ve Claude bağlantısı kopar. Yayınla.
+5. **Denetle:** `/health` 200 veriyor. Kendi hesabınla giriliyor, seçtiğin andan önceki son kayıtlar yerinde. Claude'dan bir soru sorulabiliyor. Günlükte `"status":500` satırı yok. 3. adımdaki komut 0 yazıyor.
+6. **Haber ver:** O andan sonra yazılmış kayıtların yeniden girilmesi gerekir. O arada kesilmiş Claude bağlantıları ve değiştirilmiş hedefler de eski haline dönmüştür.
+7. **Yeni veritabanının yedeğini aç:** Kendiliğinden açılmaz. Yeni Postgres servisinde **Enable PITR**.
+8. **Eskisini sil:** Her şeyin yerinde olduğundan emin olunca, en geç bir ay içinde eski Postgres servisini ve onun yedek deposunu (`Postgres-PITR`) sil. İçlerinde silinmiş hesapların verisi durur.
+
+## Asistana bağlama
+
+https://claude.ai/customize/connectors sayfasını aç ve özel bağlayıcı (custom connector) ekle. Adres: `https://<adres>/mcp`. İstemci kimliği ve gizli anahtar alanları boş kalır. Açılan sayfada gir ya da hesap aç, adresin `claude.ai` olduğunu görüp izin ver.
+
+ChatGPT için https://chatgpt.com/plugins sayfasında artı düğmesinden “Add custom MCP server” seçilir, aynı adres yazılır. Bu seçenek her ChatGPT hesabında yoktur; gerçek hesapla henüz denenmedi.
+
+## Hesaplar ve sınırlar
+
+Herkes Hesap sayfasından bütün verisini tek dosya olarak indirebilir ve hesabını kalıcı olarak silebilir. Bir kişinin hızı ve kayıt sayısı sınırlıdır; sınırı aşan ötekileri yavaşlatmaz. Hız sınırları `src/server/http/limits.ts`, kayıt ve yiyecek tavanı `src/server/services/capacity.ts` içindedir. Aynı isteğin iki kez yazılmaması için tutulan kayıtlar 30 gün sonra silinir.
+
+## Parolasını unutan kişi
+
+Site e-posta yollamaz. Giriş sayfası, parolasını unutan kişiye `CONTACT_EMAIL` adresine yazmasını söyler; gerisini sen yaparsın. Yanlış kişiye yollanan bağlantı hesabı ona verir, bu yüzden sıra önemlidir:
+
+1. **Kim yazmış, bak.** İleti, hesabın kendi adresinden gelmiş olmalı. Başka bir adresten yazıp "hesabım şu" diyene bağlantı verme. Gönderen adresi taklit edilebilir: doğru görünmesi tek başına yetmez, asıl güvence 3. adımdır.
+2. **Bağlantıyı al.** Bu bilgisayarda [Railway'in komut satırı aracı](https://docs.railway.com/cli) kurulu, `railway login` ile girilmiş ve proje klasöründe `railway link` ile site servisi (Postgres değil) seçilmiş olmalı. İlk `railway ssh` bir SSH anahtarı kaydetmeyi önerir. Sonundaki adresi kişininkiyle değiştir:
+
+   ```bash
+   railway ssh -- node /app/dist/server/new-password-link.js kisi@example.com
+   ```
+
+   Komut sunucunun içinde çalışır ve veritabanı adresini servisin kendi değişkeninden okur. Bağlantı **bir kez** ve **24 saat** geçer; yeniden çalıştırırsan önceki bağlantı geçmez olur. "Bu e-postayla bir hesap yok" derse yazım hatası olabilir; kişiye hesabı hangi adresle açtığını sor.
+3. **Yeni bir iletiyle yolla.** Alıcıya, komuta yazdığın kayıtlı adresi elinle yaz. Gelen iletiye **yanıtla** deme: yanıt adresi başka biri olabilir. Bağlantıyı başka yere yazma, bitince uçbirimden de sil.
+
+Kişi bağlantıyı açıp yeni parolasını yazar ve girmiş olur. Öteki cihazlardaki oturumları ve Claude'un bağlantısı kapanır; Claude'u yeniden bağlaması gerekir. Kayıtlarına bir şey olmaz.
+
+## Günlükler
+
+Her istek tek satır JSON'dur. `"event":"mcp"` satırları hangi istemcinin hangi protokol sürümüyle hangi aracı çağırdığını gösterir. Araç girdileri, sorgu bölümleri ve belirteçler yazılmaz.
+
+## Yayından sonra bakılacaklar
+
+- **Birbirini tanımayan kişiler aynı anda "Kısa sürede çok fazla deneme oldu" görüyorsa** Railway'den `x-real-ip` başlığı gelmiyor demektir. Giriş sınırı o zaman herkesi tek adres sayar.
+- **claude.ai bağlanamıyorsa** önce `"event":"http"` satırlarında 404 alan `/.well-known` isteklerine bak. Yetkilendirme sunucusu metadata'sı yalnızca `/.well-known/oauth-authorization-server/api/auth` adresindedir, kökteki `/.well-known/oauth-authorization-server` 404 döner.
+- **Aynı durumda `"event":"oauth_client_rejected"` satırı varsa** istemci belgesi izinli asistanlardan birinin adresinden gelmemiştir. Alan adı satırda yazar; izinli adresler `src/server/assistants.ts` içindedir.

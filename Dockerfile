@@ -1,4 +1,4 @@
-# Railway kökteki Dockerfile'ı kendiliğinden kullanır.
+# Railway uses the Dockerfile in the root by itself.
 FROM node:22-slim AS build
 WORKDIR /app
 RUN corepack enable
@@ -14,6 +14,6 @@ COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/dist ./dist
-# Sunucu diske yazmaz, veri Postgres'tedir; dosyalar root'undur ve okunur.
+# The server does not write to disk, data is in Postgres; files belong to root and are read-only.
 USER node
 CMD ["node", "--enable-source-maps", "dist/server/main.js"]
