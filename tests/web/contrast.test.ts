@@ -88,7 +88,10 @@ describe("renkler tek yerden gelir", () => {
 
   test("bileşenlerde elle yazılmış renk yoktur", () => {
     const root = new URL("../../src/web/", import.meta.url).pathname;
-    const files = (readdirSync(root, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f));
+    const files = (readdirSync(root, { recursive: true }) as string[]).filter(
+      // Karşılama sayfası uygulamanın bileşeni değildir; kâsesi piksel resimdir, yiyeceklerin renkleri kendisindedir.
+      (f) => /\.tsx?$/.test(f) && !f.startsWith("landing/"),
+    );
     const found = files.flatMap((file) => {
       const text = readFileSync(join(root, file), "utf8");
       const hits = text.match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|oklch\(/gi) ?? [];
