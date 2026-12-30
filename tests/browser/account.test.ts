@@ -78,7 +78,7 @@ test("hesabı sil: pencere hesabı söyler, vazgeçilir; silinince giriş sayfas
   await openAccount();
   await askToDelete();
   expect(await dialog().locator("p").first().innerText()).toBe(
-    "deniz@example.com hesabındaki kayıtlar, besinler, hedefler ve geçmiş siteden hemen silinir, Claude’un erişimi kapanır. Bu işlem geri alınamaz.",
+    "deniz@example.com hesabındaki kayıtlar, besinler, hedefler ve geçmiş siteden hemen silinir, AI asistanının erişimi kapanır. Bu işlem geri alınamaz.",
   );
   // Enter'a yanlışlıkla basan silmesin: odak kapatma düğmesindedir.
   expect(await page.evaluate("document.activeElement.getAttribute('aria-label')")).toBe("Kapat");
@@ -131,7 +131,7 @@ test("parolayı değiştir: öteki cihaz kapanır, burası açık kalır; eskisi
   await openAccount();
   const row = page.getByRole("button", { name: /^Parolayı değiştir/ });
   await row.click();
-  expect(await change().locator("p").first().innerText()).toBe("Öteki cihazlardaki oturumların kapanır, burada açık kalırsın. Claude’un bağlantısı sürer.");
+  expect(await change().locator("p").first().innerText()).toBe("Öteki cihazlardaki oturumların kapanır, burada açık kalırsın. AI asistanının bağlantısı sürer.");
   expect(await page.evaluate("document.activeElement.name")).toBe("current_password");
   await changePassword("yanlış parola", "yepyeni bir parola");
   await change().getByText("Parola yanlış.").waitFor();

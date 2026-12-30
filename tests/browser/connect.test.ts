@@ -1,11 +1,11 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { openPool } from "../../src/server/db/client.ts";
-import { catchClaudeReturn, connectClaudeInTab } from "./claude.ts";
-import { decorations, tabStops } from "./plain.ts";
+import { type Asker, catchReturns, CHATGPT, connectInTab } from "./assistants.ts";
+import { decorations, slidesSideways, tabStops } from "./plain.ts";
 import { openSite, requestsDuring, type Site } from "./site.ts";
 
-// Claude'unu bağla (docs/parca-5c.md): sayfa bağlantıyı kendiliğinden görür, Hesap onu gösterir ve keser.
+// AI asistanını bağla (docs/parca-5c.md ve 6e): sayfa bağlantıyı kendiliğinden görür, Hesap onu gösterir ve keser.
 
 let site: Site;
 let page: Page;
@@ -13,23 +13,25 @@ let appUrl: string;
 
 const heading = (name: string) => page.getByRole("heading", { name, exact: true }).waitFor();
 const button = (name: string) => page.getByRole("button", { name, exact: true });
-const section = () => page.getByRole("region", { name: "Claude bağlantısı" });
+const section = () => page.getByRole("region", { name: "AI asistanı bağlantısı" });
 const ASKED = "GET /api/connections";
 
-const connectClaude = (allowed?: () => Promise<void>) => connectClaudeInTab(page, appUrl, allowed);
+const connect = (options?: { asker?: Asker; allowed?: () => Promise<void> }) => connectInTab(page, appUrl, options);
+const choice = (name: string) => page.getByRole("radio", { name, exact: true });
+const steps = () => page.getByRole("list");
 
 beforeAll(async () => {
   site = await openSite();
   ({ page, appUrl } = site);
-  await catchClaudeReturn(page);
+  await catchReturns(page);
   await site.start();
 });
 afterAll(() => site?.close());
 
 test("bağlı değilken Hesap bağlama sayfasını açar; adres kopyalanır, Claude yeni sekmede açılır", async () => {
   await page.goto(`${appUrl}/hesap`);
-  await section().getByRole("link", { name: "Claude’unu bağla" }).click();
-  await heading("Claude’unu bağla");
+  await section().getByRole("link", { name: "AI asistanını bağla" }).click();
+  await heading("AI asistanını bağla");
   expect(new URL(page.url()).pathname).toBe("/bagla");
   expect(await page.getByRole("navigation").count()).toBe(0);
   expect(await decorations(page)).toEqual([]);
@@ -47,11 +49,66 @@ test("bağlı değilken Hesap bağlama sayfasını açar; adres kopyalanır, Cla
   expect(await open.getAttribute("href")).toBe("https://claude.ai/customize/connectors");
   expect(await open.getAttribute("target")).toBe("_blank");
   await page.reload();
-  await heading("Claude’unu bağla");
+  await heading("AI asistanını bağla");
+  // İlk durak asistan seçimidir, küme tek duraktır.
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate("document.activeElement.type")).toBe("radio");
   expect((await tabStops(page, 3)).map((stop) => stop.replace("\n", " "))).toEqual(["Kopyala", "Claude’u aç (yeni sekmede)", "Sonra bağlarım"]);
 
   await button("Sonra bağlarım").click();
   await heading("Hesap");
+});
+
+test("asistan seçilir: adres ve izin adımı durur, ekleme adımı seçilene göre değişir", async () => {
+  await page.goto(`${appUrl}/bagla`);
+  await heading("AI asistanını bağla");
+  expect([await choice("Claude").isChecked(), await choice("ChatGPT").isChecked()]).toEqual([true, false]);
+  const claude = await steps().innerText();
+  expect(claude).toContain("“+ Add”, sonra “Add custom connector” seç");
+  expect(claude).toContain("Ücretsiz hesap da olur. Sonra telefonundaki Claude’da da çalışır.");
+  expect(claude).toContain("Claude seni buraya getirir.");
+  expect(claude).not.toContain("ChatGPT");
+
+  // Klavyeyle: seçime gelinir, okla değişir, odak seçimde kalır.
+  await choice("Claude").focus();
+  await page.keyboard.press("ArrowRight");
+  expect(await choice("ChatGPT").isChecked()).toBe(true);
+  expect(await page.evaluate("document.activeElement.type")).toBe("radio");
+  const chatgpt = await steps().innerText();
+  expect(chatgpt).toContain("Artı düğmesine bas, “Add custom MCP server” seç, adresi yapıştır, “Create as a plugin”e bas.");
+  expect(chatgpt).toContain("Bu seçenek her ChatGPT hesabında yok. Göremiyorsan Claude’un ücretsiz hesabıyla bağlayabilirsin.");
+  expect(chatgpt).toContain("ChatGPT seni buraya getirir.");
+  // Telefonda çalıştığı ve ücretsiz hesabının yettiği ChatGPT için söylenmez.
+  expect(await page.locator("main").innerText()).not.toMatch(/telefon|Ücretsiz hesap/);
+  const open = page.getByRole("link", { name: "ChatGPT’yi aç (yeni sekmede)" });
+  expect([await open.getAttribute("href"), await open.getAttribute("target")]).toEqual(["https://chatgpt.com/plugins", "_blank"]);
+  expect((await tabStops(page, 3)).map((stop) => stop.replace("\n", " "))).toEqual(["Kopyala", "ChatGPT’yi aç (yeni sekmede)", "Sonra bağlarım"]);
+  expect(await decorations(page)).toEqual([]);
+
+  // Ekran okuyucu kümenin adını, seçeneğin adını ve kaçıncı olduğunu bilir.
+  expect(await page.getByRole("group", { name: "Asistan" }).getByRole("radio").count()).toBe(2);
+});
+
+test.each([[360, "light"], [360, "dark"], [390, "light"], [390, "dark"]] as const)("%s px, %s: iki seçim de sığar, 200%% yazıda da kaymaz", async (width, colorScheme) => {
+  await page.emulateMedia({ colorScheme });
+  await page.setViewportSize({ width, height: 780 });
+  await page.goto(`${appUrl}/bagla`);
+  for (const name of ["ChatGPT", "Claude"]) {
+    for (const size of ["", "200%"]) {
+      await page.evaluate(`document.documentElement.style.fontSize = "${size}"`);
+      await page.locator("label", { hasText: name }).click();
+      expect(await choice(name).isChecked()).toBe(true);
+      expect(await slidesSideways(page), `${name} ${size}`).toBe(false);
+    }
+    await page.evaluate("document.documentElement.style.fontSize = ''");
+    // Seçim değişince seçimin kendisi yerinden oynamaz: parmağın altındaki düğme kaçmaz.
+    const top = async () => (await page.getByRole("group", { name: "Asistan" }).boundingBox())?.y;
+    const before = await top();
+    await page.locator("label", { hasText: name === "Claude" ? "ChatGPT" : "Claude" }).click();
+    expect(await top()).toBe(before);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "light" });
 });
 
 test("sayfa arada bir sorar, sekme arkadayken hiç sormaz, öne gelince hemen sorar", async () => {
@@ -86,11 +143,13 @@ test("sayfa arada bir sorar, sekme arkadayken hiç sormaz, öne gelince hemen so
 test("Claude bağlanınca sayfa kendiliğinden döner; Hesap son kullanımı gösterir ve bağlantıyı keser", async () => {
   await page.goto(`${appUrl}/bagla`);
   await page.getByText("Bağlantı bekleniyor").waitFor();
-  const claude = await connectClaude(async () => {
-    // İzin vermek yetmez: Claude henüz bağlanmadı.
-    await page.reload();
-    await page.getByText("Bağlantı bekleniyor").waitFor();
-    expect(await page.getByText("Claude bağlandı").count()).toBe(0);
+  const claude = await connect({
+    allowed: async () => {
+      // İzin vermek yetmez: Claude henüz bağlanmadı.
+      await page.reload();
+      await page.getByText("Bağlantı bekleniyor").waitFor();
+      expect(await page.getByText("Claude bağlandı").count()).toBe(0);
+    },
   });
   // Kişi hiçbir şeye dokunmaz: adımların yerine yeni ekran gelir, odak başlığına geçer ve kaybolmaz.
   await heading("Claude bağlandı");
@@ -126,13 +185,13 @@ test("Claude bağlanınca sayfa kendiliğinden döner; Hesap son kullanımı gö
   expect(await dialog.getByRole("alert").innerText()).toContain("Sunucuya ulaşılamadı");
   await page.context().setOffline(false);
   await dialog.getByRole("button", { name: "Bağlantıyı kes" }).click();
-  await section().getByRole("link", { name: "Claude’unu bağla" }).waitFor();
+  await section().getByRole("link", { name: "AI asistanını bağla" }).waitFor();
   await dialog.waitFor({ state: "detached" });
   await expect(claude.callTool({ name: "get_meta", arguments: {} })).rejects.toThrow();
 });
 
 test("kesilen bağlantı yeniden kurulurken izin baştan sorulur", async () => {
-  const claude = await connectClaude();
+  const claude = await connect();
   expect((await claude.callTool({ name: "get_meta", arguments: {} })).isError).toBeFalsy();
   await claude.close();
   await page.goto(`${appUrl}/hesap`);
@@ -142,7 +201,7 @@ test("kesilen bağlantı yeniden kurulurken izin baştan sorulur", async () => {
 test("bağlı kişi adımları Hesap'tan açar; yalnızca sayfa açıkken kurulan bağlantı 'bağlandı' ekranını getirir", async () => {
   await page.goto(`${appUrl}/hesap`);
   await section().getByRole("link", { name: "Bağlama adımları" }).click();
-  await heading("Claude’unu bağla");
+  await heading("AI asistanını bağla");
   await page.getByText("Claude zaten bağlı, yeni bağlantı bekleniyor").waitFor();
   expect(await page.getByRole("listitem").count()).toBe(3);
   expect(await page.locator("code").innerText()).toBe(`${appUrl}/mcp`);
@@ -154,12 +213,14 @@ test("bağlı kişi adımları Hesap'tan açar; yalnızca sayfa açıkken kurula
   await page.getByText("yeni bağlantı bekleniyor").waitFor();
   // İznin anı saniyeye yuvarlı saklanır; önceki test az önce izin verdi.
   await page.waitForTimeout(1000);
-  const claude = await connectClaude(async () => {
-    const answered = page.waitForResponse((response) => response.url().endsWith("/api/connections"));
-    await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
-    await answered;
-    expect(await page.getByText("Claude bağlandı").count()).toBe(0);
-    await page.getByText("bağlantı bekleniyor").waitFor();
+  const claude = await connect({
+    allowed: async () => {
+      const answered = page.waitForResponse((response) => response.url().endsWith("/api/connections"));
+      await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+      await answered;
+      expect(await page.getByText("Claude bağlandı").count()).toBe(0);
+      await page.getByText("bağlantı bekleniyor").waitFor();
+    },
   });
   await heading("Claude bağlandı");
   await claude.close();
@@ -173,6 +234,25 @@ test("ilk açılışta Claude'u bağlayıp sayfadan çıkmış kişi dönünce a
   await heading("Claude bağlandı");
   await button("Bugüne geç").click();
   await heading("Bugün");
+});
+
+test("Claude seçiliyken ChatGPT bağlanırsa da ekran geçer ve onun adını yazar; ikisi Hesap'ta birlikte durur", async () => {
+  await page.goto(`${appUrl}/bagla`);
+  await page.getByText("Claude zaten bağlı, yeni bağlantı bekleniyor").waitFor();
+  // Seçim değişince bekleme baştan başlamaz: eski bağlantı yeni sayılmaz.
+  await page.locator("label", { hasText: "ChatGPT" }).click();
+  await page.locator("label", { hasText: "Claude" }).click();
+  await page.getByText("Claude zaten bağlı, yeni bağlantı bekleniyor").waitFor();
+  const chatgpt = await connect({ asker: CHATGPT });
+  await heading("ChatGPT bağlandı");
+  expect(await page.evaluate("document.activeElement.innerText")).toBe("ChatGPT bağlandı");
+  await button("Bugüne geç").click();
+  await page.goto(`${appUrl}/hesap`);
+  await section().getByText("ChatGPT bağlı").waitFor();
+  await section().getByText("Claude bağlı").waitFor();
+  await page.goto(`${appUrl}/bagla`);
+  await page.getByText("Claude ve ChatGPT zaten bağlı, yeni bağlantı bekleniyor").waitFor();
+  await chatgpt.close();
 });
 
 test("bağlantı durumu okunamazsa sayfa söyler, adımlar durur", async () => {

@@ -9,16 +9,16 @@ import { useLoaded } from "../use-loaded.ts";
 
 /**
  * Hesap'taki bölüm: bağlı uygulamalar, son kullanımları ve bağlama sayfasının yolu. Yol bağlıyken de durur: bağlayıcıyı
- * Claude'da silen ya da izin verip bağlanamamış kişi adresi yeniden arar.
+ * asistanında silen ya da izin verip bağlanamamış kişi adresi yeniden arar.
  */
-export function ClaudeSection() {
+export function ConnectionsSection() {
   const { data, error, apply } = useLoaded(readConnections);
   const [asked, setAsked] = useState<Connection>();
   const remove = ({ id }: Connection) => apply((current) => ({ ...current, connections: current.connections.filter((item) => item.id !== id) }));
 
   return (
-    <section aria-labelledby="claude" className="flex flex-col gap-[11px]">
-      <SectionHeading id="claude">Claude bağlantısı</SectionHeading>
+    <section aria-labelledby="baglanti" className="flex flex-col gap-[11px]">
+      <SectionHeading id="baglanti">AI asistanı bağlantısı</SectionHeading>
       {data && (
         <div className={rowsClass}>
           {data.connections.map((connection) => (
@@ -33,7 +33,7 @@ export function ClaudeSection() {
             </Fragment>
           ))}
           <Link href="/bagla" className={`${rowClass} justify-between`}>
-            {data.connections.length === 0 ? "Claude’unu bağla" : "Bağlama adımları"}
+            {data.connections.length === 0 ? "AI asistanını bağla" : "Bağlama adımları"}
             <ChevronRightIcon />
           </Link>
         </div>

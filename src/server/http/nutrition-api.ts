@@ -119,7 +119,7 @@ export function createNutritionApi({ auth, config, db, attempts, siteVersion }: 
   });
 
   /*
-   * Rızadan önce de açık olanlar: rızanın kendisi, hesabın e-postası, Claude bağlantısı, veriyi indirmek ve hesabı
+   * Rızadan önce de açık olanlar: rızanın kendisi, hesabın e-postası, asistan bağlantısı, veriyi indirmek ve hesabı
    * silmek (çıkış kimlik kütüphanesinin ucudur). Kişisel veri veren ya da yazan uç buraya değil, aşağıdaki denetimin altına eklenir.
    */
   const readStart = async (user: UserDb): Promise<Start> => ({ consent: await consentState(user), step: await firstRunStep(user) });
@@ -150,7 +150,7 @@ export function createNutritionApi({ auth, config, db, attempts, siteVersion }: 
     return c.json({ deleted: true });
   });
 
-  // Bağlantıyı kesmek de rıza istemez: metin değişince yeniden izin vermek istemeyen kişi Claude'u ayırabilmeli.
+  // Bağlantıyı kesmek de rıza istemez: metin değişince yeniden izin vermek istemeyen kişi asistanını ayırabilmeli.
   api.get("/connections", (c) => send(c, listConnections(c.var.user)));
   api.delete("/connections/:id", (c) => send(c, disconnect(c.var.user, c.req.param("id"))));
 

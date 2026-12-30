@@ -66,7 +66,7 @@ export type Warning = {
 export const notFound = (what: string, field: string, received: unknown, position: number | null = null) =>
   new ServiceError("not_found", [problem({ position, field, received, expected: `var olan bir ${what} olmalı` })]);
 
-/** Listenin her satırını dener ve hatalarını birlikte verir: Claude hepsini tek seferde düzeltebilsin. */
+/** Listenin her satırını dener ve hatalarını birlikte verir: asistan hepsini tek seferde düzeltebilsin. */
 export function collectFailures<Item, Result>(items: Item[], run: (item: Item, index: number) => Result): Result[] {
   const failures: ServiceError[] = [];
   const results = items.flatMap((item, index) => {

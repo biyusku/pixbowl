@@ -4,7 +4,7 @@ import { lockUser, type UserDb, writeAs } from "../db/user.ts";
 
 /**
  * Hesabı ve ona ait her satırı siler; geri dönüşü yoktur. Bütün tablolar kullanıcıya `on delete cascade` ile bağlıdır.
- * Yalnızca `verification` bağlı değildir: Claude'a verilmiş ama henüz kullanılmamış yetki kodu, kullanıcının kimliğini taşır.
+ * Yalnızca `verification` bağlı değildir: asistana verilmiş ama henüz kullanılmamış yetki kodu, kullanıcının kimliğini taşır.
  */
 export const deleteAccount = (account: UserDb): Promise<void> =>
   writeAs(account, async (me) => {

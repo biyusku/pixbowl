@@ -53,11 +53,13 @@ const open = async (path: string) => {
   await page.goto(`${site.appUrl}${path}`);
   await page.locator("main h1").waitFor();
 };
+/** Bağlantının adı istemcinin adresinden çıkar. */
+const CLAUDE = "https://claude.ai/oauth/mcp-oauth-client-metadata";
 /** Kişinin Claude'a verdiği izin ve onun son kullanımı; gerçek bağlanma `connect` testlerindedir. */
 async function connectClaude({ me }: ReturnType<typeof asClaude>, userId: string) {
   const [given, used] = [new Date("2026-12-19T11:00:00Z"), "2026-12-19T11:20:00Z"];
-  await me.db.insert(oauthClient).values({ id: "goruntu", clientId: "goruntu", name: "Claude", redirectUris: [] }).onConflictDoNothing();
-  await me.db.insert(oauthConsent).values({ id: `izin-${userId}`, clientId: "goruntu", userId, scopes: [], createdAt: given, updatedAt: given });
+  await me.db.insert(oauthClient).values({ id: "goruntu", clientId: CLAUDE, name: "Claude", redirectUris: [] }).onConflictDoNothing();
+  await me.db.insert(oauthConsent).values({ id: `izin-${userId}`, clientId: CLAUDE, userId, scopes: [], createdAt: given, updatedAt: given });
   await me.db.insert(connections).values({ consent_id: `izin-${userId}`, user_id: userId, last_used_at: used });
 }
 const title = (name: string) => page.getByRole("heading", { name, exact: true }).waitFor();
@@ -504,10 +506,13 @@ try {
   await page.getByRole("button", { name: /^Öteki 13 hedef/ }).click();
   await shot("ilk-13-hedefler-hepsi", { whole: true });
   await page.getByRole("button", { name: "Bunlarla başla" }).click();
-  await title("Claude’unu bağla");
+  await title("AI asistanını bağla");
   await page.getByText("Bağlantı bekleniyor").waitFor();
   await shot("ilk-14-bagla", { whole: true });
   await shot("ilk-15-bagla-360-koyu", { whole: true, narrow: true, dark: true });
+  await page.locator("label", { hasText: "ChatGPT" }).click();
+  await shot("ilk-14-bagla-chatgpt", { whole: true });
+  await shot("ilk-15-bagla-chatgpt-360-koyu", { whole: true, narrow: true, dark: true });
   const { rows: [newcomer] } = await claude.me.db.$client.query<{ id: string }>("select id from \"user\" where email = 'yeni@example.com'");
   await connectClaude(claude, newcomer!.id);
   await page.reload();

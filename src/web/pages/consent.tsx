@@ -3,13 +3,11 @@ import type { ConsentRequest } from "../../server/auth/consent.ts";
 import { shownAccount } from "../../server/auth/shown-account.ts";
 import { SCOPE_TEXTS } from "../../server/scopes.ts";
 import { START_PAGE } from "../api.ts";
+import { ASSISTANTS } from "../assistants.ts";
 import { authClient } from "../auth-client.ts";
 import { navigate } from "../router.tsx";
 import { Button, cardClass, ErrorText, linkClass, Page, primaryClass } from "../ui.tsx";
 import { PRIVACY_TAB } from "./privacy.tsx";
-
-/** Kimliği kendi alan adındaki belgeyle kanıtlanan Claude ve Claude Code. */
-const CLAUDE_HOSTS = ["claude.ai", "claude.com"];
 
 export function Consent() {
   const [request, setRequest] = useState<ConsentRequest>();
@@ -22,7 +20,7 @@ export function Consent() {
       const response = await fetch(`/api/consent${location.search}`);
       if (response.ok) {
         const request = (await response.json()) as ConsentRequest;
-        // Önce rıza: yeni kişi Claude'dan gelmiş olabilir. İmzalı istek adreste kalır, sonra buraya dönülür.
+        // Önce rıza: yeni kişi asistanından gelmiş olabilir. İmzalı istek adreste kalır, sonra buraya dönülür.
         if (request.hasConsent) setRequest(request);
         else navigate(`${START_PAGE}${location.search}`, { replace: true });
       } else setProblem(response.status === 401 ? "session" : "invalid");
@@ -71,7 +69,6 @@ export function Consent() {
 
   // Kişiyi sahte uygulamadan koruyan bilgi, erişimin kime gittiğidir: isteyenle aynı yer değilse ikisi de açıkça yazar.
   const oneHost = request.clientHost !== null && request.clientHost === request.redirectHost;
-  const isClaude = request.clientHost !== null && CLAUDE_HOSTS.includes(request.clientHost);
   const row = "flex flex-col gap-1 px-[18px] py-4";
   return (
     <Page title="Erişim izni isteniyor">
@@ -109,7 +106,7 @@ export function Consent() {
         </div>
       </dl>
       <p className="px-1 text-[15px]">
-        {isClaude ? "Okudukları Claude’un şirketi Anthropic’e gider." : "Okudukları isteyen uygulamaya gider."}{" "}
+        {request.assistant ? ASSISTANTS[request.assistant].readBy : "Okudukları isteyen uygulamaya gider."}{" "}
         <a href={PRIVACY_TAB} target="_blank" rel="noopener" className={`${linkClass} -my-3.5 inline-flex min-h-12 items-center`}>
           Gizlilik<span className="sr-only"> (yeni sekmede)</span>
         </a>

@@ -42,7 +42,7 @@ function NewPasswordForm({ code, email }: { code: string; email: string }) {
       title={TITLE}
       lead={
         <>
-          <strong className="wrap-anywhere">{email}</strong> hesabı için. Kaydedince öteki cihazlardaki oturumların ve Claude’un bağlantısı kapanır.
+          <strong className="wrap-anywhere">{email}</strong> hesabı için. Kaydedince öteki cihazlardaki oturumların ve AI asistanının bağlantısı kapanır.
         </>
       }
       other={toSignIn}

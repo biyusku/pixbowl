@@ -51,11 +51,11 @@ export function addPasswordEndpoints(endpoints: Hono, { auth, config, db, attemp
   }
   type Answer = Awaited<ReturnType<typeof ask>>;
 
-  /** `url`: Claude'un isteğiyle gelenin döneceği onay sayfası. */
+  /** `url`: asistanın isteğiyle gelenin döneceği onay sayfası. */
   const done = (c: Context, { url }: Answer) => c.json({ url: url ?? null });
   const failed = (c: Context, { status, code, error, message }: Answer) => {
     if (code === "busy") return c.json({ code, message: message ?? "" }, 503);
-    if (error === "invalid_signature") return c.json({ code: "request_expired", message: "Bağlantı isteğinin süresi dolmuş. Claude’dan yeniden bağlan." }, 400);
+    if (error === "invalid_signature") return c.json({ code: "request_expired", message: "Bağlantı isteğinin süresi dolmuş. AI asistanından yeniden bağlan." }, 400);
     return c.json({ code: "failed", message: "Tamamlanamadı. Yeniden dene." }, status < 500 ? 400 : 500);
   };
 
@@ -90,7 +90,7 @@ export function addPasswordEndpoints(endpoints: Hono, { auth, config, db, attemp
     return taken ? refuseField(c, EMAIL_TAKEN, 409) : failed(c, answer);
   });
 
-  /** Öteki cihazlar kapanır, bu tarayıcı yeni bir oturumla devam eder. Claude'un bağlantısı oturuma değil izne bağlıdır, sürer. */
+  /** Öteki cihazlar kapanır, bu tarayıcı yeni bir oturumla devam eder. Asistanın bağlantısı oturuma değil izne bağlıdır, sürer. */
   endpoints.post("/api/auth/change-password", async (c) => {
     const body = await readBody(c);
     if (body instanceof Response) return body;

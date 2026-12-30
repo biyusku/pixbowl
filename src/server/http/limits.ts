@@ -83,7 +83,7 @@ export function limitAuth(): MiddlewareHandler {
 }
 
 const again = (seconds: number) => `${seconds < 90 ? `${seconds} saniye` : `${Math.ceil(seconds / 60)} dakika`} sonra yeniden dene.`;
-/** Sitede de Claude'da da gösterilen cümle. */
+/** Sitede de asistanda da gösterilen cümle. */
 export const waitMessage = (seconds: number) => `Kısa sürede çok fazla istek geldi. ${again(seconds)}`;
 
 export function refuse(c: Context, code: string, message: string, wait: number) {

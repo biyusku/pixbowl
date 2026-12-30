@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, finishStep, readStart, type Start } from "../api.ts";
-import { isFromClaude } from "../claude-request.ts";
+import { isConnecting } from "../assistant-request.ts";
 import { ConnectStep } from "../connect/connect-step.tsx";
 import { ErrorMessage } from "../form.tsx";
 import { navigate } from "../router.tsx";
@@ -10,7 +10,7 @@ import { TargetSetup } from "./target-setup.tsx";
 
 /**
  * İlk açılış: kişi nerede kaldıysa o sayfa. Nerede kaldığını sunucu bilir, yarıda bırakan ertesi gün oradan sürer.
- * Claude'u bağlarken gelen kişi yalnızca rızayı görür; adresteki imzalı istekle izin ekranına döner.
+ * Asistanını bağlarken gelen kişi yalnızca rızayı görür; adresteki imzalı istekle izin ekranına döner.
  */
 export function StartPage() {
   const [start, setStart] = useState<Start>();
@@ -25,7 +25,7 @@ export function StartPage() {
   }, []);
 
   const consented = start?.consent === "given";
-  const leaveTo = !consented ? null : isFromClaude() ? `/onay${location.search}` : start.step === "done" ? "/" : null;
+  const leaveTo = !consented ? null : isConnecting() ? `/onay${location.search}` : start.step === "done" ? "/" : null;
   useEffect(() => {
     if (leaveTo) navigate(leaveTo, { replace: true });
   }, [leaveTo]);

@@ -3,7 +3,7 @@ import { ApiError } from "./api.ts";
 
 /**
  * Sayfanın verisi. `load` değişince (başka gün, başka hafta) yeniden okunur; sonradan gelen eski yanıt
- * ekrandakinin üstüne yazılmaz. Sayfa öne gelince tazelenir: kullanıcı kaydı Claude'a yazdırmış, hedefi
+ * ekrandakinin üstüne yazılmaz. Sayfa öne gelince tazelenir: kullanıcı kaydı asistanına yazdırmış, hedefi
  * başka sekmede değiştirmiş ya da gün dönmüş olabilir. Bağlantı kopunca ve dönünce de okunur: ilki başarısız
  * olur ve görünen verinin eski olabileceği söylenir, ikincisi kendiliğinden tazeler.
  *

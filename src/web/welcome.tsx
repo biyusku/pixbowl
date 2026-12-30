@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import scene from "./sahne-aksam.png";
 
 /*
- * Sahnenin kart olmadığı sayfaların parçaları: giriş, tanıtım ve "Claude bağlandı" (docs/tasarim.md). Telefonda resim üstte,
+ * Sahnenin kart olmadığı sayfaların parçaları: giriş, tanıtım ve "bağlandı" ekranı (docs/tasarim.md). Telefonda resim üstte,
  * yazı altındadır. 1024 pikselden genişte resim ekranın sol yarısında durur, yazılar sağ yarıda akar.
  */
 
@@ -23,7 +23,7 @@ export const WelcomeScene = ({ short }: { short?: boolean }) => (
   </div>
 );
 
-/** Kişinin Claude'a yazdığı ileti. */
+/** Kişinin asistanına yazdığı ileti. */
 export const saidClass = "ml-auto max-w-[88%] rounded-card rounded-br-[5px] bg-ink px-4 py-3 text-paper";
 
 /** Tek ekranlık sayfanın yazıları: ad, tek cümle, tek iş. */

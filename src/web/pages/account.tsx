@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { readAccount } from "../api.ts";
 import { ChangePassword } from "../change-password.tsx";
-import { ClaudeSection } from "../connect/claude-section.tsx";
+import { ConnectionsSection } from "../connect/connections-section.tsx";
 import { DeleteAccount } from "../delete-account.tsx";
 import { ErrorMessage } from "../form.tsx";
 import { ChevronRightIcon } from "../icons.tsx";
@@ -44,7 +44,7 @@ export function Account() {
             </Link>
           </div>
         </div>
-        <ClaudeSection />
+        <ConnectionsSection />
         <InstallSection />
         <Actions onPassword={ask("password")} onDelete={ask("delete")} changed={changed} />
       </div>

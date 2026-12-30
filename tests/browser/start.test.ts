@@ -34,7 +34,7 @@ async function consent() {
 }
 /** Son sayfa: Claude'u sonraya bırakır. */
 async function connectLater() {
-  await heading("Claude’unu bağla");
+  await heading("AI asistanını bağla");
   await click("Sonra bağlarım");
   await heading("Bugün");
 }
@@ -178,7 +178,7 @@ test("hedefler: ekrandaki her sayı yazılanın kendisidir, çift dokunuş bir k
   const start = page.getByRole("button", { name: "Bunlarla başla", exact: true });
   const writes = await requestsDuring(page, async () => {
     await start.dblclick();
-    await heading("Claude’unu bağla");
+    await heading("AI asistanını bağla");
   });
   expect(writes.filter((request) => request.startsWith("PUT"))).toHaveLength(1);
 
@@ -213,7 +213,7 @@ test("yarıda bırakan kaldığı yerden sürer; geri dönünce yazdıkları dur
   await heading("Hedeflerin hazır");
   // Bağlama sayfasında bırakan da oradan sürer; hedefler yeniden sorulmaz.
   await click("Bunlarla başla");
-  await heading("Claude’unu bağla");
+  await heading("AI asistanını bağla");
   await page.goto(`${appUrl}/`);
   await connectLater();
   await page.goto(`${appUrl}/basla`);
@@ -299,7 +299,7 @@ test("360 px'te hiçbir sayfa kaymaz; dokunulan her satır en az 48 px'tir", asy
   await page.getByRole("button", { name: /^Öteki 13 hedef/ }).click();
   await check("main button, main li");
   await click("Bunlarla başla");
-  await heading("Claude’unu bağla");
+  await heading("AI asistanını bağla");
   await check("main button, main li a");
 });
 
@@ -336,7 +336,7 @@ test("yazı iki katına çıkınca 360 px'te sayfalar kaymaz, seçenekler üst �
   await page.getByRole("button", { name: /^Öteki 13 hedef/ }).click();
   await check("hedefler");
   await click("Bunlarla başla");
-  await heading("Claude’unu bağla");
+  await heading("AI asistanını bağla");
   await check("bağla");
 });
 

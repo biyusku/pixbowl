@@ -44,14 +44,14 @@ export async function readPasswordCode(db: Db, code: string, now = new Date()): 
   return found;
 }
 
-/** Oturumlar, Claude'a verilmiş izinler, belirteçleri ve henüz kullanılmamış yetki kodları. */
+/** Oturumlar, asistana verilmiş izinler, belirteçleri ve henüz kullanılmamış yetki kodları. */
 async function closeEverything({ tx, userId }: UserTx): Promise<void> {
   for (const table of [oauthConsent, oauthAccessToken, oauthRefreshToken, session]) await tx.delete(table).where(eq(table.userId, userId));
   await tx.delete(verification).where(sql`position(${userId} in ${verification.value}) > 0`);
 }
 
 /**
- * Kodu kullanır, yeni parolayı yazar ve hesabı bütün cihazlarda ve Claude'da kapatır; hepsi ya da hiçbiri. Aynı anda gelen
+ * Kodu kullanır, yeni parolayı yazar ve hesabı bütün cihazlarda ve asistanlarda kapatır; hepsi ya da hiçbiri. Aynı anda gelen
  * iki istekten yalnızca biri kodu kullanabilir.
  *
  * @param hash Yeni parolanın özeti.

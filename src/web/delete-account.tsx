@@ -15,7 +15,7 @@ export function DeleteAccount({ email, onClose }: { email: string; onClose: () =
     <Dialog title="Hesabı sil" onClose={onClose}>
       <p className="px-1">
         <strong className="font-bold wrap-anywhere">{email}</strong> hesabındaki kayıtlar, besinler, hedefler ve geçmiş siteden hemen silinir,
-        Claude’un erişimi kapanır. Bu işlem geri alınamaz.
+        AI asistanının erişimi kapanır. Bu işlem geri alınamaz.
       </p>
       {downloadError && (
         <ErrorText>

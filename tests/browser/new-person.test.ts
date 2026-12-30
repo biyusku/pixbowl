@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, onTestFinished, test } from "vitest";
-import { catchClaudeReturn, connectClaudeInTab } from "./claude.ts";
+import { catchReturns, connectInTab } from "./assistants.ts";
 import { slidesSideways } from "./plain.ts";
 import { enter, openSite } from "./site.ts";
 
@@ -16,7 +16,7 @@ test.each([360, 390])("tanıtımdan başlayan yeni kişi rıza, profil, hedefler
   };
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   const choose = (name: string) => page.locator("label").getByText(name, { exact: true }).click();
-  await catchClaudeReturn(page);
+  await catchReturns(page);
   await site.startServer();
 
   await page.goto(appUrl);
@@ -41,8 +41,8 @@ test.each([360, 390])("tanıtımdan başlayan yeni kişi rıza, profil, hedefler
   await arriveAt("Hedeflerin hazır");
   await click("Bunlarla başla");
 
-  await arriveAt("Claude’unu bağla");
-  const claude = await connectClaudeInTab(page, appUrl);
+  await arriveAt("AI asistanını bağla");
+  const claude = await connectInTab(page, appUrl);
   await arriveAt("Claude bağlandı");
   await click("Bugüne geç");
 

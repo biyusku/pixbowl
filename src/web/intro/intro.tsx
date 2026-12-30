@@ -28,7 +28,7 @@ function Intro() {
         <WelcomeScene />
         <WelcomeText>
           <h1 className={welcomeTitleClass}>Pixbowl</h1>
-          <p className="mt-3 text-[17px]">Ne yediğini Claude’a yaz. Kalorini, proteinini ve öteki besinleri burada gör.</p>
+          <p className="mt-3 text-[17px]">Ne yediğini AI asistanına yaz. Kalorini, proteinini ve öteki besinleri burada gör.</p>
           <Link href="/kayit" className={`${primaryClass} mt-[26px] w-full`}>
             Ücretsiz hesap aç
           </Link>
@@ -44,13 +44,13 @@ function Intro() {
             {MESSAGE}
           </li>
           <li className="max-w-[88%] justify-self-start rounded-card rounded-bl-[5px] border-[1.5px] border-line bg-card px-4 py-3">
-            <span className="sr-only">Claude: </span>
+            <span className="sr-only">AI asistanı: </span>
             {REPLY}
           </li>
         </ul>
         <Note>
           Claude, Anthropic’in yapay zekâ asistanıdır; ücretsiz hesabı yeter. Ne yediğini hesaplar ve buraya yazar. Yanlışsa ona söyleyerek ya da
-          buradan düzeltirsin.
+          buradan düzeltirsin. ChatGPT ile de bağlanır, ama her hesabında değil.
         </Note>
       </Section>
       <Section title="Günün burada">

@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { signIn, signUp, START_PAGE } from "../api.ts";
-import { claudeRequest, isFromClaude } from "../claude-request.ts";
+import { askingAssistant, isConnecting, signedRequest } from "../assistant-request.ts";
 import { EmailField, formClass, PasswordField, SubmitButton, useCredentials } from "../credentials.tsx";
 import { Link } from "../router.tsx";
 import { linkClass } from "../ui.tsx";
@@ -8,12 +8,12 @@ import { centeredClass, welcomeClass, WelcomeScene, WelcomeText, welcomeTitleCla
 import { Contact, PrivacyLink } from "./privacy.tsx";
 
 /*
- * Giriş ve hesap açma. Claude'dan gelenin adresinde isteğin imzalı sorgusu vardır: iki sayfa arasında taşınır, sunucuya
+ * Giriş ve hesap açma. Asistanını bağlarken gelenin adresinde isteğin imzalı sorgusu vardır: iki sayfa arasında taşınır, sunucuya
  * gider ve yanıt izin ekranının adresini söyler. Hesap açmanın kuralları ve iletileri server/http/password-endpoints.ts'te.
  */
 
 /** Sunucunun sayfa isteğini buraya çevirdiği hata (http/limits.ts). Adresteki başka hiçbir söz gösterilmez. */
-const TOO_MANY = "Kısa sürede çok fazla deneme oldu. Bir dakika sonra yeniden dene; Claude’u bağlıyorsan oradan yeniden başla.";
+const TOO_MANY = "Kısa sürede çok fazla deneme oldu. Bir dakika sonra yeniden dene; AI asistanını bağlıyorsan oradan yeniden başla.";
 
 /** Sayfaya neyle gelindiği; kalanı adresin kendisidir. */
 function readAddress() {
@@ -24,19 +24,19 @@ function readAddress() {
   return { problem, deleted, address: `${location.pathname}${search.size > 0 ? `?${search}` : ""}` };
 }
 
-/** Claude'u bağlayan, çıkan ve oturumu biten kişi buraya gelir. */
+/** Asistanını bağlayan, çıkan ve oturumu biten kişi buraya gelir. */
 export function SignIn() {
   const [{ problem, deleted, address }] = useState(readAddress);
   // Yenilenen sayfada eski hata durmasın.
   useEffect(() => history.replaceState(history.state, "", address), [address]);
   const { submit, busy, problemAt, general } = useCredentials<"email" | "password">(async (values) => {
-    const { url } = await signIn(values, claudeRequest());
+    const { url } = await signIn(values, signedRequest());
     location.replace(url ?? "/");
   }, problem);
   return (
     <AccountPage
       title="Giriş yap"
-      lead={isFromClaude() && "Claude hesabına bağlanmak istiyor. Önce giriş yap, sonra neye izin vereceğini görürsün."}
+      lead={isConnecting() && `${askingAssistant().name} hesabına bağlanmak istiyor. Önce giriş yap, sonra neye izin vereceğini görürsün.`}
       other={<>Hesabın yok mu? <Switch to="/kayit">Hesap aç</Switch></>}
       forgotten
     >
@@ -57,14 +57,14 @@ export function SignIn() {
 
 export function SignUp() {
   const { submit, busy, problemAt, general } = useCredentials<"email" | "password">(async (values) => {
-    const { url } = await signUp(values, claudeRequest());
+    const { url } = await signUp(values, signedRequest());
     location.replace(url ?? START_PAGE);
   });
   const taken = problemAt("email", (code) => code === "email_taken" && <> <Link href={`/giris${location.search}`} className="underline underline-offset-4">Giriş yap</Link></>);
   return (
     <AccountPage
       title="Hesap aç"
-      lead={isFromClaude() && "Hesabını açınca Claude’a neye izin vereceğini görürsün."}
+      lead={isConnecting() && `Hesabını açınca ${askingAssistant().to} neye izin vereceğini görürsün.`}
       other={<>Hesabın var mı? <Switch to="/giris">Giriş yap</Switch></>}
     >
       <form onSubmit={submit} noValidate method="post" className={`${formClass} mt-[22px]`}>
@@ -123,7 +123,7 @@ function Forgotten() {
 }
 
 export const otherLinkClass = `${linkClass} inline-flex min-h-12 items-center`;
-/** Öteki sayfa; Claude'un isteği adreste taşınır. */
+/** Öteki sayfa; asistanın isteği adreste taşınır. */
 const Switch = ({ to, children }: { to: "/giris" | "/kayit"; children: ReactNode }) => (
   <Link href={`${to}${location.search}`} className={otherLinkClass}>
     {children}

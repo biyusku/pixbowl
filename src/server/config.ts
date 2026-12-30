@@ -57,7 +57,7 @@ const envSchema = z.object({
 export type Config = {
   /** Sitenin kök adresi. Issuer ve resource hep bundan türetilir. */
   appUrl: string;
-  /** Kullanıcının Claude'a yazdığı MCP adresi; OAuth `resource` değeriyle birebir aynıdır. */
+  /** Kullanıcının asistanına yazdığı MCP adresi; OAuth `resource` değeriyle birebir aynıdır. */
   mcpUrl: string;
   /** Parola taşır: hata iletisine ve günlüğe yazılmaz. */
   databaseUrl: string;

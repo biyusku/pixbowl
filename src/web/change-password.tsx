@@ -10,7 +10,7 @@ export function ChangePassword({ email, onChanged, onClose }: { email: string; o
   });
   return (
     <Dialog title="Parolayı değiştir" onClose={onClose}>
-      <p className="px-1">Öteki cihazlardaki oturumların kapanır, burada açık kalırsın. Claude’un bağlantısı sürer.</p>
+      <p className="px-1">Öteki cihazlardaki oturumların kapanır, burada açık kalırsın. AI asistanının bağlantısı sürer.</p>
       <form onSubmit={submit} noValidate method="post" className={formClass}>
         {general}
         <AccountName email={email} />

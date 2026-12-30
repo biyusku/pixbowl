@@ -130,13 +130,13 @@ async function request<Result>(method: string, path: string, options?: Request) 
 }
 
 type Credentials = { email: string; password: string };
-/** `claudeRequest`: Claude'un imzalı isteği (claude-request.ts). Yanıttaki `url` izin ekranıdır, istek yoksa null. */
+/** `signedRequest`: asistanın imzalı isteği (assistant-request.ts). Yanıttaki `url` izin ekranıdır, istek yoksa null. */
 type Arrival = { url: string | null };
-export const signIn = (credentials: Credentials, claudeRequest?: string) =>
-  request<Arrival>("POST", "/auth/sign-in/email", { body: { ...credentials, oauth_query: claudeRequest } });
+export const signIn = (credentials: Credentials, signedRequest?: string) =>
+  request<Arrival>("POST", "/auth/sign-in/email", { body: { ...credentials, oauth_query: signedRequest } });
 /** Hesabı açar ve oturumunu da başlatır. */
-export const signUp = (credentials: Credentials, claudeRequest?: string) =>
-  request<Arrival>("POST", "/auth/sign-up/email", { body: { ...credentials, oauth_query: claudeRequest } });
+export const signUp = (credentials: Credentials, signedRequest?: string) =>
+  request<Arrival>("POST", "/auth/sign-up/email", { body: { ...credentials, oauth_query: signedRequest } });
 
 /** Parolasını unutana yollanan bağlantı geçerli mi, hangi hesabın. */
 export const readPasswordLink = (code: string) => request<{ email: string }>("POST", "/auth/new-password/link", { body: { code } });
