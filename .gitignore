@@ -8,3 +8,6 @@ data/
 *.db-*
 coverage/
 test-results/
+
+# `pnpm shots`
+docs/ekran
