@@ -3,7 +3,7 @@ import { ErrorMessage } from "./form.tsx";
 import { formatDay } from "./format.ts";
 import { CloseIcon } from "./icons.tsx";
 import { warningText } from "./messages.ts";
-import { Link } from "./router.tsx";
+import { dayPage, Link } from "./router.tsx";
 import { useSubmit } from "./use-submit.ts";
 
 export type NoticeContent = {
@@ -50,7 +50,7 @@ export function Notice({ text, warnings = [], movedTo, undo, failure, retry, tod
           <p className="mt-1.5 text-sm">
             Kayıt şu günde:{" "}
             <Link
-              href={movedTo === today ? "/" : `/?gun=${movedTo}`}
+              href={dayPage(movedTo, today)}
               className="font-semibold underline decoration-2 underline-offset-4 focus-visible:outline-paper"
             >
               {formatDay(movedTo, today)}

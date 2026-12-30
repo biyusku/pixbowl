@@ -1,11 +1,12 @@
 import type { ComponentProps, ReactNode, Ref } from "react";
+import type { Href } from "../server/http/pages.ts";
 import type { NutrientSummary } from "./api.ts";
 import { barGeometry } from "./bar.ts";
 import { PreviousIcon } from "./icons.tsx";
 import { Link } from "./router.tsx";
 
 /** Geri düğmesinin gittiği sayfa ve ekran okuyucudaki adı. */
-export type Back = { href: string; label: string };
+export type Back = { href: Href; label: string };
 
 /*
  * Tasarım dilinin ortak parçaları (docs/tasarim.md, "Parçalar"). Sayfalar renk ve ölçü yazmaz, bunları kullanır.

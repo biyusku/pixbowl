@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isStandalone } from "./standalone.ts";
 
 /*
  * Ana ekrana ekleme. Chrome ekleme penceresini bir olayla sunar; olay sayfa açılır açılmaz, Hesap sayfası
@@ -31,8 +32,6 @@ export function install() {
   void current?.prompt();
 }
 
-const isStandalone = () =>
-  matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 /** iPad kendini Mac diye tanıtır; dokunmatik ekranından anlaşılır. */
 const isAppleTouch = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 

@@ -18,7 +18,7 @@ const scene = () => page.getByRole("region", { name: "Haftanın özeti" });
 const header = () => page.locator("main header");
 const column = (day: string) => scene().getByRole("link", { name: new RegExp(`^${day}`) });
 const link = (name: string) => page.getByRole("link", { name, exact: true });
-const open = async (address = "/hafta") => {
+const open = async (address = "/app/week") => {
   await page.goto(`${site.appUrl}${address}`);
   await scene().waitFor();
 };
@@ -78,14 +78,14 @@ test("ortalama aşılmış ya da eksikse sözcüğü de yazar", async () => {
 });
 
 test("sütuna dokununca o günün sayfası açılır; geri tuşu haftaya döner", async () => {
-  await open("/hafta?gun=2026-12-14");
+  await open("/app/week?day=2026-12-14");
   await column("15 Aralık").click();
   await page.getByRole("heading", { name: "Salı", level: 1 }).waitFor();
-  expect(at()).toBe("/?gun=2026-12-15");
+  expect(at()).toBe("/app?day=2026-12-15");
   await page.goBack();
   await column("19 Aralık").click();
   await page.getByRole("heading", { name: "Bugün", level: 1 }).waitFor();
-  expect(at()).toBe("/");
+  expect(at()).toBe("/app");
 });
 
 test("önceki, sonraki, bu hafta, geri ve yenileme doğru haftayı açar; bu haftadan ileri gidilmez", async () => {
@@ -97,7 +97,7 @@ test("önceki, sonraki, bu hafta, geri ve yenileme doğru haftayı açar; bu haf
   expect(await link("Bu haftaya dön").count()).toBe(0);
   await link("Önceki hafta").click();
   await dates("7–13 Aralık");
-  expect(at()).toBe("/hafta?gun=2026-12-07");
+  expect(at()).toBe("/app/week?day=2026-12-07");
   await scene().getByText("1.500").waitFor();
   await link("Önceki hafta").click();
   await dates("30 Kasım – 6 Aralık");
@@ -108,22 +108,22 @@ test("önceki, sonraki, bu hafta, geri ve yenileme doğru haftayı açar; bu haf
   await dates("7–13 Aralık");
   await next.click();
   await dates("14–20 Aralık");
-  expect(at()).toBe("/hafta");
+  expect(at()).toBe("/app/week");
   await page.goBack();
   await link("Bu haftaya dön").click();
   await dates("14–20 Aralık");
   await scene().getByText("2.138").waitFor();
   // Haftanın ortasındaki gün de o haftayı açar; yılı değişen hafta yılıyla yazılır.
-  await open("/hafta?gun=2026-12-10");
+  await open("/app/week?day=2026-12-10");
   await dates("7–13 Aralık");
-  await open("/hafta?gun=2027-01-01");
+  await open("/app/week?day=2027-01-01");
   await dates("28 Aralık – 3 Ocak 2027");
   await scene().getByText("Bu hafta henüz gelmedi.").waitFor();
 });
 
 test("bozuk gün ne olduğunu söyler ve bu haftaya döndürür", async () => {
   for (const day of ["2026-02-30", "dün"]) {
-    await page.goto(`${site.appUrl}/hafta?gun=${day}`);
+    await page.goto(`${site.appUrl}/app/week?day=${day}`);
     await page.getByRole("heading", { name: "Hafta açılamadı" }).waitFor();
     expect(await page.locator("main").innerText()).toContain(`Adresteki gün: ${day}.`);
     await link("Bu haftaya dön").click();
@@ -274,7 +274,7 @@ test("Hedefler'de değişen hedefi hafta yenilenmeden gösterir; Ekle bugüne ek
   expect(await page.evaluate("window.sameDocument")).toBe(true);
   await page.getByRole("button", { name: "Ekle", exact: true }).click();
   await page.getByRole("dialog").waitFor();
-  expect(at()).toBe("/");
+  expect(at()).toBe("/app");
 });
 
 test("sunucuda pazartesi 03:30 iken bu hafta önceki haftadır; 04:00'te yenisi başlar", async () => {

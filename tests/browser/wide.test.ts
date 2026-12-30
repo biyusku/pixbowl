@@ -46,7 +46,7 @@ const SIZES = [[1024, 768], [1280, 800], [1920, 1080], [2560, 1440]] as const;
 
 test.each(SIZES)("%s×%s: güneş ve ocak sol yarıda görünür, yazılar sağ yarının ortasındadır", async (width, height) => {
   await page.setViewportSize({ width, height });
-  for (const path of ["/", "/kayit", "/giris"]) {
+  for (const path of ["/app", "/app/signup", "/app/login"]) {
     await open(path);
     const { sun, fire } = await scene(width, height);
     // Güneşin iki kenarı da resmin içindedir; ateş ekranın dibine yapışmaz, resmin karanlık alt çeyreği altta durmaz.
@@ -69,7 +69,7 @@ test.each(SIZES)("%s×%s: güneş ve ocak sol yarıda görünür, yazılar sağ 
 
 test.each(SIZES)("%s×%s: tanıtımın ilk ekranında hesap açma düğmesi ve örnek yazışma birlikte görünür; kayınca resim yerinde kalır", async (width, height) => {
   await page.setViewportSize({ width, height });
-  await open("/");
+  await open("/app");
   const reply = await box(page.getByRole("list", { name: "Örnek yazışma" }));
   expect(reply.y + reply.height).toBeLessThan(height);
   const before = await scene(width, height);
@@ -81,7 +81,7 @@ test("okuma ve klavye sırası telefondakiyle aynıdır", async () => {
   const orders: unknown[] = [];
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 800 });
-    await open("/");
+    await open("/app");
     const text = await page.locator("main").innerText();
     orders.push([text, await tabStops(page, 4), await decorations(page)]);
   }
@@ -90,7 +90,7 @@ test("okuma ve klavye sırası telefondakiyle aynıdır", async () => {
 });
 
 test("Claude'un ne olduğu ve ücretsiz hesabın yettiği ilk bölümde yazar", async () => {
-  await open("/");
+  await open("/app");
   await page.getByText("Claude, Anthropic’in yapay zekâ asistanıdır; ücretsiz hesabı yeter.").waitFor();
 });
 
@@ -98,7 +98,7 @@ test("koyu görünümde ve iki kat yazıda yazılar resmin üstüne binmez, yata
   // Tarayıcının yazısını iki katına çıkaran kişide genişlik sınırı da iki katına çıkar: yan yana düzen 2048 pikselde başlar.
   await page.setViewportSize({ width: 2048, height: 1100 });
   await page.emulateMedia({ colorScheme: "dark" });
-  for (const path of ["/", "/kayit", "/giris"]) {
+  for (const path of ["/app", "/app/signup", "/app/login"]) {
     await open(path);
     await page.evaluate("document.documentElement.style.fontSize = '200%'");
     expect(await slidesSideways(page), path).toBe(false);
@@ -110,7 +110,7 @@ test("koyu görünümde ve iki kat yazıda yazılar resmin üstüne binmez, yata
     expect(scrollWidth, path).toBeLessThanOrEqual(clientWidth);
     // Kapalı duran satırın (parolamı unuttum) yeri yoktur; açılmış hâline de bakılır.
     const forgotten = page.getByRole("button", { name: "Parolamı unuttum" });
-    if (path === "/giris") await forgotten.click();
+    if (path === "/app/login") await forgotten.click();
     for (const text of await page.locator(":is(main h1, main h2, main p, main button, main input, main a, main li):visible").all()) {
       const { x, width } = await box(text);
       expect([x >= 1024, x + width <= 2048], `${path}: ${await text.innerText()}`).toEqual([true, true]);
@@ -122,7 +122,7 @@ test("koyu görünümde ve iki kat yazıda yazılar resmin üstüne binmez, yata
 test("1024 pikselin altında resim üstte, yazı altında kalır", async () => {
   for (const width of [360, 390, 1023]) {
     await page.setViewportSize({ width, height: 844 });
-    await open("/giris");
+    await open("/app/login");
     const [title, picture] = [await box(page.getByRole("heading")), await box(page.locator("main > div").first())];
     expect(title.y, String(width)).toBeGreaterThanOrEqual(picture.y + picture.height);
     expect(picture.y, String(width)).toBe(0);

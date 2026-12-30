@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { PAGE } from "../server/http/pages.ts";
 import { ApiError } from "./api.ts";
 
 /**
@@ -27,7 +28,7 @@ export function useLoaded<Data>(load: () => Promise<Data>) {
     } catch (failure) {
       if (!(failure instanceof ApiError)) throw failure;
       if (request !== latest.current) return;
-      if (failure.status === 401) location.replace("/giris");
+      if (failure.status === 401) location.replace(PAGE.signIn);
       // Eldeki veri silinmez; tazelenemediği ayrıca söylenir.
       else setFailed({ load, error: failure });
     } finally {

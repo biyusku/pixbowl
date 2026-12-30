@@ -156,8 +156,9 @@ const TRIALS: Trial[] = [
       await migrated(postgres, database);
       const uid = /^Uid:\s+(\d+)/m.exec(await site.exec("cat", "/proc/1/status"))?.[1];
       check(uid !== undefined && uid !== "0", `süreç ${uid} numaralı kullanıcıyla çalışıyor`);
-      const [page, notice] = [await site.get("/"), await site.get("/gizlilik")];
-      check(page.status === 200 && notice.status === 200, `tanıtım ${page.status}, gizlilik ${notice.status}`);
+      const [root, landing, page, notice] = [await site.get("/"), await site.get("/tr"), await site.get("/app"), await site.get("/privacy")];
+      check(root.status === 302 && root.headers.get("location") === "/tr", `ana adres ${root.status}`);
+      check([landing, page, notice].every(({ status }) => status === 200), `karşılama ${landing.status}, uygulama ${page.status}, gizlilik ${notice.status}`);
       check((await notice.text()).includes(VALUES.CONTROLLER_NAME), "gizlilik sayfasında veri sorumlusu yok");
       return `${MIGRATIONS} göç, /health 200, kullanıcı ${uid}`;
     },
@@ -378,7 +379,7 @@ const TRIALS: Trial[] = [
       const { cookie } = await send(site, "sign-up/email", { email, password });
       // README'deki komut; ayarlarını kabın kendi değişkenlerinden okur.
       const output = await site.exec("node", "/app/dist/server/new-password-link.js", email);
-      const code = new RegExp(`^${APP_URL}/parola#([\\w-]{43})$`, "m").exec(output)?.[1];
+      const code = new RegExp(`^${APP_URL}/app/reset-password#([\\w-]{43})$`, "m").exec(output)?.[1];
       check(code !== undefined, "komut bağlantı yazmadı");
       const new_password = random(8);
       SECRETS.push(code, new_password);

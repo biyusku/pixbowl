@@ -25,7 +25,7 @@ test("geliştirirken sunucunun yolları ona, sitenin kaynak dosyaları Vite'a gi
   try {
     await vite.listen();
     const read = async (path: string) => (await fetch(new URL(path, vite.resolvedUrls?.local[0]))).text();
-    for (const path of ["/api/meta", "/api/auth/get-session", "/api/summary?period=day", "/mcp", "/.well-known/a", "/health"]) {
+    for (const path of ["/", "/?gun=2026-12-28", "/api/meta", "/api/auth/get-session", "/api/summary?period=day", "/mcp", "/.well-known/a", "/health"]) {
       expect(await read(path)).toBe(`sunucu ${path}`);
     }
     for (const file of readdirSync("src/web").filter((name) => /\.tsx?$/.test(name))) {

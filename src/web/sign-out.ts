@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PAGE } from "../server/http/pages.ts";
 import { authClient } from "./auth-client.ts";
 
 /** Çıkış; olmazsa kişi nerede olduğunu bilsin diye `failed` söyler. */
@@ -9,7 +10,7 @@ export function useSignOut() {
     // Ağ hatasında istemci fırlatır.
     const { error } = await authClient.signOut().catch(() => ({ error: true }));
     if (error) setFailed(true);
-    else location.assign("/giris");
+    else location.assign(PAGE.signIn);
   }
   return { signOut, failed };
 }

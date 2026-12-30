@@ -21,7 +21,7 @@ const dialog = () => page.getByRole("dialog");
 const row = (name: string) => page.locator("main").getByRole("button", { name: new RegExp(`^${name.replace(/[()+]/g, "\\$&")}`) });
 const scene = () => page.getByRole("region", { name: "Günlük hedefler" });
 const targetOf = async (key: string) => (await getTargets(claude.me, {}, NOW)).targets.find((item) => item.key === key)?.target;
-const open = async (path = "/hedefler") => {
+const open = async (path = "/app/targets") => {
   await page.goto(`${site.appUrl}${path}`);
   await page.locator("main h1").waitFor();
 };
@@ -85,7 +85,7 @@ test("kalori hedefi yoksa kart bunu söyler, sayı uydurmaz; oradan hedef konur"
 });
 
 test("bugünden başlayan değişiklik dünü değiştirmez; Bugün sayfası yenilenmeden yeni hedefi gösterir", async () => {
-  await open("/");
+  await open("/app");
   await page.getByRole("region", { name: "Günün özeti" }).getByText("2.400 kcal hedefin").waitFor();
   await page.getByRole("navigation").getByRole("link", { name: "Hedefler" }).click();
   await scene().getByRole("button", { name: /^Kalori hedefi/ }).click();
@@ -191,7 +191,7 @@ test("ileri tarihli hedef bugünkünü değiştirmez, pencerede \"henüz başlam
 });
 
 test("kaldırılan hedef listede hedefsizdir, Bugün'de çubuğu kalmaz, geçmişte durur", async () => {
-  await open("/");
+  await open("/app");
   await page.getByRole("button", { name: /^Tüm besinler/ }).click();
   const sodium = page.getByRole("region", { name: "Tüm besinler" }).getByRole("listitem", { name: "Sodyum" });
   expect(await sodium.textContent()).toContain("sınır 2.300 mg");

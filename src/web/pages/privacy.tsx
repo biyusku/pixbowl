@@ -1,18 +1,20 @@
 import { Fragment, type ReactNode } from "react";
+import { PAGE } from "../../server/http/pages.ts";
 import { CONTACT_MARK, CONTROLLER_MARK, NOTICE, NOTICE_VERSION } from "../../server/legal/notice.ts";
 import { shortDay } from "../format.ts";
 import { PreviousIcon } from "../icons.tsx";
 import { Link, navigate } from "../router.tsx";
+import { isSignedOut } from "../signed-out.ts";
 import { cardClass, iconButtonClass, linkClass, noteClass, SectionHeading, titleClass } from "../ui.tsx";
 
 /** Sayfaya sitenin içinden gelindiğini geçmiş kaydında söyler: geri düğmesi o sayfaya, adresindeki istek bozulmadan döner. */
 const INSIDE = "siteden";
 /** İzin ekranından yeni sekmede açılır, oradaki imzalı istek yerinde kalır. Geri düğmesi sekmeyi kapatır. */
-export const PRIVACY_TAB = "/gizlilik?sekme";
+export const PRIVACY_TAB = `${PAGE.privacy}?tab`;
 
 export function PrivacyLink({ className = linkClass, children }: { className?: string; children: ReactNode }) {
   return (
-    <Link href="/gizlilik" state={INSIDE} className={className}>
+    <Link href={PAGE.privacy} state={INSIDE} className={className}>
       {children}
     </Link>
   );
@@ -22,9 +24,10 @@ export function PrivacyLink({ className = linkClass, children }: { className?: s
 export function Privacy() {
   const back = () => {
     if (history.state === INSIDE) return history.back();
-    // Tarayıcı izin vermezse sekme kapanmaz, ana sayfaya geçilir.
-    if (location.search === "?sekme") window.close();
-    navigate("/");
+    // Tarayıcı izin vermezse sekme kapanmaz, oturumu olan Bugün'e, olmayan sitenin ana sayfasına geçer.
+    if (location.search === "?tab") window.close();
+    if (isSignedOut()) location.assign("/");
+    else navigate(PAGE.today);
   };
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-8 px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-10">

@@ -20,7 +20,7 @@ const list = (name: string) => page.getByRole("region", { name, exact: true });
 const opener = () => page.getByRole("button", { name: /^Tüm besinler/ });
 const closer = () => page.getByRole("button", { name: "Daha az göster" });
 const open = async (day: string) => {
-  await page.goto(`${site.appUrl}/?gun=${day}`);
+  await page.goto(`${site.appUrl}/app?day=${day}`);
   await opener().waitFor();
 };
 const rows = async (name: string) => list(name).getByRole("listitem").evaluateAll((items) => items.map((item) => item.getAttribute("aria-label")));

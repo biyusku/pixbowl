@@ -19,7 +19,7 @@ test.each([360, 390])("tanıtımdan başlayan yeni kişi rıza, profil, hedefler
   await catchReturns(page);
   await site.startServer();
 
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}/app`);
   await arriveAt("Yazman yeter");
   await page.getByRole("link", { name: "Ücretsiz hesap aç" }).click();
   await arriveAt("Hesap aç");
@@ -47,7 +47,7 @@ test.each([360, 390])("tanıtımdan başlayan yeni kişi rıza, profil, hedefler
   await click("Bugüne geç");
 
   await arriveAt("Bugün");
-  expect(new URL(page.url()).pathname).toBe("/");
+  expect(new URL(page.url()).pathname).toBe("/app");
   // Sayfanın verdiği söz: Claude'a yazılan öğün burada görünür.
   const logged = await claude.callTool({
     name: "log_entries",

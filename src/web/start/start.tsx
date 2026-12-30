@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import { PAGE } from "../../server/http/pages.ts";
 import { ApiError, finishStep, readStart, type Start } from "../api.ts";
 import { isConnecting } from "../assistant-request.ts";
 import { ConnectStep } from "../connect/connect-step.tsx";
 import { ErrorMessage } from "../form.tsx";
-import { navigate } from "../router.tsx";
+import { navigate, withSearch } from "../router.tsx";
 import { ErrorText, Page } from "../ui.tsx";
 import { ConsentStep } from "./consent-step.tsx";
 import { TargetSetup } from "./target-setup.tsx";
@@ -19,13 +20,13 @@ export function StartPage() {
   useEffect(() => {
     readStart().then(setStart, (failure: unknown) => {
       if (!(failure instanceof ApiError)) throw failure;
-      if (failure.status === 401) location.replace(`/giris${location.search}`);
+      if (failure.status === 401) location.replace(withSearch(PAGE.signIn));
       else setError(failure);
     });
   }, []);
 
   const consented = start?.consent === "given";
-  const leaveTo = !consented ? null : isConnecting() ? `/onay${location.search}` : start.step === "done" ? "/" : null;
+  const leaveTo = !consented ? null : isConnecting() ? withSearch(PAGE.consent) : start.step === "done" ? PAGE.today : null;
   useEffect(() => {
     if (leaveTo) navigate(leaveTo, { replace: true });
   }, [leaveTo]);

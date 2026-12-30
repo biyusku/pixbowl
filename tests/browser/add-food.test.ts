@@ -44,7 +44,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await claude.me.db.$client.query("delete from entry_nutrients; delete from entries; delete from audit_log where entity = 'entry'");
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   await page.getByText("Bu günde kayıt yok.").waitFor();
 });
 

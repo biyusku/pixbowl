@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { PAGE, type PagePath } from "../../server/http/pages.ts";
 import { getTargetList, type ProfileAnswer, readProfile, type TargetList } from "../api.ts";
 import { Failed, Loading } from "../page-state.tsx";
 import { navigate, useAddress } from "../router.tsx";
@@ -17,13 +18,14 @@ export const hasTarget = (nutrients: { target: TargetList["targets"][number]["ta
 type Props = { /** Hedefler yazıldı ya da zaten vardı. */ onFinished: () => Promise<void>; skip: { text: string; act: () => void } };
 
 /**
- * Profil sayfası, sonra ondan hesaplanan hedefler. Bilgileri tam olan kişi doğrudan ikincisini görür; adresteki `profil`
+ * Profil sayfası, sonra ondan hesaplanan hedefler. Bilgileri tam olan kişi doğrudan ikincisini görür; adresteki `profile`
  * onu birinciye götürür, böylece tarayıcının geri tuşu da bir önceki sayfaya döner. Bir hedefi bile olan kişiye
  * sorulmaz: kendi koyduklarının üstüne yazılmasın.
  */
 export function TargetSetup({ onFinished, skip }: Props) {
   const { data, error, reload, apply } = useLoaded(load);
   const { pathname, searchParams } = useAddress();
+  const page = pathname as PagePath;
   const already = data !== undefined && hasTarget(data.targets);
   useEffect(() => {
     if (already) void onFinished();
@@ -39,8 +41,8 @@ export function TargetSetup({ onFinished, skip }: Props) {
     );
   }
   const { answer, targets } = data;
-  const profilePage = `${pathname}?profil`;
-  if (searchParams.has("profil") || !isSuggested(answer)) {
+  const profilePage = `${page}?profile` as const;
+  if (searchParams.has("profile") || !isSuggested(answer)) {
     return (
       <ProfileStep
         profile={answer.profile}
@@ -48,7 +50,7 @@ export function TargetSetup({ onFinished, skip }: Props) {
         onSaved={(answer) => {
           apply((current) => ({ ...current, answer }));
           navigate(profilePage, { replace: true });
-          navigate(pathname);
+          navigate(page);
         }}
       />
     );
@@ -58,6 +60,6 @@ export function TargetSetup({ onFinished, skip }: Props) {
 
 /** İlk açılışta geçen kişi hedeflerini sonradan buradan hesaplar. */
 export function CalculateTargets() {
-  const leave = () => navigate("/hedefler", { replace: true });
+  const leave = () => navigate(PAGE.targets, { replace: true });
   return <TargetSetup onFinished={async () => leave()} skip={{ text: "Vazgeç", act: leave }} />;
 }

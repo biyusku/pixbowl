@@ -77,14 +77,14 @@ async function tabThrough(limit: number) {
 for (const colorScheme of ["light", "dark"] as const) {
   test(`klavye odağı her öğede görünür: ${colorScheme === "light" ? "açık" : "koyu"} tema`, async () => {
     await page.emulateMedia({ colorScheme });
-    await open("/");
+    await open("/app");
     const day = await tabThrough(80);
     expect(day.missing).toEqual([]);
     expect(day.count).toBeGreaterThan(5);
     // Boş günün sahne kartında düğme var.
-    await open("/?gun=2026-12-18");
+    await open("/app?day=2026-12-18");
     expect((await tabThrough(30)).missing).toEqual([]);
-    await open("/");
+    await open("/app");
 
     await page.getByRole("button", { name: "Ekle", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: /Muz/ }).click();
@@ -98,12 +98,12 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect(free.missing).toEqual([]);
     await page.keyboard.press("Escape");
 
-    await open("/hafta");
+    await open("/app/week");
     const week = await tabThrough(60);
     expect(week.missing).toEqual([]);
     expect(week.count).toBeGreaterThan(11);
 
-    await open("/hedefler");
+    await open("/app/targets");
     const targets = await tabThrough(60);
     expect(targets.missing).toEqual([]);
     expect(targets.count).toBeGreaterThan(24);
@@ -113,7 +113,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: /^Profil / }).click();
     expect((await tabThrough(40)).missing).toEqual([]);
     await page.keyboard.press("Escape");
-    await open("/gecmis");
+    await open("/app/history");
     await changeRow().waitFor();
     const past = await tabThrough(30);
     expect(past.missing).toEqual([]);
@@ -137,15 +137,15 @@ const iconOnly = () => page.evaluate<{ name: string; width: number; height: numb
 
 test("simgeden ibaret her düğmenin adı vardır ve 48 px'ten küçük değildir", async () => {
   const found = [];
-  await open("/");
+  await open("/app");
   found.push(...(await iconOnly()));
-  await open("/?gun=2026-12-18");
+  await open("/app?day=2026-12-18");
   found.push(...(await iconOnly()));
   await page.getByRole("button", { name: "Ekle", exact: true }).click();
   await page.getByRole("dialog").waitFor();
   found.push(...(await iconOnly()));
   await page.keyboard.press("Escape");
-  await open("/gecmis");
+  await open("/app/history");
   await changeRow().waitFor();
   found.push(...(await iconOnly()));
 
@@ -160,7 +160,7 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
     expect(await page.evaluate<number>("document.querySelectorAll('h1, h2').length"), name).toBeGreaterThan(0);
     found[name] = await decorations(page);
   };
-  await open("/");
+  await open("/app");
   await look("Bugün");
   await page.getByRole("button", { name: /^Tüm besinler/ }).click();
   await look("Tüm besinler");
@@ -176,16 +176,16 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
   await page.getByRole("region", { name: "Ne yedin" }).getByRole("button", { name: /Soslu makarna/ }).click();
   await look("düzeltme");
   await page.keyboard.press("Escape");
-  await open("/?gun=2026-12-25");
+  await open("/app?day=2026-12-25");
   await look("boş gün");
-  await open("/hafta");
+  await open("/app/week");
   await look("Hafta");
   await page.getByRole("button", { name: /^Tüm besinler/ }).click();
   await page.getByRole("button", { name: /^Sodyum,/ }).click();
   await look("Hafta, tüm besinler");
-  await open("/hafta?gun=2026-12-01");
+  await open("/app/week?day=2026-12-01");
   await look("boş hafta");
-  await open("/hedefler");
+  await open("/app/targets");
   await look("Hedefler");
   await page.getByRole("button", { name: /^Sodyum/ }).click();
   await look("hedef penceresi");
@@ -193,15 +193,15 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
   await page.getByRole("button", { name: /^Profil / }).click();
   await look("profil penceresi");
   await updateProfile(claude.me, { actor: "claude" }, { birth_year: 1996, sex: "male", height_cm: 178, weight_kg: 76, activity_level: "light", goal: "lose" });
-  await open("/hedefler");
+  await open("/app/targets");
   await page.getByRole("button", { name: /^Profiline göre öneri/ }).click();
   await look("öneri penceresi");
-  await open("/gecmis");
+  await open("/app/history");
   await changeRow().click();
   await look("değişikliğin ayrıntısı");
   await page.keyboard.press("Escape");
   await look("Geçmiş");
-  for (const path of ["/hesap", "/hata?error=access_denied", "/giris", "/giris?sig=x", "/kayit", "/kayit?sig=x", "/parola", "/gizlilik"]) {
+  for (const path of ["/app/account", "/app/error?error=access_denied", "/app/login", "/app/login?sig=x", "/app/signup", "/app/signup?sig=x", "/app/reset-password", "/privacy"]) {
     await page.goto(`${site.appUrl}${path}`);
     await page.locator("h1").first().waitFor();
     await look(path);
@@ -210,7 +210,7 @@ test("hiçbir sayfada ve pencerede etiket, sayaç, büyük harfli ya da eş aral
 });
 
 test("öğünün kalorisi sunucunun öğün toplamıdır; kayıt satırları 48 px'ten alçak değildir", async () => {
-  await open("/");
+  await open("/app");
   const { meals } = await getSummary(claude.me, { date: "2026-12-19" });
   const format = new Intl.NumberFormat("tr-TR");
   for (const { meal, energy } of meals) {
@@ -225,7 +225,7 @@ test("öğünün kalorisi sunucunun öğün toplamıdır; kayıt satırları 48 
   for (const name of ["Ayran", "Simit yarımı"]) {
     await claude.addEntries({ eaten_at: "2026-12-14T20:00:00+03:00", meal: "dinner", name, source: "label", confidence: "high", nutrients: { energy: 100.4 } } as never);
   }
-  await open("/?gun=2026-12-14");
+  await open("/app?day=2026-12-14");
   const dinner = await page.getByRole("region", { name: "Ne yedin" }).getByRole("region", { name: "Akşam", exact: true }).textContent();
   expect(dinner).toMatch(/^Akşam\s*201 kcal/);
   expect(await page.getByRole("region", { name: "Günün özeti" }).textContent()).toContain("201");
@@ -233,7 +233,7 @@ test("öğünün kalorisi sunucunun öğün toplamıdır; kayıt satırları 48 
 
 test("öğün kutucukları 360 px'te de 48 px'ten küçük değildir; yalnızca seçilenin halkası vardır", async () => {
   await page.setViewportSize({ width: 360, height: 780 });
-  await open("/");
+  await open("/app");
   await page.getByRole("button", { name: "Ekle", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: /Muz/ }).click();
   const tiles = page.getByRole("dialog").locator("[data-tile]");
@@ -253,7 +253,7 @@ test("öğün kutucukları 360 px'te de 48 px'ten küçük değildir; yalnızca 
 });
 
 test("pencere açılınca odak içine girer, kapanınca açan düğmeye döner", async () => {
-  await open("/");
+  await open("/app");
   const inDialog = () => page.evaluate<boolean>("document.activeElement?.closest('dialog') !== null");
   const focused = () =>
     page.evaluate<string>("document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.innerText ?? ''");
@@ -285,7 +285,7 @@ test("başlık 360 px'te en uzun gün adıyla da taşmaz; gün düğmeleri adın
   await page.setViewportSize({ width: 360, height: 780 });
   // Cumartesi, Pazartesi, Çarşamba, Perşembe: en geniş dört ad. Bugün 19 Aralık, 17'si artık "Dün" değil.
   for (const [day, name] of [["2026-12-12", "Cumartesi"], ["2026-12-14", "Pazartesi"], ["2026-12-16", "Çarşamba"], ["2026-12-17", "Perşembe"]]) {
-    await open(`/?gun=${day}`);
+    await open(`/app?day=${day}`);
     const heading = page.getByRole("heading", { level: 1, name, exact: true });
     const previous = page.getByRole("link", { name: "Önceki gün" });
     const [title, button] = [await heading.boundingBox(), await previous.boundingBox()];
@@ -300,7 +300,7 @@ test("başlık 360 px'te en uzun gün adıyla da taşmaz; gün düğmeleri adın
 
 test("beş yerli gezinme 360 px'te sığar; Ekle ortadadır", async () => {
   await page.setViewportSize({ width: 360, height: 780 });
-  await open("/");
+  await open("/app");
   const nav = page.getByRole("navigation", { name: "Sayfalar" });
   const names = await nav.locator("a, button").evaluateAll((items) => items.map((item) => item.getAttribute("aria-label")));
   expect(names).toEqual(["Bugün", "Hafta", "Ekle", "Hedefler", "Hesap"]);
@@ -323,16 +323,16 @@ test("hiçbir sayfa başka bir kökene istek atmaz; yazı tipleri sitenin kendis
   const urls: string[] = [];
   const listen = (request: { url: () => string }) => urls.push(request.url());
   page.on("request", listen);
-  await open("/");
+  await open("/app");
   await page.evaluate("document.fonts.ready");
   await page.getByRole("button", { name: "Ekle", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: /Muz/ }).click();
   await page.keyboard.press("Escape");
-  await open("/hafta");
-  await open("/hedefler");
-  await open("/hesap");
-  await open("/gecmis");
-  for (const path of ["/giris", "/kayit", "/hata"]) {
+  await open("/app/week");
+  await open("/app/targets");
+  await open("/app/account");
+  await open("/app/history");
+  for (const path of ["/app/login", "/app/signup", "/app/error"]) {
     await page.goto(`${site.appUrl}${path}`);
     await page.locator("h1").first().waitFor();
     await page.evaluate("document.fonts.ready");

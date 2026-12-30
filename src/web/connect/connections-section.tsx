@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { PAGE } from "../../server/http/pages.ts";
 import { ApiError, type Connection, type ConnectionList, disconnect, readConnections } from "../api.ts";
 import { Dialog, ErrorMessage } from "../form.tsx";
 import { addDays, shortDay } from "../format.ts";
@@ -32,7 +33,7 @@ export function ConnectionsSection() {
               </button>
             </Fragment>
           ))}
-          <Link href="/bagla" className={`${rowClass} justify-between`}>
+          <Link href={PAGE.connect} className={`${rowClass} justify-between`}>
             {data.connections.length === 0 ? "AI asistanını bağla" : "Bağlama adımları"}
             <ChevronRightIcon />
           </Link>
@@ -68,7 +69,7 @@ function Disconnect({ connection: { id, name }, onClose, onDone }: Props) {
       await disconnect(id);
     } catch (failure) {
       if (!(failure instanceof ApiError)) throw failure;
-      if (failure.status === 401) return location.replace("/giris");
+      if (failure.status === 401) return location.replace(PAGE.signIn);
       // Bağlantı yoksa başka bir sekmede kesilmiştir; istenen olmuş.
       if (failure.status !== 404) {
         setBusy(false);

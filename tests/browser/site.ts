@@ -114,7 +114,7 @@ export async function openSite({ landing = false, ...options }: BrowserContextOp
   async function start(server: { clock?: string } = {}) {
     await startServer(server);
     userId = await addAccount(DENIZ);
-    await page.goto(`${appUrl}/giris`);
+    await page.goto(`${appUrl}/app/login`);
     await enter(page, DENIZ.email);
     await page.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
   }

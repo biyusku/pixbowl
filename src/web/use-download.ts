@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PAGE } from "../server/http/pages.ts";
 import { ApiError, readExport } from "./api.ts";
 
 /** Verinin dosyasını alır ve tarayıcıya kaydettirir. Bağlantı yerine istek: hata olursa sayfada söylenebilsin. */
@@ -13,7 +14,7 @@ export function useDownload() {
       save(await readExport());
     } catch (failure) {
       if (!(failure instanceof ApiError)) throw failure;
-      if (failure.status === 401) location.assign("/giris");
+      if (failure.status === 401) location.assign(PAGE.signIn);
       else setError(failure);
     } finally {
       setBusy(false);

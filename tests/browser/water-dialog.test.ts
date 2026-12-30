@@ -83,7 +83,7 @@ test("yanlış miktar kutusunun altında söylenir, pencere açık kalır; 1.250
 test("hedef satırı bugünün hedefini açar; kaydedince kart yenilenir", async () => {
   await goals(claude, ["water", 1500, "min", "2026-12-01"], ["water", 3000, "max", "2026-12-15"]);
   await drink(claude, "2026-12-10", 1000);
-  await ui.open("/?gun=2026-12-10");
+  await ui.open("/app?day=2026-12-10");
   await ui.says("1,5 litre hedefin %67’si");
   await ui.opener().click();
   await ui.dialog().getByRole("button", { name: "Hedef günde 1,5 litre" }).click();

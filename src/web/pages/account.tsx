@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PAGE } from "../../server/http/pages.ts";
 import { readAccount } from "../api.ts";
 import { ChangePassword } from "../change-password.tsx";
 import { ConnectionsSection } from "../connect/connections-section.tsx";
@@ -38,7 +39,7 @@ export function Account() {
                 <ErrorMessage error={error} reading />
               </p>
             )}
-            <Link href="/gecmis" className={rowClass}>
+            <Link href={PAGE.history} className={rowClass}>
               <RowText note="Ne değişti, kim yaptı">Geçmiş</RowText>
               <ChevronRightIcon />
             </Link>

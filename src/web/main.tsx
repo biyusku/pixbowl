@@ -1,6 +1,6 @@
 import { type ComponentType, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import type { PagePath } from "../server/http/pages.ts";
+import { PAGE, type PagePath } from "../server/http/pages.ts";
 import { START_PAGE, whenConsentRequired } from "./api.ts";
 import { ConnectAssistant } from "./connect/connect-step.tsx";
 import { HistoryPage } from "./history/history.tsx";
@@ -20,20 +20,20 @@ import { useAddress } from "./router.tsx";
 import "./styles.css";
 
 const pages: Record<PagePath, ComponentType> = {
-  "/": Home,
-  "/hafta": WeekPage,
-  "/hedefler": Targets,
-  "/hesap": Account,
-  "/gecmis": HistoryPage,
-  "/giris": SignIn,
-  "/kayit": SignUp,
-  "/parola": NewPassword,
-  "/basla": StartPage,
-  "/hesapla": CalculateTargets,
-  "/bagla": ConnectAssistant,
-  "/onay": Consent,
-  "/gizlilik": Privacy,
-  "/hata": ErrorPage,
+  [PAGE.today]: Home,
+  [PAGE.week]: WeekPage,
+  [PAGE.targets]: Targets,
+  [PAGE.account]: Account,
+  [PAGE.history]: HistoryPage,
+  [PAGE.signIn]: SignIn,
+  [PAGE.signUp]: SignUp,
+  [PAGE.newPassword]: NewPassword,
+  [PAGE.start]: StartPage,
+  [PAGE.calculate]: CalculateTargets,
+  [PAGE.connect]: ConnectAssistant,
+  [PAGE.consent]: Consent,
+  [PAGE.privacy]: Privacy,
+  [PAGE.error]: ErrorPage,
 };
 
 function App() {

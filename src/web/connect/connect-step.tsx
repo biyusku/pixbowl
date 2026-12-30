@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { PAGE } from "../../server/http/pages.ts";
 import { type Connection, readConnections } from "../api.ts";
 import { ASSISTANTS } from "../assistants.ts";
 import { Segmented } from "../form.tsx";
@@ -130,4 +131,4 @@ function Address() {
 }
 
 /** Aynı sayfa, sonradan Hesap'tan açılınca. */
-export const ConnectAssistant = () => <ConnectStep later onFinished={() => navigate("/")} onSkip={() => navigate("/hesap", { replace: true })} />;
+export const ConnectAssistant = () => <ConnectStep later onFinished={() => navigate(PAGE.today)} onSkip={() => navigate(PAGE.account, { replace: true })} />;

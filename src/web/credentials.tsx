@@ -1,4 +1,5 @@
 import { type ReactNode, type SubmitEvent, useEffect, useId, useRef, useState } from "react";
+import { PAGE } from "../server/http/pages.ts";
 import { ApiError } from "./api.ts";
 import { primaryClass } from "./ui.tsx";
 
@@ -24,7 +25,7 @@ export function useCredentials<Name extends string>(send: (values: Record<Name, 
       // Başka sayfaya geçiliyor; düğme o sırada yeniden basılabilir olmasın.
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
-      if (error.code === "unauthorized") return location.replace("/giris");
+      if (error.code === "unauthorized") return location.replace(PAGE.signIn);
       setFailure(error);
       setBusy(false);
     }

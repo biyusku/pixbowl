@@ -31,14 +31,14 @@ async function query<Row extends pg.QueryResultRow>(text: string) {
 const emails = async () => (await query<{ email: string }>('select email from "user" order by email')).map(({ email }) => email);
 async function signIn(person: Person) {
   await site.addAccount(person);
-  await page.goto(`${site.appUrl}/giris`);
+  await page.goto(`${site.appUrl}/app/login`);
   await enter(page, person.email);
   await page.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
 }
 
 const main = () => page.locator("main");
 async function openAccount() {
-  await page.goto(`${site.appUrl}/hesap`);
+  await page.goto(`${site.appUrl}/app/account`);
   await main().getByText("@").first().waitFor();
 }
 
@@ -69,7 +69,7 @@ test("verilerimi indir: tarihli tek dosya, sayfadan ayrılmadan; bağlantı yoks
   expect(JSON.parse(text)).toMatchObject({ format_version: 1, entries: [], profile: { time_zone: "Europe/Istanbul" } });
   // Düz metin olarak da okunur: Türkçe harfler kaçışsız, satırlar ayrı.
   expect(text).toContain('\n{"key":"energy","name":"Kalori","unit":"kcal"}');
-  expect(new URL(page.url()).pathname).toBe("/hesap");
+  expect(new URL(page.url()).pathname).toBe("/app/account");
   expect(await page.getByRole("alert").count()).toBe(0);
 });
 
@@ -101,14 +101,14 @@ test("hesabı sil: pencere hesabı söyler, vazgeçilir; silinince giriş sayfas
   expect(await emails()).toContain(DENIZ.email);
   await password().fill(PASSWORD);
   await page.keyboard.press("Enter");
-  await page.waitForURL("**/giris");
+  await page.waitForURL("**/app/login");
   expect(await page.getByRole("status").innerText()).toBe("Hesabın silindi.");
   expect(await emails()).not.toContain(DENIZ.email);
   await page.reload();
   await page.getByRole("heading", { name: "Giriş yap" }).waitFor();
   expect(await page.getByRole("status").count()).toBe(0);
-  await page.goto(`${site.appUrl}/hesap`);
-  await page.waitForURL("**/giris");
+  await page.goto(`${site.appUrl}/app/account`);
+  await page.waitForURL("**/app/login");
 });
 
 const change = () => page.getByRole("dialog", { name: "Parolayı değiştir" });
@@ -124,7 +124,7 @@ test("parolayı değiştir: öteki cihaz kapanır, burası açık kalır; eskisi
   const laptop = await page.context().browser()!.newContext();
   onTestFinished(() => laptop.close());
   const far = await laptop.newPage();
-  await far.goto(`${site.appUrl}/giris`);
+  await far.goto(`${site.appUrl}/app/login`);
   await enter(far, person.email);
   await far.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
 
@@ -190,7 +190,7 @@ test("pencere açıkken başka sekmede hesap değişirse silinmez ve söylenir",
   await askToDelete();
   const other = await page.context().newPage();
   await site.addAccount(LINDA);
-  await other.goto(`${site.appUrl}/giris`);
+  await other.goto(`${site.appUrl}/app/login`);
   await enter(other, LINDA.email);
   await other.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
   await other.close();
@@ -225,7 +225,7 @@ test("bağlantı yokken çıkış yapılamadığı söylenir", async () => {
   expect(await page.getByRole("alert").last().innerText()).toBe("Çıkış yapılamadı. Bağlantını denetleyip yeniden dene.");
   await page.context().setOffline(false);
   await page.getByRole("button", { name: "Çıkış yap" }).click();
-  await page.waitForURL(`${site.appUrl}/giris`);
+  await page.waitForURL(`${site.appUrl}/app/login`);
 });
 
 test("sayfalarda betik ya da içerik güvenliği hatası çıkmadı", () => {

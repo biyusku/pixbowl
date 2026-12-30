@@ -50,7 +50,7 @@ beforeEach(async () => {
       freeEntry({ nutrients: { energy: 180, protein: 9, iron: 2 }, note: "Evde" }),
     ))
     .map(({ id }) => id);
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   await entry("Kabak çekirdeği").waitFor();
   reads = [];
   page.removeAllListeners("request");
@@ -88,7 +88,7 @@ test("satırda yazmayan her ayrıntı pencerededir: saat, tartım, miktarın yaz
   await claude.addEntries(
     libraryEntry({ grams: 80, grams_basis: "with_shell", quantity_text: "2 küçük paket", confidence: "low", note: "Yolda", meal: "breakfast", eaten_at: "2026-12-19T09:15:00+03:00" }),
   );
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   const row = page.getByRole("region", { name: "Kahvaltı" }).getByRole("listitem");
   expect(await row.innerText()).toMatch(/^Kabak çekirdeği 80 g, tahmin\s+321\s+kcal$/);
   await row.getByRole("button").click();
@@ -116,7 +116,7 @@ test("serbest kayıtta yalnızca değişen değer gider; silinen değer sıfır 
 test("kutular kaydın kendi değerini gösterir, liste ve toplam sade kalır; dokunulmayan kutu değeri değiştirmez", async () => {
   const nutrients = { energy: 412.56789, fiber: 2.3, iron: 1.23456 };
   await claude.addEntries(freeEntry({ name: "Bulgur", nutrients }));
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   expect(await entry("Bulgur").textContent()).toContain("413 kcal");
   await open("Bulgur");
   expect(await dialog().innerText()).toContain("Şimdi: 413 kcal");
@@ -205,7 +205,7 @@ test("gece saatinde kuralın günü seçili sorulur; dokunulmazsa önceki güne 
 
 test("03:30'da yenen klavyeyle bugüne alınır: saat kalır, yemek bugünün toplamına girer; saat düzelince gün kalır", async () => {
   await claude.addEntries(freeEntry({ name: "Gece yemeği", eaten_at: "2026-12-19T03:30:00+03:00", nutrients: { energy: 400 } }));
-  await page.goto(`${site.appUrl}/?gun=2026-12-18`);
+  await page.goto(`${site.appUrl}/app?day=2026-12-18`);
   await open("Gece yemeği");
   expect(await dayQuestion()).toEqual({ days: ["18 Aralık", "19 Aralık"], selected: 0 });
   // Saat kutusundan sonraki durak sorunun seçili seçeneğidir; ok tuşu ötekini seçer.
@@ -218,7 +218,7 @@ test("03:30'da yenen klavyeyle bugüne alınır: saat kalır, yemek bugünün to
   const night = async () => (await listEntries(claude.me, { query: "Gece yemeği" })).entries[0]!;
   expect(await night()).toMatchObject({ day: "2026-12-19", eaten_at: "2026-12-19T03:30:00+03:00" });
 
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   await entry("Gece yemeği").waitFor();
   expect(await headline()).toContain("1.154");
   await open("Gece yemeği");

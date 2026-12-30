@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { PAGE } from "../../server/http/pages.ts";
 import { ApiError, readPasswordLink, setNewPassword } from "../api.ts";
 import { AccountName, formClass, PasswordField, SubmitButton, useCredentials } from "../credentials.tsx";
 import { ErrorMessage } from "../form.tsx";
@@ -27,7 +28,7 @@ export function NewPassword() {
 
 const TITLE = "Yeni parola belirle";
 const toSignIn = (
-  <Link href="/giris" className={otherLinkClass}>
+  <Link href={PAGE.signIn} className={otherLinkClass}>
     Giriş yap
   </Link>
 );
@@ -35,7 +36,7 @@ const toSignIn = (
 function NewPasswordForm({ code, email }: { code: string; email: string }) {
   const { submit, busy, problemAt, general } = useCredentials<"new_password">(async ({ new_password }) => {
     const { url } = await setNewPassword(code, new_password);
-    location.replace(url ?? "/");
+    location.replace(url ?? PAGE.today);
   });
   return (
     <AccountPage

@@ -79,19 +79,19 @@ Yapı tanımı kökteki `Dockerfile`'dır, Railway onu kendisi bulur. Geri kalan
    | `APP_URL` | `https://` ile başlayan site adresi, sonunda `/` yok |
    | `DATABASE_URL` | Postgres servisinin aynı adlı değişkenine başvuru: `${{Postgres.DATABASE_URL}}`. Railway'in şifreli iç ağından geçer; dışarıya açık `DATABASE_PUBLIC_URL`'i yazma |
    | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` çıktısı |
-   | `CONTROLLER_NAME`, `CONTACT_EMAIL` | Veriyi işleyen kişinin ya da şirketin adı ve iletişim adresi. `/gizlilik` sayfasında herkese görünür, parolasını unutan kişi de bu adrese yazar; eksikse sunucu açılmaz |
-   | `LANDING` | İsteğe bağlı. `off` ise oturumsuz ziyaretçi karşılama sayfası yerine uygulamanın kendi tanıtımını görür. |
+   | `CONTROLLER_NAME`, `CONTACT_EMAIL` | Veriyi işleyen kişinin ya da şirketin adı ve iletişim adresi. `/privacy` sayfasında herkese görünür, parolasını unutan kişi de bu adrese yazar; eksikse sunucu açılmaz |
+   | `LANDING` | İsteğe bağlı. `off` ise karşılama sayfası (`/tr`) yoktur, ana adres uygulamayı (`/app`) açar; girişsiz kişi orada uygulamanın kendi tanıtımını görür. |
    | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | `15`. Yayın sırasında süren isteklerin bitmesine izin verir |
 
 5. **Ayarlar:** Healthcheck Path `/health`; veritabanına ulaşılamıyorsa hata verir. Serverless kapalı kalsın: uyuyan servis Claude'un 10 saniyelik süre sınırını aşabilir.
 6. **Yayınla.**
-7. **Yedek (isteğe bağlı, bugün açık değil):** Railway'de Pro plan ister. Açmadan önce `/gizlilik` metni değişir, çünkü bugün yedek tutulmadığını söylüyor. Sonra Postgres servisinde Backups bölümünü aç, **Enable PITR** düğmesine bas; veritabanı bir kez yeniden başlar. Ayrıntısı [aşağıda](#yedek-ve-geri-yükleme).
+7. **Yedek (isteğe bağlı, bugün açık değil):** Railway'de Pro plan ister. Açmadan önce `/privacy` metni değişir, çünkü bugün yedek tutulmadığını söylüyor. Sonra Postgres servisinde Backups bölümünü aç, **Enable PITR** düğmesine bas; veritabanı bir kez yeniden başlar. Ayrıntısı [aşağıda](#yedek-ve-geri-yükleme).
 
 ### Yedek ve geri yükleme
 
 **Bugün açık değil.** Railway'de Pro plan ister, kullanıcı istemedi (24.12.2026). Veritabanı bozulursa ya da silinirse kayıtlar geri gelmez; aşağıdaki yönerge yedek açılırsa geçerlidir.
 
-**Açılırsa önce metin değişir:** `/gizlilik` ([notice.ts](src/server/legal/notice.ts)) ve hesap silme penceresi yedeği, kimin tuttuğunu ve silinen verinin ondan ne zaman gittiğini söylemeli. Sürümü değiştiği için herkesten rıza yeniden istenir. Yedek ancak yeni metin yayına çıkınca açılır.
+**Açılırsa önce metin değişir:** `/privacy` ([notice.ts](src/server/legal/notice.ts)) ve hesap silme penceresi yedeği, kimin tuttuğunu ve silinen verinin ondan ne zaman gittiğini söylemeli. Sürümü değiştiği için herkesten rıza yeniden istenir. Yedek ancak yeni metin yayına çıkınca açılır.
 
 Yedeği Railway alır, sitenin kendi yedek kodu yoktur. [Ana geri dönme](https://docs.railway.com/volumes/point-in-time-recovery) (PITR) açıkken değişiklikler sürekli arşivlenir, haftada bir tam yedek alınır ve son dört tam yedek durur: yaklaşık son dört haftanın herhangi bir anına dönülebilir. En eski tam yedek 28 günlük olur; metne payıyla 35 gün yazılabilir. Saklama süresi metindekini aşmamalı, elle alınmış kopya da bundan uzun durmamalı.
 

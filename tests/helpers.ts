@@ -102,7 +102,7 @@ export function pkce() {
 export async function approve(app: TestApp, authorizationUrl: URL, cookie: string): Promise<URL> {
   const response = await app.fetch(authorizationUrl, { headers: { cookie }, redirect: "manual" });
   const location = new URL(response.headers.get("location") ?? "", APP_URL);
-  if (location.pathname !== "/onay") return location;
+  if (location.pathname !== "/app/consent") return location;
 
   const { email } = (await (await app.fetch(`/api/consent${location.search}`, { headers: { cookie } })).json()) as { email: string };
   const consent = await app.fetch("/api/auth/oauth2/consent", {

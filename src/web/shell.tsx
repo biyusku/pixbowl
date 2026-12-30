@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef } from "react";
-import type { PagePath } from "../server/http/pages.ts";
+import { PAGE, type PagePath } from "../server/http/pages.ts";
 import { ApiError, readStart, START_PAGE } from "./api.ts";
 import { AccountIcon, PlusIcon, TargetsIcon, TodayIcon, WeekIcon } from "./icons.tsx";
 import { Link, navigate, takeState, useAddress } from "./router.tsx";
@@ -8,12 +8,12 @@ type Tab = { href: PagePath; /** Bu sayfadan girilen, gezinmede yeri olmayan say
 
 /** Alt gezinme: yalnızca simge, ortada Ekle. Yeni sayfa buraya ve main.tsx'e eklenir; var olmayan sayfaya bağlantı konmaz. */
 const BEFORE_ADD: Tab[] = [
-  { href: "/", label: "Bugün", icon: TodayIcon },
-  { href: "/hafta", label: "Hafta", icon: WeekIcon },
+  { href: PAGE.today, label: "Bugün", icon: TodayIcon },
+  { href: PAGE.week, label: "Hafta", icon: WeekIcon },
 ];
 const AFTER_ADD: Tab[] = [
-  { href: "/hedefler", label: "Hedefler", icon: TargetsIcon },
-  { href: "/hesap", child: "/gecmis", label: "Hesap", icon: AccountIcon },
+  { href: PAGE.targets, label: "Hedefler", icon: TargetsIcon },
+  { href: PAGE.account, child: PAGE.history, label: "Hesap", icon: AccountIcon },
 ];
 
 /** Başka sayfadan Ekle'ye basılınca Bugün'e taşınan istek. Adreste değil geçmiş kaydındadır ve okununca silinir. */
@@ -41,7 +41,7 @@ export function Shell({ children, onAdd = openAddToday, beforeConsent = false, n
       },
       (failure: unknown) => {
         // Yanıt gelmediyse (bağlantı yok) oturumun kapandığı söylenemez; sayfa ulaşılamadığını kendi söyler.
-        if (failure instanceof ApiError && failure.status === 401) location.replace("/giris");
+        if (failure instanceof ApiError && failure.status === 401) location.replace(PAGE.signIn);
       },
     );
   }, [beforeConsent]);
@@ -83,7 +83,7 @@ export function Shell({ children, onAdd = openAddToday, beforeConsent = false, n
 }
 
 function openAddToday() {
-  navigate("/", { state: ADD });
+  navigate(PAGE.today, { state: ADD });
 }
 
 function TabLink({ href, child, label, icon: Icon }: Tab) {

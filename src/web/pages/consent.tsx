@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import type { ConsentRequest } from "../../server/auth/consent.ts";
 import { shownAccount } from "../../server/auth/shown-account.ts";
+import { PAGE } from "../../server/http/pages.ts";
 import { SCOPE_TEXTS } from "../../server/scopes.ts";
 import { START_PAGE } from "../api.ts";
 import { ASSISTANTS } from "../assistants.ts";
 import { authClient } from "../auth-client.ts";
-import { navigate } from "../router.tsx";
+import { navigate, withSearch } from "../router.tsx";
 import { Button, cardClass, ErrorText, linkClass, Page, primaryClass } from "../ui.tsx";
 import { PRIVACY_TAB } from "./privacy.tsx";
 
@@ -22,7 +23,7 @@ export function Consent() {
         const request = (await response.json()) as ConsentRequest;
         // Önce rıza: yeni kişi asistanından gelmiş olabilir. İmzalı istek adreste kalır, sonra buraya dönülür.
         if (request.hasConsent) setRequest(request);
-        else navigate(`${START_PAGE}${location.search}`, { replace: true });
+        else navigate(withSearch(START_PAGE), { replace: true });
       } else setProblem(response.status === 401 ? "session" : "invalid");
     } catch {
       setProblem("invalid");
@@ -50,7 +51,7 @@ export function Consent() {
     return (
       <Page title="Önce giriş yap">
         <p className="px-1 text-muted">İzin isteğini görmek için bu sitede oturum açık olmalı.</p>
-        <a className={primaryClass} href={`/giris${location.search}`}>
+        <a className={primaryClass} href={withSearch(PAGE.signIn)}>
           Girişe git ve devam et
         </a>
       </Page>
@@ -78,7 +79,7 @@ export function Consent() {
           <dt className="text-sm text-muted">Bağlanacak hesap</dt>
           <dd className="mt-1 text-lg font-bold wrap-anywhere">{request.email}</dd>
           <dd>
-            <a className={`${linkClass} inline-flex min-h-12 items-center`} href={`/giris${location.search}`}>
+            <a className={`${linkClass} inline-flex min-h-12 items-center`} href={withSearch(PAGE.signIn)}>
               Başka hesapla gir
             </a>
           </dd>

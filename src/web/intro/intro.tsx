@@ -1,24 +1,16 @@
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
+import { PAGE } from "../../server/http/pages.ts";
 import { PrivacyLink } from "../pages/privacy.tsx";
 import { Link } from "../router.tsx";
+import { isSignedOut } from "../signed-out.ts";
 import { Scene } from "../today/scene.tsx";
 import { Today } from "../today/today.tsx";
 import { primaryClass } from "../ui.tsx";
 import { columnClass, saidClass, welcomeClass, WelcomeScene, WelcomeText, welcomeTitleClass } from "../welcome.tsx";
 import { COVERAGE, MESSAGE, REPLY, SAMPLE_DAY } from "./sample.ts";
 
-/** Sayfa oturum çerezi olmadan mı açıldı; sunucu yazar (server/http/site.ts). */
-const isSignedOut = () => document.querySelector('meta[name="signed-out"]') !== null;
-/** Ana sayfa oturumsuz ziyaretçiye ayrı bir belge mi (src/web/landing); o zaman uygulamanın içinden de tam yüklenir. */
-const hasLanding = () => document.querySelector('meta[name="landing"]') !== null;
-
-/** Ana adres: oturumu olana Bugün, olmayana tanıtım. */
-export const Home = () => (!isSignedOut() ? <Today /> : hasLanding() ? <LoadLanding /> : <Intro />);
-
-function LoadLanding() {
-  useEffect(() => location.reload(), []);
-  return null;
-}
+/** Uygulamanın ilk sayfası: oturumu olana Bugün, olmayana tanıtım. */
+export const Home = () => (isSignedOut() ? <Intro /> : <Today />);
 
 /** İlk ekran sahne, ad ve hesap açma düğmesidir; altında ne olduğu üç kısa bölümle anlatılır. */
 function Intro() {
@@ -29,10 +21,10 @@ function Intro() {
         <WelcomeText>
           <h1 className={welcomeTitleClass}>Pixbowl</h1>
           <p className="mt-3 text-[17px]">Ne yediğini AI asistanına yaz. Kalorini, proteinini ve öteki besinleri burada gör.</p>
-          <Link href="/kayit" className={`${primaryClass} mt-[26px] w-full`}>
+          <Link href={PAGE.signUp} className={`${primaryClass} mt-[26px] w-full`}>
             Ücretsiz hesap aç
           </Link>
-          <Link href="/giris" className="mt-2 flex min-h-12 items-center justify-center text-base font-bold">
+          <Link href={PAGE.signIn} className="mt-2 flex min-h-12 items-center justify-center text-base font-bold">
             Giriş yap
           </Link>
         </WelcomeText>
@@ -62,7 +54,7 @@ function Intro() {
       </Section>
       <footer className={`${columnClass} mt-[38px] flex flex-wrap justify-between gap-x-4 border-t-[1.5px] border-line pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] font-semibold`}>
         <PrivacyLink className="inline-flex min-h-12 items-center">Gizlilik</PrivacyLink>
-        <Link href="/kayit" className="inline-flex min-h-12 items-center">
+        <Link href={PAGE.signUp} className="inline-flex min-h-12 items-center">
           Hesap aç
         </Link>
       </footer>

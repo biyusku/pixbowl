@@ -25,7 +25,7 @@ const four = async () => {
   return Object.fromEntries(KEYS.map((key) => [key, targets.find((item) => item.key === key)?.target ?? null]));
 };
 const open = async () => {
-  await page.goto(`${site.appUrl}/hedefler`);
+  await page.goto(`${site.appUrl}/app/targets`);
   await suggestionRow().waitFor();
 };
 const approve = () => dialog().getByRole("button", { name: "Hedef yap" }).click();

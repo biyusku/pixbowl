@@ -55,7 +55,7 @@ test.each(WITHOUT)("rızasız hesapta her araç, kişiye siteyi açmasını söy
   for (const { name } of tools) {
     const args = { ...(WRITE_TOOLS.includes(name) && { client_request_id: name }), ...examples.get(name) };
     const { isError, text, data } = await callTool(name, args);
-    expect([isError, data.code, text], name).toEqual([true, "consent_required", expect.stringContaining("https://beslenme.test")]);
+    expect([isError, data.code, text], name).toEqual([true, "consent_required", expect.stringContaining("https://beslenme.test/app ")]);
     expect(text, name).not.toContain("71");
   }
   expect(await contentsOf(app.db)).toEqual(before);
@@ -81,7 +81,7 @@ test.each([["Claude", CLAUDE_CLIENT], ["ChatGPT", CHATGPT_CLIENT]])("aydınlatma
   };
   const refused = await log(tokens.access_token);
   expect([refused.isError, refused.structuredContent.code]).toEqual([true, "consent_required"]);
-  expect(refused.content[0]?.text).toContain("önce siteye girip verisinin işlenmesine izin vermesi gerekiyor. Ona şu adresi açmasını söyle: https://beslenme.test");
+  expect(refused.content[0]?.text).toContain("önce siteye girip verisinin işlenmesine izin vermesi gerekiyor. Ona şu adresi açmasını söyle: https://beslenme.test/app İzin");
   expect(refused.content[0]?.text).toContain("aynı isteği yeniden dene; yeniden bağlanmak gerekmez");
   // Bağlantı o arada da durur ve yenilenir.
   const renewed = await requestToken(app, { client_id: client.client_id, grant_type: "refresh_token", refresh_token: tokens.refresh_token ?? "", resource: MCP_URL });

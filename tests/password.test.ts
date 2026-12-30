@@ -232,12 +232,12 @@ describe("Claude'un isteğiyle gelen kişi", () => {
     const address = authorizeUrl({ challenge: pkce().challenge });
     address.searchParams.set("state", state);
     const { search, pathname } = (await visitor.visit(address)).location!;
-    expect(pathname).toBe("/giris");
+    expect(pathname).toBe("/app/login");
     return { visitor, oauth_query: search.slice(1) };
   }
   const expectConsent = async (visitor: ReturnType<typeof openVisitor>, url: string | null | undefined, state: string) => {
     const location = new URL(url ?? "", APP_URL);
-    expect([location.origin, location.pathname, location.searchParams.get("state")]).toEqual([APP_URL, "/onay", state]);
+    expect([location.origin, location.pathname, location.searchParams.get("state")]).toEqual([APP_URL, "/app/consent", state]);
     const { status, response } = await visitor.visit(`/api/consent${location.search}`);
     expect(status).toBe(200);
     expect(await response.json()).toMatchObject({ email: DENIZ, clientName: "Claude", hasConsent: false });

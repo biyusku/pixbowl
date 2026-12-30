@@ -221,7 +221,7 @@ describe("işletenin komutu", { timeout: 20_000 }, () => {
   test("kişinin bağlantısını yazar; e-posta büyük harfle de yazılabilir, bağlantı çalışır, günlüğe düşmez", async () => {
     const { code: exit, out, err } = await run([" Deniz@Ornek.TEST "]);
     expect([exit, err]).toEqual([0, ""]);
-    const [, address = "", code = ""] = /^((https?:\/\/\S+)\/parola#([\w-]{43}))$/m.exec(out)?.slice(1) ?? [];
+    const [, address = "", code = ""] = /^((https?:\/\/\S+)\/app\/reset-password#([\w-]{43}))$/m.exec(out)?.slice(1) ?? [];
     expect(address).toBe(APP_URL);
     expect((await set(code)).status).toBe(200);
     expect(await enter(NEW)).toBe(200);

@@ -1,9 +1,10 @@
 import { type ReactNode, useState } from "react";
+import { PAGE } from "../../server/http/pages.ts";
 import { isWater } from "../../server/services/water-nutrient.ts";
 import { type ApiError, type Entry, type NewDrink, type NutrientTarget, removeWater, restoreEntry, restoreFood, restoreWater, type WaterResult } from "../api.ts";
 import { addDays, formatAmount, formatDay } from "../format.ts";
 import { leadOf } from "../labels.ts";
-import { Link, useAddress } from "../router.tsx";
+import { dayPage, Link, useAddress } from "../router.tsx";
 import { Shell } from "../shell.tsx";
 import { NextIcon, PreviousIcon } from "../icons.tsx";
 import { Notice, type NoticeContent } from "../notice.tsx";
@@ -23,9 +24,9 @@ import { useQuickWater } from "./use-quick-water.ts";
 import { WaterCard } from "./water.tsx";
 import { WaterDialog } from "./water-dialog.tsx";
 
-/** Adreste `gun` varsa o gün, yoksa bugün. Gün değişince sayfanın durumu baştan kurulur. */
+/** Adreste `day` varsa o gün, yoksa bugün. Gün değişince sayfanın durumu baştan kurulur. */
 export function Today() {
-  const wanted = useAddress().searchParams.get("gun");
+  const wanted = useAddress().searchParams.get("day");
   return <DayPage key={wanted} wanted={wanted} />;
 }
 
@@ -180,7 +181,7 @@ function DayPage({ wanted }: { wanted: string | null }) {
       ) : error ? (
         <Failed title="Gün açılamadı" lead={wanted !== null && `Adresteki gün: ${wanted}. `} error={error} onRetry={reload}>
           {wanted !== null && (
-            <Link href="/" className={linkClass}>
+            <Link href={PAGE.today} className={linkClass}>
               Bugüne dön
             </Link>
           )}
@@ -242,7 +243,7 @@ function DayHeader({ day: { date, meta } }: { day: Day }) {
         <p className="mt-[5px] flex flex-wrap items-center gap-x-3.5 text-sm leading-tight text-muted">
           {formatDay(date, meta.today)}
           {date !== meta.today && (
-            <Link href="/" className={underlinedClass}>
+            <Link href={PAGE.today} className={underlinedClass}>
               Bugüne dön
             </Link>
           )}
@@ -270,7 +271,7 @@ function dayName(date: string, today: string): string {
 
 function DayLink({ date, today, label, children }: { date: string; today: string; label: string; children: ReactNode }) {
   return (
-    <Link href={date === today ? "/" : `/?gun=${date}`} aria-label={label} className={iconButtonClass}>
+    <Link href={dayPage(date, today)} aria-label={label} className={iconButtonClass}>
       {children}
     </Link>
   );

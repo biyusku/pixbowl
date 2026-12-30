@@ -2,7 +2,7 @@ import type { NutrientSummary, Summary } from "../api.ts";
 import { isPartial } from "../attention.ts";
 import { formatAmount, formatDay, percentOf, WEEK_DAYS } from "../format.ts";
 import { leadOf, STATUSES } from "../labels.ts";
-import { Link } from "../router.tsx";
+import { dayPage, Link } from "../router.tsx";
 import image from "../sahne-gece.png";
 import { MainNumber, reachesSun, SceneFrame } from "../scene.tsx";
 import { StatusText } from "../status.tsx";
@@ -75,7 +75,7 @@ function DayColumns({ days, lead, today, summary }: DayColumnsProps) {
         {days.map((day, index) => (
           <li key={day.date}>
             <Link
-              href={day.date === today ? "/" : `/?gun=${day.date}`}
+              href={dayPage(day.date, today)}
               aria-label={`${formatDay(day.date, today)}: ${dayText(day, lead)}`}
               aria-current={day.date === today ? "date" : undefined}
               className="group flex min-h-12 flex-col items-center rounded-control pb-0.5 text-[13px] leading-none text-on-night-muted aria-[current=date]:font-bold aria-[current=date]:text-on-night"

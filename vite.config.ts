@@ -7,7 +7,7 @@ import { defineConfig } from "vite";
 // OAuth adrese bağlı olduğu için iki ayrı adres kullanmak akışı bozardı.
 const server = "http://localhost:3001";
 
-// Karşılama sayfası yalnızca yayındaki depoda durur; klasörü yoksa oturumsuz ziyaretçi uygulamanın kendi tanıtımını görür.
+// Karşılama sayfası yalnızca yayındaki depoda durur; klasörü yoksa ana adres uygulamayı açar.
 const landing = "src/web/landing/index.html";
 
 export default defineConfig({
@@ -19,6 +19,7 @@ export default defineConfig({
     port: 3000,
     strictPort: true,
     // "/api" yazılsaydı sitenin kendi kaynağı olan /api.ts de sunucuya giderdi.
-    proxy: { "^/api/": server, "/mcp": server, "/.well-known": server, "/health": server },
+    // Ana adresin nereye gittiğini de sunucu bilir.
+    proxy: { "^/(\\?|$)": server, "^/api/": server, "/mcp": server, "/.well-known": server, "/health": server },
   },
 });

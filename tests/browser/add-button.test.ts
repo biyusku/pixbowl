@@ -46,7 +46,7 @@ beforeEach(async () => {
 
 // 4c'nin 27. ölçütü ilk öğünün adını da istiyordu; araya giren su kartıyla (docs/parca-6c.md, örnek ekran) ilk ekran "Ne yedin" başlığında biter.
 test("390 × 844 pikselde ilk ekranda özet, su, dört besin ve \"Ne yedin\" başlığı kaydırmadan görünür", async () => {
-  await open("/");
+  await open("/app");
   await list().waitFor();
   await page.evaluate("document.fonts.ready");
   const nav = (await page.getByRole("navigation", { name: "Sayfalar" }).boundingBox())!;
@@ -66,7 +66,7 @@ test("390 × 844 pikselde ilk ekranda özet, su, dört besin ve \"Ne yedin\" ba�
 });
 
 test("Ekle hiçbir satırın üstünü kapatmaz: gezinmenin içindedir, son satır gezinmenin üstünde biter", async () => {
-  await open("/");
+  await open("/app");
   await list().waitFor();
   const nav = (await page.getByRole("navigation", { name: "Sayfalar" }).boundingBox())!;
   const button = (await add().boundingBox())!;
@@ -90,16 +90,16 @@ test("Ekle hiçbir satırın üstünü kapatmaz: gezinmenin içindedir, son sat�
 });
 
 test("dünü gösteren sayfada düne ekler", async () => {
-  await open("/?gun=2026-12-18");
+  await open("/app?day=2026-12-18");
   await add().click();
   expect(await addYogurt()).toBe("2026-12-18");
 });
 
 test("başka sayfadan bugünün penceresini açar; kapanınca odak Ekle'dedir", async () => {
-  await open("/hesap");
+  await open("/app/account");
   await add().click();
   await dialog().getByRole("button", { name: /Yoğurt/ }).waitFor();
-  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/");
+  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/app");
   await page.keyboard.press("Escape");
   await dialog().waitFor({ state: "detached" });
   expect(await focused()).toBe("Ekle");
@@ -108,7 +108,7 @@ test("başka sayfadan bugünün penceresini açar; kapanınca odak Ekle'dedir", 
 });
 
 test("yenileme, geri ve ileri kapatılmış pencereyi yeniden açmaz", async () => {
-  await open("/hesap");
+  await open("/app/account");
   await add().click();
   await dialog().getByRole("button", { name: /Yoğurt/ }).waitFor();
   await page.keyboard.press("Escape");
@@ -133,7 +133,7 @@ test("yüklenirken basılınca pencere hemen açılır, gün gelince içi dolar"
     await held;
     await route.continue();
   });
-  await page.goto(`${site.appUrl}/?gun=2026-12-18`);
+  await page.goto(`${site.appUrl}/app?day=2026-12-18`);
   await add().click();
   await dialog().getByText("Yükleniyor…").waitFor();
   release();
@@ -145,7 +145,7 @@ test("yüklenirken basılınca pencere hemen açılır, gün gelince içi dolar"
 
 test("gün açılamadığında da yerindedir: pencere nedenini söyler, yeniden denenince eklenir", async () => {
   await page.route("**/api/summary*", (route) => route.abort());
-  await page.goto(`${site.appUrl}/?gun=2026-12-18`);
+  await page.goto(`${site.appUrl}/app?day=2026-12-18`);
   await page.getByRole("heading", { name: "Gün açılamadı" }).waitFor();
   await add().click();
   expect(await dialog().innerText()).toContain("Sunucuya ulaşılamadı.");
@@ -154,7 +154,7 @@ test("gün açılamadığında da yerindedir: pencere nedenini söyler, yeniden 
   expect(await addYogurt()).toBe("2026-12-18");
 
   // Adresteki gün geçersizse eklenecek gün yoktur; bugünün penceresi açılır.
-  await open("/?gun=2026-02-30");
+  await open("/app?day=2026-02-30");
   await page.getByRole("heading", { name: "Gün açılamadı" }).waitFor();
   await add().click();
   await dialog().getByRole("button", { name: /Yoğurt/ }).waitFor();

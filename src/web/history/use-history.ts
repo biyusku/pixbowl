@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { PAGE } from "../../server/http/pages.ts";
 import { ApiError, type Change, getChanges, getMeta, type Meta } from "../api.ts";
 import { useLoaded } from "../use-loaded.ts";
 
@@ -11,7 +12,7 @@ export type Changes = {
   next: number | null;
 };
 
-const PAGE = 50;
+const PAGE_SIZE = 50;
 /** Sunucunun bir yanıtta verdiği en çok satır. */
 const MOST = 200;
 
@@ -22,7 +23,7 @@ const MOST = 200;
  */
 async function loadThrough(oldest: number | undefined, known: number): Promise<Changes> {
   // Biraz pay: birkaç yeni satır ikinci bir istek gerektirmesin.
-  const size = oldest === undefined ? PAGE : Math.min(MOST, known + 10);
+  const size = oldest === undefined ? PAGE_SIZE : Math.min(MOST, known + 10);
   const [meta, first] = await Promise.all([getMeta(), getChanges(size)]);
   let page = first;
   const changes = [...page.changes];
@@ -64,7 +65,7 @@ export function useHistory(onArrive: () => void) {
     if (before == null || older.busy) return;
     setOlder({ busy: true });
     try {
-      const page = await getChanges(PAGE, before);
+      const page = await getChanges(PAGE_SIZE, before);
       const oldest = page.changes.at(-1)?.id;
       if (oldest !== undefined) shown.current = { oldest, count: shown.current.count + page.changes.length };
       onArrive();
@@ -77,7 +78,7 @@ export function useHistory(onArrive: () => void) {
       setOlder({ busy: false });
     } catch (failure) {
       if (!(failure instanceof ApiError)) throw failure;
-      if (failure.status === 401) location.replace("/giris");
+      if (failure.status === 401) location.replace(PAGE.signIn);
       setOlder({ busy: false, error: failure });
     }
   }

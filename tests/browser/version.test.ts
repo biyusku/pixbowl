@@ -42,7 +42,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   published = undefined;
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   await heading("Bugün");
   loads = 0;
 });
@@ -63,7 +63,7 @@ test("yeni sürüm yayınlanınca sayfa kendiliğinden yenilenmez; sonraki geçi
   expect(loads).toBe(0);
   await nav("Hedefler").click();
   await heading("Hedefler");
-  expect([loads, new URL(page.url()).pathname]).toEqual([1, "/hedefler"]);
+  expect([loads, new URL(page.url()).pathname]).toEqual([1, "/app/targets"]);
   await nav("Hafta").click();
   await heading("Hafta");
   await nav("Bugün").click();
@@ -78,7 +78,7 @@ test("geri düğmesi de geçiştir", async () => {
   await publish("yeni-2");
   await page.goBack();
   await heading("Bugün");
-  expect([loads, new URL(page.url()).pathname]).toEqual([1, "/"]);
+  expect([loads, new URL(page.url()).pathname]).toEqual([1, "/app"]);
 });
 
 test("Ekle'ye başka sayfadan basılınca yeni sürümle ekleme penceresi açılır", async () => {
@@ -87,7 +87,7 @@ test("Ekle'ye başka sayfadan basılınca yeni sürümle ekleme penceresi açıl
   await publish("yeni-3");
   await page.getByRole("button", { name: "Ekle", exact: true }).click();
   await dialog().getByRole("searchbox").waitFor();
-  expect([loads, new URL(page.url()).pathname]).toEqual([1, "/"]);
+  expect([loads, new URL(page.url()).pathname]).toEqual([1, "/app"]);
   // İstek bir kereliktir: yenileyince pencere yeniden açılmaz.
   await page.keyboard.press("Escape");
   await page.reload();

@@ -175,7 +175,7 @@ describe("reddedilenler", () => {
     url.searchParams.set("redirect_uri", "https://kotu.test/geri");
     const location = await approve(app, url, await app.signIn());
     expect(location.host).toBe("beslenme.test");
-    expect(location.pathname).toBe("/hata");
+    expect(location.pathname).toBe("/app/error");
   });
 
   test("izin verilmeyen Origin ile gelen MCP isteği", async () => {
@@ -255,7 +255,7 @@ describe("istemci belgesinin adresi", () => {
     url.searchParams.set("client_id", client_id);
     if (client_id === CLAUDE_CODE_CLIENT.client_id) url.searchParams.set("redirect_uri", "http://localhost:4567/callback");
     const response = await fresh.fetch(url, { headers: { cookie: await fresh.signIn() } });
-    expect(new URL(response.headers.get("location") ?? "", APP_URL).pathname).toBe("/onay");
+    expect(new URL(response.headers.get("location") ?? "", APP_URL).pathname).toBe("/app/consent");
     expect(fresh.fetchedDocuments).toEqual([client_id]);
   });
 });
@@ -270,7 +270,7 @@ describe("onay sayfasının verisi", () => {
 
   test("alan adlarını ve istenen kapsamları verir", async () => {
     const { fresh, cookie, page } = await openConsentPage();
-    expect(page.pathname).toBe("/onay");
+    expect(page.pathname).toBe("/app/consent");
     const response = await fresh.fetch(`/api/consent${page.search}`, { headers: { cookie } });
     expect(await response.json()).toEqual({
       hasConsent: true,
@@ -330,6 +330,6 @@ describe("onay sayfasının verisi", () => {
     const url = authorizeUrl({ challenge: pkce().challenge });
     if (prompt) url.searchParams.set("prompt", prompt);
     const response = await fresh.fetch(url, { headers: { cookie: await fresh.signIn() } });
-    expect(new URL(response.headers.get("location") ?? "", APP_URL).pathname).toBe("/onay");
+    expect(new URL(response.headers.get("location") ?? "", APP_URL).pathname).toBe("/app/consent");
   });
 });

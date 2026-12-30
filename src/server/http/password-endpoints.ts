@@ -9,6 +9,7 @@ import type { Config } from "../config.ts";
 import { user } from "../db/auth-schema.ts";
 import type { Db } from "../db/client.ts";
 import { createLimiter, LIMITS, networkOf, tooManyAttempts, tooManyRequests } from "./limits.ts";
+import { PAGE } from "./pages.ts";
 
 type Deps = { auth: Auth; config: Config; db: Db; attempts: Attempts };
 
@@ -144,6 +145,6 @@ export function addPasswordEndpoints(endpoints: Hono, { auth, config, db, attemp
     attempts.clear(email, networkOf(c));
     const answer = await ask(c, { email, password }, "/api/auth/sign-in/email");
     // Parola değişti; oturum o an açılamadıysa kişi yenisiyle kendisi girer.
-    return c.json({ url: answer.ok ? null : "/giris" });
+    return c.json({ url: answer.ok ? null : PAGE.signIn });
   });
 }

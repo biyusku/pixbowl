@@ -1,4 +1,5 @@
 import { type SubmitEvent, useState } from "react";
+import { PAGE } from "../../server/http/pages.ts";
 import { CONSENT_VERSION, DECLARATIONS } from "../../server/legal/consent.ts";
 import { NOTICE_VERSION } from "../../server/legal/notice.ts";
 import { giveConsent, type Start } from "../api.ts";
@@ -58,7 +59,7 @@ export function ConsentStep({ outdated, onGiven }: { outdated: boolean; onGiven:
         </div>
         <p className={`${noteClass} mt-3`}>
           İznini geri almak istersen{" "}
-          <Link href="/hesap" className={linkClass}>
+          <Link href={PAGE.account} className={linkClass}>
             Hesap’tan
           </Link>{" "}
           hesabını silersin, bütün verin gider.

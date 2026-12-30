@@ -2,7 +2,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { APIError } from "better-auth/api";
 import { getSessionCookie } from "better-auth/cookies";
 import { sql } from "drizzle-orm";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import { createAttempts } from "../auth/attempts.ts";
@@ -13,8 +13,9 @@ import { createMcpEndpoint, type RegisterTools } from "../mcp/handler.ts";
 import { unexpectedError } from "../unexpected-error.ts";
 import { createAuthEndpoints } from "./auth-endpoints.ts";
 import { createNutritionApi } from "./nutrition-api.ts";
-import { PAGES, PUBLIC_PAGES } from "./pages.ts";
-import { readSitePage } from "./site.ts";
+import { newAddressOf } from "./old-addresses.ts";
+import { APP_PATHS, LANDING_TR, PAGE, PAGES } from "./pages.ts";
+import { readSitePage, type SitePage } from "./site.ts";
 
 export type AppDeps = {
   config: Config;
@@ -73,6 +74,23 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
   app.route("/", createAuthEndpoints({ auth, config, db, attempts }));
   app.route("/api", createNutritionApi({ auth, config, db, attempts, siteVersion: site?.version }));
 
+  if (webRoot !== undefined) {
+    app.use(APP_PATHS, async (c, next) => {
+      await next();
+      c.header("X-Robots-Tag", "noindex");
+    });
+    const search = (c: Context) => /\?.*/s.exec(c.req.url)?.[0] ?? "";
+    app.get("*", async (c, next) => {
+      const address = newAddressOf(c.req.path, search(c));
+      if (address === undefined) return next();
+      return c.redirect(address, 301);
+    });
+    // Ana adres İngilizce karşılamanın yeridir (docs/parca-6e.md, "Ek"). O yazılana kadar Türkçesine, karşılama
+    // yoksa uygulamaya gidilir. Kalıcı değildir: tarayıcı saklarsa İngilizcesi yayına girince onu göremezdi.
+    app.get("/", (c) => c.redirect(`${site?.landing ? LANDING_TR : PAGE.today}${search(c)}`, 302));
+    app.get(`${PAGE.today}/`, (c) => c.redirect(`${PAGE.today}${search(c)}`, 301));
+  }
+
   if (webRoot && site) {
     // Derlenen dosyaların adında içerik özeti var; içerik değişince ad da değişir.
     app.use(
@@ -86,17 +104,15 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
     // manifest her seferinde sorulur, simgeler bir gün saklanır.
     const named = (cache: string) => serveStatic({ root: webRoot, onFound: (_path, c) => c.header("Cache-Control", cache) });
     app.get("/manifest.webmanifest", named("no-cache"));
-    for (const path of ["/simge/*", "/paylasim.png"]) app.get(path, named("public, max-age=86400"));
-    for (const page of PAGES) {
-      app.get(page, (c) => {
-        c.header("Cache-Control", "no-cache");
-        c.header("Vary", "Cookie");
-        if (!PUBLIC_PAGES.includes(page)) c.header("X-Robots-Tag", "noindex");
-        // Çerezin geçerliliğine burada bakılmaz, yalnızca hangi sayfanın açılacağını seçer; veriyi uçlar korur.
-        if (getSessionCookie(c.req.raw)) return c.html(site.html);
-        return c.html((page === "/" && site.landingHtml) || site.signedOutHtml);
-      });
-    }
+    for (const path of ["/icons/*", "/share.png"]) app.get(path, named("public, max-age=86400"));
+    const send = ({ html, signedOutHtml }: SitePage) => (c: Context) => {
+      c.header("Cache-Control", "no-cache");
+      c.header("Vary", "Cookie");
+      // Çerezin geçerliliğine burada bakılmaz, yalnızca sayfanın hangi hali olacağını seçer; veriyi uçlar korur.
+      return c.html(getSessionCookie(c.req.raw) ? html : signedOutHtml);
+    };
+    for (const page of PAGES) app.get(page, send(site));
+    if (site.landing) app.get(LANDING_TR, send(site.landing));
   }
 
   app.onError((error, c) => {

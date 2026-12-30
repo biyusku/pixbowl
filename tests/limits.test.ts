@@ -115,7 +115,7 @@ describe("giriş uçları", () => {
     await exhaust(A);
     const headers = { ...A, accept: "text/html,application/xhtml+xml" };
     const response = await app.fetch(authorizeUrl({ challenge: "x" }), { headers, redirect: "manual" });
-    expect([response.status, response.headers.get("location")]).toEqual([302, "/giris?error=too_many_requests"]);
+    expect([response.status, response.headers.get("location")]).toEqual([302, "/app/login?error=too_many_requests"]);
   });
 
   test("belirteç ucu girişle aynı sınırdan sayılmaz: claude.ai herkesin belirtecini aynı adresten yeniler", async () => {

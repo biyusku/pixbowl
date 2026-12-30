@@ -1,4 +1,5 @@
 import { type ComponentProps, type ReactNode, useId, useLayoutEffect, useRef } from "react";
+import { PAGE } from "../server/http/pages.ts";
 import type { ApiError } from "./api.ts";
 import { generalProblemText, problemText } from "./messages.ts";
 import { ChevronDownIcon, CloseIcon } from "./icons.tsx";
@@ -94,7 +95,7 @@ function failureText({ status, message }: ApiError): ReactNode {
   return (
     <>
       Oturumun kapanmış. Yazdıkların duruyor:{" "}
-      <a href="/giris" target="_blank" rel="noreferrer" className="underline">
+      <a href={PAGE.signIn} target="_blank" rel="noreferrer" className="underline">
         yeni sekmede giriş yap
       </a>
       , sonra buradan yeniden gönder.

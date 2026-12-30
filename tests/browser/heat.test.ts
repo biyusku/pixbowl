@@ -22,7 +22,7 @@ const row = (name: string) => card().getByRole("button", { name: new RegExp(`^${
 const below = () => page.getByRole("region", { name: /Dikkat çekenler|Tüm besinler|Besinler/ });
 const cellsOf = (name: string) => row(name).locator("[data-cell]").evaluateAll((cells) => cells.map((cell) => cell.getAttribute("data-cell")));
 const names = () => card().locator("button[aria-describedby]").evaluateAll((rows) => rows.map((element) => element.getAttribute("aria-label")!.split(",")[0]));
-const open = async (address = "/hafta") => {
+const open = async (address = "/app/week") => {
   await page.goto(`${site.appUrl}${address}`);
   await page.locator("#besin-listesi").waitFor();
 };
@@ -191,7 +191,7 @@ test("kart altı: kaç günün ortalaması olduğu, bugün, tahmin payı ve ≥;
   await goals(claude, ["energy", 2000, "around", "2026-12-01"]);
   await eat(claude, "2026-12-18", { energy: 900 });
   await eat(claude, "2026-12-08", { energy: 900 });
-  for (const address of ["/hafta", "/hafta?gun=2026-12-08"]) {
+  for (const address of ["/app/week", "/app/week?day=2026-12-08"]) {
     await open(address);
     expect((await notes()).map(sorted)).toEqual(["1 günün ortalaması."]);
   }
@@ -298,7 +298,7 @@ test("hedefi hiç olmayan hafta ortalamaları gösterir, hücre ve lejant göste
   await card().getByRole("button").click();
   expect(await page.locator("[data-cell], [data-day-header]").count()).toBe(0);
   expect(sorted(await page.getByRole("region", { name: "Hedefi olmayanlar" }).getByRole("listitem").first().textContent())).toBe("Kalori2.000 kcal");
-  await page.goto(`${site.appUrl}/hafta?gun=2026-12-01`);
+  await page.goto(`${site.appUrl}/app/week?day=2026-12-01`);
   await page.getByText("Bu haftada kayıt yok.").waitFor();
   expect(await card().count()).toBe(0);
 });

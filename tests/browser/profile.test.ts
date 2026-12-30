@@ -20,7 +20,7 @@ const EMPTY = { birth_year: null, sex: null, height_cm: null, weight_kg: null, a
 const dialog = () => page.getByRole("dialog");
 const profileRow = () => page.locator("main").getByRole("button", { name: /^Profil / });
 const open = async () => {
-  await page.goto(`${site.appUrl}/hedefler`);
+  await page.goto(`${site.appUrl}/app/targets`);
   await profileRow().waitFor();
 };
 const save = () => dialog().getByRole("button", { name: "Kaydet" }).click();

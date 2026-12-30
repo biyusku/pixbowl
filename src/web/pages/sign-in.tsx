@@ -1,8 +1,9 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { PAGE, type PagePath } from "../../server/http/pages.ts";
 import { signIn, signUp, START_PAGE } from "../api.ts";
 import { askingAssistant, isConnecting, signedRequest } from "../assistant-request.ts";
 import { EmailField, formClass, PasswordField, SubmitButton, useCredentials } from "../credentials.tsx";
-import { Link } from "../router.tsx";
+import { Link, withSearch } from "../router.tsx";
 import { linkClass } from "../ui.tsx";
 import { centeredClass, welcomeClass, WelcomeScene, WelcomeText, welcomeTitleClass } from "../welcome.tsx";
 import { Contact, PrivacyLink } from "./privacy.tsx";
@@ -19,8 +20,8 @@ const TOO_MANY = "Kısa sürede çok fazla deneme oldu. Bir dakika sonra yeniden
 function readAddress() {
   const search = new URLSearchParams(location.search);
   const problem = search.get("error") === "too_many_requests" ? TOO_MANY : undefined;
-  const deleted = search.has("silindi");
-  for (const name of ["error", "silindi"]) search.delete(name);
+  const deleted = search.has("deleted");
+  for (const name of ["error", "deleted"]) search.delete(name);
   return { problem, deleted, address: `${location.pathname}${search.size > 0 ? `?${search}` : ""}` };
 }
 
@@ -31,13 +32,13 @@ export function SignIn() {
   useEffect(() => history.replaceState(history.state, "", address), [address]);
   const { submit, busy, problemAt, general } = useCredentials<"email" | "password">(async (values) => {
     const { url } = await signIn(values, signedRequest());
-    location.replace(url ?? "/");
+    location.replace(url ?? PAGE.today);
   }, problem);
   return (
     <AccountPage
       title="Giriş yap"
       lead={isConnecting() && `${askingAssistant().name} hesabına bağlanmak istiyor. Önce giriş yap, sonra neye izin vereceğini görürsün.`}
-      other={<>Hesabın yok mu? <Switch to="/kayit">Hesap aç</Switch></>}
+      other={<>Hesabın yok mu? <Switch to={PAGE.signUp}>Hesap aç</Switch></>}
       forgotten
     >
       {deleted && (
@@ -60,12 +61,12 @@ export function SignUp() {
     const { url } = await signUp(values, signedRequest());
     location.replace(url ?? START_PAGE);
   });
-  const taken = problemAt("email", (code) => code === "email_taken" && <> <Link href={`/giris${location.search}`} className="underline underline-offset-4">Giriş yap</Link></>);
+  const taken = problemAt("email", (code) => code === "email_taken" && <> <Link href={withSearch(PAGE.signIn)} className="underline underline-offset-4">Giriş yap</Link></>);
   return (
     <AccountPage
       title="Hesap aç"
       lead={isConnecting() && `Hesabını açınca ${askingAssistant().to} neye izin vereceğini görürsün.`}
-      other={<>Hesabın var mı? <Switch to="/giris">Giriş yap</Switch></>}
+      other={<>Hesabın var mı? <Switch to={PAGE.signIn}>Giriş yap</Switch></>}
     >
       <form onSubmit={submit} noValidate method="post" className={`${formClass} mt-[22px]`}>
         {general}
@@ -124,8 +125,8 @@ function Forgotten() {
 
 export const otherLinkClass = `${linkClass} inline-flex min-h-12 items-center`;
 /** Öteki sayfa; asistanın isteği adreste taşınır. */
-const Switch = ({ to, children }: { to: "/giris" | "/kayit"; children: ReactNode }) => (
-  <Link href={`${to}${location.search}`} className={otherLinkClass}>
+const Switch = ({ to, children }: { to: PagePath; children: ReactNode }) => (
+  <Link href={withSearch(to)} className={otherLinkClass}>
     {children}
   </Link>
 );

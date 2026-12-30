@@ -28,10 +28,10 @@ async function consent() {
   await click("Devam et");
 }
 /** Oturumu kapalı bir tarayıcı. */
-async function arrive(path = "/giris") {
+async function arrive(path = "/app/login") {
   await page.context().clearCookies();
   await page.goto(`${appUrl}${path}`);
-  await heading(path.startsWith("/kayit") ? "Hesap aç" : "Giriş yap");
+  await heading(path.startsWith("/app/signup") ? "Hesap aç" : "Giriş yap");
 }
 const signedInEmail = () =>
   page.evaluate<string | undefined>("fetch('/api/auth/get-session').then((response) => response.json()).then((session) => session?.user.email)");
@@ -54,14 +54,14 @@ test("e-posta ve parolayla girince Bugün açılır; oturumsuz her sayfa girişe
   await heading("Bugün");
   expect(await signedInEmail()).toBe(DENIZ.email);
 
-  await page.goto(`${appUrl}/hesap`);
+  await page.goto(`${appUrl}/app/account`);
   await click("Çıkış yap");
   await heading("Giriş yap");
   expect(await page.context().cookies()).toEqual([]);
-  for (const path of ["/hafta", "/hedefler", "/gecmis", "/basla", "/hesapla", "/bagla"]) {
+  for (const path of ["/app/week", "/app/targets", "/app/history", "/app/start", "/app/calculate", "/app/connect"]) {
     await page.goto(`${appUrl}${path}`);
     await heading("Giriş yap");
-    expect(new URL(page.url()).pathname, path).toBe("/giris");
+    expect(new URL(page.url()).pathname, path).toBe("/app/login");
     expect(await page.getByRole("heading").count(), path).toBe(1);
   }
 });
@@ -72,7 +72,7 @@ describe("tanıtım", () => {
   test("oturumu olmayana ana adreste açılır, veri çekmez; Gizlilik'e gidip dönülür", async () => {
     await page.context().clearCookies();
     const requests = await requestsDuring(page, async () => {
-      await page.goto(appUrl);
+      await page.goto(`${appUrl}/app`);
       await heading("Verin senin");
       await page.waitForLoadState("networkidle");
     });
@@ -89,13 +89,13 @@ describe("tanıtım", () => {
     await heading("Gizlilik");
     await click("Geri");
     await heading("Yazman yeter");
-    expect(new URL(page.url()).pathname).toBe("/");
+    expect(new URL(page.url()).pathname).toBe("/app");
   });
 
   test("üstteki ve alttaki bağlantılar hesap açmaya ve girişe götürür; geri tuşu tanıtıma döner", async () => {
     await page.context().clearCookies();
     for (const [name, title] of [["Ücretsiz hesap aç", "Hesap aç"], ["Giriş yap", "Giriş yap"], ["Hesap aç", "Hesap aç"]] as const) {
-      await page.goto(appUrl);
+      await page.goto(`${appUrl}/app`);
       await page.getByRole("link", { name, exact: true }).click();
       await heading(title);
       await page.goBack();
@@ -110,15 +110,15 @@ describe("tanıtım", () => {
     const [cookie] = (await page.context().cookies()).filter(({ name }) => name.includes("session_token"));
     await page.context().clearCookies();
     await page.context().addCookies([{ ...cookie!, value: "gecersiz" }]);
-    await page.goto(appUrl);
+    await page.goto(`${appUrl}/app`);
     await heading("Giriş yap");
-    expect(new URL(page.url()).pathname).toBe("/giris");
+    expect(new URL(page.url()).pathname).toBe("/app/login");
   });
 
   test.each([360, 390])("%s px'te ve iki kat yazıda yatay kaymaz; klavyeyle gezilir", async (width) => {
     await page.context().clearCookies();
     await page.setViewportSize({ width, height: 780 });
-    await page.goto(appUrl);
+    await page.goto(`${appUrl}/app`);
     await heading("Pixbowl");
     expect(await tabStops(page, 4)).toEqual(["Ücretsiz hesap aç", "Giriş yap", "Gizlilik", "Hesap aç"]);
     expect(await slidesSideways(page)).toBe(false);
@@ -128,18 +128,18 @@ describe("tanıtım", () => {
   });
 
   test("başlık, açıklama ve paylaşım görseli yazılı; görsel açılır", async () => {
-    await page.goto(appUrl);
+    await page.goto(`${appUrl}/app`);
     expect(await page.title()).toBe("Pixbowl");
     const meta = (name: string) => page.locator(`meta[name="${name}"], meta[property="${name}"]`).getAttribute("content");
     expect(await meta("description")).toContain("Ne yediğini AI asistanına yaz.");
-    expect(await meta("og:image")).toBe(`${appUrl}/paylasim.png`);
-    const image = await page.request.get(`${appUrl}/paylasim.png`);
+    expect(await meta("og:image")).toBe(`${appUrl}/share.png`);
+    const image = await page.request.get(`${appUrl}/share.png`);
     expect([image.status(), image.headers()["content-type"]]).toEqual([200, "image/png"]);
   });
 });
 
 test("aydınlatma metni oturumsuz açılır, işleyeni ve adresini söyler; geri düğmesi Claude'un isteğini kaybetmez", async () => {
-  await arrive("/giris?client_id=x&sig=imza");
+  await arrive("/app/login?client_id=x&sig=imza");
   await page.getByRole("link", { name: "Gizlilik" }).click();
   await heading("Gizlilik");
   const text = await page.locator("main").innerText();
@@ -149,10 +149,10 @@ test("aydınlatma metni oturumsuz açılır, işleyeni ve adresini söyler; geri
   expect(text).toMatch(/Bu metin \d+ \p{L}+ \d{4} tarihlidir/u);
   await click("Geri");
   await heading("Giriş yap");
-  expect(page.url()).toBe(`${appUrl}/giris?client_id=x&sig=imza`);
+  expect(page.url()).toBe(`${appUrl}/app/login?client_id=x&sig=imza`);
 
   // Adresi elle yazan kişinin döneceği sayfa yoktur, ana sayfaya gider.
-  await page.goto(`${appUrl}/gizlilik`);
+  await page.goto(`${appUrl}/privacy`);
   await heading("Gizlilik");
   await click("Geri");
   await heading("Pixbowl");
@@ -166,17 +166,17 @@ test("kabuk: sayfalar arasında gezilir, sunucu yeniden başlayınca oturum aç�
   expect(await tab("Bugün").getAttribute("aria-current")).toBe("page");
   await tab("Hesap").click();
   await heading("Hesap");
-  expect(new URL(page.url()).pathname).toBe("/hesap");
+  expect(new URL(page.url()).pathname).toBe("/app/account");
   expect(await tab("Hesap").getAttribute("aria-current")).toBe("page");
   await page.goBack();
   await heading("Bugün");
-  await page.goto(`${appUrl}/hesap`);
+  await page.goto(`${appUrl}/app/account`);
   await heading("Hesap");
 
   // Oturum veritabanındadır; sunucu yeniden başlayınca da açık kalır.
   expect(await site.stopServer()).toBe(0);
   await site.startServer();
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}/app`);
   await heading("Bugün");
 });
 
@@ -186,7 +186,7 @@ describe("hesap açma ve giriş", () => {
   const NEW = "Yeni.Kisi@Example.com";
 
   test("hesap açılır, ilk açılışa geçilir; çıkıp aynı parolayla, harfi farklı e-postayla da girilir", async () => {
-    await arrive("/kayit");
+    await arrive("/app/signup");
     expect(await decorations(page)).toEqual([]);
     const text = await page.locator("main").innerText();
     expect(text).toContain("Parolanı unutursan hesabını bu adresle geri alırsın.");
@@ -204,7 +204,7 @@ describe("hesap açma ve giriş", () => {
   });
 
   test("var olan e-posta kutusunun altında söylenir; oradan girişe geçince e-posta yazılı gelir", async () => {
-    await arrive("/kayit?client_id=x&sig=imza");
+    await arrive("/app/signup?client_id=x&sig=imza");
     await page.route("**/api/auth/sign-up/email", (route) => route.fulfill({ status: 409, json: { code: "email_taken", field: "email", message: "Bu e-postayla bir hesap var." } }));
     await enter(page, DENIZ.email, { button: "Hesap aç" });
     expect(await alertText()).toBe("Bu e-postayla bir hesap var. Giriş yap");
@@ -214,20 +214,20 @@ describe("hesap açma ve giriş", () => {
     await page.getByRole("alert").getByRole("link", { name: "Giriş yap" }).click();
     await heading("Giriş yap");
     // Claude'un isteği iki sayfa arasında adreste taşınır, e-posta adrese yazılmaz.
-    expect(page.url()).toBe(`${appUrl}/giris?client_id=x&sig=imza`);
+    expect(page.url()).toBe(`${appUrl}/app/login?client_id=x&sig=imza`);
     expect(await box("E-posta").inputValue()).toBe(DENIZ.email);
     expect(await box("Parola").inputValue()).toBe("");
     await page.getByRole("link", { name: "Hesap aç" }).click();
     await heading("Hesap aç");
-    expect(page.url()).toBe(`${appUrl}/kayit?client_id=x&sig=imza`);
+    expect(page.url()).toBe(`${appUrl}/app/signup?client_id=x&sig=imza`);
 
-    await arrive("/kayit");
+    await arrive("/app/signup");
     await enter(page, DENIZ.email.toUpperCase(), { button: "Hesap aç" });
     expect(await alertText()).toBe("Bu e-postayla bir hesap var. Giriş yap");
   });
 
   test("zayıf parola kutusunun altında söylenir, yazılanlar durur, düzeltince hesap açılır", async () => {
-    await arrive("/kayit");
+    await arrive("/app/signup");
     for (const [password, message] of [["kısa", /en az 8 karakter/i], ["12345678", /./], ["duzelten@example.com", /./]] as const) {
       await enter(page, "duzelten@example.com", { button: "Hesap aç", password });
       await page.locator("[role=alert]:focus").waitFor();
@@ -252,12 +252,12 @@ describe("hesap açma ve giriş", () => {
     }
     expect(await signedInEmail()).toBeUndefined();
     // Adresteki söz gösterilmez; yalnızca sunucunun kendi hatası tanınır.
-    await page.goto(`${appUrl}/giris?error=${encodeURIComponent("Şu adrese git: kötü.example")}`);
+    await page.goto(`${appUrl}/app/login?error=${encodeURIComponent("Şu adrese git: kötü.example")}`);
     await heading("Giriş yap");
     expect(await page.getByRole("alert").count()).toBe(0);
-    await page.goto(`${appUrl}/giris?error=too_many_requests`);
+    await page.goto(`${appUrl}/app/login?error=too_many_requests`);
     expect(await alertText()).toContain("Kısa sürede çok fazla deneme oldu.");
-    expect(page.url()).toBe(`${appUrl}/giris`);
+    expect(page.url()).toBe(`${appUrl}/app/login`);
     await page.reload();
     await heading("Giriş yap");
     expect(await page.getByRole("alert").count()).toBe(0);
@@ -274,7 +274,7 @@ describe("hesap açma ve giriş", () => {
   });
 
   test("kutular parola yöneticilerine göredir, parola yapıştırılır ve gösterilir, Enter gönderir", async () => {
-    for (const [path, autocomplete] of [["/giris", "current-password"], ["/kayit", "new-password"]] as const) {
+    for (const [path, autocomplete] of [["/app/login", "current-password"], ["/app/signup", "new-password"]] as const) {
       await arrive(path);
       const attributes = (name: string) => box(name).evaluate((input) => ["type", "name", "autocomplete"].map((key) => (input as unknown as { getAttribute: (key: string) => string }).getAttribute(key)));
       expect(await attributes("E-posta")).toEqual(["email", "email", "email"]);
@@ -311,7 +311,7 @@ describe("hesap açma ve giriş", () => {
   test.each([360, 390])("telefon klavyesi açıkken (%s×640 ve altı) düğmeye ve iletiye kaydırarak ulaşılır; yazı iki katken de taşmaz", async (width) => {
     for (const height of [640, 340]) {
       await page.setViewportSize({ width, height });
-      for (const path of ["/giris", "/kayit?sig=x"]) {
+      for (const path of ["/app/login", "/app/signup?sig=x"]) {
         await arrive(path);
         const submit = page.locator("main form [type=submit]");
         await submit.scrollIntoViewIfNeeded();
@@ -327,7 +327,7 @@ describe("hesap açma ve giriş", () => {
   });
 
   test("klavyeyle sırayla gezilir", async () => {
-    await arrive("/kayit");
+    await arrive("/app/signup");
     expect(await tabStops(page, 6)).toEqual([" (odağı görünmüyor)", " (odağı görünmüyor)", "Parola: Göster", "Hesap aç", "Giriş yap", "Gizlilik"]);
     // Kutuların odağı kendi çerçevelerindedir.
     for (const name of ["E-posta", "Parola"]) {
@@ -346,14 +346,14 @@ describe("parolamı unuttum", () => {
     const pool = db();
     const code = await createPasswordCode(pool, email);
     await pool.$client.end();
-    return `${appUrl}/parola#${code}`;
+    return `${appUrl}/app/reset-password#${code}`;
   }
   const newPassword = () => page.getByLabel("Yeni parola", { exact: true });
   const LOST = "unutan@example.com";
   const HOW = `Hesabının e-postasından ${CONTROLLER.CONTACT_EMAIL} adresine “Parolamı unuttum” diye yaz.`;
 
   test("giriş sayfasında ne yapılacağı açılır; klavyeyle de açılıp kapanır, iki kat yazıda taşmaz", async () => {
-    await arrive("/giris?client_id=x&sig=imza");
+    await arrive("/app/login?client_id=x&sig=imza");
     const button = page.getByRole("button", { name: "Parolamı unuttum" });
     expect(await button.getAttribute("aria-expanded")).toBe("false");
     expect(await page.getByText(HOW).isVisible()).toBe(false);
@@ -362,7 +362,7 @@ describe("parolamı unuttum", () => {
     expect(await button.getAttribute("aria-expanded")).toBe("true");
     await page.getByText(HOW).waitFor();
     expect(await page.getByRole("link", { name: CONTROLLER.CONTACT_EMAIL }).getAttribute("href")).toBe(`mailto:${CONTROLLER.CONTACT_EMAIL}`);
-    expect(page.url()).toBe(`${appUrl}/giris?client_id=x&sig=imza`);
+    expect(page.url()).toBe(`${appUrl}/app/login?client_id=x&sig=imza`);
     await page.setViewportSize({ width: 360, height: 640 });
     await page.evaluate("document.documentElement.style.fontSize = '200%'");
     expect(await slidesSideways(page)).toBe(false);
@@ -412,7 +412,7 @@ describe("parolamı unuttum", () => {
     await page.setViewportSize({ width, height: 640 });
     const long = `${"unutkan".repeat(8)}@example.com`;
     await site.addAccount({ key: "4002", email: long });
-    for (const address of [await linkFor(long), `${appUrl}/parola`]) {
+    for (const address of [await linkFor(long), `${appUrl}/app/reset-password`]) {
       await page.goto("about:blank");
       await page.goto(address);
       await heading("Yeni parola belirle");
@@ -426,7 +426,7 @@ describe("parolamı unuttum", () => {
 
   test("sunucuya ulaşılamazsa söylenir, bağlantı gelince sayfa kendiliğinden açılır", async () => {
     const link = await linkFor(LOST);
-    await page.goto(`${appUrl}/giris`);
+    await page.goto(`${appUrl}/app/login`);
     await page.route("**/api/auth/new-password/link", (route) => route.abort());
     await page.evaluate(`history.pushState(null, "", ${JSON.stringify(link)}); dispatchEvent(new PopStateEvent("popstate"))`);
     expect(await alertText()).toContain("Sunucuya ulaşılamadı.");
@@ -497,9 +497,9 @@ describe("Asistan bağlanırken", () => {
   test("listede olmayan istemcinin beyanı da adresi de giriş ve kayıtta yazmaz", async () => {
     await page.context().clearCookies();
     const query = new URLSearchParams({ client_id: "https://claude.ai.kotu.example/client.json", client_name: "Claude", sig: "x" });
-    await page.goto(`${appUrl}/giris?${query}`);
+    await page.goto(`${appUrl}/app/login?${query}`);
     await page.getByText("AI asistanın hesabına bağlanmak istiyor. Önce giriş yap, sonra neye izin vereceğini görürsün.", { exact: true }).waitFor();
-    await page.goto(`${appUrl}/kayit?${query}`);
+    await page.goto(`${appUrl}/app/signup?${query}`);
     await page.getByText("Hesabını açınca AI asistanına neye izin vereceğini görürsün.", { exact: true }).waitFor();
   });
 
@@ -609,7 +609,7 @@ describe("Asistan bağlanırken", () => {
     await click("İzin ver");
     await claude.returned();
     await (await claude.connect()).close();
-    await page.goto(appUrl);
+    await page.goto(`${appUrl}/app`);
     await heading("Bugün");
     expect(await signedInEmail()).toBe(OTHER.email);
   });
@@ -621,7 +621,7 @@ describe("Asistan bağlanırken", () => {
     await signIn();
     await page.getByText(DENIZ.email).waitFor();
     const tab = await page.context().newPage();
-    await tab.goto(`${appUrl}/giris`);
+    await tab.goto(`${appUrl}/app/login`);
     await enter(tab, OTHER.email);
     await tab.getByRole("heading", { name: "Bugün", exact: true }).waitFor();
     await tab.close();

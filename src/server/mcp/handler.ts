@@ -14,6 +14,7 @@ import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import type { UserDb } from "../db/user.ts";
 import { createLimiter, LIMITS, waitMessage } from "../http/limits.ts";
+import { PAGE } from "../http/pages.ts";
 import { NUTRITION_SCOPES } from "../scopes.ts";
 import { consentState } from "../services/consents.ts";
 import { createListChanges } from "./list-changes.ts";
@@ -84,7 +85,7 @@ function refusedTokenResponse(config: Config): Response {
 function refuseTools(server: McpServer, appUrl: string) {
   const message =
     "Bu hesapta kayıt tutabilmek için kişinin önce siteye girip verisinin işlenmesine izin vermesi gerekiyor. " +
-    `Ona şu adresi açmasını söyle: ${appUrl} İzin verince aynı isteği yeniden dene; yeniden bağlanmak gerekmez.`;
+    `Ona şu adresi açmasını söyle: ${appUrl}${PAGE.today} İzin verince aynı isteği yeniden dene; yeniden bağlanmak gerekmez.`;
   const refusal: CallToolResult = {
     isError: true,
     content: [{ type: "text", text: message }],

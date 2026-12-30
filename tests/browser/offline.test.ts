@@ -29,10 +29,10 @@ afterAll(async () => {
 });
 
 test.each([
-  ["/", "Ne yedin"],
-  ["/hafta", "Haftanın özeti"],
-  ["/hedefler", "Günlük hedefler"],
-  ["/gecmis", "Bugün"],
+  ["/app", "Ne yedin"],
+  ["/app/week", "Haftanın özeti"],
+  ["/app/targets", "Günlük hedefler"],
+  ["/app/history", "Bugün"],
 ])("%s: bağlantı kopunca veri durur ve eski olabileceği yazar, dönünce kendiliğinden tazelenir", async (path, region) => {
   await add(`Önceki ${path}`);
   await page.goto(`${site.appUrl}${path}`);
@@ -47,11 +47,11 @@ test.each([
   // Kullanıcı hiçbir şeye basmaz, sayfadan da ayrılmaz.
   await page.context().setOffline(false);
   await stale().waitFor({ state: "detached" });
-  if (path === "/" || path === "/gecmis") await page.getByRole("button", { name: new RegExp(`^Bağlantısızken ${path}`) }).first().waitFor();
+  if (path === "/app" || path === "/app/history") await page.getByRole("button", { name: new RegExp(`^Bağlantısızken ${path}`) }).first().waitFor();
 });
 
 test("yarım kalan form bağlantı kopup dönünce kaybolmaz; aynı haliyle bir kez kaydedilir", async () => {
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   await page.getByRole("region", { name: "Ne yedin" }).waitFor();
   await page.getByRole("button", { name: "Ekle", exact: true }).click();
   await dialog().getByText("Serbest kayıt", { exact: true }).click();
@@ -71,7 +71,7 @@ test("yarım kalan form bağlantı kopup dönünce kaybolmaz; aynı haliyle bir 
 
 test("yanıt yarıda kesilirse sayfa sessizce beklemez, ulaşılamadığını söyler", async () => {
   await page.route("**/api/summary?**", (route) => route.fulfill({ contentType: "application/json", body: '{"period":"day","nutr' }));
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   await page.getByRole("heading", { name: "Gün açılamadı" }).waitFor();
   await page.unroute("**/api/summary?**");
 });

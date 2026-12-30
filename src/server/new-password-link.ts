@@ -6,6 +6,7 @@ import { createPasswordCode } from "./auth/new-password.ts";
 import { isEmail } from "./auth/password.ts";
 import { loadConfig } from "./config.ts";
 import { openPool } from "./db/client.ts";
+import { PAGE } from "./http/pages.ts";
 
 /** Komutu çalıştıranın düzeltebileceği durum: iletisi olduğu gibi yazılır. */
 class Refused extends Error {}
@@ -27,7 +28,7 @@ async function run() {
   try {
     const code = await createPasswordCode(db, email);
     if (code === null) throw new Refused("Bu e-postayla bir hesap yok.");
-    console.log(`Bir kez ve 24 saat geçerli bağlantı; önceki bağlantısı artık geçmez:\n\n${appUrl}/parola#${code}\n\nYalnızca hesabın kayıtlı adresine, yeni bir iletiyle yolla.`);
+    console.log(`Bir kez ve 24 saat geçerli bağlantı; önceki bağlantısı artık geçmez:\n\n${appUrl}${PAGE.newPassword}#${code}\n\nYalnızca hesabın kayıtlı adresine, yeni bir iletiyle yolla.`);
   } finally {
     await db.$client.end();
   }

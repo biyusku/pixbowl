@@ -34,7 +34,7 @@ test("derlenmiş sunucuda manifest ve bütün simgeler doğru türle gelir; ger�
   expect(response.headers.get("content-type")).toMatch(/^application\/manifest\+json/);
   expect(response.headers.get("cache-control")).toBe("no-cache");
   const manifest = (await response.json()) as { icons: { src: string; sizes: string; type: string; purpose?: string }[] };
-  expect(manifest).toMatchObject({ id: "/", start_url: "/", name: "Pixbowl", short_name: "Pixbowl", lang: "tr", display: "standalone", background_color: "#efe6d3" });
+  expect(manifest).toMatchObject({ id: "/", start_url: "/app", name: "Pixbowl", short_name: "Pixbowl", lang: "tr", display: "standalone", background_color: "#efe6d3" });
   expect(manifest.icons.map(({ sizes, purpose }) => [sizes, purpose])).toEqual([["192x192", undefined], ["512x512", undefined], ["512x512", "maskable"]]);
   for (const { src, sizes, type } of manifest.icons) expect([src, await sizeOf(src), type]).toEqual([src, sizes, "image/png"]);
 
@@ -42,11 +42,11 @@ test("derlenmiş sunucuda manifest ve bütün simgeler doğru türle gelir; ger�
   const links = await page.locator("link[rel=icon], link[rel=apple-touch-icon]").evaluateAll((items) => items.map((item) => [item.getAttribute("href")!, item.getAttribute("sizes")!]));
   expect(links).toHaveLength(2);
   for (const [href, sizes] of links) expect(await sizeOf(href!)).toBe(sizes);
-  expect((await get("/simge/olmayan.png")).status).toBe(404);
+  expect((await get("/icons/olmayan.png")).status).toBe(404);
 });
 
 test("Chrome manifesti hatasız okur ve siteyi eklenebilir bulur", async () => {
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   const { url, errors } = await cdp.send("Page.getAppManifest");
   expect([url, errors]).toEqual([`${site.appUrl}/manifest.webmanifest`, []]);
   const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
@@ -65,7 +65,7 @@ const offerInstall = () =>
   })()`);
 
 test("Hesap'taki bölüm: tarayıcı teklif etmedikçe yoktur; teklif Hesap açılmadan gelse de düğme pencereyi açar", async () => {
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   await page.locator("main h1").waitFor();
   expect(await offerInstall()).toBe(true);
   await page.getByRole("link", { name: "Hesap", exact: true }).click();
@@ -91,7 +91,7 @@ async function anotherPage(options: { userAgent?: string; script?: string }) {
   const context = await page.context().browser()!.newContext({ ...rest, storageState: await page.context().storageState(), locale: "tr-TR" });
   if (script) await context.addInitScript(script);
   const opened = await context.newPage();
-  await opened.goto(`${site.appUrl}/hesap`);
+  await opened.goto(`${site.appUrl}/app/account`);
   await opened.getByRole("button", { name: "Çıkış yap" }).waitFor();
   return opened;
 }
@@ -121,7 +121,7 @@ test("iPhone'da düğme yerine tek cümle vardır; oradan eklenmişse o da yoktu
 });
 
 test("çentikli telefonda sayfanın başı ve alt çubuk güvenli alanın dışına çıkmaz", async () => {
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   await page.locator("main h1").waitFor();
   const layout = () =>
     page.evaluate<{ title: number; nav: number }>(`({
@@ -142,7 +142,7 @@ test("çentikli telefonda sayfanın başı ve alt çubuk güvenli alanın dış�
 });
 
 test("service worker kaydedilmez, betik ya da içerik güvenliği hatası çıkmaz", async () => {
-  for (const path of ["/", "/hesap", "/gecmis"]) {
+  for (const path of ["/app", "/app/account", "/app/history"]) {
     await page.goto(`${site.appUrl}${path}`);
     await page.locator("main h1").waitFor();
   }

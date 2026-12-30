@@ -50,7 +50,7 @@ afterAll(async () => {
 
 const card = () => page.getByRole("region", { name: "Günün özeti" });
 const open = async (day: string) => {
-  await page.goto(`${site.appUrl}/?gun=${day}`);
+  await page.goto(`${site.appUrl}/app?day=${day}`);
   await card().waitFor();
   await page.evaluate("document.fonts.ready");
 };

@@ -13,7 +13,7 @@ afterAll(() => site?.close());
 
 test("bütün sayfaları gezmek sınırın yanına yaklaşmaz", async () => {
   const requests = await requestsDuring(site.page, async () => {
-    for (const path of ["/", "/hafta", "/hedefler", "/gecmis", "/hesap"]) {
+    for (const path of ["/app", "/app/week", "/app/targets", "/app/history", "/app/account"]) {
       await site.page.goto(site.appUrl + path);
       await site.page.waitForLoadState("networkidle");
     }
@@ -25,7 +25,7 @@ test("bütün sayfaları gezmek sınırın yanına yaklaşmaz", async () => {
 
 test("sınır aşılınca sayfa ne yapılacağını söyler; formda yazılanlar durur", async () => {
   const { page } = site;
-  await page.goto(`${site.appUrl}/hedefler`);
+  await page.goto(`${site.appUrl}/app/targets`);
   await page.waitForLoadState("networkidle");
   await page.locator("main").getByRole("button", { name: /^Profil / }).click();
   const weight = page.getByRole("dialog").getByLabel("Kilo", { exact: true });
@@ -39,6 +39,6 @@ test("sınır aşılınca sayfa ne yapılacağını söyler; formda yazılanlar 
     /^Kısa sürede çok fazla istek geldi\. \d+ saniye sonra yeniden dene\. Yazdıkların duruyor\.$/,
   );
   expect(await weight.inputValue()).toBe("76");
-  await page.goto(`${site.appUrl}/`);
+  await page.goto(`${site.appUrl}/app`);
   await page.getByText(/Kısa sürede çok fazla istek geldi\. \d+ saniye sonra yeniden dene\.$/).first().waitFor();
 });

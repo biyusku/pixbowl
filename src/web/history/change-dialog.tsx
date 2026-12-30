@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Change, Nutrient } from "../api.ts";
 import { Dialog } from "../form.tsx";
-import { Link } from "../router.tsx";
+import { dayPage, Link } from "../router.tsx";
 import { cardClass, noteClass } from "../ui.tsx";
 import { fieldName, isLongText, titleOf, valueText, whoAndWhen } from "./texts.ts";
 
@@ -71,7 +71,7 @@ export function ChangeDialog({ change, nutrients, today, onClose }: Props) {
       {entity === "food" && hasNutrients && <p className={noteClass}>Besin değerleri 100 gram içindir.</p>}
       {(entity === "entry" || entity === "water") && subject.day !== null && (
         <Link
-          href={subject.day === today ? "/" : `/?gun=${subject.day}`}
+          href={dayPage(subject.day, today)}
           className="mx-auto inline-flex min-h-12 items-center rounded-control px-4 font-bold text-ember-text"
         >
           Kaydın gününü aç

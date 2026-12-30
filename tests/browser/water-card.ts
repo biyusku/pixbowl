@@ -19,7 +19,7 @@ export function waterOn(page: Page, site: Site, claude: ReturnType<typeof asClau
     /** Kartın yazısı; sayfa yanıtı işleyene kadar bekler. */
     says: (text: string) => card().getByText(text, { exact: true }).waitFor(),
     drinks: async (date = TODAY) => (await getSummary(claude.me, { date })).water!.drinks,
-    async open(path = "/") {
+    async open(path = "/app") {
       await page.goto(`${site.appUrl}${path}`);
       await card().waitFor();
     },

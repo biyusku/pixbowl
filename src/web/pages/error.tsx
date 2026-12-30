@@ -1,3 +1,4 @@
+import { PAGE } from "../../server/http/pages.ts";
 import { cardClass, Page, secondaryClass } from "../ui.tsx";
 
 export function ErrorPage() {
@@ -13,7 +14,7 @@ export function ErrorPage() {
           </p>
         )}
       </div>
-      <a className={secondaryClass} href="/">
+      <a className={secondaryClass} href={PAGE.today}>
         Ana sayfaya dön
       </a>
     </Page>

@@ -21,7 +21,7 @@ const path = () => new URL(page.url()).pathname;
 /** Yeni biri hesap açar. */
 async function arrive() {
   await page.context().clearCookies();
-  await page.goto(`${appUrl}/kayit`);
+  await page.goto(`${appUrl}/app/signup`);
   await enter(page, `yeni${++people}@example.com`, { button: "Hesap aç" });
   await heading("Başlamadan önce");
 }
@@ -88,10 +88,10 @@ test("rıza: kutular ayrı ve boştur, ikisi de işaretlenmeden ilerlenmez, meti
   await heading("Başlamadan önce");
 
   // Rızasız hiçbir sayfa açılmaz.
-  for (const closed of ["/", "/hafta", "/hedefler", "/gecmis"]) {
+  for (const closed of ["/app", "/app/week", "/app/targets", "/app/history"]) {
     await page.goto(`${appUrl}${closed}`);
     await heading("Başlamadan önce");
-    expect(path()).toBe("/basla");
+    expect(path()).toBe("/app/start");
   }
   for (const box of await boxes().all()) await box.check();
   await next().click();
@@ -99,9 +99,9 @@ test("rıza: kutular ayrı ve boştur, ikisi de işaretlenmeden ilerlenmez, meti
   await click("Şimdilik geç");
   await connectLater();
   // Bitmiş ilk açılış adresiyle de açılmaz.
-  await page.goto(`${appUrl}/basla`);
+  await page.goto(`${appUrl}/app/start`);
   await heading("Bugün");
-  expect(path()).toBe("/");
+  expect(path()).toBe("/app");
 });
 
 test("vazgeçen çıkar; rızası olmayan da verisini indirip hesabını silebilir", async () => {
@@ -126,7 +126,7 @@ test("metin değişince yeniden sorulur; açık duran sayfa da oraya gider", asy
   // Kişi başka sayfaya geçmez, yalnızca açık duran sekmeye döner.
   await page.evaluate("dispatchEvent(new Event('focus'))");
   await heading("Metin yenilendi");
-  expect(path()).toBe("/basla");
+  expect(path()).toBe("/app/start");
   expect(await boxes().first().isChecked()).toBe(false);
   for (const box of await boxes().all()) await box.check();
   await next().click();
@@ -198,7 +198,7 @@ test("yarıda bırakan kaldığı yerden sürer; geri dönünce yazdıkları dur
   await click("Hedeflerimi hesapla");
   await heading("Hedeflerin hazır");
   // Kapatıp siteyi yeniden açar: rıza ve profil bir daha sorulmaz.
-  await page.goto(`${appUrl}/`);
+  await page.goto(`${appUrl}/app`);
   await heading("Hedeflerin hazır");
   await click("Geri");
   await heading("Hedeflerin için");
@@ -214,9 +214,9 @@ test("yarıda bırakan kaldığı yerden sürer; geri dönünce yazdıkları dur
   // Bağlama sayfasında bırakan da oradan sürer; hedefler yeniden sorulmaz.
   await click("Bunlarla başla");
   await heading("AI asistanını bağla");
-  await page.goto(`${appUrl}/`);
+  await page.goto(`${appUrl}/app`);
   await connectLater();
-  await page.goto(`${appUrl}/basla`);
+  await page.goto(`${appUrl}/app/start`);
   await heading("Bugün");
 });
 
@@ -244,7 +244,7 @@ test("geçen kişi sayfaları hedefsiz kullanır, hedeflerini sonradan hesaplar"
   await heading("Bugün");
   await page.getByRole("link", { name: "Hedeflerini hesapla" }).click();
   await heading("Hedeflerin için");
-  expect(path()).toBe("/hesapla");
+  expect(path()).toBe("/app/calculate");
   await click("Vazgeç");
   await heading("Hedefler");
   await page.getByRole("link", { name: "Hedeflerini hesapla" }).click();
@@ -255,14 +255,14 @@ test("geçen kişi sayfaları hedefsiz kullanır, hedeflerini sonradan hesaplar"
   await heading("Hedefler");
   expect(await myTargets()).toHaveLength(21);
   // Hedefi olan bu sayfayı adresiyle açsa da kendi hedeflerinin üstüne yazdırılmaz.
-  await page.goto(`${appUrl}/hesapla`);
+  await page.goto(`${appUrl}/app/calculate`);
   await heading("Hedefler");
 });
 
 test("ilk açılış bitmeden Claude'a bir hedef yazdıran kişinin hedefine dokunulmaz", async () => {
   await consent();
   await sql(`insert into targets (user_id, nutrient_key, amount, type, valid_from) select id, 'protein', 140, 'min', '2026-12-01' from "user" where email = 'yeni${people}@example.com'`);
-  await page.goto(`${appUrl}/`);
+  await page.goto(`${appUrl}/app`);
   await connectLater();
   expect(await myTargets()).toHaveLength(1);
 });
@@ -288,7 +288,7 @@ test("360 px'te hiçbir sayfa kaymaz; dokunulan her satır en az 48 px'tir", asy
     for (const row of await page.locator(rows).all()) expect((await row.boundingBox())!.height, await row.innerText()).toBeGreaterThanOrEqual(48);
   };
   await arrive();
-  await check("main label, main [href='/gizlilik'], main button");
+  await check("main label, main [href='/privacy'], main button");
   for (const box of await boxes().all()) await box.check();
   await next().click();
   await heading("Hedeflerin için");

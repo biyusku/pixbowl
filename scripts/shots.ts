@@ -111,7 +111,7 @@ try {
   await add({ eaten_at: "2026-12-18", meal: "snack", name: "Kabak çekirdeği", grams: 56, source: "photo_estimate", confidence: "low", nutrients: { energy: 320, protein: 16.8, magnesium: 308 } });
 
   // Bugün: dolu gün, iki temada, 360 px'te ve sayfanın tamamı.
-  await open("/");
+  await open("/app");
   await page.getByRole("region", { name: "Ne yedin" }).waitFor();
   await shot("01-bugun-acik");
   await shot("02-bugun-koyu", { dark: true });
@@ -122,17 +122,17 @@ try {
   await shot("06-bugun-tum-besinler", { whole: true });
   await shot("07-bugun-tum-besinler-koyu", { whole: true, dark: true });
 
-  await open("/?gun=2026-12-20");
+  await open("/app?day=2026-12-20");
   await shot("08-bos-gun");
-  await open("/?gun=2026-12-05");
+  await open("/app?day=2026-12-05");
   await shot("09-hedefsiz-gun");
-  await open("/?gun=2026-12-17");
+  await open("/app?day=2026-12-17");
   await shot("10-kalori-hedefin-altinda");
-  await open("/?gun=2026-12-16");
+  await open("/app?day=2026-12-16");
   await shot("11-kalori-araliginda");
-  await open("/?gun=2026-12-15");
+  await open("/app?day=2026-12-15");
   await shot("12-kalori-hedefin-ustunde");
-  await open("/?gun=2026-12-18");
+  await open("/app?day=2026-12-18");
   await shot("13-verisi-eksik-gun", { whole: true });
 
   // Yükleniyor: sunucu yanıtları bekletilir. Açılamadı: sunucuya ulaşılamaz.
@@ -140,18 +140,18 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 5_000));
     await route.continue().catch(() => {});
   });
-  await page.goto(site.appUrl, { waitUntil: "domcontentloaded" });
+  await page.goto(`${site.appUrl}/app`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(600);
   await shot("14-yukleniyor");
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.route("**/api/**", (route) => route.abort());
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   await page.getByRole("heading", { name: "Gün açılamadı" }).waitFor();
   await shot("15-acilamadi");
   await page.unrouteAll();
 
   // Ekleme, üç dokunuş: yiyecek, miktar, kaydet.
-  await open("/");
+  await open("/app");
   await addButton().click();
   await inDialog(/Muz/).waitFor();
   await shot("16-ekle-1-liste");
@@ -210,7 +210,7 @@ try {
 
   // Su: penceresi, tamamlanan ve taşan kart, tek dokunuşla ekleme.
   const openWater = () => page.getByRole("button", { name: /litre su/ }).click();
-  await open("/");
+  await open("/app");
   await openWater();
   await dialog().waitFor();
   await shot("su-01-pencere", { whole: true });
@@ -220,11 +220,11 @@ try {
   await page.getByRole("button", { name: /su ekle$/ }).click();
   await page.getByText(/^Su eklendi/).waitFor();
   await shot("su-04-eklendi");
-  await open("/?gun=2026-12-16");
+  await open("/app?day=2026-12-16");
   await shot("su-05-tamam-360-koyu", { narrow: true, dark: true });
-  await open("/?gun=2026-12-17");
+  await open("/app?day=2026-12-17");
   await shot("su-06-hedefin-cok-ustunde-360", { narrow: true });
-  await open("/?gun=2026-12-20");
+  await open("/app?day=2026-12-20");
   await shot("su-07-bos-gun-360-koyu", { narrow: true, dark: true });
 
   // Hafta. Günler toptan yazılır: her besinin değeri kaloriyle orantılıdır, `extra` ondan ayrılanları söyler.
@@ -257,7 +257,7 @@ try {
 
   const allNutrients = () => page.getByRole("button", { name: /^Tüm besinler/ });
   const openWeek = async (day = "") => {
-    await open(`/hafta${day && `?gun=${day}`}`);
+    await open(`/app/week${day && `?day=${day}`}`);
     await page.getByRole("region", { name: "Haftanın özeti" }).waitFor();
   };
   await openWeek();
@@ -283,7 +283,7 @@ try {
 
   // Hedefler. Önce boş profil, sonra dolusu; kalori hedefi en son kaldırılır.
   const openTargets = async () => {
-    await open("/hedefler");
+    await open("/app/targets");
     await page.getByRole("region", { name: "Günlük hedefler" }).waitFor();
   };
   const row = (name: string) => page.locator("main").getByRole("button", { name: new RegExp(`^${name}`) });
@@ -340,10 +340,10 @@ try {
 
   // Geçmiş: önce hiç değişiklik yokken, sonra örnek ekranın verisiyle.
   await clearHistory(claude);
-  await open("/gecmis");
+  await open("/app/history");
   await shot("62-gecmis-bos");
   await addSampleHistory(claude);
-  await open("/gecmis");
+  await open("/app/history");
   await shot("63-gecmis");
   await shot("64-gecmis-koyu", { dark: true });
   await shot("65-gecmis-360", { narrow: true });
@@ -363,12 +363,12 @@ try {
   await inDialog("Kapat").click();
 
   await logWater(claude.me, { actor: "manual", now: new Date("2026-12-19T17:00:00Z") }, { drinks: [{ amount_ml: 250 }] });
-  await open("/gecmis");
+  await open("/app/history");
   await details(/^Su, 250 ml/, "su-08-gecmis-ayrinti");
   await inDialog("Kapat").click();
 
   // Yiyeceği kütüphaneden çıkarma; pencere kapanınca bildirimden geri alınır.
-  await open("/");
+  await open("/app");
   await addButton().click();
   await inDialog(/Tavuk göğsü/).click();
   await inDialog("Kütüphaneden çıkar").click();
@@ -377,7 +377,7 @@ try {
   await shot("cikarma-02-geri-al-360-koyu", { narrow: true, dark: true });
 
   // Hesap'ın üç hali. Testin tarayıcısında teklif kendiliğinden gelmez, Chrome'unkiyle aynı olay gönderilir.
-  await open("/hesap");
+  await open("/app/account");
   await shot("72-hesap");
   await shot("73-hesap-koyu", { dark: true });
   await page.evaluate("dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => {} }))");
@@ -402,14 +402,14 @@ try {
   await shot("77-onay-360-koyu", { whole: true, narrow: true, dark: true });
   await shot("78-onay-masaustu", { desktop: true });
 
-  await open("/hesap");
+  await open("/app/account");
   await shot("79-hesap-masaustu", { desktop: true });
   await page.getByRole("button", { name: "Hesabı sil", exact: true }).click();
   await dialog().waitFor();
   await shot("80-hesap-sil");
   await shot("81-hesap-sil-360-koyu", { narrow: true, dark: true });
   await shot("82-hesap-sil-masaustu", { desktop: true });
-  await open("/hesap");
+  await open("/app/account");
   await page.getByRole("button", { name: /^Parolayı değiştir/ }).click();
   await dialog().waitFor();
   await shot("83-hesap-parola");
@@ -417,7 +417,7 @@ try {
 
   // Claude bağlıyken Hesap ve bağlantıyı kesmek.
   await connectClaude(claude, site.userId);
-  await open("/hesap");
+  await open("/app/account");
   await page.getByText("Claude bağlı", { exact: true }).waitFor();
   await shot("91-hesap-claude-bagli");
   await shot("92-hesap-claude-bagli-360-koyu", { narrow: true, dark: true });
@@ -429,7 +429,7 @@ try {
 
   // iPhone'da Hesap'ın aynı bölümü yolu söyleyen cümledir; site iPhone'u tarayıcının adından tanır. Ad geri dönmez, o yüzden sonda.
   await page.addInitScript("Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1' })");
-  await open("/hesap");
+  await open("/app/account");
   await page.getByText(/Paylaş’a, sonra/).waitFor();
   await shot("75-hesap-iphone");
   await page.getByRole("button", { name: "Çıkış yap" }).click();
@@ -440,7 +440,7 @@ try {
   await enter(page, DENIZ.email, { password: "yanlış parola" });
   await page.getByRole("alert").waitFor();
   await shot("87-giris-hata", { whole: true });
-  await open("/giris?silindi");
+  await open("/app/login?deleted");
   await shot("88-giris-hesap-silindi");
   await page.goto(fromClaude.href);
   await title("Giriş yap");
@@ -448,10 +448,10 @@ try {
   await page.getByRole("link", { name: "Hesap aç" }).click();
   await title("Hesap aç");
   await shot("kayit-04-claude");
-  await open("/hata?error=access_denied");
+  await open("/app/error?error=access_denied");
   await shot("90-hata");
 
-  await open("/kayit");
+  await open("/app/signup");
   await shot("kayit-01");
   await shot("kayit-02-360-koyu", { narrow: true, dark: true });
   await shot("kayit-03-masaustu", { desktop: true });
@@ -460,28 +460,28 @@ try {
   await shot("kayit-05-hesap-var", { whole: true });
 
   // Parolasını unutan kişi: ne yapacağı, yollanan bağlantı ve artık geçmeyen bağlantı.
-  await open("/giris");
+  await open("/app/login");
   await page.getByRole("button", { name: "Parolamı unuttum" }).click();
   await shot("parola-01-unuttum", { whole: true });
-  await open("/parola");
+  await open("/app/reset-password");
   await shot("parola-04-gecmeyen-baglanti");
-  await open("/giris");
-  await open(`/parola#${await createPasswordCode(claude.me.db, DENIZ.email)}`);
+  await open("/app/login");
+  await open(`/app/reset-password#${await createPasswordCode(claude.me.db, DENIZ.email)}`);
   await shot("parola-02-yeni");
   await shot("parola-03-yeni-360-koyu", { narrow: true, dark: true });
 
   // İlk açılış: yeni bir kişi, tanıtımdan Claude'un bağlandığı ana kadar.
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   await title("Yazman yeter");
   await shot("ilk-01-tanitim", { whole: true });
   await shot("ilk-02-tanitim-koyu", { whole: true, dark: true });
   await shot("ilk-03-tanitim-360", { whole: true, narrow: true });
   await shot("ilk-04-tanitim-masaustu", { desktop: true });
   await shot("ilk-04-tanitim-masaustu-koyu", { desktop: true, dark: true });
-  await open("/gizlilik");
+  await open("/privacy");
   await shot("ilk-05-gizlilik", { whole: true });
   await shot("ilk-06-gizlilik-360-koyu", { narrow: true, dark: true });
-  await open("/kayit");
+  await open("/app/signup");
   await enter(page, "yeni@example.com", { button: "Hesap aç" });
   await title("Başlamadan önce");
   await page.getByRole("checkbox").first().check();
@@ -520,7 +520,7 @@ try {
   await shot("ilk-16-baglandi", { whole: true });
   await shot("ilk-17-baglandi-koyu", { whole: true, dark: true });
   await shot("ilk-18-baglandi-masaustu", { desktop: true });
-  await open("/bagla");
+  await open("/app/connect");
   await page.getByText("yeni bağlantı bekleniyor").waitFor();
   await shot("ilk-19-bagla-zaten-bagli");
 

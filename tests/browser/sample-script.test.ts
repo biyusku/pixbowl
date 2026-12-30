@@ -51,7 +51,7 @@ test("betik örnek hesabı açar, bağlantısı bir kez girer; ikinci çalışt�
   // Yazdırdığı parolayla giriş sayfasından da girilir.
   const [, email = "", password = ""] = /(\S+@\S+), parolası (\S+)/.exec(second.output) ?? [];
   await page.context().clearCookies();
-  await page.goto(`${appUrl}/giris`);
+  await page.goto(`${appUrl}/app/login`);
   await enter(page, email, { password });
   await page.getByText("Soslu makarna").waitFor();
 });

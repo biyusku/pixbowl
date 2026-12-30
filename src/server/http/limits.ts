@@ -1,4 +1,5 @@
 import type { Context, MiddlewareHandler } from "hono";
+import { PAGE } from "./pages.ts";
 
 export type Limit = { max: number; seconds: number };
 
@@ -76,7 +77,7 @@ export function limitAuth(): MiddlewareHandler {
     if (wait === 0) return next();
     if (c.req.method === "GET" && c.req.header("accept")?.includes("text/html")) {
       c.header("Retry-After", String(wait));
-      return c.redirect("/giris?error=too_many_requests");
+      return c.redirect(`${PAGE.signIn}?error=too_many_requests`);
     }
     return tooManyRequests(c, wait);
   };

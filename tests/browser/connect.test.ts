@@ -29,10 +29,10 @@ beforeAll(async () => {
 afterAll(() => site?.close());
 
 test("bağlı değilken Hesap bağlama sayfasını açar; adres kopyalanır, Claude yeni sekmede açılır", async () => {
-  await page.goto(`${appUrl}/hesap`);
+  await page.goto(`${appUrl}/app/account`);
   await section().getByRole("link", { name: "AI asistanını bağla" }).click();
   await heading("AI asistanını bağla");
-  expect(new URL(page.url()).pathname).toBe("/bagla");
+  expect(new URL(page.url()).pathname).toBe("/app/connect");
   expect(await page.getByRole("navigation").count()).toBe(0);
   expect(await decorations(page)).toEqual([]);
 
@@ -60,7 +60,7 @@ test("bağlı değilken Hesap bağlama sayfasını açar; adres kopyalanır, Cla
 });
 
 test("asistan seçilir: adres ve izin adımı durur, ekleme adımı seçilene göre değişir", async () => {
-  await page.goto(`${appUrl}/bagla`);
+  await page.goto(`${appUrl}/app/connect`);
   await heading("AI asistanını bağla");
   expect([await choice("Claude").isChecked(), await choice("ChatGPT").isChecked()]).toEqual([true, false]);
   const claude = await steps().innerText();
@@ -92,7 +92,7 @@ test("asistan seçilir: adres ve izin adımı durur, ekleme adımı seçilene g�
 test.each([[360, "light"], [360, "dark"], [390, "light"], [390, "dark"]] as const)("%s px, %s: iki seçim de sığar, 200%% yazıda da kaymaz", async (width, colorScheme) => {
   await page.emulateMedia({ colorScheme });
   await page.setViewportSize({ width, height: 780 });
-  await page.goto(`${appUrl}/bagla`);
+  await page.goto(`${appUrl}/app/connect`);
   for (const name of ["ChatGPT", "Claude"]) {
     for (const size of ["", "200%"]) {
       await page.evaluate(`document.documentElement.style.fontSize = "${size}"`);
@@ -113,7 +113,7 @@ test.each([[360, "light"], [360, "dark"], [390, "light"], [390, "dark"]] as cons
 
 test("sayfa arada bir sorar, sekme arkadayken hiç sormaz, öne gelince hemen sorar", async () => {
   await page.clock.install();
-  await page.goto(`${appUrl}/bagla`);
+  await page.goto(`${appUrl}/app/connect`);
   await page.getByText("Bağlantı bekleniyor").waitFor();
   const asked = async (act: () => Promise<unknown>) => (await requestsDuring(page, act)).filter((request) => request === ASKED).length;
   const wait = async (seconds: number) => {
@@ -141,7 +141,7 @@ test("sayfa arada bir sorar, sekme arkadayken hiç sormaz, öne gelince hemen so
 });
 
 test("Claude bağlanınca sayfa kendiliğinden döner; Hesap son kullanımı gösterir ve bağlantıyı keser", async () => {
-  await page.goto(`${appUrl}/bagla`);
+  await page.goto(`${appUrl}/app/connect`);
   await page.getByText("Bağlantı bekleniyor").waitFor();
   const claude = await connect({
     allowed: async () => {
@@ -162,7 +162,7 @@ test("Claude bağlanınca sayfa kendiliğinden döner; Hesap son kullanımı gö
   await button("Bugüne geç").click();
   await heading("Bugün");
 
-  await page.goto(`${appUrl}/hesap`);
+  await page.goto(`${appUrl}/app/account`);
   await section().getByText("Claude bağlı").waitFor();
   expect(await section().innerText()).toMatch(/Son kullanım bugün \d\d:\d\d/);
   // Adres ve adımlar bağlıyken de bulunur (test sırada).
@@ -194,12 +194,12 @@ test("kesilen bağlantı yeniden kurulurken izin baştan sorulur", async () => {
   const claude = await connect();
   expect((await claude.callTool({ name: "get_meta", arguments: {} })).isError).toBeFalsy();
   await claude.close();
-  await page.goto(`${appUrl}/hesap`);
+  await page.goto(`${appUrl}/app/account`);
   await section().getByText("Claude bağlı").waitFor();
 });
 
 test("bağlı kişi adımları Hesap'tan açar; yalnızca sayfa açıkken kurulan bağlantı 'bağlandı' ekranını getirir", async () => {
-  await page.goto(`${appUrl}/hesap`);
+  await page.goto(`${appUrl}/app/account`);
   await section().getByRole("link", { name: "Bağlama adımları" }).click();
   await heading("AI asistanını bağla");
   await page.getByText("Claude zaten bağlı, yeni bağlantı bekleniyor").waitFor();
@@ -209,7 +209,7 @@ test("bağlı kişi adımları Hesap'tan açar; yalnızca sayfa açıkken kurula
   await heading("Hesap");
 
   // Kopan kişi yeniden izin verir. Eski kullanımı yeni bağlantı sayılmaz, izin vermesi de yetmez.
-  await page.goto(`${appUrl}/bagla`);
+  await page.goto(`${appUrl}/app/connect`);
   await page.getByText("yeni bağlantı bekleniyor").waitFor();
   // İznin anı saniyeye yuvarlı saklanır; önceki test az önce izin verdi.
   await page.waitForTimeout(1000);
@@ -230,14 +230,14 @@ test("ilk açılışta Claude'u bağlayıp sayfadan çıkmış kişi dönünce a
   const db = openPool(site.databaseUrl, { max: 1 });
   await db.$client.query("update profile set first_run_step = 'connect'");
   await db.$client.end();
-  await page.goto(`${appUrl}/basla`);
+  await page.goto(`${appUrl}/app/start`);
   await heading("Claude bağlandı");
   await button("Bugüne geç").click();
   await heading("Bugün");
 });
 
 test("Claude seçiliyken ChatGPT bağlanırsa da ekran geçer ve onun adını yazar; ikisi Hesap'ta birlikte durur", async () => {
-  await page.goto(`${appUrl}/bagla`);
+  await page.goto(`${appUrl}/app/connect`);
   await page.getByText("Claude zaten bağlı, yeni bağlantı bekleniyor").waitFor();
   // Seçim değişince bekleme baştan başlamaz: eski bağlantı yeni sayılmaz.
   await page.locator("label", { hasText: "ChatGPT" }).click();
@@ -247,20 +247,20 @@ test("Claude seçiliyken ChatGPT bağlanırsa da ekran geçer ve onun adını ya
   await heading("ChatGPT bağlandı");
   expect(await page.evaluate("document.activeElement.innerText")).toBe("ChatGPT bağlandı");
   await button("Bugüne geç").click();
-  await page.goto(`${appUrl}/hesap`);
+  await page.goto(`${appUrl}/app/account`);
   await section().getByText("ChatGPT bağlı").waitFor();
   await section().getByText("Claude bağlı").waitFor();
-  await page.goto(`${appUrl}/bagla`);
+  await page.goto(`${appUrl}/app/connect`);
   await page.getByText("Claude ve ChatGPT zaten bağlı, yeni bağlantı bekleniyor").waitFor();
   await chatgpt.close();
 });
 
 test("bağlantı durumu okunamazsa sayfa söyler, adımlar durur", async () => {
   await page.route("**/api/connections", (route) => route.abort());
-  await page.goto(`${appUrl}/bagla`);
+  await page.goto(`${appUrl}/app/connect`);
   await page.getByText("Bağlantının durumu şu an okunamıyor.").waitFor();
   await button("Kopyala").waitFor();
-  await page.goto(`${appUrl}/hesap`);
+  await page.goto(`${appUrl}/app/account`);
   await section().getByText(/Sunucuya ulaşılamadı/).waitFor();
   await page.unroute("**/api/connections");
 });

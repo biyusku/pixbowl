@@ -146,7 +146,7 @@ test("yeniden bağlanınca onay sorulur; önceki izinden kalan hiçbir belirteç
 
   vi.setSystemTime("2026-12-19T12:10:00Z");
   const response = await app.fetch(authorizeUrl({ challenge: pkce().challenge }), { headers: { cookie: ayla.cookie }, redirect: "manual" });
-  expect(new URL(response.headers.get("location") ?? "", MCP_URL).pathname).toBe("/onay");
+  expect(new URL(response.headers.get("location") ?? "", MCP_URL).pathname).toBe("/app/consent");
   const again = await obtainTokens(app, { userId: "ayla" });
   expect(await works(app, again.access_token)).toBe(200);
   expect(await works(app, ayla.access)).toBe(401);

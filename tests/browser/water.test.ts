@@ -163,11 +163,11 @@ test("cümle hedefin türüne göredir", async () => {
 });
 
 test("eski güne saatsiz ekler; ileri günde ekler ve uyarır", async () => {
-  await ui.open("/?gun=2026-12-10");
+  await ui.open("/app?day=2026-12-10");
   await ui.quick().click();
   await ui.notice().getByText("Su eklendi: 250 ml", { exact: true }).waitFor();
   expect(await ui.drinks("2026-12-10")).toMatchObject([{ amount_ml: 250, drunk_at: null }]);
-  await ui.open("/?gun=2026-12-21");
+  await ui.open("/app?day=2026-12-21");
   await ui.quick().click();
   await ui.notice().getByText("Kayıt ileri bir güne yazıldı.").waitFor();
   expect(await ui.drinks("2026-12-21")).toMatchObject([{ amount_ml: 250, drunk_at: null }]);

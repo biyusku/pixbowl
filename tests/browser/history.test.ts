@@ -23,7 +23,7 @@ const card = (name: string) => page.getByRole("region", { name, exact: true });
 const older = () => page.getByRole("button", { name: "Daha eskiler" });
 /** Liste bitti: düğme "Yükleniyor…" halinden de çıktı. */
 const ended = () => page.getByRole("button", { name: /^(Daha eskiler|Yükleniyor…)$/ }).waitFor({ state: "detached" });
-const open = async (path = "/gecmis") => {
+const open = async (path = "/app/history") => {
   await page.goto(`${site.appUrl}${path}`);
   await page.locator("main h1").waitFor();
 };
@@ -50,10 +50,10 @@ afterAll(async () => {
 beforeEach(() => clearHistory(claude));
 
 test("Hesap'taki satırdan girilir, geri düğmesi Hesap'a döner; Hesap simgesi etkin kalır", async () => {
-  await open("/hesap");
+  await open("/app/account");
   await page.getByRole("link", { name: /^Geçmiş/ }).click();
   await page.getByRole("heading", { level: 1, name: "Geçmiş" }).waitFor();
-  expect(new URL(page.url()).pathname).toBe("/gecmis");
+  expect(new URL(page.url()).pathname).toBe("/app/history");
   const active = page.getByRole("navigation", { name: "Sayfalar" }).locator("[aria-current]");
   expect(await active.evaluateAll((items) => items.map((item) => item.getAttribute("aria-label")))).toEqual(["Hesap"]);
   await page.getByRole("link", { name: "Hesap’a dön" }).click();
@@ -145,13 +145,13 @@ test("Kaydın gününü aç, kaydın bugünkü gününü açar", async () => {
   await row(/^Mercimek/).click();
   await dialog().getByRole("link", { name: "Kaydın gününü aç" }).click();
   await page.getByRole("heading", { level: 1, name: "Perşembe" }).waitFor();
-  expect(new URL(page.url()).search).toBe("?gun=2026-12-17");
+  expect(new URL(page.url()).search).toBe("?day=2026-12-17");
   await page.getByRole("region", { name: "Ne yedin" }).getByText("Mercimek çorbası").waitFor();
   await open();
   await row(/^Bugünkü/).click();
   await dialog().getByRole("link", { name: "Kaydın gününü aç" }).click();
   await page.getByRole("heading", { level: 1, name: "Bugün" }).waitFor();
-  await page.goto(`${site.appUrl}/gecmis`);
+  await page.goto(`${site.appUrl}/app/history`);
 });
 
 test("suyun satırı miktarını söyler; ayrıntısı günü ve saatidir, oradan o güne gidilir", async () => {
@@ -168,7 +168,7 @@ test("suyun satırı miktarını söyler; ayrıntısı günü ve saatidir, orada
   expect(await table()).toEqual([["Gün", "16 Aralık"]]);
   await dialog().getByRole("link", { name: "Kaydın gününü aç" }).click();
   await page.getByRole("heading", { level: 1, name: "Çarşamba" }).waitFor();
-  expect(new URL(page.url()).search).toBe("?gun=2026-12-16");
+  expect(new URL(page.url()).search).toBe("?day=2026-12-16");
 });
 
 test("yüzden çok değişiklik sayfa sayfa açılır: sıra bozulmaz, yineleme ve boşluk yoktur, sonunda düğme kaybolur", async () => {
@@ -282,7 +282,7 @@ test("03:30'da sitede yapılan iş önceki günün kartındadır; gün sunucunun
   await createEntries(claude.me, claudeAt("2026-12-19T13:00"), { entries: [freeEntry()] });
   await site.stopServer();
   await site.startServer({ clock: "2026-12-20T00:30:00Z" });
-  await open("/");
+  await open("/app");
   await page.getByRole("region", { name: "Ne yedin" }).getByRole("button", { name: /Mercimek/ }).click();
   await dialog().getByRole("button", { name: "Kaydı sil" }).click();
   await page.getByText("Silindi: Mercimek çorbası").waitFor();

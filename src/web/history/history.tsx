@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { PAGE } from "../../server/http/pages.ts";
 import type { Change } from "../api.ts";
 import { ErrorMessage } from "../form.tsx";
 import { ACTION_ICONS } from "../icons.tsx";
@@ -9,7 +10,7 @@ import { ChangeDialog } from "./change-dialog.tsx";
 import { dayHeading, iconOf, sentenceOf, titleOf } from "./texts.ts";
 import { type Changes, useHistory } from "./use-history.ts";
 
-const TO_ACCOUNT: Back = { href: "/hesap", label: "Hesap’a dön" };
+const TO_ACCOUNT: Back = { href: PAGE.account, label: "Hesap’a dön" };
 
 /** Geçmiş: ne değişti, kim yaptı. En yenisi başta, güne göre kartlarda; satır ayrıntı penceresini açar. Salt okunurdur. */
 export function HistoryPage() {

@@ -1,5 +1,6 @@
 import type { ComponentProps, MouseEvent } from "react";
 import { useSyncExternalStore } from "react";
+import { type Href, PAGE, type PagePath } from "../server/http/pages.ts";
 import { servedVersion } from "./version.ts";
 
 /**
@@ -28,13 +29,19 @@ export function useAddress(): URL {
  * Kabuğun sayfaları arasında, sayfayı yeniden yüklemeden geçer. `state`: açılan sayfaya bir kerelik istek.
  * Sunucuda yeni bir sürüm varsa aynı adres tam yüklenir; istek geçmiş kaydında durduğu için yüklemeden sağ çıkar.
  */
-export function navigate(to: string, { state = null, replace = false }: { state?: string | null; /** Geri tuşu bu sayfaya dönmesin. */ replace?: boolean } = {}) {
+export function navigate(to: Href, { state = null, replace = false }: { state?: string | null; /** Geri tuşu bu sayfaya dönmesin. */ replace?: boolean } = {}) {
   if (replace) history.replaceState(state, "", to);
   else history.pushState(state, "", to);
   if (shouldLoadAnew()) return location.reload();
   dispatchEvent(new PopStateEvent("popstate"));
   scrollTo(0, 0);
 }
+
+/** Bugün sayfasında o gün. */
+export const dayPage = (day: string, today: string): Href => (day === today ? PAGE.today : `${PAGE.today}?day=${day}`);
+
+/** Aynı sorguyla öteki sayfa: asistanını bağlayanın imzalı isteği adreste taşınır. */
+export const withSearch = (page: PagePath) => `${page}${location.search as "" | `?${string}`}` as const;
 
 /** Sayfaya bu istekle mi gelindi? Sorulunca silinir: yenileme ve geri tuşu aynı isteği yinelemez. */
 export function takeState(state: string): boolean {
@@ -43,7 +50,7 @@ export function takeState(state: string): boolean {
   return true;
 }
 
-export function Link({ href, state, ...props }: ComponentProps<"a"> & { href: string; /** Açılan sayfanın geçmiş kaydına yazılan söz. */ state?: string }) {
+export function Link({ href, state, ...props }: ComponentProps<"a"> & { href: Href; /** Açılan sayfanın geçmiş kaydına yazılan söz. */ state?: string }) {
   const follow = (event: MouseEvent) => {
     // Yeni sekmede açma gibi tarayıcı davranışları bozulmasın.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

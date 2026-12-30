@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PAGE } from "../../server/http/pages.ts";
 import { periodRange } from "../../server/services/period.ts";
 import { addDays, isDay, weekText } from "../format.ts";
 import { NextIcon, PreviousIcon } from "../icons.tsx";
@@ -13,11 +14,11 @@ import { useWeek, waterDays } from "./use-week.ts";
 const mondayOf = (day: string) => periodRange("week", day).date_from;
 
 /**
- * Hafta sayfası. Adreste `gun` varsa o günün haftası, yoksa bu hafta. Haftalar arasında gezinirken başlık yerinde
+ * Hafta sayfası. Adreste `day` varsa o günün haftası, yoksa bu hafta. Haftalar arasında gezinirken başlık yerinde
  * kalır ve hemen yeni haftayı söyler; içeriği yanıt gelince dolar.
  */
 export function WeekPage() {
-  const wanted = useAddress().searchParams.get("gun");
+  const wanted = useAddress().searchParams.get("day");
   const { data: week, last, error, reload } = useWeek(wanted);
   // Bugünün ne olduğunu bir kez sunucu söyledikten sonra başlık yanıtı beklemeden yazılabilir.
   const today = (week ?? last)?.meta.today;
@@ -28,7 +29,7 @@ export function WeekPage() {
       <Shell>
         <Failed title="Hafta açılamadı" lead={wanted !== null && `Adresteki gün: ${wanted}. `} error={error} onRetry={reload}>
           {wanted !== null && (
-            <Link href="/hafta" className={linkClass}>
+            <Link href={PAGE.week} className={linkClass}>
               Bu haftaya dön
             </Link>
           )}
@@ -62,7 +63,7 @@ function WeekHeader({ monday, today }: { monday: string; today: string }) {
         <p className="mt-[5px] flex flex-wrap items-center gap-x-3.5 text-sm leading-tight text-muted">
           <span aria-live="polite">{weekText(monday, today)}</span>
           {monday !== current && (
-            <Link href="/hafta" className={underlinedClass}>
+            <Link href={PAGE.week} className={underlinedClass}>
               Bu haftaya dön
             </Link>
           )}
@@ -92,7 +93,7 @@ function WeekLink({ monday, current, label, disabled = false, children }: WeekLi
     );
   }
   return (
-    <Link href={monday === current ? "/hafta" : `/hafta?gun=${monday}`} aria-label={label} className={iconButtonClass}>
+    <Link href={monday === current ? PAGE.week : `${PAGE.week}?day=${monday}`} aria-label={label} className={iconButtonClass}>
       {children}
     </Link>
   );

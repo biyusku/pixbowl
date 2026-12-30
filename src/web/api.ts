@@ -2,6 +2,7 @@ import type { input } from "zod";
 import type { ConnectionList } from "../server/auth/connections.ts";
 import { shownAccount } from "../server/auth/shown-account.ts";
 import type { Account, MetaResponse, Start } from "../server/http/nutrition-api.ts";
+import { PAGE } from "../server/http/pages.ts";
 import type {
   createEntries,
   deleteEntry,
@@ -78,7 +79,7 @@ type ErrorBody = { code: ErrorCode; problems: Problem[] } | { code: string; mess
 type Request = { query?: Record<string, string>; body?: unknown; key?: string; headers?: Record<string, string>; /** Beklenecek en uzun süre. */ seconds?: number };
 
 /** İlk açılış sayfası; rızası olmayan herkes oraya gider. */
-export const START_PAGE = "/basla";
+export const START_PAGE = PAGE.start;
 let onConsentRequired = () => {};
 /** Rıza isteyen yanıt gelince ne yapılacağı; site açılırken bir kez söylenir. */
 export const whenConsentRequired = (act: () => void) => void (onConsentRequired = act);

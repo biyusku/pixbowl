@@ -1,3 +1,4 @@
+import { PAGE } from "../server/http/pages.ts";
 import { deleteAccount } from "./api.ts";
 import { AccountName, formClass, PasswordField, useCredentials } from "./credentials.tsx";
 import { Dialog, ErrorMessage } from "./form.tsx";
@@ -9,7 +10,7 @@ export function DeleteAccount({ email, onClose }: { email: string; onClose: () =
   const { download, busy: downloading, error: downloadError } = useDownload();
   const { submit, busy, problemAt, general } = useCredentials<"password">(async ({ password }) => {
     await deleteAccount(email, password);
-    location.replace("/giris?silindi");
+    location.replace(`${PAGE.signIn}?deleted`);
   });
   return (
     <Dialog title="Hesabı sil" onClose={onClose}>

@@ -25,7 +25,7 @@ afterEach(() => {
 async function versions(webRoot: string) {
   const app = await startApp({ webRoot });
   const { call } = await startSite(app);
-  const page = await (await app.fetch("/hafta")).text();
+  const page = await (await app.fetch("/app/week")).text();
   return { page: page.match(/<meta name="site-version" content="([0-9a-f]+)" \/>/)?.[1], api: (await call("GET", "/api/meta")).headers.get("site-version") };
 }
 
@@ -49,17 +49,16 @@ test("aydınlatma metnindeki ad ve adres sayfaya sunucunun ayarından, zararsız
 
 test("paylaşım görselinin adresi sitenin tam adresiyle yazılır", () => {
   const webRoot = build("index-a.js");
-  writeFileSync(join(webRoot, "index.html"), `<head><meta property="og:image" content="/paylasim.png" /></head>`);
+  writeFileSync(join(webRoot, "index.html"), `<head><meta property="og:image" content="/share.png" /></head>`);
   const { html, signedOutHtml } = readSitePage(webRoot, { appUrl: "https://ornek.app", controller: {} })!;
-  for (const page of [html, signedOutHtml]) expect(page).toContain(`<meta property="og:image" content="https://ornek.app/paylasim.png" />`);
+  for (const page of [html, signedOutHtml]) expect(page).toContain(`<meta property="og:image" content="https://ornek.app/share.png" />`);
 });
 
-test("sayfa oturum çerezi olmayana bunu söyler; yalnızca tanıtım ve aydınlatma metni arama motorlarına açıktır", async () => {
+test("sayfa oturum çerezi olmayana bunu söyler", async () => {
   const app = await startApp({ webRoot: build("index-a.js") });
   const { cookie } = await startSite(app);
   for (const path of PAGES) {
     const visitor = await app.fetch(path);
-    expect(visitor.headers.get("x-robots-tag"), path).toBe(["/", "/gizlilik"].includes(path) ? null : "noindex");
     expect(visitor.headers.get("vary"), path).toContain("Cookie");
     expect(await visitor.text(), path).toContain(`<meta name="signed-out" content="true" />`);
     expect(await (await app.fetch(path, { headers: { cookie } })).text(), path).not.toContain("signed-out");
@@ -81,33 +80,34 @@ test("derlenmiş site yokken (geliştirme) sunucu açılır, sürüm yazmaz", as
 
 test("ana ekrana ekleme dosyaları: manifest her seferinde sorulur, simge bir gün, özetli dosya bir yıl saklanır", async () => {
   const webRoot = build("index-a.js");
-  for (const folder of ["simge", "assets"]) mkdirSync(join(webRoot, folder));
-  for (const file of ["manifest.webmanifest", "simge/ana-192.png", "assets/index-a.js"]) writeFileSync(join(webRoot, file), "x");
+  for (const folder of ["icons", "assets"]) mkdirSync(join(webRoot, folder));
+  for (const file of ["manifest.webmanifest", "icons/192.png", "assets/index-a.js"]) writeFileSync(join(webRoot, file), "x");
   const app = await startApp({ webRoot });
   const cacheOf = async (path: string) => {
     const response = await app.fetch(path);
     return [response.status, response.headers.get("cache-control")];
   };
   expect(await cacheOf("/manifest.webmanifest")).toEqual([200, "no-cache"]);
-  expect(await cacheOf("/simge/ana-192.png")).toEqual([200, "public, max-age=86400"]);
+  expect(await cacheOf("/icons/192.png")).toEqual([200, "public, max-age=86400"]);
   expect(await cacheOf("/assets/index-a.js")).toEqual([200, "public, max-age=31536000, immutable"]);
 });
 
-test("karşılama sayfası yalnızca derlenmişse, açıksa ve oturum yoksa ana sayfada açılır; öteki sayfalar uygulamanındır", async () => {
+test("karşılama: üstteki düğmeleri oturum çerezi seçer, asıl adresi /tr'dir; kapatılınca yoktur", async () => {
   const webRoot = build("index-a.js");
   mkdirSync(join(webRoot, "landing"));
-  writeFileSync(join(webRoot, "landing/index.html"), `<head><meta property="og:image" content="/paylasim.png" /></head><body>karşılama</body>`);
+  const both = "<p>önce</p>\n  <!-- signed-out --><a>gir</a><!-- /signed-out -->\n  <!-- signed-out --><a>aç</a>\n<!-- /signed-out --><!-- signed-in --><b>uygulama</b><!-- /signed-in --><p>sonra</p>";
+  writeFileSync(join(webRoot, "landing/index.html"), `<head><meta property="og:image" content="/share.png" /></head><body>${both}</body>`);
   const app = await startApp({ webRoot });
   const { cookie } = await startSite(app);
-  const home = await app.fetch("/");
-  expect(home.headers.get("vary")).toContain("Cookie");
-  const text = await home.text();
-  expect(text).toContain("karşılama");
-  expect(text).not.toContain(`content="/paylasim.png"`);
-  expect(await (await app.fetch("/", { headers: { cookie } })).text()).not.toMatch(/karşılama|name="landing"/);
-  // Uygulama, içinden ana sayfaya geçilince karşılamayı yükleyeceğini buradan bilir.
-  expect(await (await app.fetch("/giris")).text()).toContain(`<meta name="landing" content="true" />`);
-
-  const { landingHtml, signedOutHtml } = readSitePage(webRoot, { appUrl: "https://ornek.app", landing: false, controller: {} })!;
-  expect([landingHtml, signedOutHtml.includes(`name="landing"`)]).toEqual([undefined, false]);
+  const open = async (headers = {}) => {
+    const response = await app.fetch("/tr", { headers });
+    expect([response.status, response.headers.get("vary"), response.headers.get("cache-control")]).toEqual([200, expect.stringContaining("Cookie"), "no-cache"]);
+    const html = await response.text();
+    expect(html).toContain(`<link rel="canonical" href="https://beslenme.test/tr" />`);
+    expect(html).toContain(`content="https://beslenme.test/share.png"`);
+    return html.replace(/<!--.*?-->/g, "").replace(/^.*<body>|<\/body>.*$|\n */gs, "");
+  };
+  expect(await open()).toBe("<p>önce</p><a>gir</a><a>aç</a><p>sonra</p>");
+  expect(await open({ cookie })).toBe("<p>önce</p><b>uygulama</b><p>sonra</p>");
+  expect(readSitePage(webRoot, { appUrl: "https://ornek.app", landing: false, controller: {} })!.landing).toBeUndefined();
 });

@@ -71,7 +71,7 @@ afterAll(async () => {
 });
 
 test("360 px'te Bugün sayfası, pencereler ve bildirim yatay kaymaz", async () => {
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   await page.getByRole("heading", { name: "Bugün", level: 1 }).waitFor();
   await page.evaluate("document.fonts.ready");
   // En uzun besin adı da görünsün: bütün besinler açılır.
@@ -114,21 +114,21 @@ test("360 px'te Bugün sayfası, pencereler ve bildirim yatay kaymaz", async () 
     ["2026-12-16", "Kalori ve makrolar dışında eksik ya da aşılan besin yok."],
     ["2025-12-01", "12.345"],
   ] as const) {
-    await page.goto(`${site.appUrl}/?gun=${day}`);
+    await page.goto(`${site.appUrl}/app?day=${day}`);
     await page.locator("main").getByText(text, { exact: false }).first().waitFor();
     expect(await overflow(), day).toBeNull();
   }
 });
 
 test("360 px'te Hafta yatay kaymaz: dolu, bütün besinler açık, boş ve hedefsiz hafta", async () => {
-  await page.goto(`${site.appUrl}/hafta`);
+  await page.goto(`${site.appUrl}/app/week`);
   await page.getByRole("region", { name: "Haftanın özeti" }).waitFor();
   expect(await overflow(), "Hafta").toBeNull();
   await page.getByRole("button", { name: /^Tüm besinler/ }).click();
   for (const name of [/^Kalori,/, /^Omega/]) await page.getByRole("button", { name }).click();
   expect(await overflow(), "tüm besinler").toBeNull();
   for (const day of ["2026-12-01", "2025-12-01", "2027-01-01"]) {
-    await page.goto(`${site.appUrl}/hafta?gun=${day}`);
+    await page.goto(`${site.appUrl}/app/week?day=${day}`);
     await page.getByRole("region", { name: "Haftanın özeti" }).waitFor();
     expect(await overflow(), day).toBeNull();
   }
@@ -136,7 +136,7 @@ test("360 px'te Hafta yatay kaymaz: dolu, bütün besinler açık, boş ve hedef
 
 test("360 px'te Hedefler ve hedef penceresi yatay kaymaz; en uzun ad ve beş haneli miktar sığar", async () => {
   await setTargets(claude.me, { actor: "claude" }, { targets: [{ nutrient_key: "omega3_epa_dha", amount: 12345, type: "around", valid_from: "2026-12-19" }] });
-  await page.goto(`${site.appUrl}/hedefler`);
+  await page.goto(`${site.appUrl}/app/targets`);
   await page.getByRole("button", { name: /^Omega/ }).waitFor();
   expect(await overflow(), "Hedefler").toBeNull();
   await page.getByRole("button", { name: /^Omega/ }).click();
@@ -161,7 +161,7 @@ test("360 px'te Geçmiş ve ayrıntı penceresi yatay kaymaz: uzun ad, uzun not,
   for (const amount of [12345, 23456]) {
     await setTargets(claude.me, { actor: "manual" }, { targets: [{ nutrient_key: "omega3_epa_dha", amount, type: "around", valid_from: "2027-01-01" }] });
   }
-  await page.goto(`${site.appUrl}/gecmis`);
+  await page.goto(`${site.appUrl}/app/history`);
   const rows = page.locator("main [data-change]");
   await rows.first().waitFor();
   expect(await overflow(), "Geçmiş").toBeNull();
@@ -184,7 +184,7 @@ test("360 px'te Geçmiş ve ayrıntı penceresi yatay kaymaz: uzun ad, uzun not,
 });
 
 test("360 px'te Hesap, bağlama, giriş ve hata sayfaları yatay kaymaz", async () => {
-  for (const path of ["/hesap", "/bagla", "/giris", "/kayit", "/parola", "/gizlilik", "/hata?error=invalid_request"]) {
+  for (const path of ["/app/account", "/app/connect", "/app/login", "/app/signup", "/app/reset-password", "/privacy", "/app/error?error=invalid_request"]) {
     await page.goto(`${site.appUrl}${path}`);
     await page.locator("h1").first().waitFor();
     expect(await overflow(), path).toBeNull();
@@ -192,10 +192,10 @@ test("360 px'te Hesap, bağlama, giriş ve hata sayfaları yatay kaymaz", async 
 });
 
 test.each([
-  ["/giris", 640],
-  ["/kayit", 640],
-  ["/giris?sig=x", 780],
-  ["/kayit?sig=x", 780],
+  ["/app/login", 640],
+  ["/app/signup", 640],
+  ["/app/login?sig=x", 780],
+  ["/app/signup?sig=x", 780],
 ] as const)("%s sayfasında %s px boyda formun düğmesi kaydırmadan görünür", async (path, height) => {
   await page.setViewportSize({ width: 360, height });
   await page.goto(`${site.appUrl}${path}`);
@@ -205,10 +205,10 @@ test.each([
 });
 
 test("hata sayfası yalnızca kod biçimindeki hata kodunu gösterir", async () => {
-  await page.goto(`${site.appUrl}/hata?error=access_denied`);
+  await page.goto(`${site.appUrl}/app/error?error=access_denied`);
   await page.getByRole("heading", { name: "Bir şeyler ters gitti" }).waitFor();
   expect(await page.locator("main").textContent()).toContain("Hata kodu: access_denied");
-  await page.goto(`${site.appUrl}/hata?error=${encodeURIComponent("Şu adrese git: kötü.example")}`);
+  await page.goto(`${site.appUrl}/app/error?error=${encodeURIComponent("Şu adrese git: kötü.example")}`);
   await page.getByRole("heading", { name: "Bir şeyler ters gitti" }).waitFor();
   expect(await page.locator("main").textContent()).not.toContain("Hata kodu");
   await page.getByRole("link", { name: "Ana sayfaya dön" }).waitFor();
@@ -216,7 +216,7 @@ test("hata sayfası yalnızca kod biçimindeki hata kodunu gösterir", async () 
 
 test("hareket azaltılınca pencerenin geçişi kapanır; kendiliğinden oynayan hareket yoktur", async () => {
   const transition = async () => {
-    await page.goto(site.appUrl);
+    await page.goto(`${site.appUrl}/app`);
     await page.getByRole("button", { name: "Ekle", exact: true }).click();
     await dialog().waitFor();
     const duration = await page.evaluate<string>(`getComputedStyle(document.querySelector("dialog[open]")).transitionDuration`);
@@ -229,7 +229,7 @@ test("hareket azaltılınca pencerenin geçişi kapanır; kendiliğinden oynayan
   expect(await transition()).toBe("0s");
 
   // Sayfa durulunca süren hiçbir canlandırma ya da geçiş kalmaz.
-  await page.goto(site.appUrl);
+  await page.goto(`${site.appUrl}/app`);
   await page.getByRole("region", { name: "Günün özeti" }).waitFor();
   await page.waitForTimeout(500);
   expect(await page.evaluate("document.getAnimations().length")).toBe(0);

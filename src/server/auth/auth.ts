@@ -8,6 +8,7 @@ import type { Config } from "../config.ts";
 import * as schema from "../db/auth-schema.ts";
 import { deleteExpiredSessions } from "../db/cleanup.ts";
 import type { Db } from "../db/client.ts";
+import { PAGE } from "../http/pages.ts";
 import { OAUTH_SCOPES } from "../scopes.ts";
 import { acceptingPublicClients, isClientDocumentAllowed } from "./client-documents.ts";
 import { authLogger } from "./log.ts";
@@ -30,7 +31,7 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
     secret: config.secret,
     database: drizzleAdapter(accounts.database, { provider: "pg", schema, transaction: true }),
     // Beklenmeyen hata uygulamaya çıkar ve orada yazılır; yoksa kütüphane onu günlüğe olduğu gibi basar.
-    onAPIError: { errorURL: "/hata", throw: true },
+    onAPIError: { errorURL: PAGE.error, throw: true },
     logger: authLogger,
     // Sınırı http/limits.ts koyar: kütüphaneninki 10 saniyede 3 giriştir ve `Retry-After` göndermez.
     rateLimit: { enabled: false },
@@ -52,8 +53,8 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
       mcp({
-        loginPage: "/giris",
-        consentPage: "/onay",
+        loginPage: PAGE.signIn,
+        consentPage: PAGE.consent,
         resource: config.mcpUrl,
         scopes: [...OAUTH_SCOPES],
         grantTypes: ["authorization_code", "refresh_token"],
