@@ -210,7 +210,7 @@ export const deleteAccount = (email: string, password: string) =>
 /** Bütün veri tek dosyada; adını (tarihli) sunucu verir. Dolu bir hesapta dosyanın hazırlanması uzun sürer. */
 export async function readExport(): Promise<File> {
   const response = await send("GET", "/export", { seconds: 120 });
-  const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "beslenme.json";
+  const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "pixbowl.json";
   return new File([await bodyOf(() => response.blob())], name, { type: "application/json" });
 }
 export const readProfile = () => request<ProfileAnswer>("GET", "/profile");

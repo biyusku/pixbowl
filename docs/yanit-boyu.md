@@ -16,8 +16,8 @@ olarak iki kez gider. En kötü durumlarda adlar ve notlar, kaçışlanınca en 
 | `delete_entry` | 1.800 | 9.400 (bütün sınırlar aşılmış gün) |
 | `restore_entry` | 1.800 | 9.600 (aynı) |
 | `list_entries` | 2.800 (bugün, 6 kayıt) | 88.600 (200'lük sayfa, uzun notlar, bütün besinler) |
-| `log_water` | 900 (bir bardak, 6 kayıtlı gün) | 47.000 (20 ekleme ve 20 silme 40 ayrı günde, günler dolu, hepsi uyarılı) |
-| `get_summary` | 2.800 (bugün) | 10.700 (ay, her hedef değişmiş) |
+| `log_water` | 900 (bir bardak, 6 kayıtlı gün) | 47.100 (20 ekleme ve 20 silme 40 ayrı günde, günler dolu, hepsi uyarılı) |
+| `get_summary` | 2.900 (bugün) | 10.700 (ay, her hedef değişmiş) |
 | `get_targets` | 3.600 | 5.000 (24 hedef) |
 | `set_targets` | 4.000 (bir hedef) | 23.300 (100 hedef) |
 | `update_profile` | 800 (kilo) | 3.000 (dolu profil) |

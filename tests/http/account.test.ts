@@ -47,7 +47,7 @@ test("indirilen dosyadaki her sayı sitenin aldığıyla aynıdır; silinen kay�
   const { status, headers, data } = await call("GET", "/api/export");
   expect(status).toBe(200);
   expect(headers.get("content-type")).toBe("application/json; charset=UTF-8");
-  expect(headers.get("content-disposition")).toBe('attachment; filename="beslenme-2026-12-19.json"');
+  expect(headers.get("content-disposition")).toBe('attachment; filename="pixbowl-2026-12-19.json"');
   expect(headers.get("cache-control")).toBe("no-store");
   expect(Object.keys(data)).toEqual([
     "format_version", "exported_at", "day", "notes", "units", "nutrients", "profile", "consents", "connections", "targets", "foods", "entries", "water", "history",

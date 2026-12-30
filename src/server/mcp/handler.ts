@@ -106,7 +106,7 @@ export function createMcpEndpoint(
     // Kullanıcı istekle birlikte gelir. Buraya kadar gelmemişse kod hatasıdır; başka bir kullanıcıya düşülmez.
     const userId = authInfo?.extra?.userId;
     if (typeof userId !== "string") throw new Error("MCP isteğinin kullanıcısı yok");
-    const server = new McpServer({ name: "beslenme", version: "0.1.0" }, { instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: "pixbowl", title: "Pixbowl", version: "0.1.0" }, { instructions: INSTRUCTIONS });
     if ((await consentState({ db, userId })) !== "given") refuseTools(server, config.appUrl);
     await register(server, { db, userId });
     return server;

@@ -107,6 +107,7 @@ describe("parola kuralı", () => {
     ["Şifre123", "password_too_common"],
     ["GALATASARAY", "password_too_common"],
     ["Fenerbahçe1907", "password_too_common"],
+    ["PixBowl123", "password_too_common"],
     ["Deniz.Yildiz@ornek.test", "password_is_email"],
     ["deniz.yildiz", "password_is_email"],
     ["DENİZ.YILDIZ", "password_is_email"],

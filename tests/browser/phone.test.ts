@@ -34,7 +34,7 @@ test("derlenmiş sunucuda manifest ve bütün simgeler doğru türle gelir; ger�
   expect(response.headers.get("content-type")).toMatch(/^application\/manifest\+json/);
   expect(response.headers.get("cache-control")).toBe("no-cache");
   const manifest = (await response.json()) as { icons: { src: string; sizes: string; type: string; purpose?: string }[] };
-  expect(manifest).toMatchObject({ id: "/", start_url: "/", name: "Beslenme Takibi", short_name: "Beslenme", lang: "tr", display: "standalone", background_color: "#efe6d3" });
+  expect(manifest).toMatchObject({ id: "/", start_url: "/", name: "Pixbowl", short_name: "Pixbowl", lang: "tr", display: "standalone", background_color: "#efe6d3" });
   expect(manifest.icons.map(({ sizes, purpose }) => [sizes, purpose])).toEqual([["192x192", undefined], ["512x512", undefined], ["512x512", "maskable"]]);
   for (const { src, sizes, type } of manifest.icons) expect([src, await sizeOf(src), type]).toEqual([src, sizes, "image/png"]);
 

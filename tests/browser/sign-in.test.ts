@@ -67,7 +67,7 @@ test("e-posta ve parolayla girince Bugün açılır; oturumsuz her sayfa girişe
 });
 
 describe("tanıtım", () => {
-  const shown = ["Beslenme Takibi", "Yazman yeter", "Günün burada", "Verin senin"];
+  const shown = ["Pixbowl", "Yazman yeter", "Günün burada", "Verin senin"];
 
   test("oturumu olmayana ana adreste açılır, veri çekmez; Gizlilik'e gidip dönülür", async () => {
     await page.context().clearCookies();
@@ -119,7 +119,7 @@ describe("tanıtım", () => {
     await page.context().clearCookies();
     await page.setViewportSize({ width, height: 780 });
     await page.goto(appUrl);
-    await heading("Beslenme Takibi");
+    await heading("Pixbowl");
     expect(await tabStops(page, 4)).toEqual(["Ücretsiz hesap aç", "Giriş yap", "Gizlilik", "Hesap aç"]);
     expect(await slidesSideways(page)).toBe(false);
     await page.evaluate("document.documentElement.style.fontSize = '200%'");
@@ -129,7 +129,7 @@ describe("tanıtım", () => {
 
   test("başlık, açıklama ve paylaşım görseli yazılı; görsel açılır", async () => {
     await page.goto(appUrl);
-    expect(await page.title()).toBe("Beslenme Takibi");
+    expect(await page.title()).toBe("Pixbowl");
     const meta = (name: string) => page.locator(`meta[name="${name}"], meta[property="${name}"]`).getAttribute("content");
     expect(await meta("description")).toContain("Ne yediğini Claude’a yaz.");
     expect(await meta("og:image")).toBe(`${appUrl}/paylasim.png`);
@@ -155,7 +155,7 @@ test("aydınlatma metni oturumsuz açılır, işleyeni ve adresini söyler; geri
   await page.goto(`${appUrl}/gizlilik`);
   await heading("Gizlilik");
   await click("Geri");
-  await heading("Beslenme Takibi");
+  await heading("Pixbowl");
 });
 
 test("kabuk: sayfalar arasında gezilir, sunucu yeniden başlayınca oturum açık kalır", async () => {

@@ -13,7 +13,7 @@ galatasaray galatasaray1 galatasaray1905 gala1905 gs190519 gs1905gs cimbom1905 c
 istanbul istanbul1 istanbul34 istanbul123 istanbul1453 ankara06 ankara0606 ankara123 izmir35 izmir3535 izmir123 izmirizmir antalya07 antalya123 adana0101 turkiye1 turkiye1923 turkiye123 turkiyem turkey123 ataturk1 ataturk1881 ataturk1923 ataturk123 mustafakemal cumhuriyet cumhuriyet1923 bozkurt1 osmanli1299
 seniseviyorum seniseviyorum1 seviyorum askimsin askimaskim askim123 askim1234 benimaskim canimaskim hayatim1 hayatim123 canimsin canim123 sevgilim sevgilim1 annem123 annecim1 annebaba babam123 babacim1 ailem123 kelebek1 kelebek123 papatya1 papatya123 menekse1 pamuk123 prenses1 prenses123 melek123 meleksin yakisikli ogretmen universite bilgisayar bilgisayar1 internet1 telefon1 telefon123 kardesim kardesim1 arkadas1 arkadaslik
 mehmet123 mustafa1 mustafa123 ahmet123 ahmet1234 emre1234 murat123 murat1234 burak123 fatma123 ayse1234 zeynep12 zeynep123 elif1234 merve123 busra123 kubra123 esra1234 hatice123 ibrahim1 ibrahim123 huseyin1 huseyin123 hasan123 osman123 yusuf123 omer1234 kerem123 berkay123 furkan123 allah123 allahuekber bismillah bismillah1 muhammed muhammed1 muhammed571
-beslenme beslenme1 beslenme12 beslenme123 beslenmetakibi beslenmetakip diyet123 kalori123 claude12 claude123 claude1234 anthropic
+pixbowl1 pixbowl12 pixbowl123 pixbowl1234 pixbowlapp pixbowlpixbowl pixelbowl pixelbowl1 beslenme beslenme1 beslenme12 beslenme123 beslenmetakibi beslenmetakip diyet123 kalori123 claude12 claude123 claude1234 anthropic
 `;
 
 export const COMMON_PASSWORDS: ReadonlySet<string> = new Set(LIST.split(/\s+/).filter(Boolean));

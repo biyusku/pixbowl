@@ -50,8 +50,8 @@
 
   --font-sans: "Archivo Variable", system-ui, sans-serif;
   /* Gösteri yazısının boyları: giriş sayfasındaki ad, sayfa adı, pencere başlığı, bölüm başlığı, miktar kutusu. Ana sayınınki ui.tsx'te. */
-  /* 13vw: tarayıcıda yazı iki katına çıkınca "Beslenme" sözcüğü 360 px'e yine sığar. */
-  --text-welcome: min(clamp(1.9375rem, 9vw, 2.125rem), 13vw);
+  /* 14vw: tarayıcıda yazı iki katına çıkınca en geniş sözcük ("ChatGPT") 360 px'e yine sığar. */
+  --text-welcome: min(clamp(1.9375rem, 9vw, 2.125rem), 14vw);
   --text-welcome--line-height: 1;
   /* Resmin yanda durduğu geniş ekranda. */
   --text-welcome-wide: 2.875rem;

@@ -38,7 +38,7 @@ export function createDownloads() {
     try {
       const { day, parts } = await exportData(user, { stop });
       c.header("Content-Type", "application/json; charset=UTF-8");
-      c.header("Content-Disposition", `attachment; filename="beslenme-${day}.json"`);
+      c.header("Content-Disposition", `attachment; filename="pixbowl-${day}.json"`);
       c.header("Content-Length", String(parts.reduce((total, part) => total + part.length, 0)));
       // HEAD isteğinin gövdesi okunmaz.
       if (c.req.raw.method === "HEAD") {

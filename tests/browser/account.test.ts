@@ -62,7 +62,7 @@ test("verilerimi indir: tarihli tek dosya, sayfadan ayrılmadan; bağlantı yoks
   await main().getByText("Sunucuya ulaşılamadı.").last().waitFor();
   await page.context().setOffline(false);
   const [file] = await Promise.all([page.waitForEvent("download"), button.click()]);
-  expect(file.suggestedFilename()).toMatch(/^beslenme-\d{4}-\d\d-\d\d\.json$/);
+  expect(file.suggestedFilename()).toMatch(/^pixbowl-\d{4}-\d\d-\d\d\.json$/);
   const chunks: Buffer[] = [];
   for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
   const text = Buffer.concat(chunks).toString();
@@ -83,7 +83,7 @@ test("hesabı sil: pencere hesabı söyler, vazgeçilir; silinince giriş sayfas
   // Enter'a yanlışlıkla basan silmesin: odak kapatma düğmesindedir.
   expect(await page.evaluate("document.activeElement.getAttribute('aria-label')")).toBe("Kapat");
   const [file] = await Promise.all([page.waitForEvent("download"), dialog().getByRole("button", { name: "Önce verilerimi indir" }).click()]);
-  expect(file.suggestedFilename()).toMatch(/^beslenme-/);
+  expect(file.suggestedFilename()).toMatch(/^pixbowl-/);
   await dialog().getByRole("button", { name: "Vazgeç" }).click();
   await dialog().waitFor({ state: "detached" });
   expect(await emails()).toContain(DENIZ.email);

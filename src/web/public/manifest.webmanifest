@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Beslenme Takibi",
-  "short_name": "Beslenme",
+  "name": "Pixbowl",
+  "short_name": "Pixbowl",
   "lang": "tr",
   "start_url": "/",
   "scope": "/",

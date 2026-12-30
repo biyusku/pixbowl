@@ -25,7 +25,7 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
   const accounts = newAccounts(db);
 
   return betterAuth({
-    appName: "Beslenme Takibi",
+    appName: "Pixbowl",
     baseURL: config.appUrl,
     secret: config.secret,
     database: drizzleAdapter(accounts.database, { provider: "pg", schema, transaction: true }),

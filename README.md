@@ -1,4 +1,4 @@
-# Beslenme Takibi
+# Pixbowl
 
 Beslenme takip sistemi: site, REST API ve Claude'un kullandığı uzak MCP sunucusu. Hepsi tek Node servisi, veriler PostgreSQL'de ve her satırın bir sahibi var. İsteyen e-posta ve parolayla kendi hesabını açar.
 

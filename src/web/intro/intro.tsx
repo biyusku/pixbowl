@@ -27,7 +27,7 @@ function Intro() {
       <div className="flex min-h-[min(100svh,844px)] flex-col lg:-mb-[30px] lg:min-h-0 lg:pt-[62px]">
         <WelcomeScene />
         <WelcomeText>
-          <h1 className={welcomeTitleClass}>Beslenme Takibi</h1>
+          <h1 className={welcomeTitleClass}>Pixbowl</h1>
           <p className="mt-3 text-[17px]">Ne yediğini Claude’a yaz. Kalorini, proteinini ve öteki besinleri burada gör.</p>
           <Link href="/kayit" className={`${primaryClass} mt-[26px] w-full`}>
             Ücretsiz hesap aç

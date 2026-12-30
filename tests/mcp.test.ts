@@ -33,6 +33,7 @@ describe("resmî MCP istemcisi", () => {
     await client.connect(newTransport());
     expect(client.getNegotiatedProtocolVersion()).toMatch(mode === "auto" ? /^2026-07-28$/ : /^2025-/);
 
+    expect(client.getServerVersion()).toMatchObject({ name: "pixbowl", title: "Pixbowl" });
     const instructions = client.getInstructions() ?? "";
     expect(instructions).toContain("beslenme günlüğü");
     expect(instructions.length).toBeLessThan(1000);
