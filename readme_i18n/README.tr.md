@@ -12,12 +12,12 @@
 </p>
 
 <p align="center">
-  <a href="../README.md"><img src="../docs/images/flags/gb.svg" width="21" height="14" alt=""> English</a>&nbsp;&nbsp;
-  <a href="README.tr.md"><img src="../docs/images/flags/tr.svg" width="21" height="14" alt=""> Türkçe</a>&nbsp;&nbsp;
-  <a href="README.es.md"><img src="../docs/images/flags/es.svg" width="21" height="14" alt=""> Español</a>&nbsp;&nbsp;
-  <a href="README.pt-BR.md"><img src="../docs/images/flags/br.svg" width="21" height="14" alt=""> Português</a>&nbsp;&nbsp;
-  <a href="README.fr.md"><img src="../docs/images/flags/fr.svg" width="21" height="14" alt=""> Français</a>&nbsp;&nbsp;
-  <a href="README.de.md"><img src="../docs/images/flags/de.svg" width="21" height="14" alt=""> Deutsch</a>
+  <a href="../README.md"><img src="../docs/images/flags/gb.svg" width="21" height="14" alt="">&nbsp;English</a>&nbsp;
+  <a href="README.tr.md"><img src="../docs/images/flags/tr.svg" width="21" height="14" alt="">&nbsp;Türkçe</a>&nbsp;
+  <a href="README.es.md"><img src="../docs/images/flags/es.svg" width="21" height="14" alt="">&nbsp;Español</a>&nbsp;
+  <a href="README.pt-BR.md"><img src="../docs/images/flags/br.svg" width="21" height="14" alt="">&nbsp;Português</a>&nbsp;
+  <a href="README.fr.md"><img src="../docs/images/flags/fr.svg" width="21" height="14" alt="">&nbsp;Français</a>&nbsp;
+  <a href="README.de.md"><img src="../docs/images/flags/de.svg" width="21" height="14" alt="">&nbsp;Deutsch</a>
 </p>
 
 <p align="center"><b><a href="https://pixbowl.com">pixbowl.com’u aç</a></b></p>
