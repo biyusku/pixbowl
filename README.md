@@ -162,3 +162,7 @@ Her istek tek satır JSON'dur. `"event":"mcp"` satırları hangi istemcinin hang
 - **Birbirini tanımayan kişiler aynı anda "Kısa sürede çok fazla deneme oldu" görüyorsa** Railway'den `x-real-ip` başlığı gelmiyor demektir. Giriş sınırı o zaman herkesi tek adres sayar.
 - **claude.ai bağlanamıyorsa** önce `"event":"http"` satırlarında 404 alan `/.well-known` isteklerine bak. Yetkilendirme sunucusu metadata'sı yalnızca `/.well-known/oauth-authorization-server/api/auth` adresindedir, kökteki `/.well-known/oauth-authorization-server` 404 döner.
 - **Aynı durumda `"event":"oauth_client_rejected"` satırı varsa** istemci belgesi izinli asistanlardan birinin adresinden gelmemiştir. Alan adı satırda yazar; izinli adresler `src/server/assistants.ts` içindedir.
+
+## Lisans
+
+© 2027 birusk. [GNU AGPL 3.0](LICENSE) ile yayınlanır: kullanabilir, değiştirebilir ve kendi sunucunda çalıştırabilirsin. Değiştirdiğin sürümü başkalarına açarsan, onu kullananlara kaynak kodunu da aynı lisansla vermen gerekir.
