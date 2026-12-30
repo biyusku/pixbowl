@@ -1,3 +1,4 @@
+import { makeSignature } from "better-auth/crypto";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { shownAccount } from "../src/server/auth/shown-account.ts";
 import * as schema from "../src/server/db/auth-schema.ts";
@@ -281,6 +282,21 @@ describe("onay sayfasının verisi", () => {
       redirectIsLocal: false,
       scopes: ["nutrition:read", "nutrition:write", "offline_access"],
     });
+  });
+
+  test("listede olmayan istemcinin beyan ettiği ad verilmez", async () => {
+    const { fresh, cookie, page } = await openConsentPage();
+    // Böyle bir istek bugün sayfaya gelemez: satırı elle yazılır, sorgusu sunucunun anahtarıyla imzalanır.
+    const clientId = "https://kotu.example/istemci.json";
+    await fresh.db.insert(schema.oauthClient).values({ id: clientId, clientId, name: "Claude", redirectUris: [], tokenEndpointAuthMethod: "none" });
+    const query = new URLSearchParams(page.search);
+    query.delete("sig");
+    query.set("client_id", clientId);
+    query.sort();
+    const { secret } = await fresh.auth.$context;
+    query.append("sig", await makeSignature(query.toString(), secret));
+    const response = await fresh.fetch(`/api/consent?${query}`, { headers: { cookie } });
+    expect(await response.json()).toMatchObject({ assistant: null, clientName: null, clientHost: "kotu.example" });
   });
 
   test("değiştirilmiş sorguyu ve oturumsuz isteği reddeder", async () => {

@@ -41,23 +41,30 @@ test.each([304, 302, 404, 500])("%s yanıtı olduğu gibi geçer", async (status
   expect(await fetching(response)).toBe(response);
 });
 
+test.each([404, 500])("belge taşıyan %s yanıtı başarılıya çevrilmez", async (status) => {
+  const response = Response.json(CHATGPT_CLIENT, { status });
+  expect(await fetching(response)).toBe(response);
+});
+
 test("izlenmiş bir yönlendirme kütüphaneden saklanmaz", async () => {
   const response = Response.json(CHATGPT_CLIENT);
   Object.defineProperty(response, "redirected", { value: true });
   expect((await fetching(response)).redirected).toBe(true);
 });
 
-test("bitmeyen gövde biriktirilmez: sınırı aşınca olduğu gibi akar, okuyan bırakınca kaynağı da kapanır", async () => {
+test("sınırdan büyük gövde biriktirilmez: sınırı aşınca olduğu gibi akar, okuyan bırakınca kaynağı da kapanır", async () => {
   let sent = 0;
   const cancelled = vi.fn();
-  const endless = new ReadableStream<Uint8Array>({
+  const long = new ReadableStream<Uint8Array>({
     pull: (out) => {
+      // Biriktiren bir kod testi belleği doldurarak değil, aşağıdaki sayıda düşürsün.
+      if (sent >= 64 * 1024) return out.close();
       sent += 1024;
       out.enqueue(new Uint8Array(1024).fill(32));
     },
     cancel: cancelled,
   });
-  const reader = (await fetching(new Response(endless))).body!.getReader();
+  const reader = (await fetching(new Response(long))).body!.getReader();
   let read = 0;
   while (read <= 5 * 1024) read += (await reader.read()).value!.byteLength;
   expect(sent).toBeLessThan(16 * 1024);
