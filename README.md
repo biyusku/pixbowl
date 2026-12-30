@@ -1,6 +1,6 @@
 # Pixbowl
 
-Beslenme takip sistemi: site, REST API ve Claude'un kullandığı uzak MCP sunucusu. Hepsi tek Node servisi, veriler PostgreSQL'de ve her satırın bir sahibi var. İsteyen e-posta ve parolayla kendi hesabını açar.
+Beslenme takip sistemi: site, REST API ve AI asistanlarının (Claude, ChatGPT) kullandığı uzak MCP sunucusu. Hepsi tek Node servisi, veriler PostgreSQL'de ve her satırın bir sahibi var. İsteyen e-posta ve parolayla kendi hesabını açar.
 
 Belgeler: [gereksinimler](docs/gereksinimler.md), [kararlar](docs/kararlar.md), [son durum](docs/durum.md).
 
@@ -124,9 +124,11 @@ Yedeği Railway alır, sitenin kendi yedek kodu yoktur. [Ana geri dönme](https:
 7. **Yeni veritabanının yedeğini aç:** Kendiliğinden açılmaz. Yeni Postgres servisinde **Enable PITR**.
 8. **Eskisini sil:** Her şeyin yerinde olduğundan emin olunca, en geç bir ay içinde eski Postgres servisini ve onun yedek deposunu (`Postgres-PITR`) sil. İçlerinde silinmiş hesapların verisi durur.
 
-### Claude'a bağlama
+### Asistana bağlama
 
 https://claude.ai/customize/connectors sayfasını aç ve özel bağlayıcı (custom connector) ekle. Adres: `https://<adres>/mcp`. İstemci kimliği ve gizli anahtar alanları boş kalır. Açılan sayfada gir ya da hesap aç, adresin `claude.ai` olduğunu görüp izin ver.
+
+ChatGPT için https://chatgpt.com/plugins sayfasında artı düğmesinden “Add custom MCP server” seçilir, aynı adres yazılır. Bu seçenek her ChatGPT hesabında yoktur; gerçek hesapla henüz denenmedi.
 
 ### Hesaplar ve sınırlar
 
@@ -156,4 +158,4 @@ Her istek tek satır JSON'dur. `"event":"mcp"` satırları hangi istemcinin hang
 
 - **Birbirini tanımayan kişiler aynı anda "Kısa sürede çok fazla deneme oldu" görüyorsa** Railway'den `x-real-ip` başlığı gelmiyor demektir. Giriş sınırı o zaman herkesi tek adres sayar.
 - **claude.ai bağlanamıyorsa** önce `"event":"http"` satırlarında 404 alan `/.well-known` isteklerine bak. Yetkilendirme sunucusu metadata'sı yalnızca `/.well-known/oauth-authorization-server/api/auth` adresindedir, kökteki `/.well-known/oauth-authorization-server` 404 döner.
-- **Aynı durumda `"event":"oauth_client_rejected"` satırı varsa** istemci belgesi `claude.ai` dışında bir alan adından gelmiştir. Alan adı satırda yazar; izin verilen adres `src/server/auth/client-origin.ts` içindedir.
+- **Aynı durumda `"event":"oauth_client_rejected"` satırı varsa** istemci belgesi izinli asistanlardan birinin adresinden gelmemiştir. Alan adı satırda yazar; izinli adresler `src/server/assistants.ts` içindedir.

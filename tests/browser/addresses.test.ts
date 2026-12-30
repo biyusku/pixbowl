@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { createPasswordCode } from "../../src/server/auth/new-password.ts";
 import { openPool } from "../../src/server/db/client.ts";
 import { askToConnect, CHATGPT, CLAUDE, catchReturns } from "./assistants.ts";
+import { expectNoOldAddress } from "./old-addresses.ts";
 import { DENIZ, enter, openSite, type Site } from "./site.ts";
 
 // Eski adresler gerçek tarayıcıda ve derlenmiş sunucuda (docs/parca-6e.md, "Ek"). Tablonun tamamı tests/http/addresses.test.ts'te.
@@ -11,7 +12,7 @@ import { DENIZ, enter, openSite, type Site } from "./site.ts";
 let site: Site;
 let page: Page;
 beforeAll(async () => {
-  site = await openSite({ landing: true });
+  site = await openSite();
   page = site.page;
   await site.startServer();
   await site.addAccount(DENIZ);
@@ -22,22 +23,7 @@ afterAll(() => site?.close());
 const heading = (name: string) => page.getByRole("heading", { level: 1, name, exact: true }).waitFor();
 
 test("dönen sayfalarda ve onların bütün dosyalarında eski adres kalmamıştır", async () => {
-  const OLD = /["'`(=]\/(hafta|hedefler|hesap|gecmis|giris|kayit|parola|basla|hesapla|bagla|onay|gizlilik|hata|simge|paylasim)(?![\p{L}\d-])|[?&](gun|sekme|silindi|profil)(?![\p{L}\d])|["'`](gun|sekme|silindi|profil)["'`]/gu;
-  const seen = new Map<string, string>();
-  async function read(path: string) {
-    if (seen.has(path)) return;
-    const response = await fetch(new URL(path, site.appUrl));
-    expect(response.status, path).toBe(200);
-    const text = await response.text();
-    seen.set(path, text);
-    for (const [, file] of text.matchAll(/["'`(](?:\/|\.\/|\.\.\/)?((?:assets\/)?[\w.-]+-[\w-]{8}\.(?:js|css))["'`)]/g)) await read(`/assets/${file!.replace("assets/", "")}`);
-  }
-  for (const path of ["/app", "/tr", "/privacy", "/manifest.webmanifest"]) await read(path);
-  expect([...seen.keys()].filter((path) => path.endsWith(".js")).length).toBeGreaterThanOrEqual(2);
-  expect([...seen.keys()].some((path) => path.endsWith(".css"))).toBe(true);
-  for (const [path, text] of seen) expect([path, text.match(OLD)]).toEqual([path, null]);
-  // Aramanın kendisi çalışıyor.
-  expect(`href:"/giris" x("/simge/a.png") \`/?gun=\${a}\` get("gun")`.match(OLD)).toHaveLength(4);
+  await expectNoOldAddress(site.appUrl, ["/app", "/privacy", "/manifest.webmanifest"]);
 });
 
 // Tek ayrım kesme imidir: tarayıcı da sunucunun adres okuyucusu da onu sorguda %27 yazar.
