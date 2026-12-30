@@ -4,9 +4,9 @@ import { shownAccount } from "../src/server/auth/shown-account.ts";
 import { giveConsent } from "../src/server/services/consents.ts";
 import { lastBirthYear } from "../src/server/services/profile.ts";
 import { contentsOf, givePassword, ME, PASSWORD } from "./database.ts";
-import { authorizeUrl, pkce, startApp } from "./helpers.ts";
+import { authorizeUrl, callTool, CHATGPT_CLIENT, CLAUDE_CLIENT, MCP_URL, obtainTokens, pkce, requestToken, startApp } from "./helpers.ts";
 import { startSite } from "./http/helpers.ts";
-import { PUMPKIN_SEEDS } from "./services/helpers.ts";
+import { freeEntry, PUMPKIN_SEEDS } from "./services/helpers.ts";
 import { CONSENT } from "./settled.ts";
 import { EXAMPLES, WRITE_TOOLS } from "./tools/examples.ts";
 import { connect } from "./tools/helpers.ts";
@@ -63,6 +63,38 @@ test.each(WITHOUT)("rızasız hesapta her araç, kişiye siteyi açmasını söy
   // İzin verince aynı bağlantı çalışır.
   await giveConsent(me, CONSENT);
   expect((await callTool("get_profile")).data.profile.weight_kg).toBe(71.3);
+});
+
+/** Metin yayında değiştiğinde bağlı olan kişi: belirteci eski sürümden kalmadır. */
+test.each([["Claude", CLAUDE_CLIENT], ["ChatGPT", CHATGPT_CLIENT]])("aydınlatma metni değişince bağlı %s siteye yollar; rızadan sonra yeniden bağlanmadan yazar", async (name, client) => {
+  const app = await startApp();
+  const site = await startSite(app);
+  const tokens = await obtainTokens(app, { client });
+  expect((await callTool(app, tokens.access_token, "get_meta")).status).toBe(200);
+  await app.db.$client.query("update consents set notice_version = '2026-12-24.4'");
+
+  const args = { client_request_id: "metinden-sonra", entries: [freeEntry()] };
+  const log = async (token: string) => {
+    const text = await (await callTool(app, token, "log_entries", args)).text();
+    // Yanıt tek olaylık bir akış olarak da gelebilir.
+    return (JSON.parse(text.slice(text.indexOf("{"))) as { result: unknown }).result as { isError?: boolean; content: { text: string }[]; structuredContent: { code?: string } };
+  };
+  const refused = await log(tokens.access_token);
+  expect([refused.isError, refused.structuredContent.code]).toEqual([true, "consent_required"]);
+  expect(refused.content[0]?.text).toContain("önce siteye girip verisinin işlenmesine izin vermesi gerekiyor. Ona şu adresi açmasını söyle: https://beslenme.test");
+  expect(refused.content[0]?.text).toContain("aynı isteği yeniden dene; yeniden bağlanmak gerekmez");
+  // Bağlantı o arada da durur ve yenilenir.
+  const renewed = await requestToken(app, { client_id: client.client_id, grant_type: "refresh_token", refresh_token: tokens.refresh_token ?? "", resource: MCP_URL });
+  expect(renewed.status).toBe(200);
+  expect((await site.call("GET", "/api/start")).data.consent).toBe("outdated");
+  expect((await site.call("GET", "/api/changes")).status).toBe(403);
+
+  await site.call("POST", "/api/start/consent", { body: CONSENT });
+  for (const token of [tokens.access_token, String(renewed.body.access_token)]) expect((await log(token)).isError).toBeFalsy();
+  // Aynı istek iki kez gitti, tek kayıt yazıldı.
+  const { changes } = (await site.call("GET", "/api/changes")).data;
+  expect(changes).toMatchObject([{ action: "create", entity: "entry", actor: name.toLowerCase() }]);
+  expect((await site.call("GET", "/api/connections")).data.connections).toMatchObject([{ name }]);
 });
 
 test("rızasız hesap verisini indirebilir, hesabını silebilir; rıza kaydı da gider", async () => {

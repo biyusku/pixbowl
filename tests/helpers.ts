@@ -174,5 +174,5 @@ export async function callMcp(app: TestApp, accessToken: string | undefined, mes
   });
 }
 
-export const callTool = (app: TestApp, token: string | undefined, name: string) =>
-  callMcp(app, token, { method: "tools/call", params: { name, arguments: {} } });
+export const callTool = (app: TestApp, token: string | undefined, name: string, args: object = {}) =>
+  callMcp(app, token, { method: "tools/call", params: { name, arguments: args } });
