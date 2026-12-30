@@ -1,5 +1,6 @@
-import { type CallToolResult, type McpServer, requireScopes } from "@modelcontextprotocol/server";
+import { type AuthInfo, type CallToolResult, type McpServer, requireScopes, type ServerContext } from "@modelcontextprotocol/server";
 import type * as z from "zod";
+import { type AssistantKey, isAssistantKey } from "../assistants.ts";
 import type { NutritionScope } from "../scopes.ts";
 import { ServiceError } from "../services/errors.ts";
 import { parseInput, strictObject } from "../services/input.ts";
@@ -50,7 +51,7 @@ export function shorten<T extends { field: string; received: unknown; message: s
   };
 }
 
-/** Claude'un okuyup düzeltebileceği araç hatası. Protokol hatası modele ulaşmayabilir, bu ulaşır. */
+/** Asistanın okuyup düzeltebileceği araç hatası. Protokol hatası modele ulaşmayabilir, bu ulaşır. */
 function serviceErrorResult({ code, problems }: ServiceError): CallToolResult {
   const shown = problems.slice(0, MAX_PROBLEMS).map(shorten);
   const rest = problems.length - shown.length;
@@ -70,12 +71,19 @@ function unexpectedErrorResult(tool: string, error: unknown): CallToolResult {
   return { isError: true, content: [{ type: "text", text }], structuredContent: { code, message: text } };
 }
 
+/** Çağrıyı yapan asistan. İstekle gelmemişse kod hatasıdır; başka birinin adıyla yazılmaz. */
+function actorOf(authInfo: AuthInfo | undefined): AssistantKey {
+  const actor = authInfo?.extra?.actor;
+  if (!isAssistantKey(actor)) throw new Error("MCP isteğinin asistanı yok");
+  return actor;
+}
+
 /**
  * Bütün araçlar buradan eklenir; kapsam denetiminin yapıldığı tek yer burasıdır.
  * Kapsam eksikse SDK aracı hiç çalıştırmadan 403 `insufficient_scope` döner.
  *
- * Yazan araçta `client_request_id` zorunludur ve servise bağlamla gider. İşlemi yapan her zaman
- * `claude`'dur, girdiden alınmaz.
+ * Yazan araçta `client_request_id` zorunludur ve servise bağlamla gider. İşlemi yapan, belirtecin istemcisinin
+ * asistanıdır (handler.ts); girdiden de istemcinin beyan ettiği addan da alınmaz.
  */
 export function addTool<Shape extends z.ZodRawShape, Output extends z.ZodObject>(
   server: McpServer,
@@ -98,11 +106,12 @@ export function addTool<Shape extends z.ZodRawShape, Output extends z.ZodObject>
       },
       scopeChallenge: requireScopes(tool.scope),
     },
-    async (args: unknown): Promise<CallToolResult> => {
+    async (args: unknown, { http }: ServerContext): Promise<CallToolResult> => {
       try {
+        const actor = actorOf(http?.authInfo);
         // Çıktı da burada denetlenir: uymazsa SDK'nın ayrıntılı iletisi yerine genel ileti dönsün.
         const { client_request_id, ...own } = parseInput(input, args ?? {}) as Args<typeof writeInput>;
-        const result = tool.output.parse(await tool.run(own as Args<Shape>, { actor: "claude", client_request_id }));
+        const result = tool.output.parse(await tool.run(own as Args<Shape>, { actor, client_request_id }));
         return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
       } catch (error) {
         if (error instanceof ServiceError) return serviceErrorResult(error);

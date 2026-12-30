@@ -18,7 +18,7 @@ const wordsOf = (name: string) => [...new Set(normalizeText(name).split(" "))].s
 /**
  * Az önce yazılan serbest kayıtlardan, bugün dahil son 30 günün en az 3 ayrı gününde serbest yazılmış olanlar.
  * Gün sayılır: bir günde üç kez yenen sık yenen değildir. Kütüphanede adı geçen önerilmez; kullanıcının çıkardığı
- * yiyecek de buna dahildir, yoksa Claude onu geri eklerdi.
+ * yiyecek de buna dahildir, yoksa asistan onu geri eklerdi.
  */
 export async function suggestForLibrary(user: UserTx, created: Pick<Entry, "id" | "name" | "food_id">[], today: string): Promise<LibrarySuggestion[]> {
   const candidates = new Map<string, LibrarySuggestion>();

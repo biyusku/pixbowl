@@ -39,7 +39,7 @@ const GLASS_ML = 250;
 /** Günün su kayıtları ve karttaki düğmenin ekleyeceği miktar. */
 export type DayWater = { drinks: Drink[]; next_amount_ml: number };
 
-/** Miktar kişinin siteden en son eklediğidir; silinen de Claude'un yazdığı da sayılmaz. */
+/** Miktar kişinin siteden en son eklediğidir; silinen de asistanın yazdığı da sayılmaz. */
 async function nextAmount(user: UserTx): Promise<number> {
   const [last] = await user.tx
     .select({ amount_ml: water.amount_ml })

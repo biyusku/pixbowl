@@ -1,5 +1,6 @@
 import { ACTIVITY, GOAL } from "../../server/services/profile-options.ts";
 import type { Change, Nutrient, Target } from "../api.ts";
+import { ASSISTANTS } from "../assistants.ts";
 import { addDays, dayInSentence, formatAmount, formatDay, shortDay } from "../format.ts";
 import { MEALS, PROFILE_FIELDS, SEXES, targetTypeText } from "../labels.ts";
 
@@ -124,10 +125,10 @@ function deedOf(change: Change): { verb: string; icon: ActionIcon } {
 
 export const iconOf = (change: Change) => deedOf(change).icon;
 
-/** "Claude ekledi", "Sen düzelttin". */
+/** "Claude ekledi", "ChatGPT ekledi", "Sen düzelttin". */
 export function whoDidWhat(change: Change): string {
   const { verb } = deedOf(change);
-  return change.actor === "claude" ? `Claude ${verb}` : `Sen ${verb}n`;
+  return change.actor === "manual" ? `Sen ${verb}n` : `${ASSISTANTS[change.actor].name} ${verb}`;
 }
 
 /** Satırın cümlesi: "Sen düzelttin: 200 g yerine 250 g". Sonunda nokta yoktur. */

@@ -60,7 +60,7 @@ function logCalls(request: Request, messages: Message[], clientId: string) {
   }
 }
 
-/** Claude iletiyi okuyabilsin diye protokolün hata biçimiyle. */
+/** Asistan iletiyi okuyabilsin diye protokolün hata biçimiyle. */
 function tooManyCallsResponse(messages: Message[], wait: number): Response {
   const message = `${waitMessage(wait)} Yazma aracında aynı client_request_id kullanılırsa iki kez yazılmaz.`;
   const id = messages.length === 1 ? (messages[0]?.id ?? null) : null;
@@ -131,7 +131,7 @@ export function createMcpEndpoint(
         scopes: typeof claims.scope === "string" ? claims.scope.split(" ") : [],
         expiresAt: claims.exp,
         resource: new URL(config.mcpUrl),
-        extra: { userId },
+        extra: { userId, actor: assistant.key },
       };
       logCalls(request, messages, clientId);
       return handler.fetch(request, { authInfo });

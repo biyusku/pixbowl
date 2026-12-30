@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
+import { ASSISTANTS } from "../../src/server/assistants.ts";
 import type { UserDb } from "../../src/server/db/user.ts";
 import { openTestUser } from "../database.ts";
 import { createEntries, deleteEntry, restoreEntry, updateEntry } from "../../src/server/services/entries.ts";
@@ -8,6 +9,7 @@ import { listNutrients } from "../../src/server/services/nutrients.ts";
 import { updateProfile } from "../../src/server/services/profile.ts";
 import { setTargets } from "../../src/server/services/targets.ts";
 import { deleteWater, logWater, restoreWater } from "../../src/server/services/water.ts";
+import { ASSISTANTS as SITE_ASSISTANTS } from "../../src/web/assistants.ts";
 import { fieldName, iconOf, sentenceOf, titleOf, valueText, whoAndWhen } from "../../src/web/history/texts.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "../services/helpers.ts";
 import { saveFood } from "../foods.ts";
@@ -17,8 +19,9 @@ import { saveFood } from "../foods.ts";
 const NOW = new Date("2026-12-19T17:30:00Z");
 const TODAY = "2026-12-19";
 const claude = { actor: "claude" as const, now: NOW };
+const chatgpt = { actor: "chatgpt" as const, now: NOW };
 const sen = { actor: "manual" as const, now: NOW };
-type Who = typeof claude | typeof sen;
+type Who = typeof claude | typeof chatgpt | typeof sen;
 
 let me: UserDb;
 beforeEach(async () => {
@@ -45,6 +48,17 @@ test("kayıt: ekleme, düzeltme, silme, geri getirme", async () => {
   expect(whoAndWhen(await latest(), TODAY)).toBe("Claude geri getirdi, bugün 20:30");
   expect(whoAndWhen(await latest(), "2026-12-20")).toBe("Claude geri getirdi, dün 20:30");
   expect(whoAndWhen(await latest(), "2026-12-25")).toBe("Claude geri getirdi, 19 Aralık 20:30");
+});
+
+test("ChatGPT'nin yaptığı onun adıyla, Claude'un yaptığı kendi adıyla yazar", async () => {
+  await logWater(me, chatgpt, { drinks: [{ amount_ml: 250 }] });
+  expect(await sentence()).toBe("ChatGPT ekledi");
+  await target(chatgpt, 2300);
+  expect(await sentence()).toBe("ChatGPT koydu: en çok 2.300 mg");
+  await target(claude, 2000);
+  expect(await sentence()).toBe("Claude değiştirdi: en çok 2.300 mg yerine en çok 2.000 mg");
+  // Sitenin adları sunucunun listesiyle aynıdır.
+  expect(Object.entries(SITE_ASSISTANTS).map(([key, { name }]) => [key, name])).toEqual(ASSISTANTS.map(({ key, name }) => [key, name]));
 });
 
 test("su: miktarı başlıktadır; ekleyen, silen ve geri getiren yazar", async () => {

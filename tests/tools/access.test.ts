@@ -1,10 +1,11 @@
 /** Bütün araçların ortak güvenceleri: kapsam, tekrar güvenliği ve geçmişte kimin yazdığı. */
 import pg from "pg";
 import { expect, test, vi } from "vitest";
+import { entries, water } from "../../src/server/db/nutrition-schema.ts";
 import { SCOPE_TEXTS } from "../../src/server/scopes.ts";
 import { listChanges } from "../../src/server/services/history.ts";
 import { contentsOf } from "../database.ts";
-import { callTool } from "../helpers.ts";
+import { callTool, CHATGPT_CLIENT, CLAUDE_CLIENT } from "../helpers.ts";
 import { EXAMPLES, READ_TOOLS, WRITE_TOOLS } from "./examples.ts";
 import { connect, newId, startTools } from "./helpers.ts";
 
@@ -29,13 +30,20 @@ test("belirteçsiz çağrı her araçta 401 alır", async () => {
   for (const name of [...READ_TOOLS, ...WRITE_TOOLS]) expect((await callTool(app, undefined, name)).status, name).toBe(401);
 });
 
-test("araçların her yazması geçmişte claude olarak görünür", async () => {
-  const { me, call } = await startTools();
+// İstemci kendini öteki asistanın adıyla tanıtır: yazan, belirtecin istemcisinden çıkar.
+test.each([
+  ["claude", CLAUDE_CLIENT, "ChatGPT"],
+  ["chatgpt", CHATGPT_CLIENT, "Claude"],
+] as const)("araçların her yazması geçmişte ve kayıtta %s olarak görünür", async (key, client, name) => {
+  const { me, call } = await startTools(undefined, { client, name });
   for (const [name, args] of WRITES) {
     expect((await call(name, { ...newId(), ...args })).isError, name).toBe(false);
   }
   const { changes } = await listChanges(me);
-  expect(new Set(changes.map(({ actor }) => actor))).toEqual(new Set(["claude"]));
+  expect(new Set(changes.map(({ actor }) => actor))).toEqual(new Set([key]));
+  for (const table of [entries, water]) {
+    expect(new Set((await me.db.select({ by: table.created_by }).from(table)).map(({ by }) => by))).toEqual(new Set([key]));
+  }
   expect(new Set(changes.map(({ entity, action }) => `${entity} ${action}`))).toEqual(
     new Set([
       "food create",

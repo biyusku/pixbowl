@@ -317,8 +317,8 @@ export async function createEntries(
       ...created.map((entry) => ({ entity: "entry" as const, entity_id: String(entry.id), action: "create" as const, before: null, after: entry })),
     );
     const measures = await readMeasures(user);
-    // Öneri Claude içindir, siteden girilen kayıtta kimse okumaz.
-    const suggestions = actor === "claude" ? await suggestForLibrary(user, created, today) : [];
+    // Öneri asistan içindir, siteden girilen kayıtta kimse okumaz.
+    const suggestions = actor !== "manual" ? await suggestForLibrary(user, created, today) : [];
     return {
       entries: created.map(await entryRounder(user)),
       ...(suggestions.length > 0 && { save_to_library: suggestions }),

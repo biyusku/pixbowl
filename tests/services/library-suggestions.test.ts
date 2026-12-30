@@ -1,8 +1,10 @@
 /** Sık yenen serbest kaydı sunucu fark eder: son 30 günün en az 3 ayrı gününde yazılmış ve kütüphanede olmayan ad. */
 import { beforeEach, expect, test } from "vitest";
+import { ASSISTANTS } from "../../src/server/assistants.ts";
 import type { UserDb } from "../../src/server/db/user.ts";
 import { createEntries, deleteEntry } from "../../src/server/services/entries.ts";
 import { deleteFood } from "../../src/server/services/food-writes.ts";
+import type { Actor } from "../../src/server/services/write.ts";
 import { addUser, openTestUser } from "../database.ts";
 import { saveFood } from "../foods.ts";
 import { freeEntry, libraryEntry, PUMPKIN_SEEDS } from "./helpers.ts";
@@ -24,6 +26,13 @@ test("üçüncü ayrı günde önerilir; ikinci günde ve aynı günün üçünc
   expect(await eat("Acılı makarna", "2026-12-18", "2026-12-18")).toBeUndefined();
   expect(await eat("Acılı makarna", TODAY)).toEqual([{ entry_id: 5, name: "Acılı makarna", days: 3 }]);
   expect(await eat("Başka yemek", TODAY)).toBeUndefined();
+});
+
+test("öneri bağlı her asistanadır, siteden yazana verilmez", async () => {
+  await eat("Acılı makarna", "2026-12-17", "2026-12-18", TODAY);
+  const again = async (actor: Actor) => (await createEntries(me, { ...claude, actor }, { entries: [freeEntry({ name: "Acılı makarna", eaten_at: TODAY })] })).save_to_library;
+  for (const { key } of ASSISTANTS) expect(await again(key), key).toMatchObject([{ name: "Acılı makarna" }]);
+  expect(await again("manual")).toBeUndefined();
 });
 
 test("adlar sözcük kümesi olarak karşılaştırılır, benzerlik aranmaz", async () => {

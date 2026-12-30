@@ -24,7 +24,7 @@ const NOTES = [
   "foods: nutrients_per_100g, 100 gram yenebilir kısım başınadır. deleted_at doluysa yiyecek o an kütüphaneden çıkarılmıştır; ondan yapılmış kayıtlar durur.",
   "entries: nutrients, kaydın tamamınındır ve sitedeki listelerden iki ondalık hane ince yazılır. grams tartılan gramdır, grams_basis with_shell ise kabuğuyla tartılmıştır; edible_grams yenen kısımdır. deleted_at doluysa kayıt o an silinmiştir ve toplamlara girmez.",
   "water: içilen su. drunk_at yoksa saati bilinmiyordur. deleted_at doluysa kayıt o an silinmiştir ve toplamlara girmez. foods ve entries içindeki water değerleri su ayrı tutulmadan öncedendir, günün su toplamına girmez.",
-  "history: yapılan değişiklikler, en yenisi başta. actor: claude ya da manual (siteden). day ve time, profildeki saat dilimiyledir; at UTC'dir.",
+  "history: yapılan değişiklikler, en yenisi başta. actor: claude, chatgpt ya da manual (siteden). day ve time, profildeki saat dilimiyledir; at UTC'dir.",
 ];
 const UNITS = { grams: "g", edible_grams: "g", default_portion_g: "g", height_cm: "cm", weight_kg: "kg", amount_ml: "ml" };
 
