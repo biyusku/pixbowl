@@ -2,7 +2,9 @@
 
 Beslenme takip sistemi: site, REST API ve AI asistanlarının (Claude, ChatGPT) kullandığı uzak MCP sunucusu. Hepsi tek Node servisi, veriler PostgreSQL'de ve her satırın bir sahibi var. İsteyen e-posta ve parolayla kendi hesabını açar.
 
-Belgeler: [gereksinimler](docs/gereksinimler.md), [kararlar](docs/kararlar.md), [son durum](docs/durum.md).
+Çalışan hali: https://pixbowl.com
+
+Bu depoda olmayanlar: sitenin karşılama sayfası, iç notlar ve hukuki metinler. Koddaki yorumlarda adı geçen `docs/parca-*.md`, `docs/kararlar.md`, `docs/durum.md` ve `docs/tasarim.md` o notlardır. Karşılama olmadan ana adres uygulamayı açar.
 
 ## Yerelde çalıştırma
 
@@ -23,6 +25,8 @@ docker compose up -d --wait
 ```bash
 pnpm dev
 ```
+
+Aydınlatma metni ve rıza cümleleri şablondur ([src/server/legal](src/server/legal)). **Başkasına açmadan önce kendi metinlerini yaz.**
 
 Tablolar ve besin listesi sunucu ilk açılırken kurulur. Site http://localhost:3000 adresinde açılır. `127.0.0.1` kullanma: giriş `localhost` adına bağlıdır.
 
@@ -54,7 +58,7 @@ docker compose down --volumes
 | `pnpm test` | Hızlı testler. Yukarıdaki veritabanı sunucusu açık olmalı; testler orada kendi veritabanlarını açar, seninkine dokunmaz |
 | `pnpm test:browser` | Derler, gerçek Chrome'da dener. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
 | `pnpm sample` | Dolu bir örnek hesap açar ve ona giren tek kullanımlık bir bağlantı yazar. `pnpm sample yeni` ilk açılışı bekleyen boş bir hesap verir. Yalnızca yerelde çalışır |
-| `pnpm shots` | Derler, örnek veriyle doldurulmuş sayfaların görüntülerini [docs/ekran](docs/ekran) altına yazar. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
+| `pnpm shots` | Derler, örnek veriyle doldurulmuş sayfaların görüntülerini `docs/ekran` altına yazar. Ağ, veritabanı sunucusu ve kurulu Chrome gerekir |
 | `pnpm prova` | Yayının provası: imajı derler, ayrı bir Postgres ile yayındaki ayarlarla dener. Docker gerekir, iki dakika kadar sürer; testlerle aynı anda koşma. `pnpm prova 3 6` yalnızca o denemeleri koşar. Yalnızca kendi açtığı, adı `follow-prova-` ile başlayan kapları ve imajları kaldırır |
 | `pnpm kalabalik` | Kalabalıkta hız: yerel Postgres'te ayrı bir veritabanını 500 hesap ve yarım milyon kayıtla doldurur, sayfaları ve araçları ölçer, sonunda siler. Bir buçuk dakika sürer, 1,5 GB geçici yer ister; testlerle aynı anda koşma |
 | `pnpm parola <e-posta>` | Yereldeki bir hesap için yeni parola bağlantısı yazar. Yayındaki karşılığı [aşağıda](#parolasını-unutan-kişi) |
@@ -80,16 +84,15 @@ Yapı tanımı kökteki `Dockerfile`'dır, Railway onu kendisi bulur. Geri kalan
    | `DATABASE_URL` | Postgres servisinin aynı adlı değişkenine başvuru: `${{Postgres.DATABASE_URL}}`. Railway'in şifreli iç ağından geçer; dışarıya açık `DATABASE_PUBLIC_URL`'i yazma |
    | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` çıktısı |
    | `CONTROLLER_NAME`, `CONTACT_EMAIL` | Veriyi işleyen kişinin ya da şirketin adı ve iletişim adresi. `/privacy` sayfasında herkese görünür, parolasını unutan kişi de bu adrese yazar; eksikse sunucu açılmaz |
-   | `LANDING` | İsteğe bağlı. `off` ise karşılama sayfası (`/tr`) yoktur, ana adres uygulamayı (`/app`) açar; girişsiz kişi orada uygulamanın kendi tanıtımını görür. |
    | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | `15`. Yayın sırasında süren isteklerin bitmesine izin verir |
 
 5. **Ayarlar:** Healthcheck Path `/health`; veritabanına ulaşılamıyorsa hata verir. Serverless kapalı kalsın: uyuyan servis Claude'un 10 saniyelik süre sınırını aşabilir.
 6. **Yayınla.**
-7. **Yedek (isteğe bağlı, bugün açık değil):** Railway'de Pro plan ister. Açmadan önce `/privacy` metni değişir, çünkü bugün yedek tutulmadığını söylüyor. Sonra Postgres servisinde Backups bölümünü aç, **Enable PITR** düğmesine bas; veritabanı bir kez yeniden başlar. Ayrıntısı [aşağıda](#yedek-ve-geri-yükleme).
+7. **Yedek (isteğe bağlı):** Railway'de Pro plan ister. Açmadan önce `/privacy` metnine yaz. Sonra Postgres servisinde Backups bölümünü aç, **Enable PITR** düğmesine bas; veritabanı bir kez yeniden başlar. Ayrıntısı [aşağıda](#yedek-ve-geri-yükleme).
 
 ### Yedek ve geri yükleme
 
-**Bugün açık değil.** Railway'de Pro plan ister, kullanıcı istemedi (24.12.2026). Veritabanı bozulursa ya da silinirse kayıtlar geri gelmez; aşağıdaki yönerge yedek açılırsa geçerlidir.
+**Kendiliğinden açık değildir,** Railway'de Pro plan ister. Açılmazsa, veritabanı bozulursa ya da silinirse kayıtlar geri gelmez; aşağıdaki yönerge yedek açılırsa geçerlidir.
 
 **Açılırsa önce metin değişir:** `/privacy` ([notice.ts](src/server/legal/notice.ts)) ve hesap silme penceresi yedeği, kimin tuttuğunu ve silinen verinin ondan ne zaman gittiğini söylemeli. Sürümü değiştiği için herkesten rıza yeniden istenir. Yedek ancak yeni metin yayına çıkınca açılır.
 
