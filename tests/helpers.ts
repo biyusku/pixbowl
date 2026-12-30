@@ -34,12 +34,29 @@ export const CLAUDE_CODE_CLIENT = {
   token_endpoint_auth_method: "none",
 };
 
-const CLIENT_DOCUMENTS = new Map([CLAUDE_CLIENT, CLAUDE_CODE_CLIENT].map((doc) => [doc.client_id, doc]));
+/** https://chatgpt.com/oauth/client.json adresinden 2026-12-30'da alındığı haliyle. */
+export const CHATGPT_CLIENT = {
+  client_id: "https://chatgpt.com/oauth/client.json",
+  client_uri: "https://chatgpt.com/",
+  client_ip_ranges_uri: "https://openai.com/chatgpt-connectors-oauth.json",
+  redirect_uris: ["https://chatgpt.com/connector_platform_oauth_redirect"],
+  client_name: "ChatGPT",
+  logo_uri: "https://persistent.oaistatic.com/sonic/misc/openai-logo.png",
+  token_endpoint_auth_method: "private_key_jwt",
+  token_endpoint_auth_methods_supported: ["none", "private_key_jwt"],
+  grant_types: ["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"],
+  response_types: ["code"],
+  token_endpoint_auth_signing_alg: "RS256",
+  jwks_uri: "https://chatgpt.com/oauth/jwks.json",
+};
 
-type Options = { registerTools?: RegisterTools; webRoot?: string; connections?: number };
+export type ClientDocument = { client_id: string; redirect_uris: string[] };
+const CLIENT_DOCUMENTS = new Map<string, ClientDocument>([CLAUDE_CLIENT, CLAUDE_CODE_CLIENT, CHATGPT_CLIENT].map((doc) => [doc.client_id, doc]));
+
+type Options = { registerTools?: RegisterTools; webRoot?: string; connections?: number; /** Ağdan gelecek öteki istemci belgeleri. */ documents?: ClientDocument[] };
 
 /** Üretimdeki uygulamanın aynısı; yalnızca veritabanı teste ait ve istemci belgesi ağdan gelmiyor. */
-export async function startApp({ registerTools, webRoot, connections }: Options = {}) {
+export async function startApp({ registerTools, webRoot, connections, documents = [] }: Options = {}) {
   const config = loadConfig({
     APP_URL,
     // Uygulamaya bağlantı değil havuz verilir; adres yalnızca zorunlu olduğu için yazılı.
@@ -56,7 +73,7 @@ export async function startApp({ registerTools, webRoot, connections }: Options 
       const url = String(input instanceof Request ? input.url : input);
       fetchedDocuments.push(url);
       // Bilinmeyen adres, adı "Claude" olan geçerli bir belge verir: yabancı istemci de bunu yapabilir.
-      return Response.json(CLIENT_DOCUMENTS.get(url) ?? { ...CLAUDE_CLIENT, client_id: url });
+      return Response.json(documents.find(({ client_id }) => client_id === url) ?? CLIENT_DOCUMENTS.get(url) ?? { ...CLAUDE_CLIENT, client_id: url });
     },
   });
   await auth.$context;
@@ -98,7 +115,7 @@ export async function approve(app: TestApp, authorizationUrl: URL, cookie: strin
   return new URL(url);
 }
 
-type AuthorizeOptions = { scope?: string; resource?: string; challenge?: string; client?: typeof CLAUDE_CLIENT };
+type AuthorizeOptions = { scope?: string; resource?: string; challenge?: string; client?: ClientDocument };
 
 export function authorizeUrl({
   scope = "nutrition:read nutrition:write offline_access",
@@ -129,13 +146,14 @@ export async function requestToken(app: TestApp, params: Record<string, string>)
 }
 
 /** Yetkilendirmeden belirtece kadar bütün akış; `cookie` verilmezse `userId` için oturum açılır. */
-export async function obtainTokens(app: TestApp, { userId, cookie, ...options }: { scope?: string; userId?: string; cookie?: string } = {}) {
+export async function obtainTokens(app: TestApp, { userId, cookie, client = CLAUDE_CLIENT, ...options }: { scope?: string; userId?: string; cookie?: string; client?: ClientDocument } = {}) {
   const { verifier, challenge } = pkce();
-  const callback = await approve(app, authorizeUrl({ ...options, challenge }), cookie ?? (await app.signIn(userId)));
+  const callback = await approve(app, authorizeUrl({ ...options, client, challenge }), cookie ?? (await app.signIn(userId)));
   const { status, body } = await requestToken(app, {
+    client_id: client.client_id,
     grant_type: "authorization_code",
     code: callback.searchParams.get("code") ?? "",
-    redirect_uri: CLAUDE_CLIENT.redirect_uris[0] ?? "",
+    redirect_uri: client.redirect_uris[0] ?? "",
     code_verifier: verifier,
     resource: MCP_URL,
   });

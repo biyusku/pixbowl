@@ -1,5 +1,6 @@
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { APIError } from "better-auth/api";
+import { type Assistant, assistantOf, connectionName } from "../assistants.ts";
 import type { Db } from "../db/client.ts";
 import { OAUTH_SCOPES } from "../scopes.ts";
 import { consentState } from "../services/consents.ts";
@@ -11,7 +12,9 @@ export type ConsentRequest = {
   hasConsent: boolean;
   /** Bağlanacak hesabın e-postası: tarayıcıda oturumu açık olan. */
   email: string;
-  /** İstemcinin kendi beyanı; kimliğini kanıtlamaz. */
+  /** İsteyen asistan; listede olmayan istemcide null. */
+  assistant: Assistant["key"] | null;
+  /** Asistanın kendi belgesindeki adı. Listede olmayan istemcinin beyanı verilmez: "Claude" yazmış olabilir. */
   clientName: string | null;
   /** İstemci belgesinin yayınlandığı alan adı. */
   clientHost: string | null;
@@ -44,13 +47,15 @@ export async function readConsentRequest(
   const redirectUri = query?.get("redirect_uri");
   if (!clientId || !redirectUri || !URL.canParse(redirectUri)) return null;
 
+  const assistant = assistantOf(clientId);
   // İstemci bilinmiyorsa 404 fırlatır.
   const client = await auth.api.getOAuthClientPublic({ query: { client_id: clientId }, headers });
   const redirect = new URL(redirectUri);
   return {
     hasConsent: (await consentState({ db, userId: session.user.id })) === "given",
     email: session.user.email,
-    clientName: client.client_name ?? null,
+    assistant: assistant?.key ?? null,
+    clientName: assistant ? connectionName(clientId, client.client_name ?? null) : null,
     clientHost: URL.canParse(clientId) ? new URL(clientId).host : null,
     // Özel şemalı adreslerin (com.ornek.app:/geri) alan adı yoktur, tamamı gösterilir.
     redirectHost: redirect.host || redirectUri,
@@ -61,8 +66,8 @@ export async function readConsentRequest(
 }
 
 /**
- * Claude'un her bağlanışında onay sorulur. Kütüphane, daha önce izin vermiş hesabı onaysız bağlardı; tarayıcıda o sırada
- * hangi hesap açıksa Claude ona, kişi görmeden, bağlanmış olurdu.
+ * Her bağlanışta onay sorulur. Kütüphane, daha önce izin vermiş hesabı onaysız bağlardı; tarayıcıda o sırada
+ * hangi hesap açıksa asistan ona, kişi görmeden, bağlanmış olurdu.
  */
 export function askEveryTime(request: Request): Request {
   const url = new URL(request.url);

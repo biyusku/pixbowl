@@ -180,7 +180,8 @@ describe("reddedilenler", () => {
   test("izin verilmeyen Origin ile gelen MCP isteği", async () => {
     const from = (origin: string) => app.fetch(MCP_URL, { method: "POST", headers: { origin } });
     expect((await from("https://kotu.test")).status).toBe(403);
-    expect((await from("https://claude.ai")).status).toBe(401);
+    for (const origin of ["https://claude.ai", "https://claude.com", "https://chatgpt.com"]) expect((await from(origin)).status, origin).toBe(401);
+    expect((await from("https://alt.chatgpt.com")).status).toBe(403);
   });
 
   test("oturum açmış kullanıcı bile elle istemci ya da kaynak ekleyemez", async () => {
@@ -213,6 +214,21 @@ describe("istemci belgesinin adresi", () => {
     ["kullanıcı adı olarak claude.ai", "https://claude.ai@kotu.example/istemci.json"],
     ["başka port", "https://claude.ai:8443/istemci.json"],
     ["http", "http://claude.ai/oauth/mcp-oauth-client-metadata"],
+    ["chatgpt.com alt alan adı", "https://alt.chatgpt.com/oauth/client.json"],
+    ["chatgpt.com ile başlayan alan adı", "https://chatgpt.com.kotu.example/oauth/client.json"],
+    ["chatgpt.com ile biten alan adı", "https://kotuchatgpt.com/oauth/client.json"],
+    ["noktası başka harf olan alan adı", "https://chatgptxcom.example/oauth/client.json"],
+    ["kullanıcı adı olarak chatgpt.com", "https://chatgpt.com@kotu.example/oauth/client.json"],
+    ["chatgpt.com'a kullanıcı adı", "https://biri@chatgpt.com/oauth/client.json"],
+    ["chatgpt.com başka port", "https://chatgpt.com:8443/oauth/client.json"],
+    ["chatgpt.com http", "http://chatgpt.com/oauth/client.json"],
+    ["chatgpt.com'da başka bir dosya", "https://chatgpt.com/share/istemci.json"],
+    ["chatgpt.com'da belgeyle biten başka yol", "https://chatgpt.com/share/oauth/client.json"],
+    ["chatgpt.com'da belgeyle başlayan başka yol", "https://chatgpt.com/oauth/client.json/baska"],
+    ["chatgpt.com'da iki parçalı kimlik", "https://chatgpt.com/oauth/a/b/client.json"],
+    ["chatgpt.com'da üst klasör", "https://chatgpt.com/oauth/../client.json"],
+    ["chatgpt.com'da sorgulu adres", "https://chatgpt.com/oauth/client.json?a=b"],
+    ["chatgpt.com'da sorgudaki yol", "https://chatgpt.com/share?/oauth/client.json"],
   ])("%s indirilmeden ve satır yazılmadan reddedilir", async (_, clientId) => {
     const fresh = await startApp();
     const response = await ask(fresh, clientId);
@@ -258,6 +274,7 @@ describe("onay sayfasının verisi", () => {
     expect(await response.json()).toEqual({
       hasConsent: true,
       email: "ben@ornek.test",
+      assistant: "claude",
       clientName: "Claude",
       clientHost: "claude.ai",
       redirectHost: "claude.ai",

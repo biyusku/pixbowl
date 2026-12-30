@@ -7,6 +7,7 @@ import {
   type McpServerFactory,
   originValidationResponse,
 } from "@modelcontextprotocol/server";
+import { ASSISTANTS, assistantOf } from "../assistants.ts";
 import type { Auth } from "../auth/auth.ts";
 import { useConnection } from "../auth/connections.ts";
 import type { Config } from "../config.ts";
@@ -119,7 +120,8 @@ export function createMcpEndpoint(
       // Belirteç imzalıdır ve bir süre kendi başına geçerlidir: sahibi o arada silinmiş, bağlantısı kesilmiş olabilir.
       const userId = String(claims.sub ?? "");
       const clientId = String(claims.azp ?? claims.client_id ?? "");
-      if (!(await useConnection(db, { userId, clientId, issuedAt: Number(claims.iat) }))) return refusedTokenResponse(config);
+      const assistant = assistantOf(clientId);
+      if (!assistant || !(await useConnection(db, { userId, clientId, issuedAt: Number(claims.iat) }))) return refusedTokenResponse(config);
       const messages = await readMessages(request);
       const wait = limit(userId, Math.max(1, messages.length));
       if (wait > 0) return tooManyCallsResponse(messages, wait);
@@ -139,6 +141,6 @@ export function createMcpEndpoint(
 
   // MCP belirtimi tarayıcıdan gelen isteklerde Origin denetimini zorunlu tutar.
   // Origin göndermeyen istemciler (sunucular, komut satırı araçları) etkilenmez.
-  const allowedOrigins = [new URL(config.appUrl).hostname, "claude.ai", "claude.com"];
+  const allowedOrigins = [new URL(config.appUrl).hostname, ...ASSISTANTS.flatMap(({ hosts }) => hosts)];
   return async (request) => originValidationResponse(request, allowedOrigins) ?? protectedHandler(request);
 }

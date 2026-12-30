@@ -1,5 +1,6 @@
 import { and, asc, eq, lt, notExists, sql } from "drizzle-orm";
 import { oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken, verification } from "../db/auth-schema.ts";
+import { connectionName } from "../assistants.ts";
 import type { Db } from "../db/client.ts";
 import { connections } from "../db/nutrition-schema.ts";
 import { lockUser, mine, read, type UserData, type UserDb, writeAs } from "../db/user.ts";
@@ -8,7 +9,7 @@ import { notFound } from "../services/errors.ts";
 import { getProfile } from "../services/profile.ts";
 
 /*
- * Claude'un bağlantısı, kişinin o istemciye verdiği izindir (`oauth_consent` satırı). Erişim belirteci imzalıdır ve
+ * Asistanın bağlantısı, kişinin o istemciye verdiği izindir (`oauth_consent` satırı). Erişim belirteci imzalıdır ve
  * veritabanında yoktur: iznin silinmesi onu kendiliğinden geçersiz kılmaz. O yüzden her MCP isteği izne bakar.
  */
 
@@ -46,7 +47,7 @@ export async function useConnection(db: Db, { userId, clientId, issuedAt }: Use,
 
 export type Connection = {
   id: string;
-  /** Uygulamanın kendi adı: Claude ya da Claude Code. */
+  /** Claude, Claude Code ya da ChatGPT; listede olmayan istemcinin adresi. */
   name: string;
   /** null: izin verilmiş ama uygulama daha hiç bağlanmamış. */
   last_used_at: string | null;
@@ -57,16 +58,16 @@ export type Connection = {
 export async function readConnections(user: UserData): Promise<Connection[]> {
   return read(user, async (me) => {
     const consents = await me.tx
-      .select({ id: oauthConsent.id, name: oauthClient.name, granted: oauthConsent.updatedAt })
+      .select({ id: oauthConsent.id, clientId: oauthConsent.clientId, declared: oauthClient.name, granted: oauthConsent.updatedAt })
       .from(oauthConsent)
       .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
       .where(eq(oauthConsent.userId, me.userId))
       .orderBy(asc(oauthConsent.createdAt), asc(oauthConsent.id));
     const uses = await me.tx.select({ id: connections.consent_id, at: connections.last_used_at }).from(connections).where(mine(connections, me));
-    return consents.map(({ id, name, granted }) => {
+    return consents.map(({ id, clientId, declared, granted }) => {
       const last_used_at = uses.find((use) => use.id === id)?.at ?? null;
       const since = granted.toISOString();
-      return { id, name: name ?? "Claude", last_used_at, connected_since: last_used_at !== null && last_used_at >= since ? since : null };
+      return { id, name: connectionName(clientId, declared), last_used_at, connected_since: last_used_at !== null && last_used_at >= since ? since : null };
     });
   });
 }

@@ -9,7 +9,7 @@ import * as schema from "../db/auth-schema.ts";
 import { deleteExpiredSessions } from "../db/cleanup.ts";
 import type { Db } from "../db/client.ts";
 import { OAUTH_SCOPES } from "../scopes.ts";
-import { isClientDocumentAllowed } from "./client-origin.ts";
+import { acceptingPublicClients, isClientDocumentAllowed } from "./client-documents.ts";
 import { authLogger } from "./log.ts";
 import { newAccounts } from "./new-account.ts";
 import { createHasher } from "./password.ts";
@@ -17,7 +17,7 @@ import { createHasher } from "./password.ts";
 export type AuthDeps = {
   config: Config;
   db: Db;
-  /** Yalnızca testler değiştirir: Claude'un istemci belgesi ağa çıkmadan verilebilsin diye. */
+  /** Yalnızca testler değiştirir: asistanın istemci belgesi ağa çıkmadan verilebilsin diye. */
   fetchClientMetadata?: typeof fetchClientMetadataResource;
 };
 
@@ -58,7 +58,8 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
         scopes: [...OAUTH_SCOPES],
         grantTypes: ["authorization_code", "refresh_token"],
         // private_key_jwt de duyurulursa Claude ikinci bir istemci belgesiyle imzalı bildirim yoluna
-        // geçebiliyor. Yalnızca uçtan uca denenmiş yol duyurulur.
+        // geçebiliyor. Yalnızca uçtan uca denenmiş yol duyurulur. ChatGPT de o zaman `none` kullanır
+        // (client-documents.ts).
         advertisedMetadata: { token_endpoint_auth_methods_supported: ["none"] },
         // Eklentinin varsayılanı 30 sn: bu sürede eski yenileme belirteci de geçerli sayılır.
         // İstemciler gizli anahtarsız olduğu için çalınan bir belirteci durduran başka bir şey yok.
@@ -68,7 +69,7 @@ export function createAuth({ config, db, fetchClientMetadata = fetchClientMetada
         resourcePrivileges: async () => false,
       }),
       cimd({
-        fetchClientMetadataResource: fetchClientMetadata,
+        fetchClientMetadataResource: acceptingPublicClients(fetchClientMetadata),
         metadataProfile: "mcp-2026-07-28",
         // Belge indirilmeden ve `oauth_client`'a satır yazılmadan önce çağrılır.
         isMetadataDocumentUrlAllowed: isClientDocumentAllowed,

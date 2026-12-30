@@ -115,7 +115,7 @@ export const connections = pgTable(
   (table) => [index("connections_user_idx").on(table.user_id)],
 );
 
-export const ACTORS = ["claude", "manual"] as const;
+export const ACTORS = ["claude", "chatgpt", "manual"] as const;
 export const AUDITED_ENTITIES = ["entry", "food", "target", "profile", "water"] as const;
 export const AUDIT_ACTIONS = ["create", "update", "delete", "restore"] as const;
 
