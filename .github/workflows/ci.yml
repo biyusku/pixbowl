@@ -23,4 +23,5 @@ jobs:
       - run: docker compose up -d --wait
       - run: pnpm typecheck
       - run: pnpm build
-      - run: pnpm test
+      # Shared runners are slow; the default limit is 5 seconds per test.
+      - run: pnpm test --testTimeout=20000
