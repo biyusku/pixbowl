@@ -92,3 +92,22 @@ test("ana ekrana ekleme dosyaları: manifest her seferinde sorulur, simge bir g�
   expect(await cacheOf("/simge/ana-192.png")).toEqual([200, "public, max-age=86400"]);
   expect(await cacheOf("/assets/index-a.js")).toEqual([200, "public, max-age=31536000, immutable"]);
 });
+
+test("karşılama sayfası yalnızca derlenmişse, açıksa ve oturum yoksa ana sayfada açılır; öteki sayfalar uygulamanındır", async () => {
+  const webRoot = build("index-a.js");
+  mkdirSync(join(webRoot, "landing"));
+  writeFileSync(join(webRoot, "landing/index.html"), `<head><meta property="og:image" content="/paylasim.png" /></head><body>karşılama</body>`);
+  const app = await startApp({ webRoot });
+  const { cookie } = await startSite(app);
+  const home = await app.fetch("/");
+  expect(home.headers.get("vary")).toContain("Cookie");
+  const text = await home.text();
+  expect(text).toContain("karşılama");
+  expect(text).not.toContain(`content="/paylasim.png"`);
+  expect(await (await app.fetch("/", { headers: { cookie } })).text()).not.toMatch(/karşılama|name="landing"/);
+  // Uygulama, içinden ana sayfaya geçilince karşılamayı yükleyeceğini buradan bilir.
+  expect(await (await app.fetch("/giris")).text()).toContain(`<meta name="landing" content="true" />`);
+
+  const { landingHtml, signedOutHtml } = readSitePage(webRoot, { appUrl: "https://ornek.app", landing: false, controller: {} })!;
+  expect([landingHtml, signedOutHtml.includes(`name="landing"`)]).toEqual([undefined, false]);
+});

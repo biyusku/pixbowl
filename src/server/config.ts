@@ -44,6 +44,7 @@ const envSchema = z.object({
     .min(32, "en az 32 karakter olmalı"),
   CONTROLLER_NAME: optional(z.string().trim().min(1, FOR_NOTICE).optional()),
   CONTACT_EMAIL: optional(z.email("geçerli bir e-posta adresi değil").optional()),
+  LANDING: optional(z.enum(["on", "off"], "on ya da off olmalı").default("on")),
   PORT: optional(z.coerce.number().int().min(0).max(65535).default(3000)),
 }).superRefine((env, ctx) => {
   // Yerelde denerken gerekmez. Yayında metin, veriyi kimin işlediğini söylemeden açılamaz.
@@ -63,6 +64,8 @@ export type Config = {
   secret: string;
   /** Aydınlatma metninde yazan ad ve iletişim adresi. Yalnızca yerelde eksik olabilir. */
   controller: { name?: string; email?: string };
+  /** Oturumsuz ziyaretçiye karşılama sayfası (derlenmişse) gösterilsin mi; kapalıysa uygulamanın kendi tanıtımı açılır. */
+  landing: boolean;
   port: number;
 };
 
@@ -73,13 +76,14 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     const lines = parsed.error.issues.map((issue) => `  ${issue.path.join(".")}: ${issue.message}`);
     throw new Error(`Ortam değişkenleri hatalı:\n${lines.join("\n")}`);
   }
-  const { APP_URL, DATABASE_URL, BETTER_AUTH_SECRET, CONTROLLER_NAME, CONTACT_EMAIL, PORT } = parsed.data;
+  const { APP_URL, DATABASE_URL, BETTER_AUTH_SECRET, CONTROLLER_NAME, CONTACT_EMAIL, LANDING, PORT } = parsed.data;
   return {
     appUrl: APP_URL,
     mcpUrl: `${APP_URL}/mcp`,
     databaseUrl: DATABASE_URL,
     secret: BETTER_AUTH_SECRET,
     controller: { name: CONTROLLER_NAME, email: CONTACT_EMAIL },
+    landing: LANDING === "on",
     port: PORT,
   };
 }

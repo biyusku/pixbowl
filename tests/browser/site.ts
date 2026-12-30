@@ -37,13 +37,14 @@ export async function enter(page: Page, email: string, { button = "Giriş yap", 
 }
 
 /**
- * Derlenmiş sunucu, kendi veritabanı ve gerçek bir tarayıcı. `port` verilmezse boş olan bulunur.
+ * Derlenmiş sunucu, kendi veritabanı ve gerçek bir tarayıcı. `port` verilmezse boş olan bulunur. `landing`: karşılama
+ * sayfası açık; verilmezse testler uygulamanın kendi tanıtımını görür.
  */
-export async function openSite(options: BrowserContextOptions = {}, port?: number) {
+export async function openSite({ landing = false, ...options }: BrowserContextOptions & { landing?: boolean } = {}, port?: number) {
   const database = `follow_test_site_${randomBytes(6).toString("hex")}`;
   await createDatabase(database);
   const appUrl = `http://localhost:${port ?? (await freePort())}`;
-  const environment = { APP_URL: appUrl, DATABASE_URL: databaseUrl(database), BETTER_AUTH_SECRET: randomBytes(32).toString("base64"), ...CONTROLLER };
+  const environment = { APP_URL: appUrl, DATABASE_URL: databaseUrl(database), BETTER_AUTH_SECRET: randomBytes(32).toString("base64"), LANDING: landing ? "on" : "off", ...CONTROLLER };
   const pageErrors: string[] = [];
   let server: ChildProcess | undefined;
 

@@ -93,7 +93,8 @@ export function createApp({ config, auth, db, webRoot, registerTools }: AppDeps)
         c.header("Vary", "Cookie");
         if (!PUBLIC_PAGES.includes(page)) c.header("X-Robots-Tag", "noindex");
         // Çerezin geçerliliğine burada bakılmaz, yalnızca hangi sayfanın açılacağını seçer; veriyi uçlar korur.
-        return c.html(getSessionCookie(c.req.raw) ? site.html : site.signedOutHtml);
+        if (getSessionCookie(c.req.raw)) return c.html(site.html);
+        return c.html((page === "/" && site.landingHtml) || site.signedOutHtml);
       });
     }
   }

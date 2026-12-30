@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { PrivacyLink } from "../pages/privacy.tsx";
 import { Link } from "../router.tsx";
 import { Scene } from "../today/scene.tsx";
@@ -9,9 +9,16 @@ import { COVERAGE, MESSAGE, REPLY, SAMPLE_DAY } from "./sample.ts";
 
 /** Sayfa oturum çerezi olmadan mı açıldı; sunucu yazar (server/http/site.ts). */
 const isSignedOut = () => document.querySelector('meta[name="signed-out"]') !== null;
+/** Ana sayfa oturumsuz ziyaretçiye ayrı bir belge mi (src/web/landing); o zaman uygulamanın içinden de tam yüklenir. */
+const hasLanding = () => document.querySelector('meta[name="landing"]') !== null;
 
 /** Ana adres: oturumu olana Bugün, olmayana tanıtım. */
-export const Home = () => (isSignedOut() ? <Intro /> : <Today />);
+export const Home = () => (!isSignedOut() ? <Today /> : hasLanding() ? <LoadLanding /> : <Intro />);
+
+function LoadLanding() {
+  useEffect(() => location.reload(), []);
+  return null;
+}
 
 /** İlk ekran sahne, ad ve hesap açma düğmesidir; altında ne olduğu üç kısa bölümle anlatılır. */
 function Intro() {
