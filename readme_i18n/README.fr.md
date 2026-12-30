@@ -31,7 +31,7 @@
 Pixbowl est un journal alimentaire gratuit et open source que vous remplissez en parlant à **Claude** ou à **ChatGPT**. L’assistant calcule les valeurs et les enregistre via un serveur [MCP](https://modelcontextprotocol.io) distant. Le site affiche votre journée, votre semaine et ce qui vous manque.
 
 > [!NOTE]
-> Pour l’instant, l’application n’existe qu’en turc. L’anglais, l’espagnol, le portugais, le français et l’allemand sont prévus.
+> Pour l’instant, l’application n’existe qu’en turc ; les textes des captures d’écran ont été traduits en anglais. L’anglais, l’espagnol, le portugais, le français et l’allemand sont prévus.
 
 ## Fonctionnalités
 

@@ -31,7 +31,7 @@
 Pixbowl, **Claude** ya da **ChatGPT** ile konuşarak doldurduğun ücretsiz ve açık kaynak bir beslenme günlüğüdür. Asistan değerleri hesaplar ve uzak bir [MCP](https://modelcontextprotocol.io) sunucusu üzerinden kaydeder. Site gününü, haftanı ve neyin eksik kaldığını gösterir.
 
 > [!NOTE]
-> Uygulamanın arayüzü şimdilik yalnızca Türkçe. İngilizce, İspanyolca, Portekizce, Fransızca ve Almanca planlanıyor.
+> Uygulamanın arayüzü şimdilik yalnızca Türkçe; görüntülerdeki yazılar İngilizceye çevrildi. İngilizce, İspanyolca, Portekizce, Fransızca ve Almanca planlanıyor.
 
 ## Özellikler
 

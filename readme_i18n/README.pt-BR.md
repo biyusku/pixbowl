@@ -31,7 +31,7 @@
 O Pixbowl é um diário de nutrição gratuito e de código aberto que você preenche conversando com o **Claude** ou o **ChatGPT**. O assistente calcula os valores e os salva por um servidor [MCP](https://modelcontextprotocol.io) remoto. O site mostra seu dia, sua semana e o que está faltando.
 
 > [!NOTE]
-> Por enquanto o aplicativo está apenas em turco. Inglês, espanhol, português, francês e alemão estão planejados.
+> Por enquanto o aplicativo está apenas em turco; os textos das capturas de tela foram traduzidos para o inglês. Inglês, espanhol, português, francês e alemão estão planejados.
 
 ## Recursos
 
