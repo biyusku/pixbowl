@@ -95,7 +95,7 @@ test("ana ekrana ekleme dosyaları: manifest her seferinde sorulur, simge bir g�
 test("karşılama: üstteki düğmeleri oturum çerezi seçer, asıl adresi /tr'dir; kapatılınca yoktur", async () => {
   const webRoot = build("index-a.js");
   mkdirSync(join(webRoot, "landing"));
-  const both = "<p>önce</p>\n  <!-- signed-out --><a>gir</a><!-- /signed-out -->\n  <!-- signed-out --><a>aç</a>\n<!-- /signed-out --><!-- signed-in --><b>uygulama</b><!-- /signed-in --><p>sonra</p>";
+  const both = "<p>önce</p>\n  <!-- signed-out --><a>gir</a><!-- /signed-out -->\n  <i>ara</i><!-- signed-out --><a>aç</a>\n<!-- /signed-out --><!-- signed-in --><b>uygulama</b><!-- /signed-in --><p>sonra</p>";
   writeFileSync(join(webRoot, "landing/index.html"), `<head><meta property="og:image" content="/share.png" /></head><body>${both}</body>`);
   const app = await startApp({ webRoot });
   const { cookie } = await startSite(app);
@@ -107,7 +107,7 @@ test("karşılama: üstteki düğmeleri oturum çerezi seçer, asıl adresi /tr'
     expect(html).toContain(`content="https://beslenme.test/share.png"`);
     return html.replace(/<!--.*?-->/g, "").replace(/^.*<body>|<\/body>.*$|\n */gs, "");
   };
-  expect(await open()).toBe("<p>önce</p><a>gir</a><a>aç</a><p>sonra</p>");
-  expect(await open({ cookie })).toBe("<p>önce</p><b>uygulama</b><p>sonra</p>");
+  expect(await open()).toBe("<p>önce</p><a>gir</a><i>ara</i><a>aç</a><p>sonra</p>");
+  expect(await open({ cookie })).toBe("<p>önce</p><i>ara</i><b>uygulama</b><p>sonra</p>");
   expect(readSitePage(webRoot, { appUrl: "https://ornek.app", landing: false, controller: {} })!.landing).toBeUndefined();
 });
